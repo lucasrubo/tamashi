@@ -1,5 +1,6 @@
 #include "appiconprovider.h"
 #include "appwindows.h"
+#include "trayhost.h"
 
 #include <objbase.h>
 
@@ -28,6 +29,22 @@ QImage AppIconProvider::requestImage(const QString &id, QSize *size, const QSize
     if (SUCCEEDED(com))
         CoUninitialize();
 
+    if (size)
+        *size = img.size();
+    return img;
+}
+
+TrayIconProvider::TrayIconProvider()
+    : QQuickImageProvider(QQuickImageProvider::Image)
+{
+}
+
+QImage TrayIconProvider::requestImage(const QString &id, QSize *size, const QSize &)
+{
+    // O "?v=" só serve para o Qt não reaproveitar a imagem antiga do cache.
+    const QString encoded = id.section(u'?', 0, 0);
+    const QString key = QString::fromUtf8(QByteArray::fromBase64(encoded.toLatin1(), QByteArray::Base64UrlEncoding));
+    QImage img = TrayHost::instance() ? TrayHost::instance()->image(key) : QImage();
     if (size)
         *size = img.size();
     return img;

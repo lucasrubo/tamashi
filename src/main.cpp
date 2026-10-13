@@ -1,6 +1,7 @@
 #include "appiconprovider.h"
 #include "config.h"
 #include "shell.h"
+#include "trayhost.h"
 #include "watchdog.h"
 
 #include <QGuiApplication>
@@ -31,10 +32,12 @@ int main(int argc, char *argv[])
 
     Config config(nullptr);
     Shell shell(nullptr);
+    TrayHost tray(nullptr);
     spawnWatchdog();
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
+    engine.addImageProvider(QStringLiteral("trayicon"), new TrayIconProvider);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &shell, &Shell::restoreSystem);

@@ -6,6 +6,8 @@
 
 #include <shellapi.h>
 
+#include <functional>
+
 namespace {
 
 constexpr UINT kAppBarCallback = WM_APP + 1;
@@ -46,18 +48,52 @@ void registerBarClass()
 
 namespace taskbar {
 
+namespace {
+std::function<void(bool)> g_trayYield;
+}
+
+void setTrayYield(std::function<void(bool)> yield)
+{
+    g_trayYield = std::move(yield);
+}
+
+UINT_PTR appBar(DWORD message, APPBARDATA *data)
+{
+    // O host de bandeja tem a sua Shell_TrayWnd na frente, e AppBar
+    // repassada por ele não vale para o Explorer: abre caminho durante a
+    // chamada para o Windows entregar direto na barra do Explorer.
+    if (g_trayYield)
+        g_trayYield(true);
+    const UINT_PTR result = SHAppBarMessage(message, data);
+    if (g_trayYield)
+        g_trayYield(false);
+    return result;
+}
+
+HWND explorerTray()
+{
+    HWND h = nullptr;
+    while ((h = FindWindowExW(nullptr, h, L"Shell_TrayWnd", nullptr))) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        if (pid != GetCurrentProcessId())
+            return h;
+    }
+    return nullptr;
+}
+
 bool isAutoHide()
 {
     APPBARDATA abd{sizeof(abd)};
-    return (SHAppBarMessage(ABM_GETSTATE, &abd) & ABS_AUTOHIDE) != 0;
+    return (taskbar::appBar(ABM_GETSTATE, &abd) & ABS_AUTOHIDE) != 0;
 }
 
 void setAutoHide(bool on)
 {
     APPBARDATA abd{sizeof(abd)};
-    abd.hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+    abd.hWnd = explorerTray();
     abd.lParam = on ? ABS_AUTOHIDE : ABS_ALWAYSONTOP;
-    SHAppBarMessage(ABM_SETSTATE, &abd);
+    taskbar::appBar(ABM_SETSTATE, &abd);
 }
 
 void setVisible(bool visible)
@@ -67,7 +103,7 @@ void setVisible(bool visible)
         if (h && (IsWindowVisible(h) != FALSE) != visible)
             ShowWindow(h, cmd);
     };
-    apply(FindWindowW(L"Shell_TrayWnd", nullptr));
+    apply(explorerTray());
     HWND secondary = nullptr;
     while ((secondary = FindWindowExW(nullptr, secondary, L"Shell_SecondaryTrayWnd", nullptr)))
         apply(secondary);
@@ -80,7 +116,7 @@ void removeAppBars(const std::vector<HWND> &bars)
     for (HWND h : bars) {
         APPBARDATA abd{sizeof(abd)};
         abd.hWnd = h;
-        SHAppBarMessage(ABM_REMOVE, &abd);
+        taskbar::appBar(ABM_REMOVE, &abd);
     }
 }
 
@@ -186,6 +222,7 @@ void TaskbarController::restore()
 void TaskbarController::createAppBars()
 {
     registerBarClass();
+    m_explorerTray = taskbar::explorerTray();
     for (int i = 0; i < 4; ++i) {
         HWND h = CreateWindowExW(WS_EX_TOOLWINDOW, kBarClass, L"", WS_POPUP,
                                  0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -193,7 +230,7 @@ void TaskbarController::createAppBars()
         APPBARDATA abd{sizeof(abd)};
         abd.hWnd = h;
         abd.uCallbackMessage = kAppBarCallback;
-        if (!SHAppBarMessage(ABM_NEW, &abd))
+        if (!taskbar::appBar(ABM_NEW, &abd))
             qWarning() << "taskbar: ABM_NEW falhou na borda" << i;
         m_bars.push_back(h);
     }
@@ -214,6 +251,12 @@ void TaskbarController::destroyAppBars()
 void TaskbarController::reregister()
 {
     if (!m_active)
+        return;
+    // O host de bandeja também dispara TaskbarCreated (para os apps
+    // reenviarem os ícones). Só refaz as AppBars se o Explorer de fato
+    // reiniciou, isto é, se a barra dele é outra janela.
+    const HWND tray = taskbar::explorerTray();
+    if (tray && tray == m_explorerTray)
         return;
     destroyAppBars();
     createAppBars();
@@ -244,14 +287,14 @@ void TaskbarController::positionAppBars()
         }
         // QUERYPOS ajusta o retângulo para não colidir com outras AppBars;
         // depois reimpomos a espessura a partir da borda ajustada.
-        SHAppBarMessage(ABM_QUERYPOS, &abd);
+        taskbar::appBar(ABM_QUERYPOS, &abd);
         switch (kEdges[i]) {
         case ABE_LEFT:   abd.rc.right = abd.rc.left + t; break;
         case ABE_TOP:    abd.rc.bottom = abd.rc.top + t; break;
         case ABE_RIGHT:  abd.rc.left = abd.rc.right - t; break;
         case ABE_BOTTOM: abd.rc.top = abd.rc.bottom - t; break;
         }
-        SHAppBarMessage(ABM_SETPOS, &abd);
+        taskbar::appBar(ABM_SETPOS, &abd);
         MoveWindow(m_bars[i], abd.rc.left, abd.rc.top,
                    abd.rc.right - abd.rc.left, abd.rc.bottom - abd.rc.top, FALSE);
     }

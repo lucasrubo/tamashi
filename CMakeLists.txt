@@ -29,11 +29,13 @@ qt_add_qml_module(tamashi
         qml/SearchTab.qml
         qml/ConfigTab.qml
         qml/CalendarTab.qml
+        qml/TrayTab.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
         src/windowlist.cpp src/windowlist.h
         src/appsearch.cpp src/appsearch.h
+        src/trayhost.cpp src/trayhost.h
 )
 
 qt_add_shaders(tamashi "shaders"

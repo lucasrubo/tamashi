@@ -3,8 +3,10 @@
 #include <QObject>
 #include <QTimer>
 
+#include <functional>
 #include <vector>
 #include <windows.h>
+#include <shellapi.h>
 
 // Funções soltas, usadas também pelo watchdog (que roda sem QGuiApplication).
 namespace taskbar {
@@ -12,6 +14,14 @@ bool isAutoHide();
 void setAutoHide(bool on);
 void setVisible(bool visible);
 void removeAppBars(const std::vector<HWND> &bars);
+
+// A Shell_TrayWnd do Explorer (o Tamashi tem a sua própria, do host de bandeja).
+HWND explorerTray();
+
+// SHAppBarMessage que sempre chega à barra do Explorer: o host de bandeja
+// registra em setTrayYield como sair da frente (true) e voltar (false).
+UINT_PTR appBar(DWORD message, APPBARDATA *data);
+void setTrayYield(std::function<void(bool)> yield);
 
 // Estado original salvo em QSettings enquanto o shell está ativo. Se o
 // processo morrer sem restaurar (logoff, kill), a próxima execução ou o
@@ -56,5 +66,6 @@ private:
     HWND m_monitorSource = nullptr;
     UINT m_taskbarCreatedMsg = 0;
     std::vector<HWND> m_bars;
+    HWND m_explorerTray = nullptr;
     QTimer m_reapply;
 };

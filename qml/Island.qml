@@ -247,7 +247,8 @@ Item {
             sourceComponent: island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
                            : island.currentName === "Config" ? configTab
-                           : island.currentName === "Calendário" ? calendarTab : placeholder
+                           : island.currentName === "Calendário" ? calendarTab
+                           : island.currentName === "Bandeja" ? trayTab : placeholder
         }
     }
 
@@ -281,6 +282,15 @@ Item {
             tokens: island.tokens
             shell: island.shell
             layoutWidth: island.layoutWidth
+        }
+    }
+
+    Component {
+        id: trayTab
+        TrayTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            onDone: island.collapseRequested()
         }
     }
 
