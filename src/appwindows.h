@@ -22,4 +22,7 @@ QString appUserModelId(HWND hwnd);
 // Precisa de COM inicializado na thread que chama.
 QImage icon(HWND hwnd, int size);
 
+// Ícone de um item de shell:AppsFolder (AUMID ou caminho do atalho).
+QImage appsFolderIcon(const QString &parsingName, int size);
+
 } // namespace appwin

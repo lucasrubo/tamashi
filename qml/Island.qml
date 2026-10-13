@@ -1,4 +1,5 @@
 ﻿import QtQuick
+import Tamashi
 
 // ConteÃºdo e gatilhos da ilha. A forma Ã© desenhada pelo shader em Main.qml;
 // este item sÃ³ ocupa o mesmo retÃ¢ngulo.
@@ -24,6 +25,28 @@ Item {
                                             + (tabLoader.item ? tabLoader.item.implicitHeight : 0) + 18
     readonly property var text: tokens.text
     property int currentTab: 0
+    readonly property string currentName: tabs[currentTab] ?? ""
+
+    // A Pesquisa precisa de teclado: só então a janela aceita foco.
+    readonly property bool searchActive: expanded && currentName === "Pesquisa"
+    onSearchActiveChanged: {
+        Shell.setInteractive(searchActive)
+        if (searchActive)
+            Qt.callLater(() => { if (tabLoader.item && tabLoader.item.focusInput) tabLoader.item.focusInput() })
+    }
+
+    // Win+K: abre direto na Pesquisa; de novo, fecha.
+    function toggleSearch() {
+        const i = tabs.indexOf("Pesquisa")
+        if (i < 0)
+            return
+        if (searchActive) {
+            collapseRequested()
+            return
+        }
+        currentTab = i
+        expandRequested()
+    }
 
     clip: true
 
@@ -52,7 +75,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.collapseDelayMs
-        running: !hover.hovered && island.expanded && island.hoverArmed
+        running: !hover.hovered && island.expanded && island.hoverArmed && !island.searchActive
         onTriggered: island.collapseRequested()
     }
 
@@ -143,7 +166,8 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
-            sourceComponent: island.tabs[island.currentTab] === "Apps" ? appsTab : placeholder
+            sourceComponent: island.currentName === "Apps" ? appsTab
+                           : island.currentName === "Pesquisa" ? searchTab : placeholder
         }
     }
 
@@ -157,6 +181,15 @@ Item {
                 island.hoverSuppressed = true
                 island.collapseRequested()
             }
+        }
+    }
+
+    Component {
+        id: searchTab
+        SearchTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            onDone: island.collapseRequested()
         }
     }
 

@@ -35,12 +35,17 @@ public:
 
     // Devolve a barra e as bordas das janelas ao estado original.
     Q_INVOKABLE void restoreSystem();
+
+    // Pesquisa precisa de teclado: a janela passa a aceitar foco e o pega.
+    // Ao desligar, devolve o foco para a janela que estava ativa antes.
+    Q_INVOKABLE void setInteractive(bool on);
     Q_INVOKABLE void quit();
 
     void handleHotkey(int id);
 
 signals:
     void toggleIslandRequested();
+    void searchRequested();
 
 private:
     void applyConfig();
@@ -54,5 +59,6 @@ private:
     TaskbarController m_taskbar;
     WindowBorders m_borders{nullptr};
     HWND m_hotkeyWindow = nullptr;
+    HWND m_previousForeground = nullptr;
     QMetaObject::Connection m_screenConn;
 };

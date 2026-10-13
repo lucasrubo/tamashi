@@ -24,6 +24,7 @@ qt_add_qml_module(tamashi
         qml/Island.qml
         qml/AppsTab.qml
         qml/Mascot.qml
+        qml/SearchTab.qml
     RESOURCES
         assets/alma/respira.webp
         assets/alma/oi.webp
@@ -35,6 +36,7 @@ qt_add_qml_module(tamashi
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
         src/windowlist.cpp src/windowlist.h
+        src/appsearch.cpp src/appsearch.h
 )
 
 qt_add_shaders(tamashi "shaders"

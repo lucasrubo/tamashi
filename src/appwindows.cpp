@@ -198,4 +198,25 @@ QImage icon(HWND hwnd, int size)
     return img;
 }
 
+QImage appsFolderIcon(const QString &parsingName, int size)
+{
+    const QString key = QStringLiteral("aumid:") + parsingName + u'@' + QString::number(size);
+    {
+        QMutexLocker lock(&g_cacheLock);
+        if (auto it = g_iconCache.constFind(key); it != g_iconCache.cend())
+            return *it;
+    }
+    QImage img;
+    IShellItem *item = nullptr;
+    if (SUCCEEDED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0,
+                                            reinterpret_cast<LPCWSTR>(parsingName.utf16()),
+                                            IID_PPV_ARGS(&item)))) {
+        img = fromShellItem(item, size);
+        item->Release();
+    }
+    QMutexLocker lock(&g_cacheLock);
+    g_iconCache.insert(key, img);
+    return img;
+}
+
 } // namespace appwin

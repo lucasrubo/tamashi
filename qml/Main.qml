@@ -63,6 +63,10 @@ Window {
         Shell.attach(root)
         applyMask(false)
     }
+    // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
+    onActiveChanged: {
+        if (!active && islandItem.searchActive) expanded = false
+    }
     onWidthChanged: applyMask(expanded)
     onHeightChanged: applyMask(expanded)
 
@@ -73,6 +77,7 @@ Window {
     Connections {
         target: Shell
         function onToggleIslandRequested() { root.expanded = !root.expanded }
+        function onSearchRequested() { islandItem.toggleSearch() }
     }
 
     ShaderEffect {

@@ -8,6 +8,7 @@
 #include <QQuickWindow>
 #include <QRegion>
 #include <QScreen>
+#include <QTimer>
 #include <QtMath>
 
 namespace {
@@ -57,6 +58,9 @@ bool parseHotkey(const QString &text, UINT &mods, UINT &vk)
 HHOOK g_keyboardHook = nullptr;
 bool g_winDown = false;
 bool g_winCombo = false;
+bool g_swallowSearchKey = false;
+bool g_winTapOpensIsland = false;
+constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
 LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
 {
@@ -71,6 +75,18 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
     if (!isWin) {
+        if (key->vkCode == kSearchKey && (g_winDown || g_swallowSearchKey)) {
+            // Win+K é do Windows (Transmitir); engolimos as duas pontas da tecla.
+            if (down) {
+                g_winCombo = true;
+                g_swallowSearchKey = true;
+                if (auto *shell = Shell::create(nullptr, nullptr))
+                    QMetaObject::invokeMethod(shell, &Shell::searchRequested, Qt::QueuedConnection);
+            } else {
+                g_swallowSearchKey = false;
+            }
+            return 1;
+        }
         if (down && g_winDown)
             g_winCombo = true;
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
@@ -84,7 +100,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     }
 
     g_winDown = false;
-    if (g_winCombo)
+    if (g_winCombo || !g_winTapOpensIsland)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     // Toque sozinho: segura o Win↑ real e manda Win↓ E8↓ E8↑ Win↑ injetados.
@@ -190,6 +206,35 @@ void Shell::setInputRegion(qreal thickness, qreal radius, const QRectF &island)
     m_window->setMask(QRegion(outer) - hole + QRegion(island.toAlignedRect()));
 }
 
+void Shell::setInteractive(bool on)
+{
+    if (!m_window)
+        return;
+    const HWND self = reinterpret_cast<HWND>(m_window->winId());
+    if (on) {
+        const HWND fg = GetForegroundWindow();
+        if (fg != self)
+            m_previousForeground = fg;
+        m_window->setFlag(Qt::WindowDoesNotAcceptFocus, false);
+        SetWindowLongW(self, GWL_EXSTYLE, GetWindowLongW(self, GWL_EXSTYLE) & ~WS_EX_NOACTIVATE);
+
+        // Mesmo truque da lista de apps: anexar à thread em foco libera a troca.
+        const DWORD me = GetCurrentThreadId();
+        const DWORD fgThread = GetWindowThreadProcessId(fg, nullptr);
+        AttachThreadInput(me, fgThread, TRUE);
+        SetForegroundWindow(self);
+        SetFocus(self);
+        AttachThreadInput(me, fgThread, FALSE);
+        m_window->requestActivate();
+    } else {
+        m_window->setFlag(Qt::WindowDoesNotAcceptFocus, true);
+        SetWindowLongW(self, GWL_EXSTYLE, GetWindowLongW(self, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
+        if (GetForegroundWindow() == self && m_previousForeground && IsWindow(m_previousForeground))
+            SetForegroundWindow(m_previousForeground);
+        m_previousForeground = nullptr;
+    }
+}
+
 void Shell::restoreSystem()
 {
     m_taskbar.restore();
@@ -228,13 +273,11 @@ void Shell::registerHotkeys()
 {
     const bool winOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
                                     .value(QStringLiteral("winKey")).toString() == u"island";
-    if (winOpensIsland && !g_keyboardHook) {
+    g_winTapOpensIsland = winOpensIsland;
+    if (!g_keyboardHook) {
         g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
         if (!g_keyboardHook)
             qWarning() << "shell: hook do teclado falhou" << GetLastError();
-    } else if (!winOpensIsland && g_keyboardHook) {
-        UnhookWindowsHookEx(g_keyboardHook);
-        g_keyboardHook = nullptr;
     }
 
     UnregisterHotKey(m_hotkeyWindow, ToggleIsland);

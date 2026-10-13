@@ -1,0 +1,145 @@
+import QtQuick
+import Tamashi
+
+// Aba Pesquisa: digita, setas escolhem, Enter abre, Esc fecha a ilha.
+FocusScope {
+    id: tab
+
+    required property var tokens
+    required property real layoutWidth
+    signal done()
+
+    readonly property var text: tokens.text
+    readonly property real rowHeight: 36
+    property int selected: 0
+
+    implicitHeight: field.height + (list.count > 0 ? 8 + list.count * rowHeight : 0)
+
+    function focusInput() { input.forceActiveFocus() }
+
+    function run(i) {
+        if (Search.launch(i))
+            tab.done()
+    }
+
+    Component.onCompleted: {
+        Search.query = ""
+        Search.refreshIndex()
+    }
+
+    Rectangle {
+        id: field
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(560, tab.layoutWidth)
+        height: 44
+        radius: 22
+        color: Qt.alpha(tab.text.primary, 0.06)
+        border.width: 1
+        border.color: input.activeFocus ? Qt.alpha(tab.text.accent, 0.5) : Qt.alpha(tab.text.primary, 0.08)
+
+        TextInput {
+            id: input
+            anchors.fill: parent
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            verticalAlignment: TextInput.AlignVCenter
+            color: tab.text.primary
+            selectionColor: Qt.alpha(tab.text.accent, 0.4)
+            font.pixelSize: 15
+            focus: true
+            clip: true
+            selectByMouse: true
+
+            onTextChanged: {
+                Search.query = text
+                tab.selected = 0
+            }
+            Keys.onDownPressed: tab.selected = Math.min(tab.selected + 1, list.count - 1)
+            Keys.onUpPressed: tab.selected = Math.max(tab.selected - 1, 0)
+            Keys.onReturnPressed: tab.run(tab.selected)
+            Keys.onEnterPressed: tab.run(tab.selected)
+            Keys.onEscapePressed: tab.done()
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            x: input.x
+            visible: input.text.length === 0
+            text: "Pesquisar apps, fazer uma conta ou buscar na web"
+            color: tab.text.secondary
+            font.pixelSize: 15
+        }
+    }
+
+    ListView {
+        id: list
+        anchors.top: field.bottom
+        anchors.topMargin: 8
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: field.width
+        height: count * tab.rowHeight
+        interactive: false
+        model: Search
+
+        delegate: Rectangle {
+            id: row
+            required property int index
+            required property string name
+            required property string kind
+            required property string icon
+            required property string detail
+
+            width: list.width
+            height: tab.rowHeight
+            radius: 12
+            color: index === tab.selected ? Qt.alpha(tab.text.accent, 0.16) : "transparent"
+
+            Image {
+                id: appIcon
+                anchors.verticalCenter: parent.verticalCenter
+                x: 14
+                width: 22
+                height: 22
+                visible: row.kind === "app"
+                source: row.icon
+                sourceSize: Qt.size(48, 48)
+                asynchronous: true
+                smooth: true
+                mipmap: true
+            }
+            Text {
+                anchors.centerIn: appIcon
+                visible: row.kind !== "app"
+                text: row.kind === "calc" ? "=" : "↗"
+                color: tab.text.accent
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                x: 48
+                width: parent.width - x - detailText.implicitWidth - 28
+                text: row.name
+                color: tab.text.primary
+                font.pixelSize: 14
+                font.weight: row.kind === "calc" ? Font.DemiBold : Font.Normal
+                elide: Text.ElideRight
+            }
+            Text {
+                id: detailText
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                text: row.kind === "calc" ? "Enter copia" : row.detail
+                color: tab.text.secondary
+                font.pixelSize: 12
+            }
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                onEntered: tab.selected = row.index
+                onClicked: tab.run(row.index)
+            }
+        }
+    }
+}
