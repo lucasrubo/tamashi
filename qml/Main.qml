@@ -85,6 +85,9 @@ Window {
         property real islandRadius: root.t.island.radius
         property color color: root.t.frame.color
         fragmentShader: "qrc:/shaders/frame.frag.qsb"
+        // Guarda o resultado numa textura: com a Alma animando, cada quadro
+        // só recompõe a textura em vez de recalcular o SDF na tela inteira.
+        layer.enabled: true
     }
 
     Island {
