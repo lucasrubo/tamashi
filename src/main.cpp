@@ -1,0 +1,38 @@
+#include "config.h"
+#include "shell.h"
+#include "watchdog.h"
+
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+
+#include <windows.h>
+
+int main(int argc, char *argv[])
+{
+    if (argc >= 2 && qstrcmp(argv[1], "--watchdog") == 0)
+        return runWatchdog(argc, argv);
+
+    // Duas instâncias brigariam pela barra e pelas AppBars.
+    HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+        return 0;
+
+    QQuickWindow::setDefaultAlphaBuffer(true);
+    QGuiApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("Tamashi"));
+    QCoreApplication::setApplicationName(QStringLiteral("Tamashi"));
+
+    Config config(nullptr);
+    Shell shell(nullptr);
+
+    QQmlApplicationEngine engine;
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
+                     [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &shell, &Shell::restoreTaskbar);
+    engine.loadFromModule("Tamashi", "Main");
+
+    const int code = app.exec();
+    CloseHandle(single);
+    return code;
+}

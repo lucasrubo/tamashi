@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.21)
+project(tamashi VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Quick ShaderTools)
+qt_standard_project_setup(REQUIRES 6.8)
+
+qt_add_executable(tamashi WIN32
+    src/main.cpp
+    src/taskbar.cpp src/taskbar.h
+    src/watchdog.cpp src/watchdog.h
+)
+
+qt_add_qml_module(tamashi
+    URI Tamashi
+    VERSION 1.0
+    QML_FILES
+        qml/Main.qml
+        qml/Island.qml
+    SOURCES
+        src/config.cpp src/config.h
+        src/shell.cpp src/shell.h
+)
+
+qt_add_shaders(tamashi "shaders"
+    PREFIX "/"
+    FILES shaders/frame.frag
+)
+
+target_include_directories(tamashi PRIVATE src)
+target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick user32 shell32)
+
+# config/*.json ficam ao lado do exe e recarregam sem reiniciar
+add_custom_command(TARGET tamashi POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+        ${CMAKE_SOURCE_DIR}/config $<TARGET_FILE_DIR:tamashi>/config
+)
