@@ -23,6 +23,8 @@ class TrayHost : public QAbstractListModel
     QML_NAMED_ELEMENT(Tray)
     QML_SINGLETON
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    // Um menu de app (clique direito) está aberto: a ilha não deve fechar.
+    Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuOpenChanged)
 
 public:
     enum Role { KeyRole = Qt::UserRole + 1, TipRole, IconRole, HiddenRole };
@@ -39,6 +41,11 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
     int count() const { return int(m_icons.size()); }
+    bool menuOpen() const { return m_menuOpen; }
+
+    // Reorganizar arrastando: move na hora; saveOrder grava ao soltar.
+    Q_INVOKABLE void move(int from, int to);
+    Q_INVOKABLE void saveOrder();
 
     // button: "left" | "right" | "double"
     Q_INVOKABLE void click(const QString &key, const QString &button);
@@ -53,10 +60,13 @@ public:
 
 signals:
     void countChanged();
+    void menuOpenChanged();
 
 private:
     struct Icon {
         QString key;
+        // Igual entre execuções (exe + id do ícone, ou o GUID): guarda a ordem.
+        QString stableId;
         HWND owner = nullptr;
         UINT uid = 0;
         UINT callback = 0;
@@ -70,6 +80,8 @@ private:
     int indexOf(const QString &key) const;
     void raiseAboveExplorer();
     void pruneDeadOwners();
+    int rankOf(const QString &stableId) const;
+    void watchMenu();
 
     static TrayHost *s_instance;
     HWND m_window = nullptr;
@@ -77,4 +89,8 @@ private:
     mutable QMutex m_imagesLock;
     QHash<QString, QImage> m_images;
     QTimer m_maintenance;
+    QTimer m_menuWatch;
+    int m_menuWatchTicks = 0;
+    bool m_menuSeen = false;
+    bool m_menuOpen = false;
 };

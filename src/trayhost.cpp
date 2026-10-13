@@ -1,7 +1,10 @@
 #include "trayhost.h"
+#include "appwindows.h"
+#include "config.h"
 #include "taskbar.h"
 
 #include <QDebug>
+#include <QFileInfo>
 #include <QJSEngine>
 #include <QUuid>
 
@@ -183,6 +186,10 @@ bool TrayHost::handleNotify(DWORD message, const void *raw, DWORD size)
         icon.key = key;
         icon.owner = owner;
         icon.uid = nid.uID;
+        if (icon.stableId.isEmpty()) {
+            icon.stableId = hasGuid ? key
+                : QFileInfo(appwin::exePath(owner)).completeBaseName().toLower() + u':' + QString::number(nid.uID);
+        }
         if (nid.uFlags & NIF_MESSAGE)
             icon.callback = nid.uCallbackMessage;
         if (nid.uFlags & NIF_TIP)
@@ -197,8 +204,17 @@ bool TrayHost::handleNotify(DWORD message, const void *raw, DWORD size)
             ++icon.rev;
         }
         if (row < 0) {
-            beginInsertRows({}, int(m_icons.size()), int(m_icons.size()));
-            m_icons.append(icon);
+            // Entra na posição da ordem salva; os desconhecidos vão para o fim.
+            const int rank = rankOf(icon.stableId);
+            int at = int(m_icons.size());
+            for (int i = 0; i < m_icons.size(); ++i) {
+                if (rankOf(m_icons[i].stableId) > rank) {
+                    at = i;
+                    break;
+                }
+            }
+            beginInsertRows({}, at, at);
+            m_icons.insert(at, icon);
             endInsertRows();
             emit countChanged();
         } else {
@@ -317,6 +333,7 @@ void TrayHost::click(const QString &key, const QString &button)
         post(WM_RBUTTONUP);
         if (v4)
             post(WM_CONTEXTMENU);
+        watchMenu();
     } else if (button == u"double") {
         post(WM_LBUTTONDBLCLK);
         post(WM_LBUTTONUP);
@@ -325,6 +342,72 @@ void TrayHost::click(const QString &key, const QString &button)
         post(WM_LBUTTONUP);
         if (v4)
             post(NIN_SELECT);
+    }
+}
+
+int TrayHost::rankOf(const QString &stableId) const
+{
+    const QVariantList order = Config::instance()->shell().value(QStringLiteral("tray")).toMap()
+                                   .value(QStringLiteral("order")).toList();
+    for (int i = 0; i < order.size(); ++i) {
+        if (order[i].toString() == stableId)
+            return i;
+    }
+    return INT_MAX;
+}
+
+void TrayHost::move(int from, int to)
+{
+    if (from == to || from < 0 || to < 0 || from >= m_icons.size() || to >= m_icons.size())
+        return;
+    beginMoveRows({}, from, from, {}, to > from ? to + 1 : to);
+    m_icons.move(from, to);
+    endMoveRows();
+}
+
+void TrayHost::saveOrder()
+{
+    // Mantém na lista quem está fechado agora, depois dos que estão abertos.
+    QVariantList order;
+    QStringList seen;
+    for (const Icon &icon : std::as_const(m_icons)) {
+        order << icon.stableId;
+        seen << icon.stableId;
+    }
+    const QVariantList old = Config::instance()->shell().value(QStringLiteral("tray")).toMap()
+                                 .value(QStringLiteral("order")).toList();
+    for (const QVariant &id : old) {
+        if (!seen.contains(id.toString()))
+            order << id;
+    }
+    Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("tray.order"), order);
+}
+
+// Menus do Windows são janelas da classe #32768. Depois de um clique
+// direito, acompanha se o menu do app abriu e quando fechou.
+void TrayHost::watchMenu()
+{
+    m_menuSeen = false;
+    m_menuWatchTicks = 0;
+    if (!m_menuOpen) {
+        m_menuOpen = true; // já segura a ilha enquanto o menu aparece
+        emit menuOpenChanged();
+    }
+    if (!m_menuWatch.isActive()) {
+        m_menuWatch.setInterval(120);
+        connect(&m_menuWatch, &QTimer::timeout, this, [this] {
+            const HWND menu = FindWindowW(L"#32768", nullptr);
+            const bool visible = menu && IsWindowVisible(menu);
+            m_menuSeen = m_menuSeen || visible;
+            ++m_menuWatchTicks;
+            // Fechou, ou nunca abriu em ~2 s (app sem menu).
+            if ((m_menuSeen && !visible) || (!m_menuSeen && m_menuWatchTicks > 16)) {
+                m_menuWatch.stop();
+                m_menuOpen = false;
+                emit menuOpenChanged();
+            }
+        }, Qt::UniqueConnection);
+        m_menuWatch.start();
     }
 }
 

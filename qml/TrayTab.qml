@@ -17,6 +17,10 @@ Item {
 
     implicitHeight: column.implicitHeight
 
+    // Menu de app aberto ou arrastando um ícone: a ilha não fecha sozinha.
+    property bool dragging: false
+    readonly property bool busy: Tray.menuOpen || dragging
+
     Column {
         id: column
         anchors.horizontalCenter: parent.horizontalCenter
@@ -32,6 +36,7 @@ Item {
                 model: Tray
                 delegate: Item {
                     id: slot
+                    required property int index
                     required property string key
                     required property string tip
                     required property string icon
@@ -45,7 +50,10 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 3
                         radius: 12
-                        color: area.containsMouse ? Qt.alpha(tab.text.primary, 0.09) : "transparent"
+                        color: area.moving ? Qt.alpha(tab.text.accent, 0.22)
+                             : area.containsMouse ? Qt.alpha(tab.text.primary, 0.09) : "transparent"
+                        border.width: area.moving ? 1 : 0
+                        border.color: Qt.alpha(tab.text.accent, 0.6)
                     }
                     Image {
                         anchors.centerIn: parent
@@ -60,8 +68,37 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        // Arrastar com o botão esquerdo reorganiza; o ícone troca de
+                        // lugar com o que estiver sob o cursor.
+                        property point pressAt
+                        property bool moving: false
                         onContainsMouseChanged: tab.hoveredTip = containsMouse ? slot.tip : ""
+                        onPressed: mouse => {
+                            pressAt = Qt.point(mouse.x, mouse.y)
+                            moving = false
+                        }
+                        onPositionChanged: mouse => {
+                            if (!(pressedButtons & Qt.LeftButton))
+                                return
+                            if (!moving && Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) < 8)
+                                return
+                            moving = true
+                            tab.dragging = true
+                            const p = mapToItem(grid, mouse.x, mouse.y)
+                            const target = grid.childAt(p.x, p.y)
+                            if (target && target !== slot && target.index !== undefined)
+                                Tray.move(slot.index, target.index)
+                        }
+                        onReleased: {
+                            if (moving) {
+                                Tray.saveOrder()
+                                tab.dragging = false
+                            }
+                        }
+                        onCanceled: tab.dragging = false
                         onClicked: mouse => {
+                            if (moving)
+                                return
                             if (mouse.button === Qt.RightButton) {
                                 // O menu do app abre no cursor, por cima da ilha.
                                 Tray.click(slot.key, "right")
@@ -84,7 +121,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: tab.hoveredTip !== "" ? tab.hoveredTip
-                : Tray.count === 0 ? "Nenhum app na bandeja" : "Clique abre, clique direito mostra o menu"
+                : Tray.count === 0 ? "Nenhum app na bandeja" : "Clique abre, clique direito mostra o menu, arraste para reorganizar"
             color: tab.text.secondary
             font.pixelSize: 12
             elide: Text.ElideRight
