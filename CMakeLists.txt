@@ -8,6 +8,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Quick ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(tamashi WIN32
+    tamashi.rc
     src/main.cpp
     src/taskbar.cpp src/taskbar.h
     src/watchdog.cpp src/watchdog.h

@@ -1,0 +1,62 @@
+; Instalador do Tamashi (Inno Setup 6). Gerado por scripts\installer.cmd a
+; partir de dist\Tamashi (scripts\package.cmd).
+;
+; Instala por usuário (sem administrador) em %LOCALAPPDATA%\Programs\Tamashi.
+
+#define AppName "Tamashi"
+#define AppVersion "0.1.0"
+#define AppExe "tamashi.exe"
+
+[Setup]
+AppId={{6C1E7F0A-5B2D-4E8A-9C1F-7A3D2B5E9F14}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=Lucas Rubo
+DefaultDirName={localappdata}\Programs\{#AppName}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=..\dist
+OutputBaseFilename=Tamashi-Setup
+SetupIconFile=..\assets\icon\tamashi.ico
+UninstallDisplayIcon={app}\{#AppExe}
+Compression=lzma2/ultra64
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+; Fechar o Tamashi é feito pelo próprio --quit (devolve a barra de tarefas).
+CloseApplications=no
+
+[Languages]
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[Tasks]
+Name: "autostart"; Description: "Iniciar o Tamashi junto com o Windows"
+Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; Flags: unchecked
+
+[Files]
+Source: "..\dist\Tamashi\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExe}"; Parameters: "--autostart on"; Flags: runhidden waituntilterminated; Tasks: autostart
+Filename: "{app}\{#AppExe}"; Description: "Abrir o Tamashi agora"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitTamashi"
+Filename: "{app}\{#AppExe}"; Parameters: "--autostart off"; Flags: runhidden waituntilterminated; RunOnceId: "AutostartOff"
+
+[Code]
+// Atualizando por cima: fecha a cópia aberta antes de copiar os arquivos.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  if FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    Exec(ExpandConstant('{app}\{#AppExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;

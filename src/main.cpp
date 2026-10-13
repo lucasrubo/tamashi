@@ -1,4 +1,5 @@
 #include "appiconprovider.h"
+#include "autostart.h"
 #include "config.h"
 #include "shell.h"
 #include "mediaservice.h"
@@ -16,6 +17,28 @@ int main(int argc, char *argv[])
 {
     if (argc >= 2 && qstrcmp(argv[1], "--watchdog") == 0)
         return runWatchdog(argc, argv);
+
+    // Comandos do instalador.
+    // --quit: fecha a cópia aberta pelo mesmo caminho do atalho de pânico
+    // (devolve barra e bordas), antes de atualizar ou desinstalar.
+    if (argc >= 2 && qstrcmp(argv[1], "--quit") == 0) {
+        const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr);
+        if (hotkeys) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hotkeys, &pid);
+            PostMessageW(hotkeys, WM_HOTKEY, 2, 0);
+            if (HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
+                WaitForSingleObject(p, 5000);
+                CloseHandle(p);
+            }
+        }
+        return 0;
+    }
+    // --autostart on|off: liga ou desliga o Iniciar com o Windows.
+    if (argc >= 3 && qstrcmp(argv[1], "--autostart") == 0) {
+        QCoreApplication app(argc, argv);
+        return autostart::setEnabled(qstrcmp(argv[2], "on") == 0) ? 0 : 1;
+    }
 
     // Duas instâncias brigariam pela barra e pelas AppBars.
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
