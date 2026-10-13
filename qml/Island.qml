@@ -114,12 +114,13 @@ Item {
         onTriggered: island.collapseRequested()
     }
 
+    // Roda do mouse só abre a ilha recolhida. Aberta, o scroll é do conteúdo
+    // (lista de apps, resultados); antes, rolar para cima fechava e o
+    // touchpad, que manda rajadas, ficava abrindo e fechando.
     WheelHandler {
+        enabled: !island.expanded
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => {
-            if (event.angleDelta.y < 0) island.expandRequested()
-            else if (event.angleDelta.y > 0) island.collapseRequested()
-        }
+        onWheel: island.expandRequested()
     }
 
     // Arrastar para longe da borda (ou do canto) abre; de volta fecha.

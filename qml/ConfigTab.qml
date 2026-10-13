@@ -12,7 +12,10 @@ Item {
     readonly property var text: tokens.text
     readonly property real rowHeight: 38
 
-    implicitHeight: column.implicitHeight
+    readonly property var sections: ["Ilha", "Teclado", "Sistema", "Moldura"]
+    property string section: "Ilha"
+
+    implicitHeight: sectionBar.height + 10 + column.implicitHeight
 
     function shellValue(path, fallback) {
         let v = tab.shell
@@ -118,6 +121,9 @@ Item {
     component SettingRow: Item {
         id: settingRow
         required property string label
+        // Seção da aba onde a opção aparece.
+        required property string section
+        visible: section === tab.section
         default property alias control: holder.data
         width: column.width
         height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
@@ -137,13 +143,51 @@ Item {
         }
     }
 
+    // Seções da Config, no mesmo estilo das abas da ilha.
+    Row {
+        id: sectionBar
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 4
+        Repeater {
+            model: tab.sections
+            delegate: Rectangle {
+                required property string modelData
+                readonly property bool on: modelData === tab.section
+                width: sectionLabel.implicitWidth + 22
+                height: 26
+                radius: 13
+                color: on ? Qt.alpha(tab.text.accent, 0.18)
+                          : (sectionArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
+                border.width: 1
+                border.color: on ? Qt.alpha(tab.text.accent, 0.4) : Qt.alpha(tab.text.primary, 0.08)
+                Text {
+                    id: sectionLabel
+                    anchors.centerIn: parent
+                    text: modelData
+                    color: parent.on ? tab.text.accent : tab.text.secondary
+                    font.pixelSize: 12
+                    font.weight: parent.on ? Font.DemiBold : Font.Normal
+                }
+                MouseArea {
+                    id: sectionArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: tab.section = parent.modelData
+                }
+            }
+        }
+    }
+
     Column {
         id: column
+        anchors.top: sectionBar.bottom
+        anchors.topMargin: 10
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(520, tab.layoutWidth)
 
         SettingRow {
             label: "Posição da ilha"
+            section: "Ilha"
             // Mini tela: clica na borda ou no canto onde a ilha deve morar.
             Rectangle {
                 width: 3 * 26 + 8
@@ -186,6 +230,7 @@ Item {
         }
         SettingRow {
             label: "Win+Tab"
+            section: "Teclado"
             Segmented {
                 options: [{ label: "Abre a ilha", value: "island" }, { label: "Do Windows", value: "windows" }]
                 current: tab.shellValue("hotkeys.winTab", "island")
@@ -194,6 +239,7 @@ Item {
         }
         SettingRow {
             label: "Tecla Windows"
+            section: "Teclado"
             Segmented {
                 options: [{ label: "Abre a ilha", value: "island" }, { label: "Menu Iniciar", value: "start" }]
                 current: tab.shellValue("hotkeys.winKey", "start")
@@ -202,6 +248,7 @@ Item {
         }
         SettingRow {
             label: "Bordas das janelas"
+            section: "Sistema"
             Segmented {
                 options: [{ label: "Sem borda", value: "none" }, { label: "Padrão", value: "default" }]
                 current: tab.shellValue("windowBorders", "default")
@@ -210,6 +257,7 @@ Item {
         }
         SettingRow {
             label: "Iniciar com o Windows"
+            section: "Sistema"
             Toggle {
                 checked: Shell.autostart
                 onToggled: value => Shell.autostart = value
@@ -217,6 +265,7 @@ Item {
         }
         SettingRow {
             label: "Esconder a barra de tarefas"
+            section: "Sistema"
             Toggle {
                 checked: tab.shellValue("taskbar.takeOver", true)
                 onToggled: value => Config.setValue("shell", "taskbar.takeOver", value)
@@ -224,6 +273,7 @@ Item {
         }
         SettingRow {
             label: "Tama-chan"
+            section: "Ilha"
             Toggle {
                 checked: tab.shellValue("mascot.enabled", true)
                 onToggled: value => Config.setValue("shell", "mascot.enabled", value)
@@ -231,6 +281,7 @@ Item {
         }
         SettingRow {
             label: "Tema da Tama-chan"
+            section: "Ilha"
             Row {
                 spacing: 8
                 Repeater {
@@ -254,6 +305,7 @@ Item {
         }
         SettingRow {
             label: "Espessura da moldura"
+            section: "Moldura"
             Stepper {
                 value: tab.tokens.frame.thickness
                 onChanged: value => Config.setValue("tokens", "frame.thickness", value)
@@ -261,6 +313,7 @@ Item {
         }
         SettingRow {
             label: "Raio dos cantos"
+            section: "Moldura"
             Stepper {
                 value: tab.tokens.frame.radius
                 step: 5
