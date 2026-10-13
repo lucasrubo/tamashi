@@ -137,6 +137,7 @@ Item {
     Timer {
         interval: island.tokens.island.collapseDelayMs
         running: !hover.hovered && island.expanded && island.hoverArmed && !island.interactive
+                 && !(tabLoader.item && tabLoader.item.busy === true)
         onTriggered: island.collapseRequested()
     }
 

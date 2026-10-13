@@ -14,6 +14,10 @@ Item {
 
     implicitHeight: column.implicitHeight
 
+    // Arrastando uma barra o mouse sai da ilha; a ilha lê isto para não
+    // fechar no meio do arraste.
+    readonly property bool busy: volumeRow.pressed || brightnessRow.pressed
+
     Component.onCompleted: Controls.refresh()
 
     component Glyph: Text {
@@ -26,6 +30,7 @@ Item {
     component Slider: Item {
         id: slider
         property real value: 0
+        readonly property alias pressed: area.pressed
         signal moved(real value)
         height: 24
 
@@ -69,6 +74,7 @@ Item {
         id: controlRow
         required property string glyph
         required property real value
+        readonly property alias pressed: rowSlider.pressed
         property bool dimmed: false
         signal moved(real value)
         signal glyphClicked()
@@ -97,6 +103,7 @@ Item {
             }
         }
         Slider {
+            id: rowSlider
             anchors.verticalCenter: parent.verticalCenter
             width: controlRow.width - 28 - 44 - 2 * controlRow.spacing
             value: controlRow.value
@@ -165,6 +172,7 @@ Item {
 
         // Glifos: E767 volume, E74F mudo, E706 brilho, E701 Wi-Fi, E702 Bluetooth.
         ControlRow {
+            id: volumeRow
             glyph: Controls.muted ? "" : ""
             value: Controls.volume
             dimmed: Controls.muted
@@ -181,6 +189,7 @@ Item {
             width: column.width - x
         }
         ControlRow {
+            id: brightnessRow
             visible: Controls.brightnessAvailable
             glyph: ""
             value: Controls.brightness / 100
