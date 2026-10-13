@@ -9,45 +9,46 @@ Window {
 
     property bool expanded: false
 
-    // Borda onde a ilha mora: "top" | "bottom" | "left" | "right".
-    readonly property string edge: (Config.shell.island || {}).edge || "top"
-    readonly property bool vertical: edge === "left" || edge === "right"
+    // Onde a ilha mora: uma borda ("top", "bottom", "left", "right") ou um
+    // canto ("top-left", "top-right", "bottom-left", "bottom-right").
+    readonly property string position: (Config.shell.island || {}).position || (Config.shell.island || {}).edge || "top"
+    readonly property bool vertical: position === "left" || position === "right"
+    readonly property bool corner: position.indexOf("-") > 0
+    // Alinhamento em cada eixo: -1 início, 0 centro, 1 fim.
+    readonly property int ax: position.endsWith("left") ? -1 : position.endsWith("right") ? 1 : 0
+    readonly property int ay: position.startsWith("top") ? -1 : position.startsWith("bottom") ? 1 : 0
 
-    // Caixa aberta: largura fixa, altura pelo conteúdo. Recolhida: uma faixa
-    // ao longo da borda, sem profundidade.
-    readonly property real openW: t.island.expanded.width
-    readonly property real openH: Math.min(islandItem.preferredHeight, t.island.expanded.height)
+    // Caixa aberta: tamanho pelo conteúdo. Recolhida: nas bordas, uma faixa
+    // ao longo da borda sem profundidade; nos cantos, nada.
+    readonly property real openW: vertical ? islandItem.preferredWidth : t.island.expanded.width
+    readonly property real openH: Math.min(islandItem.preferredHeight, vertical ? height - 120 : t.island.expanded.height)
     readonly property real span: t.island.collapsed.width
-    readonly property real targetW: expanded ? openW : (vertical ? 0 : span)
+    readonly property real targetW: expanded ? openW : (vertical || corner ? 0 : span)
     readonly property real targetH: expanded ? openH : (vertical ? span : 0)
     property real iw: targetW
     property real ih: targetH
     // Quanto a ilha avança para dentro da tela.
-    readonly property real depth: vertical ? iw : ih
+    readonly property real depth: corner ? Math.min(iw, ih) : vertical ? iw : ih
+    // Recolhida ainda precisa de uma área para o hover.
+    readonly property real hoverMin: corner ? Math.max(28, t.frame.thickness * 2.5) : t.frame.thickness
 
     Behavior on iw { SpringAnimation { id: springW; spring: root.t.anim.spring.spring; damping: root.t.anim.spring.damping; mass: root.t.anim.spring.mass; epsilon: root.t.anim.spring.epsilon; onRunningChanged: root.settle() } }
     Behavior on ih { SpringAnimation { id: springH; spring: root.t.anim.spring.spring; damping: root.t.anim.spring.damping; mass: root.t.anim.spring.mass; epsilon: root.t.anim.spring.epsilon; onRunningChanged: root.settle() } }
 
-    // Caixa na tela, presa ao centro da borda.
+    // Caixa na tela, presa à borda ou ao canto.
     function boxFor(w, h) {
-        switch (edge) {
-        case "bottom": return Qt.rect((width - w) / 2, height - h, w, h)
-        case "left": return Qt.rect(0, (height - h) / 2, w, h)
-        case "right": return Qt.rect(width - w, (height - h) / 2, w, h)
-        default: return Qt.rect((width - w) / 2, 0, w, h)
-        }
+        const x = ax < 0 ? 0 : ax > 0 ? width - w : (width - w) / 2
+        const y = ay < 0 ? 0 : ay > 0 ? height - h : (height - h) / 2
+        return Qt.rect(x, y, w, h)
     }
 
-    // Para o shader, a ilha passa da borda da tela para esconder os cantos
+    // Para o shader, a ilha passa das bordas que toca, escondendo os cantos
     // daquele lado.
     readonly property rect islandRect: {
         const b = boxFor(iw, ih), r = t.island.radius
-        switch (edge) {
-        case "bottom": return Qt.rect(b.x, b.y, b.width, b.height + r)
-        case "left": return Qt.rect(b.x - r, b.y, b.width + r, b.height)
-        case "right": return Qt.rect(b.x, b.y, b.width + r, b.height)
-        default: return Qt.rect(b.x, b.y - r, b.width, b.height + r)
-        }
+        const left = ax < 0 ? r : 0, right = ax > 0 ? r : 0
+        const up = ay < 0 ? r : 0, down = ay > 0 ? r : 0
+        return Qt.rect(b.x - left, b.y - up, b.width + left + right, b.height + up + down)
     }
 
     // Progresso do conteúdo em ms: cada aba aparece com atraso escalonado.
@@ -73,10 +74,11 @@ Window {
     // e só encolhe depois que a mola assenta.
     function applyMask(big) {
         const th = t.frame.thickness
-        let w = big ? Math.max(iw, openW, t.island.expanded.width) : iw
-        let h = big ? Math.max(ih, openH, t.island.expanded.height) : ih
-        // Recolhida ainda precisa da faixa do hover.
-        if (vertical) w = Math.max(w, th); else h = Math.max(h, th)
+        let w = big ? Math.max(iw, openW) : iw
+        let h = big ? Math.max(ih, openH) : ih
+        // Recolhida ainda precisa da área do hover.
+        if (vertical || corner) w = Math.max(w, hoverMin)
+        if (!vertical || corner) h = Math.max(h, hoverMin)
         const b = boxFor(w, h)
         const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
         Shell.setInputRegion(th, t.frame.radius, Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad))
@@ -93,11 +95,11 @@ Window {
     }
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
     onActiveChanged: {
-        if (!active && islandItem.searchActive) expanded = false
+        if (!active && islandItem.interactive) expanded = false
     }
     onWidthChanged: applyMask(expanded)
     onHeightChanged: applyMask(expanded)
-    onEdgeChanged: applyMask(expanded)
+    onPositionChanged: applyMask(expanded)
 
     Connections {
         target: Config
@@ -107,6 +109,7 @@ Window {
         target: Shell
         function onToggleIslandRequested() { root.expanded = !root.expanded }
         function onSearchRequested() { islandItem.toggleSearch() }
+        function onTaskViewRequested() { islandItem.toggleTaskView() }
     }
 
     ShaderEffect {
@@ -128,13 +131,14 @@ Window {
     Island {
         id: islandItem
         // Recolhida (profundidade 0) ainda precisa de uma faixa para o hover.
-        readonly property rect box: root.boxFor(root.vertical ? Math.max(root.iw, root.t.frame.thickness) : root.iw,
-                                                root.vertical ? root.ih : Math.max(root.ih, root.t.frame.thickness))
+        readonly property rect box: root.boxFor(root.vertical || root.corner ? Math.max(root.iw, root.hoverMin) : root.iw,
+                                                root.vertical && !root.corner ? root.ih : Math.max(root.ih, root.hoverMin))
         x: box.x
         y: box.y
         width: box.width
         height: box.height
-        edge: root.edge
+        ax: root.ax
+        ay: root.ay
         tokens: root.t
         tabs: Config.shell.tabs
         shell: Config.shell

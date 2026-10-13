@@ -112,22 +112,26 @@ Item {
         StepButton { glyph: "+"; onPressed: stepper.changed(Math.min(stepper.to, stepper.value + stepper.step)) }
     }
 
+    // Estreito (ilha nas laterais): rótulo em cima, controle embaixo.
+    readonly property bool compact: layoutWidth < 420
+
     component SettingRow: Item {
         id: settingRow
         required property string label
         default property alias control: holder.data
         width: column.width
-        height: tab.rowHeight
+        height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
         Text {
-            anchors.verticalCenter: parent.verticalCenter
+            id: rowLabel
+            y: tab.compact ? 0 : (parent.height - height) / 2
             text: settingRow.label
             color: tab.text.primary
             font.pixelSize: 13
         }
         Item {
             id: holder
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            x: tab.compact ? 0 : parent.width - width
+            y: tab.compact ? 22 : (parent.height - height) / 2
             width: childrenRect.width
             height: childrenRect.height
         }
@@ -140,11 +144,52 @@ Item {
 
         SettingRow {
             label: "Posição da ilha"
+            // Mini tela: clica na borda ou no canto onde a ilha deve morar.
+            Rectangle {
+                width: 3 * 26 + 8
+                height: 3 * 18 + 8
+                radius: 8
+                color: Qt.alpha(tab.text.primary, 0.04)
+                border.width: 1
+                border.color: Qt.alpha(tab.text.primary, 0.12)
+                Grid {
+                    anchors.centerIn: parent
+                    columns: 3
+                    Repeater {
+                        model: ["top-left", "top", "top-right", "left", "", "right",
+                                "bottom-left", "bottom", "bottom-right"]
+                        delegate: Item {
+                            required property string modelData
+                            readonly property bool on: modelData === tab.shellValue("island.position",
+                                                                          tab.shellValue("island.edge", "top"))
+                            width: 26
+                            height: 18
+                            visible: modelData !== ""
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.on ? 14 : 8
+                                height: parent.on ? 8 : 6
+                                radius: height / 2
+                                color: parent.on ? tab.text.accent
+                                     : (posArea.containsMouse ? Qt.alpha(tab.text.primary, 0.5) : Qt.alpha(tab.text.primary, 0.2))
+                            }
+                            MouseArea {
+                                id: posArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: Config.setValue("shell", "island.position", parent.modelData)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        SettingRow {
+            label: "Win+Tab"
             Segmented {
-                options: [{ label: "Topo", value: "top" }, { label: "Baixo", value: "bottom" },
-                          { label: "Esquerda", value: "left" }, { label: "Direita", value: "right" }]
-                current: tab.shellValue("island.edge", "top")
-                onPicked: value => Config.setValue("shell", "island.edge", value)
+                options: [{ label: "Abre a ilha", value: "island" }, { label: "Do Windows", value: "windows" }]
+                current: tab.shellValue("hotkeys.winTab", "island")
+                onPicked: value => Config.setValue("shell", "hotkeys.winTab", value)
             }
         }
         SettingRow {

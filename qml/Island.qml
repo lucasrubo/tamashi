@@ -11,8 +11,12 @@ Item {
     required property var shell
     required property bool expanded
     required property real contentT
-    // Borda onde a ilha mora; a moldura ocupa a faixa daquele lado.
-    required property string edge
+    // Alinhamento na tela (-1 início, 0 centro, 1 fim): diz quais bordas a
+    // ilha toca, e a moldura ocupa a faixa desses lados.
+    required property int ax
+    required property int ay
+    // Nas laterais o conteúdo vira coluna: abas empilhadas, apps em lista.
+    readonly property bool vertical: ay === 0
 
     signal expandRequested()
     signal collapseRequested()
@@ -20,26 +24,50 @@ Item {
     readonly property var anim: tokens.anim
 
     readonly property real frameT: tokens.frame.thickness
-    readonly property real insetTop: edge === "top" ? frameT : 0
-    readonly property real insetBottom: edge === "bottom" ? frameT : 0
-    readonly property real insetLeft: edge === "left" ? frameT : 0
-    readonly property real insetRight: edge === "right" ? frameT : 0
+    readonly property real insetTop: ay < 0 ? frameT : 0
+    readonly property real insetBottom: ay > 0 ? frameT : 0
+    readonly property real insetLeft: ax < 0 ? frameT : 0
+    readonly property real insetRight: ax > 0 ? frameT : 0
+
+    // Coluna das abas e tamanho da Alma no modo vertical.
+    readonly property real tabColumnWidth: 120
+    readonly property real mascotSize: vertical ? 72 : 96
 
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
-    // Margem dos dois lados para a Alma no canto não cobrir os apps.
-    readonly property real layoutWidth: tokens.island.expanded.width - 36 - 2 * 72
-    readonly property real preferredHeight: insetTop + insetBottom + 10 + 30 + 12
-                                            + (tabLoader.item ? tabLoader.item.implicitHeight : 0) + 18
+    // Horizontal: margem dos dois lados para a Alma no canto não cobrir os
+    // apps. Vertical: a coluna de conteúdo ao lado das abas.
+    readonly property real layoutWidth: vertical ? 300 : tokens.island.expanded.width - 36 - 2 * 72
+    readonly property real contentHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
+    readonly property real preferredHeight: insetTop + insetBottom + 10 + 18
+        + (vertical ? Math.max(mascotSize + 8 + tabBar.implicitHeight, contentHeight)
+                    : 30 + 12 + contentHeight)
+    readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
     readonly property var text: tokens.text
     property int currentTab: 0
     readonly property string currentName: tabs[currentTab] ?? ""
 
-    // A Pesquisa precisa de teclado: só então a janela aceita foco.
+    // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
     readonly property bool searchActive: expanded && currentName === "Pesquisa"
-    onSearchActiveChanged: {
-        Shell.setInteractive(searchActive)
-        if (searchActive)
+    property bool taskView: false
+    readonly property bool interactive: searchActive || (expanded && taskView && currentName === "Apps")
+    onInteractiveChanged: {
+        Shell.setInteractive(interactive)
+        if (interactive)
             Qt.callLater(() => { if (tabLoader.item && tabLoader.item.focusInput) tabLoader.item.focusInput() })
+    }
+
+    // Win+Tab: abre na aba Apps navegável pelo teclado; de novo, fecha.
+    function toggleTaskView() {
+        const i = tabs.indexOf("Apps")
+        if (i < 0)
+            return
+        if (expanded && taskView) {
+            collapseRequested()
+            return
+        }
+        currentTab = i
+        taskView = true
+        expandRequested()
     }
 
     // Win+K: abre direto na Pesquisa; de novo, fecha.
@@ -82,7 +110,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.collapseDelayMs
-        running: !hover.hovered && island.expanded && island.hoverArmed && !island.searchActive
+        running: !hover.hovered && island.expanded && island.hoverArmed && !island.interactive
         onTriggered: island.collapseRequested()
     }
 
@@ -94,14 +122,13 @@ Item {
         }
     }
 
-    // Arrastar para longe da borda abre; de volta para a borda fecha.
+    // Arrastar para longe da borda (ou do canto) abre; de volta fecha.
     DragHandler {
         target: null
         onActiveTranslationChanged: {
             const th = island.tokens.island.dragThreshold
             const t = activeTranslation
-            const away = island.edge === "bottom" ? -t.y : island.edge === "left" ? t.x
-                       : island.edge === "right" ? -t.x : t.y
+            const away = -island.ax * t.x - island.ay * t.y
             if (away > th) island.expandRequested()
             else if (away < -th) island.collapseRequested()
         }
@@ -111,11 +138,11 @@ Item {
     Rectangle {
         id: dot
         readonly property real size: Math.max(4, island.frameT * 0.6)
-        x: island.edge === "left" ? (island.frameT - size) / 2
-         : island.edge === "right" ? island.width - (island.frameT + size) / 2
+        x: island.ax < 0 ? (island.frameT - size) / 2
+         : island.ax > 0 ? island.width - (island.frameT + size) / 2
          : (island.width - size) / 2
-        y: island.edge === "top" ? (island.frameT - size) / 2
-         : island.edge === "bottom" ? island.height - (island.frameT + size) / 2
+        y: island.ay < 0 ? (island.frameT - size) / 2
+         : island.ay > 0 ? island.height - (island.frameT + size) / 2
          : (island.height - size) / 2
         width: size
         height: size
@@ -136,10 +163,14 @@ Item {
         anchors.rightMargin: island.insetRight + 18
         visible: island.contentT > 0
 
-        Row {
-            id: tabRow
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 6
+        // Horizontal: uma linha centralizada no topo. Vertical: coluna à
+        // esquerda, abaixo da Alma.
+        Grid {
+            id: tabBar
+            columns: island.vertical ? 1 : island.tabs.length
+            spacing: island.vertical ? 2 : 6
+            x: island.vertical ? 0 : (parent.width - width) / 2
+            y: island.vertical ? island.mascotSize + 8 : 0
 
             Repeater {
                 model: island.tabs
@@ -148,7 +179,7 @@ Item {
                     required property int index
                     readonly property bool current: index === island.currentTab
 
-                    width: label.implicitWidth + 24
+                    width: island.vertical ? island.tabColumnWidth : label.implicitWidth + 24
                     height: 30
                     radius: height / 2
                     color: current ? Qt.alpha(island.text.accent, 0.18) : (tabHover.hovered ? Qt.alpha(island.text.primary, 0.06) : "transparent")
@@ -157,7 +188,8 @@ Item {
 
                     Text {
                         id: label
-                        anchors.centerIn: parent
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: island.vertical ? 14 : (parent.width - width) / 2
                         text: modelData
                         color: current ? island.text.accent : island.text.secondary
                         font.pixelSize: 13
@@ -171,11 +203,10 @@ Item {
 
         Loader {
             id: tabLoader
-            anchors.top: tabRow.bottom
-            anchors.topMargin: 12
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            x: island.vertical ? island.tabColumnWidth + 16 : 0
+            y: island.vertical ? 0 : tabBar.height + 12
+            width: parent.width - x
+            height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
             sourceComponent: island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
@@ -189,6 +220,8 @@ Item {
         AppsTab {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
+            vertical: island.vertical
+            onDone: island.collapseRequested()
             onActivated: {
                 alma.play("pulo")
                 island.hoverSuppressed = true
@@ -242,7 +275,7 @@ Item {
         id: alma
         visible: island.mascotOn && island.contentT > 0
         opacity: island.fade(0)
-        height: 96
+        height: island.mascotSize
         width: height * 166 / 272
         x: island.insetLeft + 18
         y: island.insetTop
@@ -262,6 +295,8 @@ Item {
     }
     onExpandedChanged: {
         hoverArmed = expanded && hover.hovered
+        if (!expanded)
+            taskView = false
         if (expanded) {
             idle.sleepy = false
             alma.play("oi")

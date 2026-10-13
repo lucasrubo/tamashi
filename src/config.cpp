@@ -115,6 +115,12 @@ void Config::reload()
         }
     }
 
+    // Versão antiga gravava island.edge; position (que aceita cantos) a substitui.
+    const QVariantMap userIsland = m_userShell.value(QStringLiteral("island")).toMap();
+    if (userIsland.contains(QStringLiteral("edge")) && !userIsland.contains(QStringLiteral("position")))
+        m_shell = withValue(m_shell, {QStringLiteral("island"), QStringLiteral("position")},
+                            userIsland.value(QStringLiteral("edge")));
+
     // O tema da Tama-chan define a cor de destaque de toda a interface.
     const QString theme = m_shell.value(QStringLiteral("mascot")).toMap()
                               .value(QStringLiteral("theme"), QStringLiteral("vermelho")).toString();

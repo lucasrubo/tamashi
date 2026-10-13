@@ -60,6 +60,8 @@ bool g_winDown = false;
 bool g_winCombo = false;
 bool g_swallowSearchKey = false;
 bool g_winTapOpensIsland = false;
+bool g_winTabOpensIsland = true;
+bool g_swallowTab = false;
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
 LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
@@ -75,6 +77,20 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
     if (!isWin) {
+        // Win+Tab: no lugar da visão de tarefas, a ilha na aba Apps.
+        if (key->vkCode == VK_TAB && g_winTabOpensIsland && (g_winDown || g_swallowTab)) {
+            if (down) {
+                g_winCombo = true;
+                if (!g_swallowTab) {
+                    g_swallowTab = true;
+                    if (auto *shell = Shell::create(nullptr, nullptr))
+                        QMetaObject::invokeMethod(shell, &Shell::taskViewRequested, Qt::QueuedConnection);
+                }
+            } else {
+                g_swallowTab = false;
+            }
+            return 1;
+        }
         if (key->vkCode == kSearchKey && (g_winDown || g_swallowSearchKey)) {
             // Win+K é do Windows (Transmitir); engolimos as duas pontas da tecla.
             if (down) {
@@ -281,6 +297,8 @@ void Shell::registerHotkeys()
     const bool winOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
                                     .value(QStringLiteral("winKey")).toString() == u"island";
     g_winTapOpensIsland = winOpensIsland;
+    g_winTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
+                              .value(QStringLiteral("winTab"), QStringLiteral("island")).toString() == u"island";
     if (!g_keyboardHook) {
         g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
         if (!g_keyboardHook)

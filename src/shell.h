@@ -46,6 +46,7 @@ public:
 signals:
     void toggleIslandRequested();
     void searchRequested();
+    void taskViewRequested();
 
 private:
     void applyConfig();

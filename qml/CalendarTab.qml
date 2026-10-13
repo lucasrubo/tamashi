@@ -15,7 +15,9 @@ Item {
     // Mês exibido (dia 1); as setas mudam só isto.
     property date shown: new Date(now.getFullYear(), now.getMonth(), 1)
 
-    implicitHeight: Math.max(clockColumn.implicitHeight, monthColumn.implicitHeight)
+    // Estreito (ilha nas laterais): relógio em cima, mês embaixo.
+    readonly property bool compact: layoutWidth < 420
+    implicitHeight: layout.implicitHeight
 
     function sameDay(a, b) {
         return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -33,13 +35,16 @@ Item {
         onTriggered: tab.now = new Date()
     }
 
-    Row {
+    Grid {
+        id: layout
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 48
+        columns: tab.compact ? 1 : 2
+        columnSpacing: 48
+        rowSpacing: 16
+        verticalItemAlignment: Grid.AlignVCenter
 
         Column {
             id: clockColumn
-            anchors.verticalCenter: parent.verticalCenter
             spacing: 4
 
             Text {
