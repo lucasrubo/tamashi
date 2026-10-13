@@ -21,6 +21,7 @@ copy /y "%ROOT%\build\tamashi.exe" "%DIST%\" >nul || exit /b 1
     --no-opengl-sw --compiler-runtime "%DIST%\tamashi.exe" >nul || exit /b 1
 xcopy /e /i /q /y "%ROOT%\config" "%DIST%\config" >nul || exit /b 1
 xcopy /e /i /q /y "%ROOT%\assets" "%DIST%\assets" >nul || exit /b 1
+copy /y "%ROOT%\LICENSE" "%DIST%\LICENSE.txt" >nul || exit /b 1
 
 if exist "%ROOT%\dist\Tamashi.zip" del /q "%ROOT%\dist\Tamashi.zip"
 powershell -NoProfile -Command "Compress-Archive -Path '%DIST%' -DestinationPath '%ROOT%\dist\Tamashi.zip'" || exit /b 1

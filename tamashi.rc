@@ -18,6 +18,8 @@ BEGIN
             VALUE "ProductName", "Tamashi"
             VALUE "ProductVersion", "0.1.0"
             VALUE "OriginalFilename", "tamashi.exe"
+            VALUE "CompanyName", "Lucas Rubo"
+            VALUE "LegalCopyright", "Copyright (c) 2026 Lucas Rubo. Todos os direitos reservados."
         END
     END
     BLOCK "VarFileInfo"
