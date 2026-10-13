@@ -49,9 +49,6 @@ Item {
     // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
     readonly property bool searchActive: expanded && currentName === "Pesquisa"
     property bool taskView: false
-    // Manter aberta: não fecha sozinha (mouse saindo, app aberto); só pelo
-    // atalho ou Esc.
-    readonly property bool stayOpen: (shell.island || {}).stayOpen === true
     readonly property bool interactive: searchActive || (expanded && taskView && currentName === "Apps")
     onInteractiveChanged: {
         Shell.setInteractive(interactive)
@@ -113,7 +110,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.collapseDelayMs
-        running: !hover.hovered && island.expanded && island.hoverArmed && !island.interactive && !island.stayOpen
+        running: !hover.hovered && island.expanded && island.hoverArmed && !island.interactive
         onTriggered: island.collapseRequested()
     }
 
@@ -228,10 +225,8 @@ Item {
             onDone: island.collapseRequested()
             onActivated: {
                 alma.play("pulo")
-                if (!island.stayOpen) {
-                    island.hoverSuppressed = true
-                    island.collapseRequested()
-                }
+                island.hoverSuppressed = true
+                island.collapseRequested()
             }
         }
     }
