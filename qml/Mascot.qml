@@ -2,34 +2,50 @@ import QtQuick
 
 // A Alma (Tama-chan). Cada animação é um WebP pré-renderizado do Lottie
 // (tools/mascot). Sempre em loop: volta para a animação de repouso depois
-// de cada reação.
-AnimatedImage {
+// de cada reação. Duas camadas se cruzam na troca, porque as poses de fim
+// e começo de cada trecho não batem.
+Item {
     id: alma
 
     // "respira" ou "soneca": o loop para onde volta depois de cada reação.
     property string restName: "respira"
+    property int crossfadeMs: 200
 
-    property string current: restName
     property bool oneShot: false
+    property bool frontIsA: true
 
-    function play(name) {
-        current = name
-        oneShot = true
-        currentFrame = 0
+    function urlFor(name) { return "qrc:/qt/qml/Tamashi/assets/alma/" + name + ".webp" }
+
+    function show(name, once) {
+        oneShot = once
+        const next = frontIsA ? layerB : layerA
+        next.source = urlFor(name)
+        next.currentFrame = 0
+        frontIsA = !frontIsA
     }
 
-    source: "qrc:/qt/qml/Tamashi/assets/alma/" + current + ".webp"
-    cache: false
-    playing: visible
-    smooth: true
-    mipmap: true
-    fillMode: Image.PreserveAspectFit
+    function play(name) { show(name, true) }
 
-    onCurrentFrameChanged: {
-        if (oneShot && frameCount > 0 && currentFrame === frameCount - 1) {
-            oneShot = false
-            current = restName
+    onRestNameChanged: if (!oneShot) show(restName, false)
+    Component.onCompleted: layerA.source = urlFor(restName)
+
+    component Layer: AnimatedImage {
+        required property bool front
+        anchors.fill: parent
+        cache: false
+        smooth: true
+        mipmap: true
+        fillMode: Image.PreserveAspectFit
+        opacity: front ? 1 : 0
+        playing: alma.visible && opacity > 0
+        Behavior on opacity { NumberAnimation { duration: alma.crossfadeMs } }
+
+        onCurrentFrameChanged: {
+            if (front && alma.oneShot && frameCount > 0 && currentFrame === frameCount - 1)
+                alma.show(alma.restName, false)
         }
     }
-    onRestNameChanged: if (!oneShot) current = restName
+
+    Layer { id: layerA; front: alma.frontIsA }
+    Layer { id: layerB; front: !alma.frontIsA }
 }

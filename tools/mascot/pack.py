@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageMath
 
 frames_dir, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
 meta = json.loads((frames_dir / "segments.json").read_text(encoding="utf-8"))
@@ -48,10 +48,38 @@ def feathered(img):
     return Image.merge("RGBA", (r, g, b, ImageChops.multiply(a, ramp)))
 
 
+# Loops de repouso: o desenho segue um relógio contínuo com frequências que
+# não fecham ciclo no trecho, então o último quadro não emenda no primeiro.
+# Os últimos LOOP_FADE quadros são misturados aos primeiros e saem do fim.
+LOOPS = {"respira", "soneca"}
+LOOP_FADE = 20
+
+
+def mix(a, b, t):
+    """Mistura dois RGBA com alfa pré-multiplicado (t=0 -> a, t=1 -> b)."""
+    ra, ga, ba, aa = a.split()
+    rb, gb, bb, ab = b.split()
+    k = round(t * 1000)
+    alpha = ImageMath.unsafe_eval(f"(x * {1000 - k} + y * {k}) / 1000", x=aa, y=ab)
+    bands = [ImageMath.unsafe_eval(
+        f"convert((ca * aa * {1000 - k} + cb * ab * {k}) / max(al * 1000, 1), 'L')",
+        ca=ca, cb=cb, aa=aa, ab=ab, al=alpha) for ca, cb in ((ra, rb), (ga, gb), (ba, bb))]
+    return Image.merge("RGBA", (*bands, ImageMath.unsafe_eval("convert(x, 'L')", x=alpha)))
+
+
+def seamless(frames):
+    n = len(frames)
+    head = [mix(frames[n - LOOP_FADE + i], frames[i], (i + 1) / (LOOP_FADE + 1))
+            for i in range(LOOP_FADE)]
+    return head + frames[LOOP_FADE:n - LOOP_FADE]
+
+
 for seg in meta["segments"]:
     start = time.time()
     paths = sorted((frames_dir / seg["name"]).glob("*.png"))
     frames = [feathered(Image.open(p).convert("RGBA").crop(box)) for p in paths]
+    if seg["name"] in LOOPS:
+        frames = seamless(frames)
     target = out_dir / f"{seg['name']}.webp"
     frames[0].save(target, save_all=True, append_images=frames[1:], duration=duration,
                    loop=0, quality=85, method=4, alpha_quality=90)
