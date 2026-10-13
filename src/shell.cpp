@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "autostart.h"
 #include "config.h"
 
 #include <QCoreApplication>
@@ -257,6 +258,22 @@ void Shell::setInteractive(bool on)
             SetForegroundWindow(m_previousForeground);
         m_previousForeground = nullptr;
     }
+}
+
+bool Shell::autostart()
+{
+    if (m_autostart < 0)
+        m_autostart = autostart::isEnabled() ? 1 : 0;
+    return m_autostart == 1;
+}
+
+void Shell::setAutostart(bool on)
+{
+    if (on == autostart())
+        return;
+    if (autostart::setEnabled(on))
+        m_autostart = on ? 1 : 0;
+    emit autostartChanged();
 }
 
 void Shell::restoreSystem()

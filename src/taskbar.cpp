@@ -125,7 +125,10 @@ TaskbarController::TaskbarController(QObject *parent)
     , m_taskbarCreatedMsg(RegisterWindowMessageW(L"TaskbarCreated"))
 {
     // O Explorer às vezes mostra a barra de novo (hover, atualização, Win+T).
-    m_reapply.setInterval(3000);
+    // Nos primeiros 20 s (logon, Explorer ainda subindo) verifica bem mais
+    // vezes, para a barra sumir antes de chegar a piscar.
+    m_reapply.setInterval(500);
+    QTimer::singleShot(20000, this, [this] { m_reapply.setInterval(3000); });
     connect(&m_reapply, &QTimer::timeout, this, [] { taskbar::setVisible(false); });
 }
 

@@ -209,6 +209,13 @@ Item {
             }
         }
         SettingRow {
+            label: "Iniciar com o Windows"
+            Toggle {
+                checked: Shell.autostart
+                onToggled: value => Shell.autostart = value
+            }
+        }
+        SettingRow {
             label: "Esconder a barra de tarefas"
             Toggle {
                 checked: tab.shellValue("taskbar.takeOver", true)

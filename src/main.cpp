@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QTimer>
 
 #include <windows.h>
 
@@ -18,6 +19,10 @@ int main(int argc, char *argv[])
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
         return 0;
+
+    // Na subida (logon) disputa CPU com tudo que inicia junto; prioridade
+    // acima do normal até a moldura estar de pé, depois volta ao normal.
+    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
 
     QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
@@ -34,6 +39,8 @@ int main(int argc, char *argv[])
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &shell, &Shell::restoreSystem);
     engine.loadFromModule("Tamashi", "Main");
+
+    QTimer::singleShot(15000, [] { SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS); });
 
     const int code = app.exec();
     CloseHandle(single);

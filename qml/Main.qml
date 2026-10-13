@@ -112,39 +112,47 @@ Window {
         function onTaskViewRequested() { islandItem.toggleTaskView() }
     }
 
-    ShaderEffect {
+    // Entrada suave: a moldura aparece num fade curto em vez de surgir seca.
+    Item {
+        id: stage
         anchors.fill: parent
-        property vector2d size: Qt.vector2d(width, height)
-        property real thickness: root.t.frame.thickness
-        property real radius: root.t.frame.radius
-        // Encolhe junto com a ilha: recolhida não sobra relevo na moldura.
-        property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
-        property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
-        property real islandRadius: root.t.island.radius
-        property color color: root.t.frame.color
-        fragmentShader: "qrc:/shaders/frame.frag.qsb"
-        // Guarda o resultado numa textura: com a Alma animando, cada quadro
-        // só recompõe a textura em vez de recalcular o SDF na tela inteira.
-        layer.enabled: true
-    }
+        opacity: 0
+        NumberAnimation on opacity { to: 1; duration: 220; easing.type: Easing.OutCubic }
 
-    Island {
-        id: islandItem
-        // Recolhida (profundidade 0) ainda precisa de uma faixa para o hover.
-        readonly property rect box: root.boxFor(root.vertical || root.corner ? Math.max(root.iw, root.hoverMin) : root.iw,
-                                                root.vertical && !root.corner ? root.ih : Math.max(root.ih, root.hoverMin))
-        x: box.x
-        y: box.y
-        width: box.width
-        height: box.height
-        ax: root.ax
-        ay: root.ay
-        tokens: root.t
-        tabs: Config.shell.tabs
-        shell: Config.shell
-        expanded: root.expanded
-        contentT: root.contentT
-        onExpandRequested: root.expanded = true
-        onCollapseRequested: root.expanded = false
+        ShaderEffect {
+            anchors.fill: parent
+            property vector2d size: Qt.vector2d(width, height)
+            property real thickness: root.t.frame.thickness
+            property real radius: root.t.frame.radius
+            // Encolhe junto com a ilha: recolhida não sobra relevo na moldura.
+            property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
+            property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
+            property real islandRadius: root.t.island.radius
+            property color color: root.t.frame.color
+            fragmentShader: "qrc:/shaders/frame.frag.qsb"
+            // Guarda o resultado numa textura: com a Alma animando, cada quadro
+            // só recompõe a textura em vez de recalcular o SDF na tela inteira.
+            layer.enabled: true
+        }
+
+        Island {
+            id: islandItem
+            // Recolhida (profundidade 0) ainda precisa de uma faixa para o hover.
+            readonly property rect box: root.boxFor(root.vertical || root.corner ? Math.max(root.iw, root.hoverMin) : root.iw,
+                                                    root.vertical && !root.corner ? root.ih : Math.max(root.ih, root.hoverMin))
+            x: box.x
+            y: box.y
+            width: box.width
+            height: box.height
+            ax: root.ax
+            ay: root.ay
+            tokens: root.t
+            tabs: Config.shell.tabs
+            shell: Config.shell
+            expanded: root.expanded
+            contentT: root.contentT
+            onExpandRequested: root.expanded = true
+            onCollapseRequested: root.expanded = false
+        }
     }
 }

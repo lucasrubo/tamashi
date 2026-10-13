@@ -19,6 +19,8 @@ class Shell : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    // Iniciar com o Windows (tarefa de logon). Consultado só quando lido.
+    Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
 
 public:
     // Sem construtor padrão: o QML usa create() e não cria uma segunda instância.
@@ -43,10 +45,14 @@ public:
 
     void handleHotkey(int id);
 
+    bool autostart();
+    void setAutostart(bool on);
+
 signals:
     void toggleIslandRequested();
     void searchRequested();
     void taskViewRequested();
+    void autostartChanged();
 
 private:
     void applyConfig();
@@ -62,5 +68,6 @@ private:
     WindowBorders m_borders{nullptr};
     HWND m_hotkeyWindow = nullptr;
     HWND m_previousForeground = nullptr;
+    int m_autostart = -1; // -1 = ainda não consultado
     QMetaObject::Connection m_screenConn;
 };
