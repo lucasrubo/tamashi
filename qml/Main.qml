@@ -126,7 +126,8 @@ Window {
         target: Shell
         function onToggleIslandRequested() { root.expanded = !root.expanded }
         function onSearchRequested() { islandItem.toggleSearch() }
-        function onTaskViewRequested() { islandItem.toggleTaskView() }
+        function onTaskViewStep(delta) { islandItem.taskViewStep(delta) }
+        function onTaskViewCommit() { islandItem.taskViewCommit() }
     }
 
     // Entrada suave: a moldura aparece num fade curto em vez de surgir seca.

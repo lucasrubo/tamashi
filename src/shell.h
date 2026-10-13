@@ -53,7 +53,10 @@ public:
 signals:
     void toggleIslandRequested();
     void searchRequested();
-    void taskViewRequested();
+    // Win+Tab: o primeiro passo abre a ilha nos Apps; os seguintes movem a
+    // seleção (+1 Tab, -1 Shift+Tab). Soltar o Win confirma.
+    void taskViewStep(int delta);
+    void taskViewCommit();
     void autostartChanged();
 
 private:

@@ -49,25 +49,36 @@ Item {
     // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
     readonly property bool searchActive: expanded && currentName === "Pesquisa"
     property bool taskView: false
-    readonly property bool interactive: searchActive || (expanded && taskView && currentName === "Apps")
+    readonly property bool interactive: searchActive
     onInteractiveChanged: {
         Shell.setInteractive(interactive)
         if (interactive)
             Qt.callLater(() => { if (tabLoader.item && tabLoader.item.focusInput) tabLoader.item.focusInput() })
     }
 
-    // Win+Tab: abre na aba Apps navegável pelo teclado; de novo, fecha.
-    function toggleTaskView() {
+    // Win+Tab, como o Alt+Tab: com o Win segurado, o primeiro Tab abre a
+    // aba Apps com a próxima janela selecionada, os seguintes avançam (Shift
+    // volta) e soltar o Win abre a selecionada.
+    function taskViewStep(delta) {
+        if (expanded && taskView && tabLoader.item && tabLoader.item.move) {
+            tabLoader.item.move(delta)
+            return
+        }
         const i = tabs.indexOf("Apps")
         if (i < 0)
             return
-        if (expanded && taskView) {
-            collapseRequested()
-            return
-        }
         currentTab = i
         taskView = true
         expandRequested()
+        Qt.callLater(() => { if (tabLoader.item && tabLoader.item.beginSelection) tabLoader.item.beginSelection() })
+    }
+    function taskViewCommit() {
+        if (!taskView)
+            return
+        if (tabLoader.item && tabLoader.item.open && tabLoader.item.selected >= 0)
+            tabLoader.item.open(tabLoader.item.selected)
+        else
+            collapseRequested()
     }
 
     // Win+K: abre direto na Pesquisa; de novo, fecha.
@@ -320,8 +331,11 @@ Item {
     }
     onExpandedChanged: {
         hoverArmed = expanded && hover.hovered
-        if (!expanded)
+        if (!expanded) {
             taskView = false
+            if (tabLoader.item && tabLoader.item.selected !== undefined)
+                tabLoader.item.selected = -1
+        }
         if (expanded) {
             idle.sleepy = false
             alma.play("oi")

@@ -2,8 +2,8 @@ import QtQuick
 import Tamashi
 
 // Aba Apps: janelas abertas. Clique foca (ou minimiza a que já está em foco),
-// botão do meio ou o × fecha. Aberta pelo Win+Tab, navega pelo teclado:
-// setas/Tab movem, Enter abre, Delete fecha a janela, Esc fecha a ilha.
+// botão do meio ou o × fecha. No Win+Tab, a seleção é movida pelo hook
+// (Tab/Shift+Tab com o Win segurado) e soltar o Win abre a selecionada.
 FocusScope {
     id: tab
 
@@ -25,14 +25,13 @@ FocusScope {
     property int selected: -1
 
     // Win+Tab: começa na janela seguinte à que está em foco.
-    function focusInput() {
+    function beginSelection() {
         let current = -1
         for (let i = 0; i < grid.count; ++i) {
             const item = grid.itemAtIndex(i)
             if (item && item.active) { current = i; break }
         }
         selected = grid.count === 0 ? -1 : (current + 1) % grid.count
-        forceActiveFocus()
     }
     function move(delta) {
         if (grid.count === 0)
@@ -47,8 +46,6 @@ FocusScope {
         Windows.activate(item.hwnd)
         tab.activated()
     }
-
-    onActiveFocusChanged: if (!activeFocus) selected = -1
 
     Keys.onPressed: event => {
         switch (event.key) {

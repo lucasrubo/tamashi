@@ -71,6 +71,8 @@ bool g_swallowTab = false;
 // Engolimos uma tecla (K, Tab) com o Win segurado: para o Windows sobrou um
 // Win apertado e solto sozinho, que abriria o Iniciar.
 bool g_swallowedDuringWin = false;
+// Win+Tab em andamento: cada Tab avança, soltar o Win abre a seleção.
+bool g_taskViewActive = false;
 std::atomic<bool> g_winTapOpensIsland{false};
 std::atomic<bool> g_winTabOpensIsland{true};
 std::atomic<Shell *> g_shell{nullptr};
@@ -80,6 +82,12 @@ void notify(void (Shell::*signal)())
 {
     if (Shell *shell = g_shell.load())
         QMetaObject::invokeMethod(shell, signal, Qt::QueuedConnection);
+}
+
+void notifyTaskViewStep(int delta)
+{
+    if (Shell *shell = g_shell.load())
+        QMetaObject::invokeMethod(shell, [shell, delta] { emit shell->taskViewStep(delta); }, Qt::QueuedConnection);
 }
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
@@ -101,10 +109,11 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
             if (down) {
                 g_winCombo = true;
                 g_swallowedDuringWin = true;
-                if (!g_swallowTab) {
-                    g_swallowTab = true;
-                    notify(&Shell::taskViewRequested);
-                }
+                g_taskViewActive = true;
+                // Cada Tab conta (inclusive a repetição de tecla segurada);
+                // Shift+Tab volta.
+                notifyTaskViewStep(GetAsyncKeyState(VK_SHIFT) < 0 ? -1 : 1);
+                g_swallowTab = true;
             } else {
                 g_swallowTab = false;
             }
@@ -136,6 +145,10 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     }
 
     g_winDown = false;
+    if (g_taskViewActive) {
+        g_taskViewActive = false;
+        notify(&Shell::taskViewCommit);
+    }
     const bool tap = !g_winCombo && g_winTapOpensIsland;
     if (!tap && !g_swallowedDuringWin)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
