@@ -1,3 +1,4 @@
+#include "appiconprovider.h"
 #include "config.h"
 #include "shell.h"
 #include "watchdog.h"
@@ -28,6 +29,7 @@ int main(int argc, char *argv[])
     spawnWatchdog();
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &shell, &Shell::restoreSystem);

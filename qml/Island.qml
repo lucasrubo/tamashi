@@ -122,13 +122,34 @@ Item {
             }
         }
 
-        Text {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: tabRow.height / 2
+        Loader {
+            anchors.top: tabRow.bottom
+            anchors.topMargin: 12
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
-            color: island.text.secondary
-            font.pixelSize: 14
-            text: (island.tabs[island.currentTab] ?? "") + " · chega na fase 2"
+            sourceComponent: island.tabs[island.currentTab] === "Apps" ? appsTab : placeholder
+        }
+    }
+
+    Component {
+        id: appsTab
+        AppsTab {
+            tokens: island.tokens
+            onActivated: island.collapseRequested()
+        }
+    }
+
+    Component {
+        id: placeholder
+        Item {
+            Text {
+                anchors.centerIn: parent
+                color: island.text.secondary
+                font.pixelSize: 14
+                text: (island.tabs[island.currentTab] ?? "") + " · em breve"
+            }
         }
     }
 }
