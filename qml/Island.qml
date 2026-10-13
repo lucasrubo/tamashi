@@ -150,9 +150,33 @@ Item {
         radius: size / 2
         color: island.text.accent
         opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85)
-        visible: opacity > 0
+        visible: opacity > 0 && !island.clockPill
         scale: hover.hovered && !island.expanded ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    }
+
+    // Recolhida no modo hora: só o relógio, no meio da parte da pílula fora
+    // da moldura.
+    readonly property bool clockPill: (shell.island || {}).collapsed === "clock"
+    Text {
+        id: pillClock
+        x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
+        y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
+        opacity: 1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))
+        visible: island.clockPill && opacity > 0
+        color: island.text.primary
+        font.pixelSize: 13
+        font.weight: Font.DemiBold
+        text: Qt.formatTime(clockTick.now, "HH:mm")
+
+        QtObject { id: clockTick; property date now: new Date() }
+        Timer {
+            interval: 1000
+            running: pillClock.visible
+            repeat: true
+            triggeredOnStart: true
+            onTriggered: clockTick.now = new Date()
+        }
     }
 
     // Aberta: abas no topo e o painel da aba atual (conteúdo real na fase 2).

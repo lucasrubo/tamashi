@@ -18,13 +18,23 @@ Window {
     readonly property int ax: position.endsWith("left") ? -1 : position.endsWith("right") ? 1 : 0
     readonly property int ay: position.startsWith("top") ? -1 : position.startsWith("bottom") ? 1 : 0
 
-    // Caixa aberta: tamanho pelo conteúdo. Recolhida: nas bordas, uma faixa
-    // ao longo da borda sem profundidade; nos cantos, nada.
+    // Recolhida: "dot" (só o ponto na moldura) ou "clock" (pílula com a hora).
+    readonly property bool clockPill: (Config.shell.island || {}).collapsed === "clock"
+    // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
+    readonly property real pillLong: 104
+    readonly property real pillDeep: t.frame.thickness + 24
+
+    // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
+    // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
     readonly property real openW: vertical ? islandItem.preferredWidth : t.island.expanded.width
     readonly property real openH: Math.min(islandItem.preferredHeight, vertical ? height - 120 : t.island.expanded.height)
     readonly property real span: t.island.collapsed.width
-    readonly property real targetW: expanded ? openW : (vertical || corner ? 0 : span)
-    readonly property real targetH: expanded ? openH : (vertical ? span : 0)
+    readonly property real targetW: expanded ? openW
+                                  : clockPill ? (vertical ? pillDeep + 30 : pillLong)
+                                  : (vertical || corner ? 0 : span)
+    readonly property real targetH: expanded ? openH
+                                  : clockPill ? (vertical ? pillDeep : pillDeep)
+                                  : (vertical ? span : 0)
     property real iw: targetW
     property real ih: targetH
     // Quanto a ilha avança para dentro da tela.

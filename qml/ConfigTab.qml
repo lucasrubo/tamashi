@@ -272,6 +272,15 @@ Item {
             }
         }
         SettingRow {
+            label: "Ilha recolhida"
+            section: "Ilha"
+            Segmented {
+                options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }]
+                current: tab.shellValue("island.collapsed", "dot")
+                onPicked: value => Config.setValue("shell", "island.collapsed", value)
+            }
+        }
+        SettingRow {
             label: "Tama-chan"
             section: "Ilha"
             Toggle {
