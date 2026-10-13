@@ -27,6 +27,7 @@ qt_add_qml_module(tamashi
         qml/Mascot.qml
         qml/SearchTab.qml
         qml/ConfigTab.qml
+        qml/CalendarTab.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h

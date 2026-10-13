@@ -163,7 +163,8 @@ Item {
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
             sourceComponent: island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
-                           : island.currentName === "Config" ? configTab : placeholder
+                           : island.currentName === "Config" ? configTab
+                           : island.currentName === "Calendário" ? calendarTab : placeholder
         }
     }
 
@@ -194,6 +195,14 @@ Item {
         ConfigTab {
             tokens: island.tokens
             shell: island.shell
+            layoutWidth: island.layoutWidth
+        }
+    }
+
+    Component {
+        id: calendarTab
+        CalendarTab {
+            tokens: island.tokens
             layoutWidth: island.layoutWidth
         }
     }
