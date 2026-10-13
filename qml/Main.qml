@@ -14,7 +14,7 @@ Window {
 
     // Tamanho-alvo da ilha; a mola leva iw/ih até ele.
     readonly property real targetW: expanded ? t.island.expanded.width : t.island.collapsed.width
-    readonly property real targetH: expanded ? t.island.expanded.height
+    readonly property real targetH: expanded ? Math.min(islandItem.preferredHeight, t.island.expanded.height)
                                              : hoverOnly ? t.frame.thickness : t.island.collapsed.height
     property real iw: targetW
     property real ih: targetH
@@ -88,6 +88,7 @@ Window {
     }
 
     Island {
+        id: islandItem
         x: (root.width - root.iw) / 2
         y: 0
         width: root.iw

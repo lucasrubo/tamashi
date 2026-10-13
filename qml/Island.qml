@@ -15,6 +15,11 @@ Item {
     signal collapseRequested()
 
     readonly property var anim: tokens.anim
+
+    // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
+    readonly property real layoutWidth: tokens.island.expanded.width - 36
+    readonly property real preferredHeight: tokens.frame.thickness + 10 + 30 + 12
+                                            + (tabLoader.item ? tabLoader.item.implicitHeight : 0) + 18
     readonly property var text: tokens.text
     property int currentTab: 0
 
@@ -28,14 +33,20 @@ Item {
     // Hover de 80 ms abre; sair da ilha fecha depois de um respiro. Aberta
     // pelo atalho, só fecha sozinha depois que o mouse passou por ela.
     property bool hoverArmed: false
+    // Depois de abrir um app a ilha encolhe ainda sob o mouse; sem isto o
+    // hover a reabriria. Libera quando o mouse sai.
+    property bool hoverSuppressed: false
     onExpandedChanged: hoverArmed = expanded && hover.hovered
     HoverHandler {
         id: hover
-        onHoveredChanged: if (hovered && island.expanded) island.hoverArmed = true
+        onHoveredChanged: {
+            if (hovered && island.expanded) island.hoverArmed = true
+            if (!hovered) island.hoverSuppressed = false
+        }
     }
     Timer {
         interval: island.tokens.island.hoverDelayMs
-        running: hover.hovered && !island.expanded
+        running: hover.hovered && !island.expanded && !island.hoverSuppressed
         onTriggered: island.expandRequested()
     }
     Timer {
@@ -123,6 +134,7 @@ Item {
         }
 
         Loader {
+            id: tabLoader
             anchors.top: tabRow.bottom
             anchors.topMargin: 12
             anchors.left: parent.left
@@ -137,13 +149,18 @@ Item {
         id: appsTab
         AppsTab {
             tokens: island.tokens
-            onActivated: island.collapseRequested()
+            layoutWidth: island.layoutWidth
+            onActivated: {
+                island.hoverSuppressed = true
+                island.collapseRequested()
+            }
         }
     }
 
     Component {
         id: placeholder
         Item {
+            implicitHeight: 96
             Text {
                 anchors.centerIn: parent
                 color: island.text.secondary

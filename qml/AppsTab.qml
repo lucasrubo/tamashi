@@ -7,19 +7,27 @@ Item {
     id: tab
 
     required property var tokens
+    // Largura final da ilha aberta: as colunas não mudam durante a mola.
+    required property real layoutWidth
     signal activated()
 
     readonly property var text: tokens.text
+    readonly property int columns: Math.max(1, Math.floor(layoutWidth / 96))
+    readonly property int rows: Math.max(1, Math.min(3, Math.ceil(grid.count / columns)))
+    implicitHeight: rows * grid.cellHeight
 
     GridView {
         id: grid
-        anchors.fill: parent
+        // Só a largura dos itens, centralizada: poucos apps ficam no meio.
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.max(1, Math.min(count, tab.columns)) * cellWidth
         clip: true
         model: Windows
         boundsBehavior: Flickable.StopAtBounds
-        readonly property int columns: Math.max(1, Math.floor(width / 116))
-        cellWidth: Math.floor(width / columns)
-        cellHeight: 104
+        cellWidth: 96
+        cellHeight: 84
 
         delegate: Item {
             id: tile
@@ -47,9 +55,9 @@ Item {
             Image {
                 id: iconImage
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 16
-                width: 36
-                height: 36
+                y: 12
+                width: 28
+                height: 28
                 source: tile.icon
                 sourceSize: Qt.size(64, 64)
                 asynchronous: true
@@ -60,13 +68,13 @@ Item {
 
             Text {
                 anchors.top: iconImage.bottom
-                anchors.topMargin: 8
+                anchors.topMargin: 6
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width - 16
+                width: parent.width - 14
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.title
                 color: tile.minimized ? tab.text.secondary : tab.text.primary
-                font.pixelSize: 12
+                font.pixelSize: 11
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
@@ -91,10 +99,10 @@ Item {
             Rectangle {
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.margins: 8
-                width: 20
-                height: 20
-                radius: 10
+                anchors.margins: 7
+                width: 18
+                height: 18
+                radius: 9
                 visible: area.containsMouse || closeArea.containsMouse
                 color: closeArea.containsMouse ? Qt.alpha("#ff6b6b", 0.85) : Qt.alpha(tab.text.primary, 0.12)
 

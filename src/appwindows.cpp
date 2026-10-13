@@ -35,6 +35,43 @@ QString imagePath(DWORD pid)
     return path;
 }
 
+// O bitmap do shell vem em BGRA pré-multiplicado; fromHBITMAP perde o alfa.
+QImage fromArgbBitmap(HBITMAP bmp)
+{
+    BITMAP bm{};
+    if (!GetObjectW(bmp, sizeof(bm), &bm) || bm.bmBitsPixel != 32)
+        return QImage::fromHBITMAP(bmp);
+
+    QImage img(bm.bmWidth, bm.bmHeight, QImage::Format_ARGB32_Premultiplied);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = bm.bmWidth;
+    bi.bmiHeader.biHeight = -bm.bmHeight; // de cima para baixo
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC dc = GetDC(nullptr);
+    const int lines = GetDIBits(dc, bmp, 0, bm.bmHeight, img.bits(), &bi, DIB_RGB_COLORS);
+    ReleaseDC(nullptr, dc);
+    if (lines != bm.bmHeight)
+        return QImage::fromHBITMAP(bmp);
+
+    // Ícones antigos sem canal alfa: tudo zero significa opaco.
+    bool anyAlpha = false;
+    for (int y = 0; y < img.height() && !anyAlpha; ++y) {
+        const auto *row = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            if (qAlpha(row[x])) {
+                anyAlpha = true;
+                break;
+            }
+        }
+    }
+    if (!anyAlpha)
+        img = img.convertToFormat(QImage::Format_RGB32);
+    return img;
+}
+
 QImage fromShellItem(IShellItem *item, int size)
 {
     QImage img;
@@ -42,7 +79,7 @@ QImage fromShellItem(IShellItem *item, int size)
     if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory)))) {
         HBITMAP bmp = nullptr;
         if (SUCCEEDED(factory->GetImage({size, size}, SIIGBF_ICONONLY, &bmp))) {
-            img = QImage::fromHBITMAP(bmp);
+            img = fromArgbBitmap(bmp);
             DeleteObject(bmp);
         }
         factory->Release();
