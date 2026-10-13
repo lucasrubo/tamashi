@@ -12,6 +12,9 @@
 #include <QTimer>
 #include <QtMath>
 
+#include <atomic>
+#include <future>
+
 namespace {
 
 enum HotkeyId { ToggleIsland = 1, Panic = 2 };
@@ -56,13 +59,25 @@ bool parseHotkey(const QString &text, UINT &mods, UINT &vk)
 
 // Tecla Windows tocada sozinha abre o Tamashi em vez do menu Iniciar.
 // Combinações (Win+E, Win+Shift+S...) passam intactas.
+// O hook roda numa thread só dele (ver Shell::startKeyboardHook): na thread
+// da interface, qualquer instante ocupado estourava o tempo do Windows, que
+// então deixava a tecla passar (Win+K abria o Transmitir) ou até removia o
+// hook. As variáveis abaixo são só da thread do hook, menos as atômicas.
 HHOOK g_keyboardHook = nullptr;
 bool g_winDown = false;
 bool g_winCombo = false;
 bool g_swallowSearchKey = false;
-bool g_winTapOpensIsland = false;
-bool g_winTabOpensIsland = true;
 bool g_swallowTab = false;
+std::atomic<bool> g_winTapOpensIsland{false};
+std::atomic<bool> g_winTabOpensIsland{true};
+std::atomic<Shell *> g_shell{nullptr};
+
+// Avisa a interface sem esperar por ela.
+void notify(void (Shell::*signal)())
+{
+    if (Shell *shell = g_shell.load())
+        QMetaObject::invokeMethod(shell, signal, Qt::QueuedConnection);
+}
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
 LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
@@ -84,8 +99,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
                 g_winCombo = true;
                 if (!g_swallowTab) {
                     g_swallowTab = true;
-                    if (auto *shell = Shell::create(nullptr, nullptr))
-                        QMetaObject::invokeMethod(shell, &Shell::taskViewRequested, Qt::QueuedConnection);
+                    notify(&Shell::taskViewRequested);
                 }
             } else {
                 g_swallowTab = false;
@@ -97,8 +111,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
             if (down) {
                 g_winCombo = true;
                 g_swallowSearchKey = true;
-                if (auto *shell = Shell::create(nullptr, nullptr))
-                    QMetaObject::invokeMethod(shell, &Shell::searchRequested, Qt::QueuedConnection);
+                notify(&Shell::searchRequested);
             } else {
                 g_swallowSearchKey = false;
             }
@@ -132,8 +145,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     in[2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
     SendInput(3, in, sizeof(INPUT));
 
-    if (auto *shell = Shell::create(nullptr, nullptr))
-        QMetaObject::invokeMethod(shell, &Shell::toggleIslandRequested, Qt::QueuedConnection);
+    notify(&Shell::toggleIslandRequested);
     return 1;
 }
 
@@ -160,12 +172,38 @@ Shell::Shell(QObject *parent)
     connect(Config::instance(), &Config::changed, this, &Shell::applyConfig);
     registerHotkeys();
     applyBorders();
+    startKeyboardHook();
+}
+
+void Shell::startKeyboardHook()
+{
+    g_shell = this;
+    std::promise<DWORD> started;
+    auto threadId = started.get_future();
+    m_hookThread = std::thread([&started] {
+        // Acima da interface: o Windows dá poucos ms para o hook responder.
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
+        if (!g_keyboardHook)
+            qWarning() << "shell: hook do teclado falhou" << GetLastError();
+        MSG msg;
+        PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE); // cria a fila antes de avisar
+        started.set_value(GetCurrentThreadId());
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        }
+        if (g_keyboardHook)
+            UnhookWindowsHookEx(g_keyboardHook);
+    });
+    m_hookThreadId = threadId.get();
 }
 
 Shell::~Shell()
 {
-    if (g_keyboardHook)
-        UnhookWindowsHookEx(g_keyboardHook);
+    g_shell = nullptr;
+    if (m_hookThread.joinable()) {
+        PostThreadMessageW(m_hookThreadId, WM_QUIT, 0, 0);
+        m_hookThread.join();
+    }
     restoreSystem();
     if (m_hotkeyWindow)
         DestroyWindow(m_hotkeyWindow);
@@ -316,11 +354,6 @@ void Shell::registerHotkeys()
     g_winTapOpensIsland = winOpensIsland;
     g_winTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
                               .value(QStringLiteral("winTab"), QStringLiteral("island")).toString() == u"island";
-    if (!g_keyboardHook) {
-        g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
-        if (!g_keyboardHook)
-            qWarning() << "shell: hook do teclado falhou" << GetLastError();
-    }
 
     UnregisterHotKey(m_hotkeyWindow, ToggleIsland);
     UnregisterHotKey(m_hotkeyWindow, Panic);

@@ -9,6 +9,8 @@
 #include <QRectF>
 #include <QtQml/qqmlregistration.h>
 
+#include <thread>
+
 class QQmlEngine;
 class QJSEngine;
 
@@ -60,6 +62,7 @@ private:
     void applyTaskbar();
     void fitToScreen();
     void registerHotkeys();
+    void startKeyboardHook();
     int thicknessPx() const;
 
     static Shell *s_instance;
@@ -69,5 +72,7 @@ private:
     HWND m_hotkeyWindow = nullptr;
     HWND m_previousForeground = nullptr;
     int m_autostart = -1; // -1 = ainda não consultado
+    std::thread m_hookThread;
+    DWORD m_hookThreadId = 0;
     QMetaObject::Connection m_screenConn;
 };
