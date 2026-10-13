@@ -6,6 +6,9 @@
   "island": {
     "mode": "always"
   },
+  "mascot": {
+    "enabled": true
+  },
   "hotkeys": {
     "winKey": "island",
     "toggleIsland": "Ctrl+Alt+Space",

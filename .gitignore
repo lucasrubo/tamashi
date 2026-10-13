@@ -2,3 +2,5 @@ build/
 *.user
 .qtcreator/
 aqtinstall.log
+tools/mascot/node_modules/
+tools/mascot/frames/

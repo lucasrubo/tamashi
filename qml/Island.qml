@@ -1,12 +1,13 @@
-import QtQuick
+﻿import QtQuick
 
-// Conteúdo e gatilhos da ilha. A forma é desenhada pelo shader em Main.qml;
-// este item só ocupa o mesmo retângulo.
+// ConteÃºdo e gatilhos da ilha. A forma Ã© desenhada pelo shader em Main.qml;
+// este item sÃ³ ocupa o mesmo retÃ¢ngulo.
 Item {
     id: island
 
     required property var tokens
     required property var tabs
+    required property var shell
     required property bool expanded
     required property bool hoverOnly
     required property real contentT
@@ -16,8 +17,9 @@ Item {
 
     readonly property var anim: tokens.anim
 
-    // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
-    readonly property real layoutWidth: tokens.island.expanded.width - 36
+    // Altura que o conteÃºdo da aba atual pede; Main.qml usa como alvo da mola.
+    // Margem dos dois lados para a Alma no canto nÃ£o cobrir os apps.
+    readonly property real layoutWidth: tokens.island.expanded.width - 36 - 2 * 56
     readonly property real preferredHeight: tokens.frame.thickness + 10 + 30 + 12
                                             + (tabLoader.item ? tabLoader.item.implicitHeight : 0) + 18
     readonly property var text: tokens.text
@@ -31,12 +33,11 @@ Item {
     }
 
     // Hover de 80 ms abre; sair da ilha fecha depois de um respiro. Aberta
-    // pelo atalho, só fecha sozinha depois que o mouse passou por ela.
+    // pelo atalho, sÃ³ fecha sozinha depois que o mouse passou por ela.
     property bool hoverArmed: false
     // Depois de abrir um app a ilha encolhe ainda sob o mouse; sem isto o
     // hover a reabriria. Libera quando o mouse sai.
     property bool hoverSuppressed: false
-    onExpandedChanged: hoverArmed = expanded && hover.hovered
     HoverHandler {
         id: hover
         onHoveredChanged: {
@@ -74,10 +75,11 @@ Item {
         }
     }
 
-    // Recolhida: relógio no centro da parte visível (abaixo da moldura).
+    // Recolhida: relÃ³gio no centro da parte visÃ­vel (abaixo da moldura).
     Text {
         id: clock
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: alma.visible ? 12 : 0
         y: island.tokens.frame.thickness / 2 + (island.tokens.island.collapsed.height - height) / 2
         opacity: 1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))
         visible: opacity > 0 && !island.hoverOnly
@@ -93,7 +95,7 @@ Item {
         }
     }
 
-    // Aberta: abas no topo e o painel da aba atual (conteúdo real na fase 2).
+    // Aberta: abas no topo e o painel da aba atual (conteÃºdo real na fase 2).
     Item {
         anchors.fill: parent
         anchors.topMargin: island.tokens.frame.thickness + 10
@@ -151,6 +153,7 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             onActivated: {
+                alma.play("pulo")
                 island.hoverSuppressed = true
                 island.collapseRequested()
             }
@@ -165,8 +168,39 @@ Item {
                 anchors.centerIn: parent
                 color: island.text.secondary
                 font.pixelSize: 14
-                text: (island.tabs[island.currentTab] ?? "") + " · em breve"
+                text: (island.tabs[island.currentTab] ?? "") + " Â· em breve"
             }
+        }
+    }
+
+    // Alma: pequena ao lado do relÃ³gio; com a ilha aberta, maior no canto.
+    readonly property bool mascotOn: (island.shell.mascot || {}).enabled !== false
+    Mascot {
+        id: alma
+        visible: island.mascotOn && (island.expanded || !island.hoverOnly)
+        height: island.expanded ? 64 : 32
+        width: height * 166 / 272
+        x: island.expanded ? 18 : clock.x - width - 2
+        y: island.expanded ? island.tokens.frame.thickness + 2 : island.height - height - 1
+        z: 1
+        Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
+        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+        restName: idle.sleepy ? "soneca" : "respira"
+    }
+
+    // Cinco minutos sem abrir a ilha: a Alma cochila. Ao abrir, dÃ¡ oi.
+    QtObject { id: idle; property bool sleepy: false }
+    Timer {
+        interval: 5 * 60 * 1000
+        running: !island.expanded
+        onTriggered: idle.sleepy = true
+    }
+    onExpandedChanged: {
+        hoverArmed = expanded && hover.hovered
+        if (expanded) {
+            idle.sleepy = false
+            alma.play("oi")
         }
     }
 }

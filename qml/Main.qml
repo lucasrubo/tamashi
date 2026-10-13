@@ -95,6 +95,7 @@ Window {
         height: root.ih
         tokens: root.t
         tabs: Config.shell.tabs
+        shell: Config.shell
         expanded: root.expanded
         hoverOnly: root.hoverOnly
         contentT: root.contentT

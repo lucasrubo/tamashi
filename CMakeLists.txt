@@ -23,6 +23,14 @@ qt_add_qml_module(tamashi
         qml/Main.qml
         qml/Island.qml
         qml/AppsTab.qml
+        qml/Mascot.qml
+    RESOURCES
+        assets/alma/respira.webp
+        assets/alma/oi.webp
+        assets/alma/pulo.webp
+        assets/alma/curioso.webp
+        assets/alma/danca.webp
+        assets/alma/soneca.webp
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
