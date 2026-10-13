@@ -1,5 +1,6 @@
 #include "appiconprovider.h"
 #include "appwindows.h"
+#include "mediaservice.h"
 #include "trayhost.h"
 
 #include <objbase.h>
@@ -45,6 +46,20 @@ QImage TrayIconProvider::requestImage(const QString &id, QSize *size, const QSiz
     const QString encoded = id.section(u'?', 0, 0);
     const QString key = QString::fromUtf8(QByteArray::fromBase64(encoded.toLatin1(), QByteArray::Base64UrlEncoding));
     QImage img = TrayHost::instance() ? TrayHost::instance()->image(key) : QImage();
+    if (size)
+        *size = img.size();
+    return img;
+}
+
+MediaCoverProvider::MediaCoverProvider()
+    : QQuickImageProvider(QQuickImageProvider::Image)
+{
+}
+
+QImage MediaCoverProvider::requestImage(const QString &, QSize *size, const QSize &)
+{
+    // A revisão no id só serve para o Qt não reaproveitar a capa antiga.
+    QImage img = MediaService::instance() ? MediaService::instance()->coverImage() : QImage();
     if (size)
         *size = img.size();
     return img;

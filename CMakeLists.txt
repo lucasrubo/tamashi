@@ -17,6 +17,7 @@ qt_add_executable(tamashi WIN32
     src/filesearch.cpp src/filesearch.h
     src/autostart.cpp src/autostart.h
     src/hardware.cpp src/hardware.h
+    src/media.cpp src/media.h
 )
 
 qt_add_qml_module(tamashi
@@ -33,6 +34,7 @@ qt_add_qml_module(tamashi
         qml/TrayTab.qml
         qml/GearIcon.qml
         qml/ControlsTab.qml
+        qml/MediaTab.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
@@ -40,6 +42,7 @@ qt_add_qml_module(tamashi
         src/appsearch.cpp src/appsearch.h
         src/trayhost.cpp src/trayhost.h
         src/controls.cpp src/controls.h
+        src/mediaservice.cpp src/mediaservice.h
 )
 
 qt_add_shaders(tamashi "shaders"

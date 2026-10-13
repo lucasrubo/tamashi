@@ -277,7 +277,8 @@ Item {
                            : island.currentName === "Config" ? configTab
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
-                           : island.currentName === "Controles" ? controlsTab : placeholder
+                           : island.currentName === "Controles" ? controlsTab
+                           : island.currentName === "Mídia" ? mediaTab : placeholder
         }
     }
 
@@ -309,6 +310,14 @@ Item {
         ConfigTab {
             tokens: island.tokens
             shell: island.shell
+            layoutWidth: island.layoutWidth
+        }
+    }
+
+    Component {
+        id: mediaTab
+        MediaTab {
+            tokens: island.tokens
             layoutWidth: island.layoutWidth
         }
     }
@@ -366,7 +375,10 @@ Item {
         theme: (island.shell.mascot || {}).theme || "vermelho"
 
         // O estado acompanha a aba: curiosa (com a interrogação) na Pesquisa.
-        restName: island.searchActive ? "curioso" : idle.sleepy ? "soneca" : "respira"
+        // Dança na aba Mídia com algo tocando.
+        restName: island.searchActive ? "curioso"
+                : island.currentName === "Mídia" && Media.playing ? "danca"
+                : idle.sleepy ? "soneca" : "respira"
     }
 
     // Cinco minutos sem abrir a ilha: a Alma cochila. Ao abrir, dá oi.
