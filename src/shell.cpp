@@ -167,12 +167,20 @@ void Shell::attach(QQuickWindow *window)
     m_window = window;
     fitToScreen();
     window->show();
+    applyTaskbar();
+}
 
+void Shell::applyTaskbar()
+{
+    if (!m_window)
+        return;
     const bool takeOver = Config::instance()->shell()
                               .value(QStringLiteral("taskbar")).toMap()
                               .value(QStringLiteral("takeOver"), true).toBool();
     if (takeOver)
-        m_taskbar.takeOver(reinterpret_cast<HWND>(window->winId()), thicknessPx());
+        m_taskbar.takeOver(reinterpret_cast<HWND>(m_window->winId()), thicknessPx());
+    else
+        m_taskbar.restore();
 }
 
 void Shell::fitToScreen()
@@ -265,8 +273,7 @@ void Shell::applyConfig()
 {
     registerHotkeys();
     applyBorders();
-    if (m_window)
-        m_taskbar.setThickness(thicknessPx());
+    applyTaskbar();
 }
 
 void Shell::registerHotkeys()

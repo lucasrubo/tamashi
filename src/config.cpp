@@ -2,18 +2,49 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QFile>
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
+#include <QStandardPaths>
 
 Config *Config::s_instance = nullptr;
+
+namespace {
+
+// Junta o que o usuário mudou por cima do padrão, chave a chave.
+QVariantMap merged(QVariantMap base, const QVariantMap &over)
+{
+    for (auto it = over.cbegin(); it != over.cend(); ++it) {
+        if (it.value().typeId() == QMetaType::QVariantMap && base.value(it.key()).typeId() == QMetaType::QVariantMap)
+            base.insert(it.key(), merged(base.value(it.key()).toMap(), it.value().toMap()));
+        else
+            base.insert(it.key(), it.value());
+    }
+    return base;
+}
+
+QVariantMap withValue(QVariantMap map, QStringList path, const QVariant &value)
+{
+    const QString key = path.takeFirst();
+    if (path.isEmpty())
+        map.insert(key, value);
+    else
+        map.insert(key, withValue(map.value(key).toMap(), path, value));
+    return map;
+}
+
+} // namespace
 
 Config::Config(QObject *parent)
     : QObject(parent)
     , m_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/config"))
+    , m_userDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
 {
     s_instance = this;
+    QDir().mkpath(m_userDir);
 
     // Editores costumam salvar trocando o arquivo; o debounce junta os eventos
     // e o reload volta a observar o caminho.
@@ -45,18 +76,16 @@ QVariant Config::token(const QString &path) const
     return v;
 }
 
-bool Config::readJson(const QString &name, QVariantMap &out) const
+bool Config::readJson(const QString &path, QVariantMap &out) const
 {
-    QFile f(m_dir + u'/' + name);
-    if (!f.open(QIODevice::ReadOnly)) {
-        qWarning() << "config: não abriu" << f.fileName();
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
         return false;
-    }
     QJsonParseError err;
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
     if (err.error != QJsonParseError::NoError || !doc.isObject()) {
         // JSON quebrado no meio da edição: mantém o valor anterior
-        qWarning() << "config:" << name << err.errorString() << "offset" << err.offset;
+        qWarning() << "config:" << path << err.errorString() << "offset" << err.offset;
         return false;
     }
     out = doc.object().toVariantMap();
@@ -65,15 +94,50 @@ bool Config::readJson(const QString &name, QVariantMap &out) const
 
 void Config::reload()
 {
-    bool any = readJson(QStringLiteral("tokens.json"), m_tokens);
-    any = readJson(QStringLiteral("shell.json"), m_shell) || any;
+    bool any = false;
+    for (const QString name : {QStringLiteral("tokens.json"), QStringLiteral("shell.json")}) {
+        QVariantMap defaults, user;
+        const QString defaultsPath = m_dir + u'/' + name;
+        const QString userPath = m_userDir + u'/' + name;
+        if (!readJson(defaultsPath, defaults)) {
+            qWarning() << "config: não abriu" << defaultsPath;
+            continue;
+        }
+        readJson(userPath, user);
+        (name == u"tokens.json" ? m_userTokens : m_userShell) = user;
+        (name == u"tokens.json" ? m_tokens : m_shell) = merged(defaults, user);
+        any = true;
 
-    for (const char *name : {"tokens.json", "shell.json"}) {
-        const QString path = m_dir + u'/' + QLatin1StringView(name);
-        if (QFile::exists(path) && !m_watcher.files().contains(path))
-            m_watcher.addPath(path);
+        for (const QString &path : {defaultsPath, userPath}) {
+            if (QFile::exists(path) && !m_watcher.files().contains(path))
+                m_watcher.addPath(path);
+        }
     }
 
     if (any)
         emit changed();
+}
+
+void Config::setValue(const QString &file, const QString &path, const QVariant &value)
+{
+    const bool tokens = file == u"tokens";
+    QVariantMap &user = tokens ? m_userTokens : m_userShell;
+    user = withValue(user, path.split(u'.'), value);
+
+    QSaveFile f(m_userDir + u'/' + (tokens ? QStringLiteral("tokens.json") : QStringLiteral("shell.json")));
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(QJsonDocument(QJsonObject::fromVariantMap(user)).toJson(QJsonDocument::Indented));
+        f.commit();
+    }
+    // Aplica já; o watcher relê o mesmo conteúdo logo depois.
+    reload();
+}
+
+void Config::resetUser()
+{
+    for (const char *name : {"tokens.json", "shell.json"})
+        QFile::remove(m_userDir + u'/' + QLatin1StringView(name));
+    m_userTokens.clear();
+    m_userShell.clear();
+    reload();
 }

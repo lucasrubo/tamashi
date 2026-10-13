@@ -50,6 +50,7 @@ signals:
 private:
     void applyConfig();
     void applyBorders();
+    void applyTaskbar();
     void fitToScreen();
     void registerHotkeys();
     int thicknessPx() const;

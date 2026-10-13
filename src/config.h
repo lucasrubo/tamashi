@@ -10,7 +10,8 @@ class QQmlEngine;
 class QJSEngine;
 
 // Lê config/tokens.json (visual e animação) e config/shell.json (comportamento)
-// ao lado do exe e recarrega quando o arquivo muda.
+// ao lado do exe, aplica por cima o que o usuário mudou (%APPDATA%/Tamashi) e
+// recarrega quando qualquer um dos arquivos muda.
 class Config : public QObject
 {
     Q_OBJECT
@@ -33,17 +34,25 @@ public:
     // Atalho para "frame.thickness" etc.
     QVariant token(const QString &path) const;
 
+    // Grava uma mudança do usuário: file = "shell" | "tokens", path = "island.mode".
+    Q_INVOKABLE void setValue(const QString &file, const QString &path, const QVariant &value);
+    // Volta tudo ao padrão.
+    Q_INVOKABLE void resetUser();
+
 signals:
     void changed();
 
 private:
     void reload();
-    bool readJson(const QString &name, QVariantMap &out) const;
+    bool readJson(const QString &path, QVariantMap &out) const;
 
     static Config *s_instance;
     QString m_dir;
+    QString m_userDir;
     QVariantMap m_tokens;
     QVariantMap m_shell;
+    QVariantMap m_userTokens;
+    QVariantMap m_userShell;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
 };

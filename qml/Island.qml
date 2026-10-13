@@ -167,7 +167,8 @@ Item {
             anchors.bottom: parent.bottom
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
             sourceComponent: island.currentName === "Apps" ? appsTab
-                           : island.currentName === "Pesquisa" ? searchTab : placeholder
+                           : island.currentName === "Pesquisa" ? searchTab
+                           : island.currentName === "Config" ? configTab : placeholder
         }
     }
 
@@ -190,6 +191,15 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             onDone: island.collapseRequested()
+        }
+    }
+
+    Component {
+        id: configTab
+        ConfigTab {
+            tokens: island.tokens
+            shell: island.shell
+            layoutWidth: island.layoutWidth
         }
     }
 

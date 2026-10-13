@@ -26,6 +26,7 @@ qt_add_qml_module(tamashi
         qml/AppsTab.qml
         qml/Mascot.qml
         qml/SearchTab.qml
+        qml/ConfigTab.qml
     RESOURCES
         assets/alma/respira.webp
         assets/alma/oi.webp
