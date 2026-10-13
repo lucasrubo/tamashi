@@ -84,10 +84,17 @@ Window {
         Shell.setInputRegion(th, t.frame.radius, Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad))
     }
 
+    // Assentou: a área de clique volta ao tamanho exato da ilha (aberta ou
+    // recolhida), sem sobra bloqueando cliques nos apps embaixo.
     function settle() {
-        if (!springW.running && !springH.running && !expanded)
-            applyMask(false)
+        if (!springW.running && !springH.running)
+            applyMask(expanded)
     }
+
+    // Trocar de aba muda o tamanho da ilha aberta. A área de clique também
+    // recorta o desenho (SetWindowRgn), então precisa crescer antes da mola.
+    onOpenWChanged: if (expanded) applyMask(true)
+    onOpenHChanged: if (expanded) applyMask(true)
 
     Component.onCompleted: {
         Shell.attach(root)
