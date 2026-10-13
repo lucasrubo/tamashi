@@ -11,16 +11,24 @@ Item {
     required property var shell
     required property bool expanded
     required property real contentT
+    // Borda onde a ilha mora; a moldura ocupa a faixa daquele lado.
+    required property string edge
 
     signal expandRequested()
     signal collapseRequested()
 
     readonly property var anim: tokens.anim
 
+    readonly property real frameT: tokens.frame.thickness
+    readonly property real insetTop: edge === "top" ? frameT : 0
+    readonly property real insetBottom: edge === "bottom" ? frameT : 0
+    readonly property real insetLeft: edge === "left" ? frameT : 0
+    readonly property real insetRight: edge === "right" ? frameT : 0
+
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
     // Margem dos dois lados para a Alma no canto não cobrir os apps.
     readonly property real layoutWidth: tokens.island.expanded.width - 36 - 2 * 72
-    readonly property real preferredHeight: tokens.frame.thickness + 10 + 30 + 12
+    readonly property real preferredHeight: insetTop + insetBottom + 10 + 30 + 12
                                             + (tabLoader.item ? tabLoader.item.implicitHeight : 0) + 18
     readonly property var text: tokens.text
     property int currentTab: 0
@@ -86,23 +94,29 @@ Item {
         }
     }
 
+    // Arrastar para longe da borda abre; de volta para a borda fecha.
     DragHandler {
         target: null
-        yAxis.enabled: true
-        xAxis.enabled: false
         onActiveTranslationChanged: {
             const th = island.tokens.island.dragThreshold
-            if (activeTranslation.y > th) island.expandRequested()
-            else if (activeTranslation.y < -th) island.collapseRequested()
+            const t = activeTranslation
+            const away = island.edge === "bottom" ? -t.y : island.edge === "left" ? t.x
+                       : island.edge === "right" ? -t.x : t.y
+            if (away > th) island.expandRequested()
+            else if (away < -th) island.collapseRequested()
         }
     }
 
-    // Recolhida: só um ponto na cor do tema, no meio da moldura de cima.
+    // Recolhida: só um ponto na cor do tema, no meio da faixa da moldura.
     Rectangle {
         id: dot
-        readonly property real size: Math.max(4, island.tokens.frame.thickness * 0.6)
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: (island.tokens.frame.thickness - size) / 2
+        readonly property real size: Math.max(4, island.frameT * 0.6)
+        x: island.edge === "left" ? (island.frameT - size) / 2
+         : island.edge === "right" ? island.width - (island.frameT + size) / 2
+         : (island.width - size) / 2
+        y: island.edge === "top" ? (island.frameT - size) / 2
+         : island.edge === "bottom" ? island.height - (island.frameT + size) / 2
+         : (island.height - size) / 2
         width: size
         height: size
         radius: size / 2
@@ -116,8 +130,10 @@ Item {
     // Aberta: abas no topo e o painel da aba atual (conteúdo real na fase 2).
     Item {
         anchors.fill: parent
-        anchors.topMargin: island.tokens.frame.thickness + 10
-        anchors.margins: 18
+        anchors.topMargin: island.insetTop + 10
+        anchors.bottomMargin: island.insetBottom + 18
+        anchors.leftMargin: island.insetLeft + 18
+        anchors.rightMargin: island.insetRight + 18
         visible: island.contentT > 0
 
         Row {
@@ -228,8 +244,8 @@ Item {
         opacity: island.fade(0)
         height: 96
         width: height * 166 / 272
-        x: 18
-        y: island.tokens.frame.thickness
+        x: island.insetLeft + 18
+        y: island.insetTop
         z: 1
         theme: (island.shell.mascot || {}).theme || "vermelho"
 

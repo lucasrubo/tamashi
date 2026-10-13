@@ -3,6 +3,9 @@
     "takeOver": true
   },
   "windowBorders": "none",
+  "island": {
+    "edge": "top"
+  },
   "mascot": {
     "enabled": true,
     "theme": "vermelho"

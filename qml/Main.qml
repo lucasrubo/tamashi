@@ -9,18 +9,46 @@ Window {
 
     property bool expanded: false
 
-    // Tamanho-alvo da ilha; a mola leva iw/ih até ele.
-    readonly property real targetW: expanded ? t.island.expanded.width : t.island.collapsed.width
-    readonly property real targetH: expanded ? Math.min(islandItem.preferredHeight, t.island.expanded.height)
-                                             : 0
+    // Borda onde a ilha mora: "top" | "bottom" | "left" | "right".
+    readonly property string edge: (Config.shell.island || {}).edge || "top"
+    readonly property bool vertical: edge === "left" || edge === "right"
+
+    // Caixa aberta: largura fixa, altura pelo conteúdo. Recolhida: uma faixa
+    // ao longo da borda, sem profundidade.
+    readonly property real openW: t.island.expanded.width
+    readonly property real openH: Math.min(islandItem.preferredHeight, t.island.expanded.height)
+    readonly property real span: t.island.collapsed.width
+    readonly property real targetW: expanded ? openW : (vertical ? 0 : span)
+    readonly property real targetH: expanded ? openH : (vertical ? span : 0)
     property real iw: targetW
     property real ih: targetH
+    // Quanto a ilha avança para dentro da tela.
+    readonly property real depth: vertical ? iw : ih
 
     Behavior on iw { SpringAnimation { id: springW; spring: root.t.anim.spring.spring; damping: root.t.anim.spring.damping; mass: root.t.anim.spring.mass; epsilon: root.t.anim.spring.epsilon; onRunningChanged: root.settle() } }
     Behavior on ih { SpringAnimation { id: springH; spring: root.t.anim.spring.spring; damping: root.t.anim.spring.damping; mass: root.t.anim.spring.mass; epsilon: root.t.anim.spring.epsilon; onRunningChanged: root.settle() } }
 
-    // A ilha fica presa ao topo: começa acima da tela para esconder os cantos de cima.
-    readonly property rect islandRect: Qt.rect((width - iw) / 2, -t.island.radius, iw, ih + t.island.radius)
+    // Caixa na tela, presa ao centro da borda.
+    function boxFor(w, h) {
+        switch (edge) {
+        case "bottom": return Qt.rect((width - w) / 2, height - h, w, h)
+        case "left": return Qt.rect(0, (height - h) / 2, w, h)
+        case "right": return Qt.rect(width - w, (height - h) / 2, w, h)
+        default: return Qt.rect((width - w) / 2, 0, w, h)
+        }
+    }
+
+    // Para o shader, a ilha passa da borda da tela para esconder os cantos
+    // daquele lado.
+    readonly property rect islandRect: {
+        const b = boxFor(iw, ih), r = t.island.radius
+        switch (edge) {
+        case "bottom": return Qt.rect(b.x, b.y, b.width, b.height + r)
+        case "left": return Qt.rect(b.x - r, b.y, b.width + r, b.height)
+        case "right": return Qt.rect(b.x, b.y, b.width + r, b.height)
+        default: return Qt.rect(b.x, b.y - r, b.width, b.height + r)
+        }
+    }
 
     // Progresso do conteúdo em ms: cada aba aparece com atraso escalonado.
     property real contentT: 0
@@ -44,11 +72,14 @@ Window {
     // A área de clique cresce na hora de abrir (com folga para o overshoot)
     // e só encolhe depois que a mola assenta.
     function applyMask(big) {
-        const w = big ? Math.max(iw, t.island.expanded.width) : iw
-        const h = big ? Math.max(ih, t.island.expanded.height) : ih
-        const pad = t.frame.smoothing + 0.05 * w
-        Shell.setInputRegion(t.frame.thickness, t.frame.radius,
-                             Qt.rect((width - w) / 2 - pad, 0, w + 2 * pad, h + t.frame.smoothing + 0.05 * h))
+        const th = t.frame.thickness
+        let w = big ? Math.max(iw, openW, t.island.expanded.width) : iw
+        let h = big ? Math.max(ih, openH, t.island.expanded.height) : ih
+        // Recolhida ainda precisa da faixa do hover.
+        if (vertical) w = Math.max(w, th); else h = Math.max(h, th)
+        const b = boxFor(w, h)
+        const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
+        Shell.setInputRegion(th, t.frame.radius, Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad))
     }
 
     function settle() {
@@ -66,6 +97,7 @@ Window {
     }
     onWidthChanged: applyMask(expanded)
     onHeightChanged: applyMask(expanded)
+    onEdgeChanged: applyMask(expanded)
 
     Connections {
         target: Config
@@ -83,7 +115,7 @@ Window {
         property real thickness: root.t.frame.thickness
         property real radius: root.t.frame.radius
         // Encolhe junto com a ilha: recolhida não sobra relevo na moldura.
-        property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.ih))
+        property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
         property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
         property real islandRadius: root.t.island.radius
         property color color: root.t.frame.color
@@ -95,11 +127,14 @@ Window {
 
     Island {
         id: islandItem
-        x: (root.width - root.iw) / 2
-        y: 0
-        width: root.iw
-        // Recolhida (altura 0) ainda precisa de uma faixa para o hover.
-        height: Math.max(root.ih, root.t.frame.thickness)
+        // Recolhida (profundidade 0) ainda precisa de uma faixa para o hover.
+        readonly property rect box: root.boxFor(root.vertical ? Math.max(root.iw, root.t.frame.thickness) : root.iw,
+                                                root.vertical ? root.ih : Math.max(root.ih, root.t.frame.thickness))
+        x: box.x
+        y: box.y
+        width: box.width
+        height: box.height
+        edge: root.edge
         tokens: root.t
         tabs: Config.shell.tabs
         shell: Config.shell

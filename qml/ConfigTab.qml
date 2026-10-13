@@ -139,6 +139,15 @@ Item {
         width: Math.min(520, tab.layoutWidth)
 
         SettingRow {
+            label: "Posição da ilha"
+            Segmented {
+                options: [{ label: "Topo", value: "top" }, { label: "Baixo", value: "bottom" },
+                          { label: "Esquerda", value: "left" }, { label: "Direita", value: "right" }]
+                current: tab.shellValue("island.edge", "top")
+                onPicked: value => Config.setValue("shell", "island.edge", value)
+            }
+        }
+        SettingRow {
             label: "Tecla Windows"
             Segmented {
                 options: [{ label: "Abre a ilha", value: "island" }, { label: "Menu Iniciar", value: "start" }]
