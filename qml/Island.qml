@@ -274,7 +274,8 @@ Item {
                            : island.currentName === "Pesquisa" ? searchTab
                            : island.currentName === "Config" ? configTab
                            : island.currentName === "Calendário" ? calendarTab
-                           : island.currentName === "Bandeja" ? trayTab : placeholder
+                           : island.currentName === "Bandeja" ? trayTab
+                           : island.currentName === "Controles" ? controlsTab : placeholder
         }
     }
 
@@ -307,6 +308,15 @@ Item {
             tokens: island.tokens
             shell: island.shell
             layoutWidth: island.layoutWidth
+        }
+    }
+
+    Component {
+        id: controlsTab
+        ControlsTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            onDone: island.closeFromContent()
         }
     }
 

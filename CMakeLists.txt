@@ -16,6 +16,7 @@ qt_add_executable(tamashi WIN32
     src/appiconprovider.cpp src/appiconprovider.h
     src/filesearch.cpp src/filesearch.h
     src/autostart.cpp src/autostart.h
+    src/hardware.cpp src/hardware.h
 )
 
 qt_add_qml_module(tamashi
@@ -31,12 +32,14 @@ qt_add_qml_module(tamashi
         qml/CalendarTab.qml
         qml/TrayTab.qml
         qml/GearIcon.qml
+        qml/ControlsTab.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
         src/windowlist.cpp src/windowlist.h
         src/appsearch.cpp src/appsearch.h
         src/trayhost.cpp src/trayhost.h
+        src/controls.cpp src/controls.h
 )
 
 qt_add_shaders(tamashi "shaders"
@@ -46,7 +49,7 @@ qt_add_shaders(tamashi "shaders"
 
 target_include_directories(tamashi PRIVATE src)
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick user32 shell32 dwmapi ole32 propsys version)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD
