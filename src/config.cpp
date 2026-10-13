@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QUrl>
 
 Config *Config::s_instance = nullptr;
 
@@ -114,8 +115,21 @@ void Config::reload()
         }
     }
 
+    // O tema da Tama-chan define a cor de destaque de toda a interface.
+    const QString theme = m_shell.value(QStringLiteral("mascot")).toMap()
+                              .value(QStringLiteral("theme"), QStringLiteral("vermelho")).toString();
+    const QVariant accent = m_tokens.value(QStringLiteral("themes")).toMap()
+                                .value(theme).toMap().value(QStringLiteral("accent"));
+    if (accent.isValid())
+        m_tokens = withValue(m_tokens, {QStringLiteral("text"), QStringLiteral("accent")}, accent);
+
     if (any)
         emit changed();
+}
+
+QString Config::assetsUrl() const
+{
+    return QUrl::fromLocalFile(QCoreApplication::applicationDirPath() + QStringLiteral("/assets/")).toString();
 }
 
 void Config::setValue(const QString &file, const QString &path, const QVariant &value)

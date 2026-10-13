@@ -10,7 +10,6 @@ Item {
     required property var tabs
     required property var shell
     required property bool expanded
-    required property bool hoverOnly
     required property real contentT
 
     signal expandRequested()
@@ -98,24 +97,20 @@ Item {
         }
     }
 
-    // Recolhida: relógio no centro da parte visível (abaixo da moldura).
-    Text {
-        id: clock
+    // Recolhida: só um ponto na cor do tema, no meio da moldura de cima.
+    Rectangle {
+        id: dot
+        readonly property real size: Math.max(4, island.tokens.frame.thickness * 0.6)
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: alma.visible ? 12 : 0
-        y: island.tokens.frame.thickness / 2 + (island.tokens.island.collapsed.height - height) / 2
-        opacity: 1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))
-        visible: opacity > 0 && !island.hoverOnly
-        color: island.text.primary
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
-        text: Qt.formatTime(now.date, "HH:mm")
-
-        QtObject { id: now; property date date: new Date() }
-        Timer {
-            interval: 1000; running: true; repeat: true
-            onTriggered: now.date = new Date()
-        }
+        y: (island.tokens.frame.thickness - size) / 2
+        width: size
+        height: size
+        radius: size / 2
+        color: island.text.accent
+        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85)
+        visible: opacity > 0
+        scale: hover.hovered && !island.expanded ? 1.35 : 1
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 
     // Aberta: abas no topo e o painel da aba atual (conteúdo real na fase 2).
@@ -216,18 +211,18 @@ Item {
         }
     }
 
-    // Alma: pequena ao lado do relógio; com a ilha aberta, maior no canto.
+    // Alma: só com a ilha aberta, no canto esquerdo.
     readonly property bool mascotOn: (island.shell.mascot || {}).enabled !== false
     Mascot {
         id: alma
-        visible: island.mascotOn && (island.expanded || !island.hoverOnly)
-        height: island.expanded ? 96 : 32
+        visible: island.mascotOn && island.contentT > 0
+        opacity: island.fade(0)
+        height: 96
         width: height * 166 / 272
-        x: island.expanded ? 18 : clock.x - width - 2
-        y: island.expanded ? island.tokens.frame.thickness : island.height - height - 1
+        x: 18
+        y: island.tokens.frame.thickness
         z: 1
-        Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
-        Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+        theme: (island.shell.mascot || {}).theme || "vermelho"
 
         // O estado acompanha a aba: curiosa (com a interrogação) na Pesquisa.
         restName: island.searchActive ? "curioso" : idle.sleepy ? "soneca" : "respira"

@@ -1,4 +1,5 @@
 import QtQuick
+import Tamashi
 
 // A Alma (Tama-chan). Cada animação é um WebP pré-renderizado do Lottie
 // (tools/mascot). Sempre em loop: volta para a animação de repouso depois
@@ -14,7 +15,11 @@ Item {
     property bool oneShot: false
     property bool frontIsA: true
 
-    function urlFor(name) { return "qrc:/qt/qml/Tamashi/assets/alma/" + name + ".webp" }
+    // vermelho | azul | roxo | verde (assets/alma/<tema>/ ao lado do exe)
+    property string theme: "vermelho"
+    onThemeChanged: show(restName, false)
+
+    function urlFor(name) { return Config.assetsUrl + "alma/" + theme + "/" + name + ".webp" }
 
     function show(name, once) {
         oneShot = once

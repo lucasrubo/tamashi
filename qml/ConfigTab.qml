@@ -11,7 +11,6 @@ Item {
 
     readonly property var text: tokens.text
     readonly property real rowHeight: 38
-    readonly property var accents: ["#b9a6ff", "#ff8a7a", "#7ad7ff", "#8ef0b0", "#ffd479"]
 
     implicitHeight: column.implicitHeight
 
@@ -140,14 +139,6 @@ Item {
         width: Math.min(520, tab.layoutWidth)
 
         SettingRow {
-            label: "Ilha recolhida"
-            Segmented {
-                options: [{ label: "Sempre visível", value: "always" }, { label: "Só no hover", value: "hover" }]
-                current: tab.shellValue("island.mode", "always")
-                onPicked: value => Config.setValue("shell", "island.mode", value)
-            }
-        }
-        SettingRow {
             label: "Tecla Windows"
             Segmented {
                 options: [{ label: "Abre a ilha", value: "island" }, { label: "Menu Iniciar", value: "start" }]
@@ -178,22 +169,23 @@ Item {
             }
         }
         SettingRow {
-            label: "Cor de destaque"
+            label: "Tema da Tama-chan"
             Row {
                 spacing: 8
                 Repeater {
-                    model: tab.accents
+                    model: ["vermelho", "azul", "roxo", "verde"]
                     delegate: Rectangle {
                         required property string modelData
+                        readonly property bool on: tab.shellValue("mascot.theme", "vermelho") === modelData
                         width: 22
                         height: 22
                         radius: 11
-                        color: modelData
-                        border.width: Qt.colorEqual(modelData, tab.text.accent) ? 2 : 0
+                        color: tab.tokens.themes[modelData].accent
+                        border.width: on ? 2 : 0
                         border.color: tab.text.primary
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: Config.setValue("tokens", "text.accent", parent.modelData)
+                            onClicked: Config.setValue("shell", "mascot.theme", parent.modelData)
                         }
                     }
                 }

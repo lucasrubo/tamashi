@@ -19,6 +19,8 @@ class Config : public QObject
     QML_SINGLETON
     Q_PROPERTY(QVariantMap tokens READ tokens NOTIFY changed)
     Q_PROPERTY(QVariantMap shell READ shell NOTIFY changed)
+    // file:///<pasta do exe>/assets/ (animações da Tama-chan)
+    Q_PROPERTY(QString assetsUrl READ assetsUrl CONSTANT)
 
 public:
     // Sem construtor padrão: o QML usa create() e não cria uma segunda instância.
@@ -30,6 +32,7 @@ public:
 
     QVariantMap tokens() const { return m_tokens; }
     QVariantMap shell() const { return m_shell; }
+    QString assetsUrl() const;
 
     // Atalho para "frame.thickness" etc.
     QVariant token(const QString &path) const;

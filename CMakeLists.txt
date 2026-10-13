@@ -27,13 +27,6 @@ qt_add_qml_module(tamashi
         qml/Mascot.qml
         qml/SearchTab.qml
         qml/ConfigTab.qml
-    RESOURCES
-        assets/alma/respira.webp
-        assets/alma/oi.webp
-        assets/alma/pulo.webp
-        assets/alma/curioso.webp
-        assets/alma/danca.webp
-        assets/alma/soneca.webp
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
@@ -54,4 +47,7 @@ target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick user32 shell32 dwmapi 
 add_custom_command(TARGET tamashi POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_SOURCE_DIR}/config $<TARGET_FILE_DIR:tamashi>/config
+    # Animações da Tama-chan (~5 MB por tema) ficam fora do exe
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+        ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tamashi>/assets
 )

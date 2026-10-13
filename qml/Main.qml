@@ -8,14 +8,11 @@ Window {
     readonly property real scale: t.anim.durationScale
 
     property bool expanded: false
-    // "always": a pílula com o relógio fica visível. "hover": recolhida, a
-    // ilha some dentro da moldura e só aparece com o mouse no topo.
-    readonly property bool hoverOnly: (Config.shell.island || {}).mode === "hover"
 
     // Tamanho-alvo da ilha; a mola leva iw/ih até ele.
     readonly property real targetW: expanded ? t.island.expanded.width : t.island.collapsed.width
     readonly property real targetH: expanded ? Math.min(islandItem.preferredHeight, t.island.expanded.height)
-                                             : hoverOnly ? t.frame.thickness : t.island.collapsed.height
+                                             : 0
     property real iw: targetW
     property real ih: targetH
 
@@ -85,7 +82,8 @@ Window {
         property vector2d size: Qt.vector2d(width, height)
         property real thickness: root.t.frame.thickness
         property real radius: root.t.frame.radius
-        property real smoothing: root.t.frame.smoothing
+        // Encolhe junto com a ilha: recolhida não sobra relevo na moldura.
+        property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.ih))
         property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
         property real islandRadius: root.t.island.radius
         property color color: root.t.frame.color
@@ -100,12 +98,12 @@ Window {
         x: (root.width - root.iw) / 2
         y: 0
         width: root.iw
-        height: root.ih
+        // Recolhida (altura 0) ainda precisa de uma faixa para o hover.
+        height: Math.max(root.ih, root.t.frame.thickness)
         tokens: root.t
         tabs: Config.shell.tabs
         shell: Config.shell
         expanded: root.expanded
-        hoverOnly: root.hoverOnly
         contentT: root.contentT
         onExpandRequested: root.expanded = true
         onCollapseRequested: root.expanded = false

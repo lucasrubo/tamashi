@@ -3,11 +3,9 @@
     "takeOver": true
   },
   "windowBorders": "none",
-  "island": {
-    "mode": "always"
-  },
   "mascot": {
-    "enabled": true
+    "enabled": true,
+    "theme": "vermelho"
   },
   "hotkeys": {
     "winKey": "island",

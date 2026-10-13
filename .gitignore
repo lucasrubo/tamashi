@@ -4,3 +4,4 @@ build/
 aqtinstall.log
 tools/mascot/node_modules/
 tools/mascot/frames/
+tools/mascot/frames-*/
