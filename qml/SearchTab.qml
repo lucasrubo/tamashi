@@ -15,7 +15,13 @@ FocusScope {
 
     implicitHeight: field.height + (list.count > 0 ? 8 + list.count * rowHeight : 0)
 
-    function focusInput() { input.forceActiveFocus() }
+    // Cada abertura começa do zero (o Loader mantém a aba carregada).
+    function focusInput() {
+        input.text = ""
+        tab.selected = 0
+        Search.refreshIndex()
+        input.forceActiveFocus()
+    }
 
     function run(i) {
         if (Search.launch(i))
@@ -100,7 +106,7 @@ FocusScope {
                 x: 14
                 width: 22
                 height: 22
-                visible: row.kind === "app"
+                visible: row.kind === "app" || row.kind === "file"
                 source: row.icon
                 sourceSize: Qt.size(48, 48)
                 asynchronous: true
@@ -109,7 +115,7 @@ FocusScope {
             }
             Text {
                 anchors.centerIn: appIcon
-                visible: row.kind !== "app"
+                visible: !appIcon.visible
                 text: row.kind === "calc" ? "=" : "↗"
                 color: tab.text.accent
                 font.pixelSize: 16

@@ -51,7 +51,7 @@ def feathered(img):
 # Loops de repouso: o desenho segue um relógio contínuo com frequências que
 # não fecham ciclo no trecho, então o último quadro não emenda no primeiro.
 # Os últimos LOOP_FADE quadros são misturados aos primeiros e saem do fim.
-LOOPS = {"respira", "soneca"}
+LOOPS = {"respira", "soneca", "curioso"}
 LOOP_FADE = 20
 
 

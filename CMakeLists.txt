@@ -14,6 +14,7 @@ qt_add_executable(tamashi WIN32
     src/borders.cpp src/borders.h
     src/appwindows.cpp src/appwindows.h
     src/appiconprovider.cpp src/appiconprovider.h
+    src/filesearch.cpp src/filesearch.h
 )
 
 qt_add_qml_module(tamashi

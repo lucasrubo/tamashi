@@ -1,5 +1,6 @@
 #include "appwindows.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QHash>
 #include <QMutex>
@@ -216,6 +217,18 @@ QImage appsFolderIcon(const QString &parsingName, int size)
     }
     QMutexLocker lock(&g_cacheLock);
     g_iconCache.insert(key, img);
+    return img;
+}
+
+QImage fileIcon(const QString &path, int size)
+{
+    QImage img;
+    IShellItem *item = nullptr;
+    const std::wstring native = QDir::toNativeSeparators(path).toStdWString();
+    if (SUCCEEDED(SHCreateItemFromParsingName(native.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+        img = fromShellItem(item, size);
+        item->Release();
+    }
     return img;
 }
 

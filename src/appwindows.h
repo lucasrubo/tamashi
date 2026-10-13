@@ -25,4 +25,7 @@ QImage icon(HWND hwnd, int size);
 // Ícone de um item de shell:AppsFolder (AUMID ou caminho do atalho).
 QImage appsFolderIcon(const QString &parsingName, int size);
 
+// Ícone do tipo de um arquivo (o mesmo do Explorer).
+QImage fileIcon(const QString &path, int size);
+
 } // namespace appwin

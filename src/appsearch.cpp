@@ -1,7 +1,13 @@
 #include "appsearch.h"
+#include "filesearch.h"
 
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QPointer>
+#include <QThreadPool>
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QRegularExpression>
@@ -14,7 +20,8 @@
 
 namespace {
 
-constexpr int kMaxResults = 7;
+constexpr int kMaxResults = 8;
+constexpr int kMaxFiles = 3;
 
 // Pontua o nome contra a busca: começo do nome > começo de palavra >
 // iniciais > trecho. -1 = não combina.
@@ -65,6 +72,9 @@ QString evaluate(QString expr)
 AppSearch::AppSearch(QObject *parent)
     : QAbstractListModel(parent)
 {
+    m_fileDebounce.setSingleShot(true);
+    m_fileDebounce.setInterval(120);
+    connect(&m_fileDebounce, &QTimer::timeout, this, &AppSearch::queryFiles);
 }
 
 void AppSearch::refreshIndex()
@@ -116,13 +126,14 @@ void AppSearch::setQuery(const QString &query)
 void AppSearch::search()
 {
     const QString q = m_query.trimmed().toLower();
-    QList<Result> out;
+    m_local.clear();
+    m_files.clear();
 
     if (!q.isEmpty()) {
         if (looksLikeMath(q)) {
             const QString value = evaluate(q);
             if (!value.isEmpty())
-                out.append({QStringLiteral("calc"), value, m_query.trimmed() + QStringLiteral(" ="), value});
+                m_local.append({QStringLiteral("calc"), value, m_query.trimmed() + QStringLiteral(" ="), value});
         }
 
         QList<std::pair<int, const App *>> ranked;
@@ -134,11 +145,52 @@ void AppSearch::search()
         std::stable_sort(ranked.begin(), ranked.end(),
                          [](const auto &a, const auto &b) { return a.first > b.first; });
         for (const auto &[s, app] : ranked) {
-            if (out.size() >= kMaxResults - 1)
+            if (m_local.size() >= kMaxResults - 1)
                 break;
-            out.append({QStringLiteral("app"), app->name, QStringLiteral("App"), app->parsingName});
+            m_local.append({QStringLiteral("app"), app->name, QStringLiteral("App"), app->parsingName});
         }
+    }
 
+    compose();
+    // Arquivos: espera a digitação parar um instante antes de ir ao índice.
+    ++m_generation;
+    if (q.size() >= 2)
+        m_fileDebounce.start();
+    else
+        m_fileDebounce.stop();
+}
+
+void AppSearch::queryFiles()
+{
+    const quint64 generation = m_generation;
+    const QString text = m_query.trimmed();
+    QPointer<AppSearch> self(this);
+    QThreadPool::globalInstance()->start([self, generation, text] {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const QList<filesearch::Hit> hits = filesearch::query(text, kMaxFiles);
+        if (SUCCEEDED(com))
+            CoUninitialize();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, generation, hits] {
+            // Resposta de uma busca antiga: o texto já mudou.
+            if (!self || generation != self->m_generation)
+                return;
+            self->m_files.clear();
+            for (const filesearch::Hit &h : hits)
+                self->m_files.append({QStringLiteral("file"), h.name, QFileInfo(h.path).dir().dirName(), h.path});
+            self->compose();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void AppSearch::compose()
+{
+    // Calculadora e apps primeiro, depois arquivos, e a web por último;
+    // apps cedem lugar para caber tudo na ilha.
+    QList<Result> out;
+    if (!m_query.trimmed().isEmpty()) {
+        const int room = kMaxResults - 1 - int(m_files.size());
+        out = m_local.mid(0, qMax(0, room));
+        out += m_files;
         out.append({QStringLiteral("web"), m_query.trimmed(), QStringLiteral("Pesquisar na web"),
                     m_query.trimmed()});
     }
@@ -164,8 +216,11 @@ QVariant AppSearch::data(const QModelIndex &index, int role) const
     case KindRole: return r.kind;
     case DetailRole: return r.detail;
     case IconRole:
-        return r.kind == u"app" ? QStringLiteral("image://appicon/app/") + QString::fromLatin1(QUrl::toPercentEncoding(r.target))
-                                : QString();
+        // base64url: caminhos com acento ou barra não sobrevivem ao id da URL.
+        if (r.kind == u"app" || r.kind == u"file")
+            return QStringLiteral("image://appicon/%1/%2").arg(r.kind, QString::fromLatin1(
+                r.target.toUtf8().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)));
+        return QString();
     }
     return {};
 }
@@ -182,6 +237,11 @@ bool AppSearch::launch(int row)
     const Result &r = m_results[row];
     if (r.kind == u"app") {
         const std::wstring target = (QStringLiteral("shell:AppsFolder\\") + r.target).toStdWString();
+        return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr,
+                                                        SW_SHOWNORMAL)) > 32;
+    }
+    if (r.kind == u"file") {
+        const std::wstring target = QDir::toNativeSeparators(r.target).toStdWString();
         return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr,
                                                         SW_SHOWNORMAL)) > 32;
     }

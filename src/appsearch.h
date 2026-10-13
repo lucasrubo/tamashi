@@ -2,10 +2,12 @@
 
 #include <QAbstractListModel>
 #include <QDateTime>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 // Pesquisa da ilha: apps instalados (a mesma lista de "Todos os apps" do
-// Iniciar), conta de calculadora e pesquisa na web.
+// Iniciar), arquivos do índice do Windows Search, conta de calculadora e
+// pesquisa na web.
 class AppSearch : public QAbstractListModel
 {
     Q_OBJECT
@@ -42,7 +44,7 @@ private:
         QString parsingName; // AUMID ou caminho, relativo a shell:AppsFolder
     };
     struct Result {
-        QString kind; // "app" | "calc" | "web"
+        QString kind; // "app" | "file" | "calc" | "web"
         QString name;
         QString detail;
         QString target;
@@ -50,9 +52,15 @@ private:
 
     void buildIndex();
     void search();
+    void queryFiles();
+    void compose();
 
     QList<App> m_apps;
     QDateTime m_indexedAt;
     QString m_query;
+    QList<Result> m_local; // calculadora + apps
+    QList<Result> m_files;
     QList<Result> m_results;
+    QTimer m_fileDebounce;
+    quint64 m_generation = 0;
 };
