@@ -68,6 +68,9 @@ bool g_winDown = false;
 bool g_winCombo = false;
 bool g_swallowSearchKey = false;
 bool g_swallowTab = false;
+// Engolimos uma tecla (K, Tab) com o Win segurado: para o Windows sobrou um
+// Win apertado e solto sozinho, que abriria o Iniciar.
+bool g_swallowedDuringWin = false;
 std::atomic<bool> g_winTapOpensIsland{false};
 std::atomic<bool> g_winTabOpensIsland{true};
 std::atomic<Shell *> g_shell{nullptr};
@@ -97,6 +100,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         if (key->vkCode == VK_TAB && g_winTabOpensIsland && (g_winDown || g_swallowTab)) {
             if (down) {
                 g_winCombo = true;
+                g_swallowedDuringWin = true;
                 if (!g_swallowTab) {
                     g_swallowTab = true;
                     notify(&Shell::taskViewRequested);
@@ -110,6 +114,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
             // Win+K é do Windows (Transmitir); engolimos as duas pontas da tecla.
             if (down) {
                 g_winCombo = true;
+                g_swallowedDuringWin = true;
                 g_swallowSearchKey = true;
                 notify(&Shell::searchRequested);
             } else {
@@ -125,16 +130,20 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         if (!g_winDown) {
             g_winDown = true;
             g_winCombo = false;
+            g_swallowedDuringWin = false;
         }
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
     }
 
     g_winDown = false;
-    if (g_winCombo || !g_winTapOpensIsland)
+    const bool tap = !g_winCombo && g_winTapOpensIsland;
+    if (!tap && !g_swallowedDuringWin)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
-    // Toque sozinho: segura o Win↑ real e manda Win↓ E8↓ E8↑ Win↑ injetados.
-    // A tecla 0xE8 não tem uso; com ela no meio o Windows não abre o Iniciar.
+    // Toque sozinho, ou combinação cuja tecla engolimos: segura o Win↑ real
+    // e manda E8↓ E8↑ Win↑ injetados. A tecla 0xE8 não tem uso; com ela no
+    // meio o Windows não abre o Iniciar.
+    g_swallowedDuringWin = false;
     INPUT in[3]{};
     for (INPUT &i : in)
         i.type = INPUT_KEYBOARD;
@@ -145,7 +154,8 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     in[2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
     SendInput(3, in, sizeof(INPUT));
 
-    notify(&Shell::toggleIslandRequested);
+    if (tap)
+        notify(&Shell::toggleIslandRequested);
     return 1;
 }
 
