@@ -92,6 +92,8 @@ Window {
     Component.onCompleted: {
         Shell.attach(root)
         applyMask(false)
+        if (islandItem.stayOpen)
+            expanded = true
     }
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
     onActiveChanged: {
@@ -100,6 +102,12 @@ Window {
     onWidthChanged: applyMask(expanded)
     onHeightChanged: applyMask(expanded)
     onPositionChanged: applyMask(expanded)
+
+    // Ligou "Manter aberta": abre na hora.
+    Connections {
+        target: islandItem
+        function onStayOpenChanged() { if (islandItem.stayOpen) root.expanded = true }
+    }
 
     Connections {
         target: Config

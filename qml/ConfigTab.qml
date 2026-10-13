@@ -272,6 +272,14 @@ Item {
             }
         }
         SettingRow {
+            label: "Manter aberta"
+            section: "Ilha"
+            Toggle {
+                checked: tab.shellValue("island.stayOpen", false)
+                onToggled: value => Config.setValue("shell", "island.stayOpen", value)
+            }
+        }
+        SettingRow {
             label: "Tama-chan"
             section: "Ilha"
             Toggle {
