@@ -293,6 +293,17 @@ Item {
             }
         }
         SettingRow {
+            label: "Tamanho da Tama-chan"
+            section: "Ilha"
+            Stepper {
+                value: tab.shellValue("mascot.size", 96)
+                step: 8
+                from: 48
+                to: 160
+                onChanged: value => Config.setValue("shell", "mascot.size", value)
+            }
+        }
+        SettingRow {
             label: "Tema da Tama-chan"
             section: "Ilha"
             Row {

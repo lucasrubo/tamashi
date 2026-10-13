@@ -31,16 +31,23 @@ Item {
 
     // Coluna das abas e tamanho da Alma no modo vertical.
     readonly property real tabColumnWidth: 120
-    readonly property real mascotSize: vertical ? 72 : 96
+    // Tamanho escolhido na Config (altura); nas laterais um pouco menor.
+    readonly property real mascotBase: (shell.mascot || {}).size || 96
+    readonly property real mascotSize: vertical ? Math.round(mascotBase * 0.75) : mascotBase
+    readonly property real mascotWidth: mascotSize * 166 / 272
 
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
     // Horizontal: margem dos dois lados para a Alma no canto não cobrir os
     // apps. Vertical: a coluna de conteúdo ao lado das abas.
-    readonly property real layoutWidth: vertical ? 300 : tokens.island.expanded.width - 36 - 2 * 72
+    readonly property real layoutWidth: vertical ? 300
+        : tokens.island.expanded.width - 36 - 2 * Math.max(72, mascotWidth + 20)
     readonly property real contentHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
-    readonly property real preferredHeight: insetTop + insetBottom + 10 + 18
-        + (vertical ? Math.max(mascotSize + 8 + tabBar.implicitHeight, contentHeight)
-                    : 30 + 12 + contentHeight)
+    readonly property real preferredHeight: Math.max(
+        insetTop + insetBottom + 10 + 18
+            + (vertical ? Math.max(mascotSize + 8 + tabBar.implicitHeight, contentHeight)
+                        : 30 + 12 + contentHeight),
+        // A Alma no canto não pode ser cortada numa ilha baixa.
+        insetTop + insetBottom + mascotSize + 8)
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
     readonly property var text: tokens.text
     property int currentTab: 0
@@ -95,6 +102,14 @@ Item {
     }
 
     clip: true
+
+    // Fechar por uma ação dentro da ilha (abrir app, botão, Esc). A ilha
+    // encolhe ainda sob o mouse e o hover a reabriria (a "piscada"): segura o
+    // hover até o mouse sair, mas só se ele estiver mesmo em cima.
+    function closeFromContent() {
+        hoverSuppressed = hover.hovered
+        collapseRequested()
+    }
 
     function fade(delayMs) {
         const s = anim.durationScale
@@ -258,11 +273,10 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             vertical: island.vertical
-            onDone: island.collapseRequested()
+            onDone: island.closeFromContent()
             onActivated: {
                 alma.play("pulo")
-                island.hoverSuppressed = true
-                island.collapseRequested()
+                island.closeFromContent()
             }
         }
     }
@@ -272,7 +286,7 @@ Item {
         SearchTab {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
-            onDone: island.collapseRequested()
+            onDone: island.closeFromContent()
         }
     }
 
@@ -290,7 +304,7 @@ Item {
         TrayTab {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
-            onDone: island.collapseRequested()
+            onDone: island.closeFromContent()
         }
     }
 
@@ -322,7 +336,7 @@ Item {
         visible: island.mascotOn && island.contentT > 0
         opacity: island.fade(0)
         height: island.mascotSize
-        width: height * 166 / 272
+        width: island.mascotWidth
         x: island.insetLeft + 18
         y: island.insetTop
         z: 1
