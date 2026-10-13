@@ -150,15 +150,16 @@ Item {
         onWheel: island.expandRequested()
     }
 
-    // Arrastar para longe da borda (ou do canto) abre; de volta fecha.
+    // Arrastar para longe da borda (ou do canto) abre a ilha recolhida.
+    // Aberta, arrastar é do conteúdo: puxar a barra de brilho na direção da
+    // borda fechava a ilha.
     DragHandler {
         target: null
+        enabled: !island.expanded
         onActiveTranslationChanged: {
-            const th = island.tokens.island.dragThreshold
             const t = activeTranslation
-            const away = -island.ax * t.x - island.ay * t.y
-            if (away > th) island.expandRequested()
-            else if (away < -th) island.collapseRequested()
+            if (-island.ax * t.x - island.ay * t.y > island.tokens.island.dragThreshold)
+                island.expandRequested()
         }
     }
 
