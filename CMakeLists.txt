@@ -30,6 +30,7 @@ qt_add_qml_module(tamashi
         qml/ConfigTab.qml
         qml/CalendarTab.qml
         qml/TrayTab.qml
+        qml/GearIcon.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h

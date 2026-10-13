@@ -230,17 +230,28 @@ Item {
                     required property int index
                     readonly property bool current: index === island.currentTab
 
-                    width: island.vertical ? island.tabColumnWidth : label.implicitWidth + 24
+                    // A Config vira só uma engrenagem (nas laterais, engrenagem + nome).
+                    readonly property bool gear: modelData === "Config"
+                    width: island.vertical ? island.tabColumnWidth : gear ? 34 : label.implicitWidth + 24
                     height: 30
                     radius: height / 2
                     color: current ? Qt.alpha(island.text.accent, 0.18) : (tabHover.hovered ? Qt.alpha(island.text.primary, 0.06) : "transparent")
                     opacity: island.fade(island.anim.contentDelayMs + index * island.anim.contentStaggerMs)
                     transform: Translate { y: (1 - opacity) * -6 }
 
-                    Text {
-                        id: label
+                    GearIcon {
+                        id: gearIcon
+                        visible: parent.gear
                         anchors.verticalCenter: parent.verticalCenter
                         x: island.vertical ? 14 : (parent.width - width) / 2
+                        size: 16
+                        color: current ? island.text.accent : island.text.secondary
+                    }
+                    Text {
+                        id: label
+                        visible: !parent.gear || island.vertical
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: island.vertical ? (parent.gear ? gearIcon.x + gearIcon.width + 8 : 14) : (parent.width - width) / 2
                         text: modelData
                         color: current ? island.text.accent : island.text.secondary
                         font.pixelSize: 13
