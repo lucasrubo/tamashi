@@ -32,7 +32,6 @@ qt_add_qml_module(tamashi
         qml/ConfigTab.qml
         qml/CalendarTab.qml
         qml/TrayTab.qml
-        qml/GearIcon.qml
         qml/ControlsTab.qml
         qml/MediaTab.qml
     SOURCES

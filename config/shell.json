@@ -16,5 +16,5 @@
     "toggleIsland": "Ctrl+Alt+Space",
     "panic": "Ctrl+Alt+Shift+T"
   },
-  "tabs": ["Apps", "Pesquisa", "Controles", "Mídia", "Bandeja", "Calendário", "Config"]
+  "tabs": ["Apps", "Pesquisa", "Mídia", "Controles", "Bandeja", "Config"]
 }

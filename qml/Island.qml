@@ -35,6 +35,8 @@ Item {
     readonly property real mascotBase: (shell.mascot || {}).size || 96
     readonly property real mascotSize: vertical ? Math.round(mascotBase * 0.75) : mascotBase
     readonly property real mascotWidth: mascotSize * 166 / 272
+    // A hora fica embaixo da Alma; clicar abre o Calendário.
+    readonly property real clockHeight: 22
 
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
     // Horizontal: margem dos dois lados para a Alma no canto não cobrir os
@@ -44,14 +46,31 @@ Item {
     readonly property real contentHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
-            + (vertical ? Math.max(mascotSize + 8 + tabBar.implicitHeight, contentHeight)
+            + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight, contentHeight)
                         : 30 + 12 + contentHeight),
         // A Alma no canto não pode ser cortada numa ilha baixa.
-        insetTop + insetBottom + mascotSize + 8)
+        insetTop + insetBottom + mascotSize + clockHeight + 8)
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
     readonly property var text: tokens.text
     property int currentTab: 0
-    readonly property string currentName: tabs[currentTab] ?? ""
+    // Abas que viram ícone: nota (Mídia), equalizador (Controles), seta de
+    // ícones ocultos (Bandeja), calendário e engrenagem.
+    readonly property var tabGlyphs: ({
+        "Pesquisa": "",
+        "Mídia": "",
+        "Controles": "",
+        "Bandeja": "",
+        "Calendário": "",
+        "Config": ""
+    })
+    // Aba aberta fora da lista (o Calendário, aberto pela hora sob a Alma).
+    property string extraTab: ""
+    readonly property string currentName: extraTab !== "" ? extraTab : (tabs[currentTab] ?? "")
+    onCurrentTabChanged: extraTab = ""
+
+    function openCalendar() {
+        extraTab = extraTab === "Calendário" ? "" : "Calendário"
+    }
 
     // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
     readonly property bool searchActive: expanded && currentName === "Pesquisa"
@@ -223,44 +242,52 @@ Item {
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
             x: island.vertical ? 0 : (parent.width - width) / 2
-            y: island.vertical ? island.mascotSize + 8 : 0
+            y: island.vertical ? island.mascotSize + island.clockHeight + 8 : 0
 
             Repeater {
                 model: island.tabs
                 delegate: Rectangle {
                     required property string modelData
                     required property int index
-                    readonly property bool current: index === island.currentTab
+                    readonly property bool current: index === island.currentTab && island.extraTab === ""
 
-                    // A Config vira só uma engrenagem (nas laterais, engrenagem + nome).
-                    readonly property bool gear: modelData === "Config"
-                    width: island.vertical ? island.tabColumnWidth : gear ? 34 : label.implicitWidth + 24
+                    // Abas de ícone (Segoe Fluent Icons); nas laterais, ícone + nome.
+                    readonly property string glyph: island.tabGlyphs[modelData] || ""
+                    readonly property bool iconTab: glyph !== ""
+                    width: island.vertical ? island.tabColumnWidth : iconTab ? 34 : label.implicitWidth + 24
                     height: 30
                     radius: height / 2
                     color: current ? Qt.alpha(island.text.accent, 0.18) : (tabHover.hovered ? Qt.alpha(island.text.primary, 0.06) : "transparent")
                     opacity: island.fade(island.anim.contentDelayMs + index * island.anim.contentStaggerMs)
                     transform: Translate { y: (1 - opacity) * -6 }
 
-                    GearIcon {
-                        id: gearIcon
-                        visible: parent.gear
+                    Text {
+                        id: tabIcon
+                        visible: parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
                         x: island.vertical ? 14 : (parent.width - width) / 2
-                        size: 16
+                        text: parent.glyph
+                        font.family: "Segoe Fluent Icons"
+                        font.pixelSize: 15
                         color: current ? island.text.accent : island.text.secondary
                     }
                     Text {
                         id: label
-                        visible: !parent.gear || island.vertical
+                        visible: !parent.iconTab || island.vertical
                         anchors.verticalCenter: parent.verticalCenter
-                        x: island.vertical ? (parent.gear ? gearIcon.x + gearIcon.width + 8 : 14) : (parent.width - width) / 2
+                        x: island.vertical ? (parent.iconTab ? tabIcon.x + tabIcon.width + 10 : 14) : (parent.width - width) / 2
                         text: modelData
                         color: current ? island.text.accent : island.text.secondary
                         font.pixelSize: 13
                         font.weight: current ? Font.DemiBold : Font.Normal
                     }
                     HoverHandler { id: tabHover }
-                    TapHandler { onTapped: island.currentTab = index }
+                    TapHandler {
+                        onTapped: {
+                            island.extraTab = ""
+                            island.currentTab = index
+                        }
+                    }
                 }
             }
         }
@@ -379,6 +406,37 @@ Item {
         restName: island.searchActive ? "curioso"
                 : island.currentName === "Mídia" && Media.playing ? "danca"
                 : idle.sleepy ? "soneca" : "respira"
+    }
+
+    // Hora sob a Alma: clicar abre (ou fecha) o Calendário.
+    Text {
+        id: almaClock
+        visible: alma.visible
+        opacity: alma.opacity
+        anchors.horizontalCenter: alma.horizontalCenter
+        y: alma.y + alma.height - 6
+        z: 1
+        text: Qt.formatTime(almaTick.now, "HH:mm")
+        color: island.currentName === "Calendário" || clockArea.containsMouse ? island.text.accent : island.text.primary
+        font.pixelSize: 14
+        font.weight: Font.DemiBold
+
+        QtObject { id: almaTick; property date now: new Date() }
+        Timer {
+            interval: 1000
+            repeat: true
+            running: almaClock.visible
+            triggeredOnStart: true
+            onTriggered: almaTick.now = new Date()
+        }
+        MouseArea {
+            id: clockArea
+            anchors.fill: parent
+            anchors.margins: -6
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: island.openCalendar()
+        }
     }
 
     // Cinco minutos sem abrir a ilha: a Alma cochila. Ao abrir, dá oi.
