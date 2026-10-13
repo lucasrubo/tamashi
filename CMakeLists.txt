@@ -35,6 +35,7 @@ qt_add_qml_module(tamashi
         qml/TrayTab.qml
         qml/ControlsTab.qml
         qml/MediaTab.qml
+        qml/PowerTab.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
@@ -43,6 +44,7 @@ qt_add_qml_module(tamashi
         src/trayhost.cpp src/trayhost.h
         src/controls.cpp src/controls.h
         src/mediaservice.cpp src/mediaservice.h
+        src/power.cpp src/power.h
 )
 
 qt_add_shaders(tamashi "shaders"
@@ -52,7 +54,7 @@ qt_add_shaders(tamashi "shaders"
 
 target_include_directories(tamashi PRIVATE src)
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD

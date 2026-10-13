@@ -61,7 +61,8 @@ Item {
         "Controles": "",
         "Bandeja": "",
         "Calendário": "",
-        "Config": ""
+        "Config": "",
+        "Energia": ""
     })
     // Aba aberta fora da lista (o Calendário, aberto pela hora sob a Alma).
     property string extraTab: ""
@@ -305,7 +306,8 @@ Item {
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
                            : island.currentName === "Controles" ? controlsTab
-                           : island.currentName === "Mídia" ? mediaTab : placeholder
+                           : island.currentName === "Mídia" ? mediaTab
+                           : island.currentName === "Energia" ? powerTab : placeholder
         }
     }
 
@@ -338,6 +340,15 @@ Item {
             tokens: island.tokens
             shell: island.shell
             layoutWidth: island.layoutWidth
+        }
+    }
+
+    Component {
+        id: powerTab
+        PowerTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            onDone: island.closeFromContent()
         }
     }
 
