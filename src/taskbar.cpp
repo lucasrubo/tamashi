@@ -99,6 +99,23 @@ bool savedOriginalAutoHide(bool *found)
 void forgetOriginalAutoHide()
 {
     settings().remove(QStringLiteral("taskbar/originalAutoHide"));
+    settings().remove(QStringLiteral("taskbar/appBars"));
+}
+
+void restoreFromSettings()
+{
+    bool found = false;
+    const bool orig = savedOriginalAutoHide(&found);
+    if (!found)
+        return;
+    std::vector<HWND> bars;
+    for (const QVariant &v : settings().value(QStringLiteral("taskbar/appBars")).toList())
+        bars.push_back(reinterpret_cast<HWND>(v.value<quintptr>()));
+    // ABM_REMOVE só compara o valor do HWND: funciona com a janela já morta.
+    removeAppBars(bars);
+    setAutoHide(orig);
+    setVisible(true);
+    forgetOriginalAutoHide();
 }
 
 } // namespace taskbar
@@ -115,8 +132,6 @@ TaskbarController::TaskbarController(QObject *parent)
 TaskbarController::~TaskbarController()
 {
     restore();
-    if (m_watchdog)
-        CloseHandle(m_watchdog);
 }
 
 void TaskbarController::takeOver(HWND monitorOf, int thickness)
@@ -139,7 +154,6 @@ void TaskbarController::takeOver(HWND monitorOf, int thickness)
     taskbar::setVisible(false);
     createAppBars();
     positionAppBars();
-    spawnWatchdog();
 
     m_reapply.start();
     m_active = true;
@@ -180,6 +194,10 @@ void TaskbarController::createAppBars()
             qWarning() << "taskbar: ABM_NEW falhou na borda" << i;
         m_bars.push_back(h);
     }
+    QVariantList ids;
+    for (HWND h : m_bars)
+        ids << QVariant::fromValue(reinterpret_cast<quintptr>(h));
+    settings().setValue(QStringLiteral("taskbar/appBars"), ids);
 }
 
 void TaskbarController::destroyAppBars()
@@ -236,29 +254,4 @@ void TaskbarController::positionAppBars()
     }
 }
 
-void TaskbarController::spawnWatchdog()
-{
-    if (m_watchdog)
-        return;
 
-    wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-
-    QString cmd = QStringLiteral("\"%1\" --watchdog %2 %3")
-                      .arg(QString::fromWCharArray(exe))
-                      .arg(GetCurrentProcessId())
-                      .arg(m_origAutoHide ? 1 : 0);
-    for (HWND h : m_bars)
-        cmd += u' ' + QString::number(reinterpret_cast<quintptr>(h));
-
-    std::wstring line = cmd.toStdWString();
-    STARTUPINFOW si{sizeof(si)};
-    PROCESS_INFORMATION pi{};
-    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE,
-                       CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr, nullptr, &si, &pi)) {
-        CloseHandle(pi.hThread);
-        m_watchdog = pi.hProcess;
-    } else {
-        qWarning() << "taskbar: não iniciou o watchdog" << GetLastError();
-    }
-}

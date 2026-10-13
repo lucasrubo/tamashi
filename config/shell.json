@@ -2,9 +2,14 @@
   "taskbar": {
     "takeOver": true
   },
+  "windowBorders": "none",
+  "island": {
+    "mode": "always"
+  },
   "hotkeys": {
+    "winKey": "island",
     "toggleIsland": "Ctrl+Alt+Space",
     "panic": "Ctrl+Alt+Shift+T"
   },
-  "tabs": ["Apps", "Controles", "Mídia", "Clipboard", "Wallpaper", "Energia"]
+  "tabs": ["Apps", "Pesquisa", "Controles", "Mídia", "Clipboard", "Bandeja", "Config", "Energia"]
 }

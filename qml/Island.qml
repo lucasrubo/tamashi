@@ -8,6 +8,7 @@ Item {
     required property var tokens
     required property var tabs
     required property bool expanded
+    required property bool hoverOnly
     required property real contentT
 
     signal expandRequested()
@@ -68,7 +69,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: island.tokens.frame.thickness / 2 + (island.tokens.island.collapsed.height - height) / 2
         opacity: 1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))
-        visible: opacity > 0
+        visible: opacity > 0 && !island.hoverOnly
         color: island.text.primary
         font.pixelSize: 13
         font.weight: Font.DemiBold

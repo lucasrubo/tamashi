@@ -19,6 +19,9 @@ void removeAppBars(const std::vector<HWND> &bars);
 void rememberOriginalAutoHide(bool on);
 bool savedOriginalAutoHide(bool *found);
 void forgetOriginalAutoHide();
+
+// Usado pelo watchdog: desfaz o que um shell que caiu deixou salvo.
+void restoreFromSettings();
 }
 
 // Esconde a barra do Windows e reserva a espessura da moldura nas quatro
@@ -46,7 +49,6 @@ public slots:
 private:
     void createAppBars();
     void destroyAppBars();
-    void spawnWatchdog();
 
     bool m_active = false;
     bool m_origAutoHide = false;
@@ -55,5 +57,4 @@ private:
     UINT m_taskbarCreatedMsg = 0;
     std::vector<HWND> m_bars;
     QTimer m_reapply;
-    HANDLE m_watchdog = nullptr;
 };

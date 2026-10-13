@@ -25,11 +25,12 @@ int main(int argc, char *argv[])
 
     Config config(nullptr);
     Shell shell(nullptr);
+    spawnWatchdog();
 
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, &shell, &Shell::restoreTaskbar);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &shell, &Shell::restoreSystem);
     engine.loadFromModule("Tamashi", "Main");
 
     const int code = app.exec();

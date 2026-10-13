@@ -52,6 +52,58 @@ bool parseHotkey(const QString &text, UINT &mods, UINT &vk)
     return vk != 0;
 }
 
+// Tecla Windows tocada sozinha abre o Tamashi em vez do menu Iniciar.
+// Combinações (Win+E, Win+Shift+S...) passam intactas.
+HHOOK g_keyboardHook = nullptr;
+bool g_winDown = false;
+bool g_winCombo = false;
+
+LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
+{
+    if (code != HC_ACTION)
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
+
+    const auto *key = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lp);
+    if (key->flags & LLKHF_INJECTED)
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
+
+    const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
+    const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
+
+    if (!isWin) {
+        if (down && g_winDown)
+            g_winCombo = true;
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
+    }
+    if (down) {
+        if (!g_winDown) {
+            g_winDown = true;
+            g_winCombo = false;
+        }
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
+    }
+
+    g_winDown = false;
+    if (g_winCombo)
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
+
+    // Toque sozinho: segura o Win↑ real e manda Win↓ E8↓ E8↑ Win↑ injetados.
+    // A tecla 0xE8 não tem uso; com ela no meio o Windows não abre o Iniciar.
+    INPUT in[3]{};
+    for (INPUT &i : in)
+        i.type = INPUT_KEYBOARD;
+    in[0].ki.wVk = 0xE8;
+    in[1].ki.wVk = 0xE8;
+    in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    in[2].ki.wVk = static_cast<WORD>(key->vkCode);
+    in[2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
+    SendInput(3, in, sizeof(INPUT));
+
+    if (auto *shell = Shell::create(nullptr, nullptr))
+        QMetaObject::invokeMethod(shell, &Shell::toggleIslandRequested, Qt::QueuedConnection);
+    return 1;
+}
+
 } // namespace
 
 Shell *Shell::s_instance = nullptr;
@@ -74,11 +126,14 @@ Shell::Shell(QObject *parent)
 
     connect(Config::instance(), &Config::changed, this, &Shell::applyConfig);
     registerHotkeys();
+    applyBorders();
 }
 
 Shell::~Shell()
 {
-    restoreTaskbar();
+    if (g_keyboardHook)
+        UnhookWindowsHookEx(g_keyboardHook);
+    restoreSystem();
     if (m_hotkeyWindow)
         DestroyWindow(m_hotkeyWindow);
     if (s_instance == this)
@@ -135,14 +190,15 @@ void Shell::setInputRegion(qreal thickness, qreal radius, const QRectF &island)
     m_window->setMask(QRegion(outer) - hole + QRegion(island.toAlignedRect()));
 }
 
-void Shell::restoreTaskbar()
+void Shell::restoreSystem()
 {
     m_taskbar.restore();
+    m_borders.restore();
 }
 
 void Shell::quit()
 {
-    restoreTaskbar();
+    restoreSystem();
     QCoreApplication::quit();
 }
 
@@ -154,15 +210,33 @@ void Shell::handleHotkey(int id)
         quit();
 }
 
+void Shell::applyBorders()
+{
+    m_borders.setMode(Config::instance()->shell()
+                          .value(QStringLiteral("windowBorders"), QStringLiteral("default")).toString());
+}
+
 void Shell::applyConfig()
 {
     registerHotkeys();
+    applyBorders();
     if (m_window)
         m_taskbar.setThickness(thicknessPx());
 }
 
 void Shell::registerHotkeys()
 {
+    const bool winOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
+                                    .value(QStringLiteral("winKey")).toString() == u"island";
+    if (winOpensIsland && !g_keyboardHook) {
+        g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
+        if (!g_keyboardHook)
+            qWarning() << "shell: hook do teclado falhou" << GetLastError();
+    } else if (!winOpensIsland && g_keyboardHook) {
+        UnhookWindowsHookEx(g_keyboardHook);
+        g_keyboardHook = nullptr;
+    }
+
     UnregisterHotKey(m_hotkeyWindow, ToggleIsland);
     UnregisterHotKey(m_hotkeyWindow, Panic);
 

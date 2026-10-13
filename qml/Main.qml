@@ -8,10 +8,14 @@ Window {
     readonly property real scale: t.anim.durationScale
 
     property bool expanded: false
+    // "always": a pílula com o relógio fica visível. "hover": recolhida, a
+    // ilha some dentro da moldura e só aparece com o mouse no topo.
+    readonly property bool hoverOnly: (Config.shell.island || {}).mode === "hover"
 
     // Tamanho-alvo da ilha; a mola leva iw/ih até ele.
     readonly property real targetW: expanded ? t.island.expanded.width : t.island.collapsed.width
-    readonly property real targetH: expanded ? t.island.expanded.height : t.island.collapsed.height
+    readonly property real targetH: expanded ? t.island.expanded.height
+                                             : hoverOnly ? t.frame.thickness : t.island.collapsed.height
     property real iw: targetW
     property real ih: targetH
 
@@ -91,6 +95,7 @@ Window {
         tokens: root.t
         tabs: Config.shell.tabs
         expanded: root.expanded
+        hoverOnly: root.hoverOnly
         contentT: root.contentT
         onExpandRequested: root.expanded = true
         onCollapseRequested: root.expanded = false

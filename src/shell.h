@@ -1,5 +1,6 @@
 #pragma once
 
+#include "borders.h"
 #include "taskbar.h"
 
 #include <QObject>
@@ -32,7 +33,8 @@ public:
     // Só a moldura e a ilha recebem clique; o resto passa para os apps.
     Q_INVOKABLE void setInputRegion(qreal thickness, qreal radius, const QRectF &island);
 
-    Q_INVOKABLE void restoreTaskbar();
+    // Devolve a barra e as bordas das janelas ao estado original.
+    Q_INVOKABLE void restoreSystem();
     Q_INVOKABLE void quit();
 
     void handleHotkey(int id);
@@ -42,6 +44,7 @@ signals:
 
 private:
     void applyConfig();
+    void applyBorders();
     void fitToScreen();
     void registerHotkeys();
     int thicknessPx() const;
@@ -49,6 +52,7 @@ private:
     static Shell *s_instance;
     QPointer<QQuickWindow> m_window;
     TaskbarController m_taskbar;
+    WindowBorders m_borders{nullptr};
     HWND m_hotkeyWindow = nullptr;
     QMetaObject::Connection m_screenConn;
 };
