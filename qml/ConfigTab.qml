@@ -208,8 +208,11 @@ Item {
                                                                           tab.shellValue("island.edge", "top"))
                             width: 26
                             height: 18
-                            visible: modelData !== ""
+                            // O meio fica vazio, mas ocupa a casa: o Grid pula
+                            // itens invisíveis e desalinharia a mini tela.
+                            readonly property bool slot: modelData !== ""
                             Rectangle {
+                                visible: parent.slot
                                 anchors.centerIn: parent
                                 width: parent.on ? 14 : 8
                                 height: parent.on ? 8 : 6
@@ -220,6 +223,7 @@ Item {
                             MouseArea {
                                 id: posArea
                                 anchors.fill: parent
+                                enabled: parent.slot
                                 hoverEnabled: true
                                 onClicked: Config.setValue("shell", "island.position", parent.modelData)
                             }
