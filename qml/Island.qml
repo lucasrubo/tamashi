@@ -31,11 +31,13 @@ Item {
 
     // Coluna das abas no modo vertical.
     readonly property real tabColumnWidth: 120
-    // Altura da Tama na linha de baixo (Config > Tamanho da Tama-chan).
+    // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
+    // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
+    // 4 px de cada; numa ilha baixa encolhe até caber (mínimo 24) em vez de
+    // crescer a ilha. Vertical: ao lado dos botões de baixo, sem limite.
     readonly property real soulSize: Math.max(28, Math.min(48, (shell.mascot || {}).size || 36))
-    // Rodapé próprio (energia, Tama, config) quando a Tama está ligada: o
-    // conteúdo não entra nele e a ilha cresce exatamente essa altura.
-    readonly property real footerHeight: mascotOn ? Math.max(36, soulSize) + 8 : 0
+    readonly property real soulRoom: powerButton.y - 4 - (insetTop + 10 + 30 + 4)
+    readonly property real soulHeight: vertical ? soulSize : Math.max(24, Math.min(soulSize, soulRoom))
     // A hora fica no canto de cima; clicar abre o Calendário.
     readonly property real clockHeight: 22
     // Vertical: onde começam as abas, abaixo da hora.
@@ -60,15 +62,15 @@ Item {
     // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
     // abas com lista comprida (Config) usam para rolar em vez de cortar.
     readonly property real maxContentHeight: vertical
-        ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight - footerHeight
-        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight - footerHeight
+        ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight
+        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight
     readonly property real preferredHeight: Math.max(
-        insetTop + insetBottom + 10 + 18 + footerHeight
+        insetTop + insetBottom + 10 + 18
             + (vertical ? Math.max(tabsTop + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
                                    updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
         // Numa ilha baixa ainda cabem a bandeja e os dois botões da direita.
-        insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12 + footerHeight)
+        insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12)
     // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
     readonly property real cornerSize: 30
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
@@ -318,7 +320,7 @@ Item {
     Item {
         anchors.fill: parent
         anchors.topMargin: island.insetTop + 10
-        anchors.bottomMargin: island.insetBottom + 18 + island.footerHeight
+        anchors.bottomMargin: island.insetBottom + 18
         anchors.leftMargin: island.insetLeft + 18
         anchors.rightMargin: island.insetRight + 18
         visible: island.contentT > 0
@@ -489,17 +491,20 @@ Item {
         }
     }
 
-    // Tama: uma chama acesa no centro do rodapé (energia à esquerda, config à
-    // direita), só com a ilha aberta. O item (quadro -2 a 9, com o coração em
-    // -1.08) fica centrado na altura do rodapé, então nada é cortado.
+    // Tama: uma chama acesa, só com a ilha aberta. Horizontal: na coluna da
+    // esquerda, centrada sobre o botão de energia e logo acima dele (soulHeight
+    // já cabe entre a hora e o botão). Vertical: na fileira de baixo, depois
+    // de energia, Controles e config, centrada na altura deles (antes da
+    // coluna do conteúdo, que começa 16 px depois das abas; abaixo da bandeja).
     readonly property bool mascotOn: (island.shell.mascot || {}).enabled === true
     SoulItem {
         id: soul
-        height: island.soulSize
+        height: island.soulHeight
         width: height * 5.6 / 11
-        // Centro da parte da ilha fora da moldura.
-        x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
-        y: island.height - island.insetBottom - island.footerHeight + (island.footerHeight - height) / 2
+        x: island.vertical ? configButton.x + configButton.width + 8
+                           : powerButton.x + (powerButton.width - width) / 2
+        y: island.vertical ? powerButton.y + (powerButton.height - height) / 2
+                           : powerButton.y - 4 - height
         z: 1
         running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp
         opacity: running ? 1 : 0
@@ -591,15 +596,13 @@ Item {
         glyph: "\uE7E8"
         panel: "Energia"
         x: island.insetLeft + 18
-        y: island.mascotOn
-            ? island.height - island.insetBottom - island.footerHeight + (island.footerHeight - height) / 2
-            : island.height - island.insetBottom - 12 - height
+        y: island.height - island.insetBottom - 12 - height
     }
     CornerButton {
         id: configButton
         glyph: "\uE713"
         panel: "Config"
-        x: island.vertical && !island.mascotOn ? powerButton.x + 2 * (width + 6) : island.width - island.insetRight - 18 - width
+        x: island.vertical ? powerButton.x + 2 * (width + 6) : island.width - island.insetRight - 18 - width
         y: powerButton.y
     }
     CornerButton {
