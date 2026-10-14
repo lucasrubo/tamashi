@@ -1,9 +1,9 @@
 [
-  { "id": "pesquisa",  "trim": [0.2, 6.6], "zoom": { "to": 2.6, "cx": 0.5, "cy": 0.1, "from": 0.4, "until": 1.6 } },
-  { "id": "apps",      "trim": [0.3, 8.6], "zoom": { "start": 3.0, "to": 3.5, "cx": 0.5, "cy": 0.06, "from": 0, "until": 8.3 } },
-  { "id": "jumplist",  "trim": [0.3, 5.6], "zoom": { "start": 2.7, "to": 3.2, "cx": 0.5, "cy": 0.1, "from": 0, "until": 5.3 } },
+  { "id": "pesquisa",  "trim": [2.0, 6.4], "zoom": { "start": 2.4, "to": 2.8, "cx": 0.5, "cy": 0.1, "from": 0, "until": 4.4 } },
+  { "id": "apps",      "trim": [0.8, 8.4], "zoom": { "start": 2.9, "to": 3.4, "cx": 0.5, "cy": 0.06, "from": 0, "until": 7.6 } },
+  { "id": "jumplist",  "trim": [3.2, 5.9], "zoom": { "start": 2.4, "to": 2.7, "cx": 0.5, "cy": 0.13, "from": 0, "until": 2.7 }, "blur": [{ "x": 1250, "y": 118, "w": 180, "h": 84 }] },
   { "id": "controles", "trim": [1.6, 10.6], "zoom": { "start": 2.5, "to": 2.9, "cx": 0.5, "cy": 0.12, "from": 0, "until": 9.0 } },
   { "id": "midia",     "src": "controles", "trim": [6.6, 10.0], "zoom": { "start": 3.6, "to": 4.3, "cx": 0.5, "cy": 0.21, "from": 0, "until": 3.4 } },
-  { "id": "bandeja",   "trim": [0.3, 4.6], "zoom": { "start": 3.0, "to": 3.5, "cx": 0.5, "cy": 0.07, "from": 0, "until": 4.3 } },
-  { "id": "config",    "trim": [0.4, 9.6], "zoom": { "start": 2.4, "to": 2.8, "cx": 0.5, "cy": 0.14, "from": 0, "until": 9.2 } }
+  { "id": "bandeja",   "trim": [2.4, 6.0], "zoom": { "start": 3.0, "to": 3.4, "cx": 0.5, "cy": 0.07, "from": 0, "until": 3.6 } },
+  { "id": "config",    "trim": [0.9, 9.8], "zoom": { "start": 2.4, "to": 2.8, "cx": 0.5, "cy": 0.14, "from": 0, "until": 8.9 } }
 ]
