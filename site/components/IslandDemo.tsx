@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { ISLAND, SPRING } from '@/lib/tokens';
 
 export type IslandScene = { expanded: boolean; tab?: string; content?: ReactNode };
@@ -65,7 +66,7 @@ function PlaceholderGrid() {
 }
 
 export function IslandLoop({ scenes, intervalMs = 2200 }: { scenes: IslandScene[]; intervalMs?: number }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionSafe();
   const [i, setI] = useState(0);
   useEffect(() => {
     if (reduced) return;

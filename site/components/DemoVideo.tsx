@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { mediaFor, type TakeId } from '@/lib/media';
 
 export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; fallback: ReactNode; priority?: boolean }) {
   const media = mediaFor(take);
+  const reduced = useReducedMotionSafe();
   const ref = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(priority);
 
@@ -22,7 +24,7 @@ export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; 
       className="aspect-video w-full rounded-[22px] border border-line object-cover shadow-2xl shadow-black/60"
       poster={media.poster}
       aria-label={media.alt}
-      autoPlay={visible} muted loop playsInline
+      autoPlay={visible && !reduced} loop={!reduced} controls={reduced} muted playsInline
       preload={priority ? 'auto' : 'none'}
     >
       {visible && <source src={media.webm} type="video/webm" />}
