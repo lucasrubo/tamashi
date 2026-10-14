@@ -16,7 +16,7 @@ function probe(file: string) {
 }
 
 for (const take of takes.filter((t) => !only.length || only.includes(t.id))) {
-  const input = path.join(__dirname, 'raw', `${take.id}.mkv`);
+  const input = path.join(__dirname, 'raw', `${take.src ?? take.id}.mkv`);
   if (!existsSync(input)) { console.warn(`pulando ${take.id}: sem ${input}`); continue; }
   const outBase = path.join(root, 'public/media', take.id);
   for (const args of ffmpegArgs(take, probe(input), input, outBase)) {

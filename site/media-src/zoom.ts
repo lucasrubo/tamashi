@@ -1,8 +1,10 @@
 import type { TakeId } from '../lib/media';
 
-export type Zoom = { to: number; cx: number; cy: number; from: number; until: number };
+// start > 1 começa já aproximado (push-in contínuo) e mantém o centro fixo em (cx, cy).
+export type Zoom = { to: number; cx: number; cy: number; from: number; until: number; start?: number };
 export type Blur = { x: number; y: number; w: number; h: number };
-export type Take = { id: TakeId; trim: [number, number]; zoom?: Zoom; blur?: Blur[] };
+// src: bruto de outro take (ex.: midia sai do controles.mkv).
+export type Take = { id: TakeId; trim: [number, number]; zoom?: Zoom; blur?: Blur[]; src?: TakeId };
 
 const FPS = 30;
 
@@ -27,12 +29,14 @@ export function buildFilter(take: Take, src: { w: number; h: number }, outW: num
 
   const z = take.zoom;
   const f0 = Math.round(z.from * FPS);
-  const len = Math.round((z.until - z.from) * FPS);
+  const len = Math.max(1, Math.round((z.until - z.from) * FPS));
+  const z0 = z.start ?? 1;
+  const c0 = (c: number) => (z0 > 1 ? c : 0.5);
   const p = `clip((on-${f0})/${len},0,1)`;
   const e = `(${p}*${p}*(3-2*${p}))`;
-  const zoom = `1+(${z.to}-1)*${e}`;
-  const cx = `(0.5+(${z.cx}-0.5)*${e})`;
-  const cy = `(0.5+(${z.cy}-0.5)*${e})`;
+  const zoom = `${z0}+(${z.to}-${z0})*${e}`;
+  const cx = `(${c0(z.cx)}+(${z.cx}-${c0(z.cx)})*${e})`;
+  const cy = `(${c0(z.cy)}+(${z.cy}-${c0(z.cy)})*${e})`;
   // Escala 2x antes do zoompan: sem isso o zoom treme (arredondamento em pixels inteiros).
   parts.push(`scale=${src.w * 2}:-2`);
   parts.push(

@@ -18,6 +18,18 @@ describe('buildFilter', () => {
     expect(f).toContain('clip((on-30)/45,0,1)');
   });
 
+  it('start > 1: push-in contínuo do nível inicial, com centro fixo', () => {
+    const t: Take = { id: 'apps', trim: [0, 6], zoom: { start: 2.6, to: 3.2, cx: 0.5, cy: 0.06, from: 0, until: 6 } };
+    const f = buildFilter(t, src, 1600);
+    expect(f).toContain("z='2.6+(3.2-2.6)*");
+    expect(f).toContain('(0.06+(0.06-0.06)*');
+  });
+
+  it('from == until não divide por zero', () => {
+    const t: Take = { id: 'alt', trim: [0, 4], zoom: { to: 2, cx: 0.5, cy: 0.5, from: 1, until: 1 } };
+    expect(buildFilter(t, src, 1600)).toContain('clip((on-30)/1,0,1)');
+  });
+
   it('blur vem antes do zoom, nas coordenadas da fonte', () => {
     const t: Take = { id: 'controles', trim: [0, 7], blur: [{ x: 100, y: 200, w: 300, h: 40 }] };
     const f = buildFilter(t, src, 1600);
