@@ -1,4 +1,5 @@
 #include "updater.h"
+#include "supabase.h"
 
 #include <QDebug>
 #include <QDir>
@@ -16,10 +17,8 @@
 
 namespace {
 
-// Projeto do Supabase. A chave publicável só lê o que as políticas (RLS)
-// liberam: a tabela releases e o bucket público dos instaladores.
-constexpr auto kSupabaseUrl = "https://jubhajgdwgkaogaoxoxf.supabase.co";
-constexpr auto kSupabaseKey = "sb_publishable_kaGT6RoVKMQs5DCE5_Flgg_xhDaj_Lc";
+constexpr auto kSupabaseUrl = supabase::kUrl;
+constexpr auto kSupabaseKey = supabase::kPublishableKey;
 
 // Primeira consulta um pouco depois de subir (não disputa com a moldura),
 // depois a cada 6 horas.

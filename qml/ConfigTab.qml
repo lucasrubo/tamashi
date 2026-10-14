@@ -119,6 +119,13 @@ Item {
     // Estreito (ilha nas laterais): rótulo em cima, controle embaixo.
     readonly property bool compact: layoutWidth < 420
 
+    // Feedback aberto: a ilha aceita teclado (ver Island.interactive).
+    property bool feedbackOpen: false
+    property string feedbackKind: "bug"
+    readonly property bool wantsKeyboard: feedbackOpen && Feedback.state !== "sent"
+    function focusInput() { feedbackInput.forceActiveFocus() }
+    onSectionChanged: feedbackOpen = false
+
     component SettingRow: Item {
         id: settingRow
         required property string label
@@ -274,6 +281,125 @@ Item {
             Toggle {
                 checked: tab.shellValue("taskbar.takeOver", true)
                 onToggled: value => Config.setValue("shell", "taskbar.takeOver", value)
+            }
+        }
+        SettingRow {
+            label: "Enviar feedback"
+            section: "Sistema"
+            Rectangle {
+                width: feedbackLabel.implicitWidth + 24
+                height: 28
+                radius: 14
+                color: tab.feedbackOpen ? Qt.alpha(tab.text.accent, 0.18)
+                     : feedbackArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : Qt.alpha(tab.text.primary, 0.03)
+                Text {
+                    id: feedbackLabel
+                    anchors.centerIn: parent
+                    text: tab.feedbackOpen ? "Fechar" : "Bug ou ideia"
+                    color: tab.feedbackOpen ? tab.text.accent : tab.text.secondary
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: feedbackArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        tab.feedbackOpen = !tab.feedbackOpen
+                        if (tab.feedbackOpen) {
+                            Feedback.reset()
+                            feedbackInput.text = ""
+                        }
+                    }
+                }
+            }
+        }
+        // Texto do feedback: tipo, mensagem e enviar.
+        Column {
+            visible: tab.section === "Sistema" && tab.feedbackOpen
+            width: column.width
+            spacing: 8
+
+            Text {
+                visible: Feedback.state === "sent"
+                text: "Valeu! Feedback enviado."
+                color: tab.text.accent
+                font.pixelSize: 13
+            }
+            Segmented {
+                visible: Feedback.state !== "sent"
+                options: [{ label: "Bug", value: "bug" }, { label: "Ideia", value: "ideia" }]
+                current: tab.feedbackKind
+                onPicked: value => tab.feedbackKind = value
+            }
+            Rectangle {
+                visible: Feedback.state !== "sent"
+                width: parent.width
+                height: 96
+                radius: 12
+                color: Qt.alpha(tab.text.primary, 0.05)
+                border.width: 1
+                border.color: feedbackInput.activeFocus ? Qt.alpha(tab.text.accent, 0.5) : Qt.alpha(tab.text.primary, 0.08)
+                Flickable {
+                    id: feedbackFlick
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    contentHeight: feedbackInput.contentHeight
+                    clip: true
+                    TextEdit {
+                        id: feedbackInput
+                        width: feedbackFlick.width
+                        wrapMode: TextEdit.Wrap
+                        color: tab.text.primary
+                        selectionColor: Qt.alpha(tab.text.accent, 0.4)
+                        font.pixelSize: 13
+                        selectByMouse: true
+                        onCursorRectangleChanged: {
+                            if (cursorRectangle.y + cursorRectangle.height > feedbackFlick.contentY + feedbackFlick.height)
+                                feedbackFlick.contentY = cursorRectangle.y + cursorRectangle.height - feedbackFlick.height
+                        }
+                        Keys.onEscapePressed: tab.feedbackOpen = false
+                    }
+                    Text {
+                        visible: feedbackInput.text.length === 0
+                        text: tab.feedbackKind === "bug" ? "O que aconteceu? Como reproduzir?" : "Conta a sua ideia"
+                        color: tab.text.secondary
+                        font.pixelSize: 13
+                    }
+                }
+            }
+            Row {
+                visible: Feedback.state !== "sent"
+                spacing: 10
+                Rectangle {
+                    readonly property bool can: feedbackInput.text.trim().length > 0 && Feedback.state !== "sending"
+                    width: sendLabel.implicitWidth + 28
+                    height: 30
+                    radius: 15
+                    opacity: can ? 1 : 0.5
+                    color: Qt.alpha(tab.text.accent, sendArea.containsMouse && can ? 0.32 : 0.2)
+                    Text {
+                        id: sendLabel
+                        anchors.centerIn: parent
+                        text: Feedback.state === "sending" ? "Enviando…" : "Enviar"
+                        color: tab.text.accent
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                    MouseArea {
+                        id: sendArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: parent.can
+                        onClicked: Feedback.send(tab.feedbackKind, feedbackInput.text)
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Feedback.state === "error"
+                    text: "Não deu para enviar. Tente de novo."
+                    color: "#ff8a8a"
+                    font.pixelSize: 12
+                }
             }
         }
         SettingRow {

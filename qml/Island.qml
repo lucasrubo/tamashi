@@ -90,7 +90,9 @@ Item {
     // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
     readonly property bool searchActive: expanded && currentName === "Pesquisa"
     property bool taskView: false
+    // Teclado: a Pesquisa, ou uma aba que esteja pedindo (texto do feedback).
     readonly property bool interactive: searchActive
+        || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
     onInteractiveChanged: {
         Shell.setInteractive(interactive)
         if (interactive)

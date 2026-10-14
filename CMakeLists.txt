@@ -48,6 +48,8 @@ qt_add_qml_module(tamashi
         src/mediaservice.cpp src/mediaservice.h
         src/power.cpp src/power.h
         src/updater.cpp src/updater.h
+        src/feedback.cpp src/feedback.h
+        src/supabase.h
 )
 
 qt_add_shaders(tamashi "shaders"
