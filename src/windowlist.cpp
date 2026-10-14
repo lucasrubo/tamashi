@@ -190,6 +190,19 @@ void WindowList::movePin(int from, int to)
     savePins();
 }
 
+void WindowList::moveRow(int from, int to)
+{
+    if (from < 0 || to < 0 || from >= m_rows.size() || to >= m_rows.size() || from == to)
+        return;
+    const Row a = m_rows[from], b = m_rows[to];
+    if (a.pin >= 0 && b.pin >= 0) {
+        movePin(a.pin, b.pin);
+    } else if (a.pin < 0 && b.pin < 0 && a.entry >= 0 && b.entry >= 0) {
+        m_items.move(a.entry, b.entry);
+        rebuildRows();
+    }
+}
+
 void WindowList::launchPin(int pinIndex)
 {
     if (pinIndex < 0 || pinIndex >= m_pins.size())

@@ -98,7 +98,8 @@ FocusScope {
         tab.activated()
     }
 
-    // Arrastando um fixado: o fixado sob o cursor recebe o lugar ao soltar.
+    // Arrastando um bloco (índices de linha): o bloco sob o cursor, do mesmo
+    // grupo (fixado ou não), recebe o lugar ao soltar.
     property int dragFrom: -1
     property int dragTo: -1
 
@@ -178,8 +179,7 @@ FocusScope {
             required property bool launcher
             required property int pinIndex
             readonly property bool picked: index === tab.selected
-            readonly property bool dropTarget: tab.dragFrom >= 0 && pinned && pinIndex === tab.dragTo
-                                               && pinIndex !== tab.dragFrom
+            readonly property bool dropTarget: tab.dragFrom >= 0 && index === tab.dragTo && index !== tab.dragFrom
 
             width: grid.cellWidth
             height: grid.cellHeight
@@ -193,7 +193,7 @@ FocusScope {
                      : (area.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
                 border.width: tile.active || tile.picked || tile.dropTarget ? 1 : 0
                 border.color: Qt.alpha(tab.text.accent, tile.picked || tile.dropTarget ? 0.8 : 0.45)
-                opacity: tab.dragFrom >= 0 && tile.pinned && tile.pinIndex === tab.dragFrom ? 0.5 : 1
+                opacity: tab.dragFrom === tile.index ? 0.5 : 1
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -242,22 +242,22 @@ FocusScope {
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 property point pressAt
                 onPressed: mouse => pressAt = Qt.point(mouse.x, mouse.y)
-                // Arrastar um fixado sobre outro troca a ordem ao soltar.
+                // Arrastar um bloco sobre outro do mesmo grupo troca a ordem ao soltar.
                 onPositionChanged: mouse => {
-                    if (!(pressedButtons & Qt.LeftButton) || !tile.pinned)
+                    if (!(pressedButtons & Qt.LeftButton))
                         return
                     if (tab.dragFrom < 0) {
                         if (Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) < 10)
                             return
-                        tab.dragFrom = tile.pinIndex
+                        tab.dragFrom = tile.index
                     }
                     const p = mapToItem(grid.contentItem, mouse.x, mouse.y)
                     const target = grid.itemAt(p.x, p.y)
-                    tab.dragTo = target && target.pinned ? target.pinIndex : -1
+                    tab.dragTo = target && target.pinned === tile.pinned ? target.index : -1
                 }
                 onReleased: {
                     if (tab.dragFrom >= 0 && tab.dragTo >= 0 && tab.dragTo !== tab.dragFrom)
-                        Windows.movePin(tab.dragFrom, tab.dragTo)
+                        Windows.moveRow(tab.dragFrom, tab.dragTo)
                 }
                 onCanceled: { tab.dragFrom = -1; tab.dragTo = -1 }
                 onClicked: mouse => {

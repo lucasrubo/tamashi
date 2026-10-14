@@ -54,6 +54,10 @@ public:
     Q_INVOKABLE void unpin(int pinIndex);
     // Arrastar um fixado para o lugar de outro.
     Q_INVOKABLE void movePin(int from, int to);
+    // Arrastar um bloco da aba para o lugar de outro (índices de linha):
+    // fixado com fixado reordena os fixados (salvo); janela com janela
+    // reordena as janelas abertas (vale enquanto estiverem abertas).
+    Q_INVOKABLE void moveRow(int from, int to);
     // Atalho de um fixado fechado: abre o app. E a Jump List dele.
     Q_INVOKABLE void launchPin(int pinIndex);
     Q_INVOKABLE QVariantList pinJumpList(int pinIndex);
