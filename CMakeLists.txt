@@ -50,6 +50,7 @@ qt_add_qml_module(tamashi
         src/power.cpp src/power.h
         src/updater.cpp src/updater.h
         src/feedback.cpp src/feedback.h
+        src/keyboardlang.cpp src/keyboardlang.h
         src/supabase.h
 )
 
