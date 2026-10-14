@@ -14,6 +14,8 @@
 #include <QtMath>
 
 #include <atomic>
+
+#include <shellapi.h>
 #include <future>
 
 namespace {
@@ -76,6 +78,8 @@ bool g_swallowedDuringWin = false;
 bool g_taskViewActive = false;
 std::atomic<bool> g_winTapOpensIsland{false};
 std::atomic<bool> g_winTabOpensIsland{true};
+// App em tela cheia: o hook não mexe em nada, as teclas vão para o app.
+std::atomic<bool> g_suspended{false};
 std::atomic<Shell *> g_shell{nullptr};
 
 // Avisa a interface sem esperar por ela.
@@ -117,7 +121,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const auto *key = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lp);
-    if (key->flags & LLKHF_INJECTED)
+    if ((key->flags & LLKHF_INJECTED) || g_suspended)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
@@ -306,9 +310,65 @@ void Shell::attach(QQuickWindow *window)
     // troca de foco, devolve o topmost se ele tiver sumido.
     m_topmostHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
         [](HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
-            if (s_instance)
+            if (s_instance) {
+                s_instance->checkFullscreen();
                 s_instance->ensureTopmost();
+            }
         }, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+
+    m_fullscreenPoll.setInterval(500);
+    connect(&m_fullscreenPoll, &QTimer::timeout, this, &Shell::checkFullscreen);
+    m_fullscreenPoll.start();
+}
+
+void Shell::checkFullscreen()
+{
+    if (!m_window)
+        return;
+    const HWND self = reinterpret_cast<HWND>(m_window->winId());
+
+    // Jogo em tela cheia exclusiva ou apresentação: o próprio Windows diz.
+    bool full = false;
+    QUERY_USER_NOTIFICATION_STATE state{};
+    if (SUCCEEDED(SHQueryUserNotificationState(&state))
+        && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE))
+        full = true;
+
+    // Janela sem borda do tamanho do monitor (acesso remoto, jogo em janela
+    // cheia, vídeo no navegador), no mesmo monitor da ilha. Janela maximizada
+    // normal não conta: ela respeita a área reservada pela moldura.
+    const HWND fg = GetForegroundWindow();
+    if (!full && fg && fg != self && IsWindowVisible(fg) && !IsIconic(fg)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(fg, &pid);
+        wchar_t cls[64] = {};
+        GetClassNameW(fg, cls, 64);
+        const bool shell = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")
+                           || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
+        const HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+        if (!shell && pid != GetCurrentProcessId() && mon
+            && mon == MonitorFromWindow(self, MONITOR_DEFAULTTOPRIMARY)) {
+            MONITORINFO mi{sizeof(mi)};
+            RECT r{};
+            if (GetMonitorInfoW(mon, &mi) && GetWindowRect(fg, &r))
+                full = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top
+                       && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
+        }
+    }
+
+    if (full == m_fullscreenApp)
+        return;
+    m_fullscreenApp = full;
+    g_suspended = full;
+    // Escondida de verdade (e não só transparente): nada desenhado por cima
+    // do jogo, nada para pegar clique ou hover.
+    if (full) {
+        m_window->hide();
+    } else {
+        m_window->show();
+        ensureTopmost();
+    }
+    emit fullscreenAppChanged();
 }
 
 void Shell::ensureTopmost()
@@ -440,8 +500,10 @@ void Shell::restart()
 
 void Shell::handleHotkey(int id)
 {
-    if (id == ToggleIsland)
-        emit toggleIslandRequested();
+    if (id == ToggleIsland) {
+        if (!m_fullscreenApp)
+            emit toggleIslandRequested();
+    }
     else if (id == Panic)
         quit();
 }

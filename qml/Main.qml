@@ -187,6 +187,11 @@ Window {
         function onTaskViewArrow(dx, dy) { islandItem.taskViewArrow(dx, dy) }
         function onTaskViewCommit() { islandItem.taskViewCommit() }
         function onAltHeldChanged(held) { root.altHeld = held }
+        // App em tela cheia: a ilha volta recolhida quando ele sair.
+        function onFullscreenAppChanged() {
+            if (Shell.fullscreenApp)
+                root.expanded = false
+        }
     }
 
     // Entrada suave: a moldura aparece num fade curto em vez de surgir seca.

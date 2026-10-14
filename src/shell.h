@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QQuickWindow>
 #include <QRectF>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 #include <thread>
@@ -23,6 +24,9 @@ class Shell : public QObject
     QML_SINGLETON
     // Iniciar com o Windows (tarefa de logon). Consultado só quando lido.
     Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
+    // Um app em tela cheia (jogo, acesso remoto, vídeo) no monitor da ilha:
+    // a moldura e a ilha saem de cena e os atalhos da ilha ficam suspensos.
+    Q_PROPERTY(bool fullscreenApp READ fullscreenApp NOTIFY fullscreenAppChanged)
 
 public:
     // Sem construtor padrão: o QML usa create() e não cria uma segunda instância.
@@ -54,7 +58,10 @@ public:
     bool autostart();
     void setAutostart(bool on);
 
+    bool fullscreenApp() const { return m_fullscreenApp; }
+
 signals:
+    void fullscreenAppChanged();
     void toggleIslandRequested();
     void searchRequested();
     // Win+Tab: o primeiro passo abre a ilha nos Apps; os seguintes movem a
@@ -88,7 +95,12 @@ private:
     QMetaObject::Connection m_screenConn;
     // Vigia do "sempre no topo": a cada troca de foco confere a ilha.
     void *m_topmostHook = nullptr;
+    // Tela cheia: confere a cada troca de foco e, por garantia, a cada meio
+    // segundo (app que entra em tela cheia sem trocar o foco, como o F11).
+    QTimer m_fullscreenPoll;
+    bool m_fullscreenApp = false;
 
 public:
     void ensureTopmost();
+    void checkFullscreen();
 };
