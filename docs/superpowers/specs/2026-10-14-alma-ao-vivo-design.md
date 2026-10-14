@@ -140,3 +140,10 @@ Paletas `white`, `purple`, `red`, `blue` exatamente as do zip. Reações que hoj
   conferido no tema claro/escuro.
 - **Gerador TS × C++**: `Math.imul`/uint32 em JS exigem cuidado (`>>> 0`); o teste de paridade
   cobre.
+
+## Decisões tomadas durante a execução (2026-10-14)
+- **Posição final:** coluna da esquerda da ilha, logo acima do botão de energia (o usuário testou a borda de baixo e um rodapé próprio e preferiu a esquerda: ocupa menos espaço). A ilha tem o mesmo tamanho de com a Tama desligada.
+- **Tamanho:** 28–48 px (padrão 36), encolhendo até 24 px se a coluna for curta.
+- **Hover:** a Tama brilha mais (flare + nível 0.7 enquanto o cursor está em cima) em vez de espalhar partículas — no app e no site.
+- **Ícone:** alma sobre quadrado arredondado escuro (#0e0e12), legível em fundo claro.
+- **Menu do clique direito:** janela própria fora da ilha (sem cortar listas longas), fecha com clique fora via hook de mouse ativo só com o menu aberto.
