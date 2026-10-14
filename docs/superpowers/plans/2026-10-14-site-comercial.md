@@ -24,6 +24,7 @@
 - Notas vazias aparecem como **"Melhorias e correções"**.
 - Duplicado na lista de espera responde **"Você já está na lista ✔"**.
 - Cores: fundo `#0e0e12`; texto `#ececf1` e `#8e8e9c`; acentos vermelho `#f5837a`, azul `#76c9f9`, roxo `#a07df2`, verde `#88e7c0`, branco `#d6dae3`.
+- **Tema padrão: branco** (`#d6dae3`): `DEFAULT_THEME`, `data-theme` inicial do `<html>` e `--accent` do `:root`.
 - Ilha: recolhida 200×34, expandida 760×420, raio 22.
 - Variáveis de ambiente: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, só no servidor (sem `NEXT_PUBLIC_`).
 - Vídeos: 30 fps, sem áudio, 1280–1600 px de largura, ~1,5 MB por take, WebM (VP9) + MP4 (H.264) + poster `.jpg`.
@@ -94,7 +95,7 @@ describe('tokens', () => {
       vermelho: '#f5837a', azul: '#76c9f9', roxo: '#a07df2', verde: '#88e7c0', branco: '#d6dae3',
     });
     expect(ISLAND).toEqual({ collapsed: { w: 200, h: 34 }, expanded: { w: 760, h: 420 }, radius: 22 });
-    expect(DEFAULT_THEME).toBe('vermelho');
+    expect(DEFAULT_THEME).toBe('branco');
   });
 });
 ```
@@ -114,7 +115,7 @@ export const THEMES = {
 } as const;
 
 export type ThemeName = keyof typeof THEMES;
-export const DEFAULT_THEME: ThemeName = 'vermelho';
+export const DEFAULT_THEME: ThemeName = 'branco';
 
 export const ISLAND = {
   collapsed: { w: 200, h: 34 },
@@ -144,7 +145,7 @@ Rodar `npm test`. Esperado: PASS.
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-:root { --accent: #f5837a; color-scheme: dark; }
+:root { --accent: #d6dae3; color-scheme: dark; }
 :root[data-theme="vermelho"] { --accent: #f5837a; }
 :root[data-theme="azul"]     { --accent: #76c9f9; }
 :root[data-theme="roxo"]     { --accent: #a07df2; }
@@ -284,7 +285,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" data-theme="vermelho">
+    <html lang="pt-BR" data-theme="branco">
       <body className={`${geist.variable} font-sans antialiased`}>
         <SiteHeader />
         <main>{children}</main>
@@ -882,7 +883,7 @@ export function IslandDemo({ scene }: { scene: IslandScene }) {
         }}
       >
         <div className="flex h-[34px] items-center gap-2 px-3">
-          <img src="/alma/vermelho/idle.png" alt="" className="size-5" onError={(e) => (e.currentTarget.style.display = 'none')} />
+          <img src="/alma/branco/idle.png" alt="" className="size-5" onError={(e) => (e.currentTarget.style.display = 'none')} />
           <span className="text-xs text-muted">12:34</span>
           <AnimatePresence>
             {scene.expanded && (
@@ -937,7 +938,7 @@ export function IslandLoop({ scenes, intervalMs = 2200 }: { scenes: IslandScene[
 }
 ```
 
-Antes de escrever: rode `ls site/public/alma/vermelho` e troque `idle.png` por um arquivo que exista lá (o `onError` esconde a imagem se o nome estiver errado, mas o certo é acertar o nome).
+Antes de escrever: rode `ls site/public/alma/branco` e troque `idle.png` por um arquivo que exista lá (o `onError` esconde a imagem se o nome estiver errado, mas o certo é acertar o nome).
 
 - [ ] **Step 5: `components/Keycap.tsx` e `components/ShortcutDemo.tsx`**
 

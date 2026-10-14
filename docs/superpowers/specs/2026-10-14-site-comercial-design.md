@@ -38,7 +38,7 @@ Vem de `config/tokens.json`, para o site parecer o app:
 - fundo `#0e0e12`, texto `#ececf1` / `#8e8e9c`;
 - raios de 22–25 px, a ilha recolhida com proporção 200×34 e a expandida com 760×420;
 - acento nas cores dos temas da Tama-chan (vermelho `#f5837a`, azul `#76c9f9`, roxo
-  `#a07df2`, verde `#88e7c0`, branco `#d6dae3`), com troca de tema na página;
+  `#a07df2`, verde `#88e7c0`, branco `#d6dae3`), com troca de tema na página; **tema padrão: branco**;
 - molas das animações equivalentes ao `anim.spring` do app (spring 3.5, damping 0.3, mass 1);
 - mascote e ícone de `assets/alma/*` e `assets/icon/*`, copiados para `site/public/`.
 
