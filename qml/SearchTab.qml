@@ -119,7 +119,8 @@ FocusScope {
             Text {
                 anchors.centerIn: appIcon
                 visible: !appIcon.visible
-                text: row.kind === "calc" ? "=" : "↗"
+                text: row.kind === "calc" ? "=" : row.kind === "setting" ? "\uE713" : "↗"
+                font.family: row.kind === "setting" ? "Segoe Fluent Icons" : Qt.application.font.family
                 color: tab.text.accent
                 font.pixelSize: 16
                 font.weight: Font.DemiBold

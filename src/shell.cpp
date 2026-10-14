@@ -89,6 +89,23 @@ void notifyTaskViewStep(int delta)
     if (Shell *shell = g_shell.load())
         QMetaObject::invokeMethod(shell, [shell, delta] { emit shell->taskViewStep(delta); }, Qt::QueuedConnection);
 }
+void notifyTaskViewArrow(int dx, int dy)
+{
+    if (Shell *shell = g_shell.load())
+        QMetaObject::invokeMethod(shell, [shell, dx, dy] { emit shell->taskViewArrow(dx, dy); }, Qt::QueuedConnection);
+}
+
+// Setas engolidas no Win+Tab (bit por seta), para engolir também o soltar.
+unsigned g_swallowedArrows = 0;
+
+// O Win+L bloqueia a tela antes do Win↑ chegar ao hook: g_winDown ficava
+// preso e o próximo Tab (até num Alt+Tab) virava Win+Tab. Antes de tratar
+// uma combinação, confere o teclado de verdade.
+bool winReallyDown()
+{
+    return ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+}
+
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
 LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
@@ -104,6 +121,26 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
     if (!isWin) {
+        if (down && g_winDown && !winReallyDown()) {
+            g_winDown = false;
+            g_winCombo = false;
+            g_swallowedDuringWin = false;
+            g_taskViewActive = false;
+        }
+
+        // Setas no Win+Tab: andam pela seleção (fileira para cima e para baixo).
+        const int arrow = key->vkCode == VK_LEFT ? 0 : key->vkCode == VK_RIGHT ? 1
+                        : key->vkCode == VK_UP ? 2 : key->vkCode == VK_DOWN ? 3 : -1;
+        if (arrow >= 0 && ((g_taskViewActive && g_winDown) || (g_swallowedArrows & (1u << arrow)))) {
+            if (down) {
+                g_swallowedArrows |= 1u << arrow;
+                notifyTaskViewArrow(arrow == 0 ? -1 : arrow == 1 ? 1 : 0, arrow == 2 ? -1 : arrow == 3 ? 1 : 0);
+            } else {
+                g_swallowedArrows &= ~(1u << arrow);
+            }
+            return 1;
+        }
+
         // Win+Tab: no lugar da visão de tarefas, a ilha na aba Apps.
         if (key->vkCode == VK_TAB && g_winTabOpensIsland && (g_winDown || g_swallowTab)) {
             if (down) {
@@ -136,7 +173,9 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
     }
     if (down) {
-        if (!g_winDown) {
+        // Repetição da tecla segurada mantém o estado; um Win↓ "novo" depois
+        // de um Win↑ perdido (tela bloqueada) recomeça do zero.
+        if (!g_winDown || !winReallyDown()) {
             g_winDown = true;
             g_winCombo = false;
             g_swallowedDuringWin = false;

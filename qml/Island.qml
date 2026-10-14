@@ -113,6 +113,12 @@ Item {
         expandRequested()
         Qt.callLater(() => { if (tabLoader.item && tabLoader.item.beginSelection) tabLoader.item.beginSelection() })
     }
+    // Setas com o Win segurado: esquerda/direita andam um, cima/baixo uma fileira.
+    function taskViewArrow(dx, dy) {
+        if (!expanded || !taskView || !tabLoader.item || !tabLoader.item.move)
+            return
+        tabLoader.item.move(dx + dy * (tabLoader.item.columns || 1))
+    }
     function taskViewCommit() {
         if (!taskView)
             return

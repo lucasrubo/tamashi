@@ -73,14 +73,23 @@ Item {
                         // lugar com o que estiver sob o cursor.
                         property point pressAt
                         property bool moving: false
-                        onContainsMouseChanged: tab.hoveredTip = containsMouse ? slot.tip : ""
+                        // Passando de um ícone ao vizinho, o "entrou" do novo chega antes do
+                        // "saiu" do antigo: só limpa se a dica ainda for a deste.
+                        onContainsMouseChanged: {
+                            if (containsMouse)
+                                tab.hoveredTip = slot.tip
+                            else if (tab.hoveredTip === slot.tip)
+                                tab.hoveredTip = ""
+                        }
                         onPressed: mouse => {
                             pressAt = Qt.point(mouse.x, mouse.y)
                             moving = false
                         }
                         onPositionChanged: mouse => {
-                            if (!(pressedButtons & Qt.LeftButton))
+                            if (!(pressedButtons & Qt.LeftButton)) {
+                                tab.hoveredTip = slot.tip
                                 return
+                            }
                             if (!moving && Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) < 8)
                                 return
                             moving = true

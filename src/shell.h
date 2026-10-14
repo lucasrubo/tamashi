@@ -58,6 +58,8 @@ signals:
     // Win+Tab: o primeiro passo abre a ilha nos Apps; os seguintes movem a
     // seleção (+1 Tab, -1 Shift+Tab). Soltar o Win confirma.
     void taskViewStep(int delta);
+    // Setas com o Win segurado durante o Win+Tab: dx -1/+1, dy -1/+1 (fileira).
+    void taskViewArrow(int dx, int dy);
     void taskViewCommit();
     void autostartChanged();
 

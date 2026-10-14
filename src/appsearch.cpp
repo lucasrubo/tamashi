@@ -25,6 +25,48 @@ constexpr int kMaxResults = 8;
 constexpr int kMaxFiles = 3;
 // Janelas que casam com o texto (sem texto, até kMaxResults).
 constexpr int kMaxWindows = 3;
+constexpr int kMaxSettings = 2;
+
+// Páginas das Configurações do Windows (e alguns painéis clássicos), com
+// palavras em português e inglês para achar pelo que a pessoa lembrar.
+struct SettingPage { const char *name; const char *keywords; const char *uri; };
+const SettingPage kSettings[] = {
+    {"Sobre", "about sistema system pc computador especificações specs nome do pc versão windows", "ms-settings:about"},
+    {"Tela", "display monitor resolução resolution escala scale hdr brilho", "ms-settings:display"},
+    {"Som", "sound audio áudio volume alto-falante speaker microfone microphone", "ms-settings:sound"},
+    {"Bluetooth e dispositivos", "bluetooth devices dispositivos fone headphone", "ms-settings:bluetooth"},
+    {"Wi-Fi", "wifi wi-fi wireless rede sem fio", "ms-settings:network-wifi"},
+    {"Rede e internet", "network rede internet ethernet ip", "ms-settings:network"},
+    {"VPN", "vpn proxy", "ms-settings:network-vpn"},
+    {"Windows Update", "update atualização atualizar windows update", "ms-settings:windowsupdate"},
+    {"Aplicativos instalados", "apps aplicativos programas desinstalar uninstall installed", "ms-settings:appsfeatures"},
+    {"Aplicativos padrão", "default apps padrão navegador browser abrir com", "ms-settings:defaultapps"},
+    {"Inicialização", "startup inicialização iniciar com o windows", "ms-settings:startupapps"},
+    {"Personalização", "personalization personalizar aparência", "ms-settings:personalization"},
+    {"Plano de fundo", "background wallpaper papel de parede plano de fundo", "ms-settings:personalization-background"},
+    {"Cores", "colors cores modo escuro dark mode claro light accent destaque", "ms-settings:colors"},
+    {"Temas", "themes temas", "ms-settings:themes"},
+    {"Barra de tarefas", "taskbar barra de tarefas", "ms-settings:taskbar"},
+    {"Notificações", "notifications notificações não perturbe do not disturb", "ms-settings:notifications"},
+    {"Energia e bateria", "power energia bateria battery sleep suspender economia", "ms-settings:powersleep"},
+    {"Armazenamento", "storage armazenamento disco disk espaço", "ms-settings:storagesense"},
+    {"Mouse", "mouse cursor ponteiro touchpad", "ms-settings:mousetouchpad"},
+    {"Teclado", "keyboard teclado digitação typing", "ms-settings:typing"},
+    {"Impressoras", "printers impressora scanner", "ms-settings:printers"},
+    {"Data e hora", "date time data hora fuso relógio clock", "ms-settings:dateandtime"},
+    {"Idioma e região", "language idioma região region", "ms-settings:regionlanguage"},
+    {"Privacidade e segurança", "privacy privacidade permissões permissions câmera camera localização location", "ms-settings:privacy"},
+    {"Contas", "accounts contas usuário user senha password login", "ms-settings:yourinfo"},
+    {"Acessibilidade", "accessibility acessibilidade lupa narrador", "ms-settings:easeofaccess"},
+    {"Jogos", "gaming jogos game bar xbox", "ms-settings:gaming-gamebar"},
+    {"Área de transferência", "clipboard área de transferência histórico copiar", "ms-settings:clipboard"},
+    {"Multitarefa", "multitasking multitarefa snap ajustar janelas área de trabalho virtual", "ms-settings:multitasking"},
+    {"Luz noturna", "night light luz noturna filtro azul", "ms-settings:nightlight"},
+    {"Segurança do Windows", "security segurança antivírus defender firewall vírus", "windowsdefender:"},
+    {"Gerenciador de dispositivos", "device manager gerenciador de dispositivos drivers", "devmgmt.msc"},
+    {"Painel de controle", "control panel painel de controle", "control"},
+    {"Gerenciador de tarefas", "task manager gerenciador de tarefas processos", "taskmgr"},
+};
 
 // Pontua o nome contra a busca: começo do nome > começo de palavra >
 // iniciais > trecho. -1 = não combina.
@@ -76,7 +118,8 @@ AppSearch::AppSearch(QObject *parent)
     : QAbstractListModel(parent)
 {
     m_fileDebounce.setSingleShot(true);
-    m_fileDebounce.setInterval(120);
+    // Espera a digitação assentar antes de ir ao índice de arquivos.
+    m_fileDebounce.setInterval(350);
     connect(&m_fileDebounce, &QTimer::timeout, this, &AppSearch::queryFiles);
 }
 
@@ -130,8 +173,29 @@ void AppSearch::search()
 {
     const QString q = m_query.trimmed().toLower();
     m_windows.clear();
+    m_settings.clear();
     m_local.clear();
-    m_files.clear();
+    // Arquivos: os da busca anterior ficam até a nova responder, para a lista
+    // não encolher e crescer a cada tecla.
+    if (q.size() < 2)
+        m_files.clear();
+
+    // Páginas das Configurações: pelo nome ou por uma das palavras.
+    if (!q.isEmpty()) {
+        QList<std::pair<int, const SettingPage *>> pages;
+        for (const SettingPage &page : kSettings) {
+            const int byName = score(QString::fromUtf8(page.name).toLower(), q);
+            const int byWord = score(QString::fromUtf8(page.keywords), q);
+            const int s = qMax(byName, byWord >= 0 ? byWord - 1 : -1);
+            if (s >= 0)
+                pages.append({s, &page});
+        }
+        std::stable_sort(pages.begin(), pages.end(),
+                         [](const auto &a, const auto &b) { return a.first > b.first; });
+        for (const auto &[s, page] : pages.mid(0, kMaxSettings))
+            m_settings.append({QStringLiteral("setting"), QString::fromUtf8(page->name),
+                               QStringLiteral("Configurações"), QString::fromLatin1(page->uri)});
+    }
 
     // Janelas abertas: pelo título ou pelo nome do app.
     for (const WindowList::Open &w : WindowList::openWindows()) {
@@ -203,8 +267,9 @@ void AppSearch::compose()
     // janelas.
     QList<Result> out = m_windows;
     if (!m_query.trimmed().isEmpty()) {
-        const int room = kMaxResults - 1 - int(m_files.size()) - int(m_windows.size());
+        const int room = kMaxResults - 1 - int(m_files.size()) - int(m_windows.size()) - int(m_settings.size());
         out += m_local.mid(0, qMax(0, room));
+        out += m_settings;
         out += m_files;
         out.append({QStringLiteral("web"), m_query.trimmed(), QStringLiteral("Pesquisar na web"),
                     m_query.trimmed()});
@@ -256,6 +321,11 @@ bool AppSearch::launch(int row)
         if (WindowList *windows = WindowList::instance())
             windows->activate(r.target.toULongLong());
         return true;
+    }
+    if (r.kind == u"setting") {
+        const std::wstring target = r.target.toStdWString();
+        return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr,
+                                                        SW_SHOWNORMAL)) > 32;
     }
     if (r.kind == u"app") {
         const std::wstring target = (QStringLiteral("shell:AppsFolder\\") + r.target).toStdWString();

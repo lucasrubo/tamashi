@@ -128,6 +128,7 @@ Window {
         function onToggleIslandRequested() { root.expanded = !root.expanded }
         function onSearchRequested() { islandItem.toggleSearch() }
         function onTaskViewStep(delta) { islandItem.taskViewStep(delta) }
+        function onTaskViewArrow(dx, dy) { islandItem.taskViewArrow(dx, dy) }
         function onTaskViewCommit() { islandItem.taskViewCommit() }
     }
 
