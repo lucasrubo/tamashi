@@ -280,6 +280,9 @@ Item {
         anchors.leftMargin: island.insetLeft + 18
         anchors.rightMargin: island.insetRight + 18
         visible: island.contentT > 0
+        // Menu do clique direito aberto: o conteúdo passa por cima da Alma,
+        // da hora e dos botões dos cantos (todos em z 1).
+        z: tabLoader.item && tabLoader.item.menuOpen ? 2 : 0
 
         // Horizontal: uma linha centralizada no topo. Vertical: coluna à
         // esquerda, abaixo da Alma.

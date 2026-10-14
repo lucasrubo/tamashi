@@ -66,6 +66,7 @@ FocusScope {
     property int selected: -1
     // Menu do clique direito aberto: a ilha não fecha sozinha.
     readonly property bool busy: contextMenu.visible
+    readonly property bool menuOpen: contextMenu.visible
     function closeMenu() { contextMenu.visible = false }
 
     // Win+Tab: começa na janela seguinte à que está em foco.
