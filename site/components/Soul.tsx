@@ -106,6 +106,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
   const wanted = useRef({ state, cycle });
   const flareRef = useRef(() => {});
   const moveRef = useRef<(x: number, y: number) => void>(() => {});
+  const leaveRef = useRef(() => {});
 
   useEffect(() => {
     wanted.current = { state, cycle };
@@ -129,6 +130,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
 
     flareRef.current = () => { flare = 1; };
     moveRef.current = (x, y) => touch.move(x, y, view);
+    leaveRef.current = () => touch.reset();
 
     // O estado que as props pedem agora; uma troca vira cor nova subindo pelo fogo.
     function follow(dt: number) {
@@ -237,6 +239,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       if (gpu) releaseGpu(gpu);
       flareRef.current = () => {};
       moveRef.current = () => {};
+      leaveRef.current = () => {};
     };
   }, [budget, reduced]);
 
@@ -249,6 +252,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       ref={canvasRef} role="img" aria-label={label} className={className}
       onPointerEnter={() => flareRef.current()}
       onPointerMove={interactive ? (e) => moveRef.current(e.nativeEvent.offsetX, e.nativeEvent.offsetY) : undefined}
+      onPointerLeave={interactive ? () => leaveRef.current() : undefined}
     />
   );
 }

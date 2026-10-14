@@ -25,6 +25,12 @@ void Touch::move(float xPx, float yPx, const View &view)
     x_ = x, y_ = y, seen_ = true;
 }
 
+void Touch::reset()
+{
+    seen_ = false;
+    dx_ = dy_ = 0;
+}
+
 void Touch::tick(float dt)
 {
     clock_ += dt;

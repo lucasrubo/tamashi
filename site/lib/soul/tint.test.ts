@@ -86,4 +86,18 @@ describe('Touch', () => {
     expect(trail[4]).toBeCloseTo(1);
     expect(trail[5]).toBeCloseTo(2);
   });
+
+  it('depois de reset, voltar em outro ponto não vira velocidade', () => {
+    const touch = new Touch();
+    touch.move(10, 50, view);
+    touch.tick(0.1);
+    touch.tick(1); // parado: a velocidade já se acalmou
+    touch.reset();
+    touch.move(90, 50, view);
+    touch.tick(0.033);
+    const trail = touch.trail();
+    expect(trail[0]).toBeCloseTo(4);
+    expect(trail[2]).toBeCloseTo(0);
+    expect(trail[3]).toBeCloseTo(0);
+  });
 });

@@ -47,6 +47,13 @@ export class Touch {
     this.seen = true;
   }
 
+  /** O cursor saiu: ao voltar, o salto até o novo ponto não conta como velocidade. */
+  reset(): void {
+    this.seen = false;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
   tick(dt: number): void {
     this.clock += dt;
     const k = Math.min(1, dt * SPEED_EASE);

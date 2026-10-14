@@ -19,6 +19,8 @@ using TrailSample = std::array<float, 4>; // xy where (world units), zw its velo
 class Touch {
 public:
     void move(float xPx, float yPx, const View &view); // logical px from the box's top left
+    // The cursor left: on return, the jump to the new point isn't speed.
+    void reset();
     void tick(float dt);
     // Newest first, as uTrail: where the cursor is now, then its samples.
     std::array<TrailSample, constants::kTrailN> trail() const;

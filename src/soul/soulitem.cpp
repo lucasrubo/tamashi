@@ -284,6 +284,12 @@ void SoulItem::hoverMoveEvent(QHoverEvent *event)
     QQuickRhiItem::hoverMoveEvent(event);
 }
 
+void SoulItem::hoverLeaveEvent(QHoverEvent *event)
+{
+    touch_.reset();
+    QQuickRhiItem::hoverLeaveEvent(event);
+}
+
 // 30 fps só quando alguém pode ver; ao voltar, o primeiro dt é 0 (o fogo não salta).
 void SoulItem::updateTimer()
 {
