@@ -16,6 +16,12 @@ export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; 
     return () => io.disconnect();
   }, [priority]);
 
+  useEffect(() => {
+    if (!reduced || !ref.current) return;
+    ref.current.pause();
+    ref.current.currentTime = 0;
+  }, [reduced]);
+
   if (!media) return <>{fallback}</>;
 
   return (
