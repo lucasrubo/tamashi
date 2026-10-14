@@ -37,6 +37,9 @@ Item {
     readonly property real mascotWidth: mascotSize * 166 / 272
     // A hora fica embaixo da Alma; clicar abre o Calendário.
     readonly property real clockHeight: 22
+    // Vertical: onde começam as abas, abaixo da Alma e da hora (ou só da hora
+    // quando a Alma está desligada).
+    readonly property real tabsTop: (mascotOn ? mascotSize : 0) + clockHeight + 8
 
     // Margem dos dois lados (horizontal): a Alma no canto, ou só a hora e o
     // botão de energia quando ela está desligada.
@@ -62,7 +65,7 @@ Item {
         : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
-            + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
+            + (vertical ? Math.max(tabsTop + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
                                    updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
         // A Alma no canto (e a energia embaixo dela) não pode ser cortada
@@ -333,7 +336,7 @@ Item {
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
             x: island.vertical ? 0 : (parent.width - width) / 2
-            y: island.vertical ? island.mascotSize + island.clockHeight + 8 : 0
+            y: island.vertical ? island.tabsTop : 0
 
             Repeater {
                 model: island.tabs
@@ -652,7 +655,7 @@ Item {
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
         x: island.vertical ? island.insetLeft + 18 : island.width - island.insetRight - 18 - width
-        y: island.vertical ? island.insetTop + 10 + island.mascotSize + island.clockHeight + 8 + tabBar.height + 8
+        y: island.vertical ? island.insetTop + 10 + island.tabsTop + tabBar.height + 8
                            : island.insetTop + 10
         width: trayRow.width + 14
         height: 30
