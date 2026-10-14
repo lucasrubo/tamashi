@@ -12,6 +12,8 @@
 #include <QStandardPaths>
 #include <QVersionNumber>
 
+#include <utility>
+
 namespace {
 
 // Projeto do Supabase. A chave publicável só lê o que as políticas (RLS)
@@ -63,6 +65,8 @@ void Updater::check()
         + QStringLiteral("/rest/v1/releases?select=version,url,sha256,notes&order=published_at.desc&limit=1")));
     req.setRawHeader("apikey", kSupabaseKey);
     req.setTransferTimeout(30000);
+    m_checking = true;
+    emit changed();
     QNetworkReply *reply = m_net->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply] { onCheckFinished(reply); });
 }
@@ -70,20 +74,29 @@ void Updater::check()
 void Updater::onCheckFinished(QNetworkReply *reply)
 {
     reply->deleteLater();
+    const bool manual = std::exchange(m_manual, false);
+    m_checking = false;
+    m_upToDate = false;
     if (reply->error() != QNetworkReply::NoError) {
         // Sem internet não é erro para o usuário: tenta de novo na próxima.
         qWarning() << "updater: consulta falhou" << reply->errorString();
+        emit changed();
         return;
     }
     const QJsonArray rows = QJsonDocument::fromJson(reply->readAll()).array();
-    if (rows.isEmpty())
-        return;
-    const QJsonObject r = rows.first().toObject();
+    const QJsonObject r = rows.isEmpty() ? QJsonObject() : rows.first().toObject();
     const QString version = r.value(QStringLiteral("version")).toString();
-    if (QVersionNumber::fromString(version) <= QVersionNumber::fromString(currentVersion())
-        || version == m_dismissed) {
+    if (rows.isEmpty() || QVersionNumber::fromString(version) <= QVersionNumber::fromString(currentVersion())) {
+        m_upToDate = true;
         if (m_state == QLatin1String("available") || m_state == QLatin1String("error"))
             setState(QStringLiteral("idle"));
+        else
+            emit changed();
+        return;
+    }
+    // Procurar de novo na Config mostra até a versão que o × escondeu.
+    if (version == m_dismissed && !manual) {
+        emit changed();
         return;
     }
     m_version = version;
@@ -91,6 +104,12 @@ void Updater::onCheckFinished(QNetworkReply *reply)
     m_url = r.value(QStringLiteral("url")).toString();
     m_sha256 = r.value(QStringLiteral("sha256")).toString().toLower();
     setState(QStringLiteral("available"));
+}
+
+void Updater::checkNow()
+{
+    m_manual = true;
+    check();
 }
 
 void Updater::dismiss()

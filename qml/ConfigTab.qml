@@ -275,6 +275,48 @@ Item {
                 onToggled: value => Config.setValue("shell", "taskbar.takeOver", value)
             }
         }
+        // Versão instalada e consulta manual de atualização.
+        SettingRow {
+            label: "Versão " + Updater.currentVersion
+            section: "Sistema"
+            Row {
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Updater.checking ? "Procurando…"
+                        : Updater.state === "available" ? "Nova: " + Updater.latestVersion
+                        : Updater.state === "downloading" ? "Baixando " + Math.round(Updater.progress * 100) + "%"
+                        : Updater.state === "installing" ? "Instalando…"
+                        : Updater.state === "error" ? "Falhou: " + Updater.error
+                        : Updater.upToDate ? "Atualizado" : ""
+                    color: Updater.state === "available" ? tab.text.accent : tab.text.secondary
+                    font.pixelSize: 12
+                }
+                Rectangle {
+                    readonly property bool canInstall: Updater.state === "available" || Updater.state === "error"
+                    visible: Updater.state !== "downloading" && Updater.state !== "installing"
+                    width: updateLabel.implicitWidth + 24
+                    height: 28
+                    radius: 14
+                    color: canInstall ? Qt.alpha(tab.text.accent, updateArea.containsMouse ? 0.3 : 0.18)
+                         : (updateArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : Qt.alpha(tab.text.primary, 0.03))
+                    Text {
+                        id: updateLabel
+                        anchors.centerIn: parent
+                        text: parent.canInstall ? "Atualizar" : "Procurar atualização"
+                        color: parent.canInstall ? tab.text.accent : tab.text.secondary
+                        font.pixelSize: 12
+                    }
+                    MouseArea {
+                        id: updateArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: !Updater.checking
+                        onClicked: parent.canInstall ? Updater.install() : Updater.checkNow()
+                    }
+                }
+            }
+        }
         SettingRow {
             label: "Ilha recolhida"
             section: "Ilha"

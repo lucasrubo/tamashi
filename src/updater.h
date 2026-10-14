@@ -26,6 +26,9 @@ class Updater : public QObject
     Q_PROPERTY(QString notes READ notes NOTIFY changed)
     Q_PROPERTY(qreal progress READ progress NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    // Para a Config: consultando agora, e se a última consulta achou nada novo.
+    Q_PROPERTY(bool checking READ checking NOTIFY changed)
+    Q_PROPERTY(bool upToDate READ upToDate NOTIFY changed)
 
 public:
     explicit Updater(QObject *parent = nullptr);
@@ -36,8 +39,12 @@ public:
     QString notes() const { return m_notes; }
     qreal progress() const { return m_progress; }
     QString error() const { return m_error; }
+    bool checking() const { return m_checking; }
+    bool upToDate() const { return m_upToDate; }
 
     Q_INVOKABLE void check();
+    // Pela Config: mostra o resultado e traz de volta até versão dispensada.
+    Q_INVOKABLE void checkNow();
     Q_INVOKABLE void install();
     // Esconde o aviso desta versão (volta quando sair outra).
     Q_INVOKABLE void dismiss();
@@ -64,4 +71,7 @@ private:
     QString m_dismissed;
     qreal m_progress = 0;
     QString m_error;
+    bool m_checking = false;
+    bool m_manual = false;
+    bool m_upToDate = false;
 };
