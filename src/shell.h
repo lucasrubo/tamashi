@@ -44,6 +44,8 @@ public:
     // Ao desligar, devolve o foco para a janela que estava ativa antes.
     Q_INVOKABLE void setInteractive(bool on);
     Q_INVOKABLE void quit();
+    // Posição do cursor na tela (pixels físicos), mesmo fora da janela.
+    Q_INVOKABLE QPoint cursorPos() const;
 
     void handleHotkey(int id);
 

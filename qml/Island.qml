@@ -171,8 +171,32 @@ Item {
     Timer {
         interval: island.tokens.island.collapseDelayMs
         running: !hover.hovered && island.expanded && island.hoverArmed && !island.interactive
-                 && !(tabLoader.item && tabLoader.item.busy === true)
+                 && !island.holdOpen && !(tabLoader.item && tabLoader.item.busy === true)
         onTriggered: island.collapseRequested()
+    }
+
+    // Trocar de aba (ou de seção, abrir uma lista) muda o tamanho da ilha
+    // com o mouse parado: ela pode encolher e deixar o cursor de fora. Nesse
+    // caso segura aberta até o mouse voltar para dentro ou andar de verdade.
+    property bool holdOpen: false
+    property point holdAt
+    function holdForResize() {
+        if (!expanded || !hover.hovered)
+            return
+        holdOpen = true
+        holdAt = Shell.cursorPos()
+    }
+    onPreferredHeightChanged: holdForResize()
+    onPreferredWidthHChanged: holdForResize()
+    Timer {
+        interval: 100
+        repeat: true
+        running: island.holdOpen
+        onTriggered: {
+            const p = Shell.cursorPos()
+            if (Math.abs(p.x - island.holdAt.x) + Math.abs(p.y - island.holdAt.y) > 24)
+                island.holdOpen = false
+        }
     }
 
     // Roda do mouse só abre a ilha recolhida. Aberta, o scroll é do conteúdo
@@ -596,6 +620,7 @@ Item {
     onExpandedChanged: {
         hoverArmed = expanded && hover.hovered
         if (!expanded) {
+            holdOpen = false
             taskView = false
             if (tabLoader.item && tabLoader.item.selected !== undefined)
                 tabLoader.item.selected = -1

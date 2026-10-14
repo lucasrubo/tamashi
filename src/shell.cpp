@@ -299,6 +299,13 @@ void Shell::fitToScreen()
     });
 }
 
+QPoint Shell::cursorPos() const
+{
+    POINT p{};
+    GetCursorPos(&p);
+    return QPoint(p.x, p.y);
+}
+
 void Shell::setInputRegion(qreal thickness, qreal radius, const QRectF &island)
 {
     if (!m_window)
