@@ -14,7 +14,7 @@ class QJSEngine;
 
 // Notificações do Windows (as da Central de Notificações), lidas pelo
 // UserNotificationListener. O evento NotificationChanged não chega a apps
-// sem pacote, então uma thread confere a lista a cada segundo e compara.
+// sem pacote, então uma thread confere a lista a cada 400 ms e compara.
 class NotificationService : public QObject
 {
     Q_OBJECT

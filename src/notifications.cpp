@@ -2,7 +2,7 @@
 #include "config.h"
 
 #include <QCoreApplication>
-#include <QDir>
+#include <QFile>
 #include <QJSEngine>
 #include <QPointer>
 #include <QSet>
@@ -72,20 +72,17 @@ QVariantMap read(const wun::UserNotification &n)
     return item;
 }
 
-// O som da notificação (assets/sounds/notify.mp3, ao lado do exe) pelo MCI:
-// toca sem bloquear e sem precisar do Qt Multimedia.
+// O som da notificação (assets/sounds/notify.wav, ao lado do exe), lido uma
+// vez e tocado da memória pelo PlaySound: começa na hora. O MCI com mp3 abria
+// o DirectShow na primeira notificação, atrasava muito e às vezes nem tocava.
 void playSound()
 {
-    static bool opened = false;
-    if (!opened) {
-        const QString path = QCoreApplication::applicationDirPath() + QStringLiteral("/assets/sounds/notify.mp3");
-        const std::wstring open = L"open \"" + QDir::toNativeSeparators(path).toStdWString()
-                                + L"\" type mpegvideo alias tamashiNotify";
-        opened = mciSendStringW(open.c_str(), nullptr, 0, nullptr) == 0;
-        if (!opened)
-            return;
-    }
-    mciSendStringW(L"play tamashiNotify from 0", nullptr, 0, nullptr);
+    static const QByteArray wav = [] {
+        QFile f(QCoreApplication::applicationDirPath() + QStringLiteral("/assets/sounds/notify.wav"));
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }();
+    if (!wav.isEmpty())
+        PlaySoundW(reinterpret_cast<LPCWSTR>(wav.constData()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 
 } // namespace
@@ -164,7 +161,7 @@ void NotificationService::run()
         }, Qt::QueuedConnection);
 
         lock.lock();
-        m_wake.wait_for(lock, std::chrono::seconds(1), [this] { return m_stop || m_removeAll || !m_remove.empty(); });
+        m_wake.wait_for(lock, std::chrono::milliseconds(400), [this] { return m_stop || m_removeAll || !m_remove.empty(); });
     }
     lock.unlock();
     winrt::uninit_apartment();
