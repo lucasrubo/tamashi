@@ -126,7 +126,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
     let dpr = 1;
 
     let gpu: Gpu | null = null;
-    let raf = 0, last = -1, onScreen = false;
+    let raf = 0, last = -1, onScreen = false, lost = false;
 
     flareRef.current = () => { flare = 1; };
     moveRef.current = (x, y) => touch.move(x, y, view);
@@ -198,6 +198,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
     }
 
     function run() {
+      if (lost) return;
       const on = onScreen && !document.hidden;
       if (on && !gpu) {
         try {
@@ -226,15 +227,23 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
     io.observe(canvas);
     const ro = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
     ro.observe(canvas);
-    const lost = () => setFailed(true);
-    canvas.addEventListener('webglcontextlost', lost);
+    // Contexto perdido (driver, aba em segundo plano): para o laço, solta a GPU e fica na imagem.
+    function onLost() {
+      lost = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (gpu) releaseGpu(gpu);
+      gpu = null;
+      setFailed(true);
+    }
+    canvas.addEventListener('webglcontextlost', onLost);
     document.addEventListener('visibilitychange', run);
 
     return () => {
       io.disconnect();
       ro.disconnect();
       document.removeEventListener('visibilitychange', run);
-      canvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextlost', onLost);
       cancelAnimationFrame(raf);
       if (gpu) releaseGpu(gpu);
       flareRef.current = () => {};
