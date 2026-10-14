@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QVariant>
 #include <QtQml/qqmlregistration.h>
 
 #include <atomic>
@@ -28,6 +29,16 @@ class Controls : public QObject
     Q_PROPERTY(bool wifiOn READ wifiOn WRITE setWifiOn NOTIFY radiosChanged)
     Q_PROPERTY(bool bluetoothAvailable READ bluetoothAvailable NOTIFY radiosChanged)
     Q_PROPERTY(bool bluetoothOn READ bluetoothOn WRITE setBluetoothOn NOTIFY radiosChanged)
+    // Saídas de som ativas: [{ id, name, current }].
+    Q_PROPERTY(QVariantList outputs READ outputs NOTIFY outputsChanged)
+    // Redes: [{ id, name, detail, wifi, connected, secured, bars, busy }].
+    Q_PROPERTY(QVariantList networks READ networks NOTIFY networksChanged)
+    // Conexão com a internet agora ("" = sem internet).
+    Q_PROPERTY(QString networkName READ networkName NOTIFY networksChanged)
+    Q_PROPERTY(bool networkWifi READ networkWifi NOTIFY networksChanged)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY networksChanged)
+    // Aparelhos Bluetooth pareados: [{ id, name, connected, audio, busy }].
+    Q_PROPERTY(QVariantList bluetoothDevices READ bluetoothDevices NOTIFY bluetoothDevicesChanged)
 
 public:
     explicit Controls(QObject *parent = nullptr);
@@ -50,8 +61,30 @@ public:
     void setWifiOn(bool on);
     void setBluetoothOn(bool on);
 
+    QVariantList outputs() const { return m_outputs; }
+    // Troca a saída padrão (som, multimídia e comunicação de uma vez).
+    Q_INVOKABLE void setOutput(const QString &id);
+
+    QVariantList networks() const;
+    QString networkName() const { return m_networkName; }
+    bool networkWifi() const { return m_networkWifi; }
+    bool scanning() const { return m_scanning; }
+    // scan = busca redes Wi-Fi de novo (ao abrir a lista).
+    Q_INVOKABLE void refreshNetworks(bool scan);
+    // Wi-Fi: conecta (ou desconecta, se já conectada). Ethernet abre as
+    // Configurações. Rede protegida nova abre o painel de redes do Windows.
+    Q_INVOKABLE void toggleNetwork(const QString &id);
+
+    QVariantList bluetoothDevices() const;
+    Q_INVOKABLE void refreshBluetooth();
+    // Fone e caixa: conecta ou desconecta. Os outros abrem as Configurações.
+    Q_INVOKABLE void setBluetoothConnected(const QString &id, bool connect);
+
     // Relê o que pode ter mudado por fora (ao abrir a aba).
     Q_INVOKABLE void refresh();
+
+    // Chamado pelo callback do Core Audio quando entra ou sai uma saída.
+    void readOutputs();
 
     // Chamados pelos callbacks do Core Audio (já na thread da interface).
     void onVolumeNotify(float volume, bool muted);
@@ -62,6 +95,9 @@ signals:
     void deviceChanged();
     void brightnessChanged();
     void radiosChanged();
+    void outputsChanged();
+    void bluetoothDevicesChanged();
+    void networksChanged();
 
 private:
     void readBrightness();
@@ -87,4 +123,17 @@ private:
     bool m_wifiOn = false;
     bool m_bluetoothAvailable = false;
     bool m_bluetoothOn = false;
+
+    QVariantList m_outputs;
+    struct BtEntry { QString id; QString name; bool connected; bool audio; };
+    QList<BtEntry> m_btDevices;
+    // Aparelho conectando ou desconectando agora ("" = nenhum).
+    QString m_btBusy;
+
+    struct NetEntry { QString id; QString name; QString detail; bool wifi; bool connected; bool secured; int bars; };
+    QList<NetEntry> m_networks;
+    QString m_networkName;
+    bool m_networkWifi = false;
+    bool m_scanning = false;
+    QString m_netBusy;
 };

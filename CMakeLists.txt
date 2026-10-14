@@ -34,7 +34,7 @@ qt_add_qml_module(tamashi
         qml/CalendarTab.qml
         qml/TrayTab.qml
         qml/ControlsTab.qml
-        qml/MediaTab.qml
+        qml/MediaCard.qml
         qml/PowerTab.qml
         qml/UpdateBar.qml
     SOURCES
@@ -61,7 +61,7 @@ target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE 
     TAMASHI_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     TAMASHI_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     TAMASHI_VERSION_PATCH=${PROJECT_VERSION_PATCH})
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD
