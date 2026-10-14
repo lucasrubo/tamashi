@@ -11,6 +11,9 @@
   --color-danger: #f5837a;
   --color-island: #0e0e12;
   --color-island-edge: rgb(255 255 255 / 0.05);
+  /* Moldura da tela e ilha do menu: um tom abaixo da página para o contorno aparecer. */
+  --color-frame: #040406;
+  --color-frame-edge: rgb(255 255 255 / 0.09);
   --color-island-tile: rgb(255 255 255 / 0.04);
 
   /* Escala de tipo: cada linha cai na grade de 4 px. */
@@ -60,7 +63,7 @@
 :root[data-theme="branco"]   { --accent: #d6dae3; }
 
 html, body { background: var(--color-bg); color: var(--color-fg); }
-body { overflow-x: hidden; }
+html, body { height: 100%; overflow: hidden; }
 
 @layer base {
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }

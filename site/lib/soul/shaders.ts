@@ -118,12 +118,10 @@ Spark core(vec4 r, float w) {
   float heat = layer < 0.5 ? 1.0 : (layer < 1.5 ? 0.8 - 0.15 * v : 0.58 - 0.2 * v);
   return Spark(vec2(x, y), 0.05 + 0.03 * r.w, alpha, heat);
 }
+// O halo (a névoa em volta do corpo) não aparece mais; as partículas seguem
+// no enxame para o site e o app continuarem com a mesma semente.
 Spark halo(vec4 r, float w) {
-  float a = r.x * 2.0 * PI;
-  float rad = 0.2 + 1.5 * sqrt(r.y);
-  float flicker = 0.8 + 0.2 * sin(uTime * 2.0 + w * 30.0);
-  float alpha = 0.04 * (1.0 - rad / 1.8) * flicker * (1.0 + uFlare);
-  return Spark(vec2(cos(a), sin(a)) * rad + vec2(0.0, 0.25 * r.z), 0.4 + 0.4 * r.z, alpha, 0.6);
+  return Spark(vec2(0.0), 0.0, 0.0, 0.0);
 }
 vec2 flameBirth(vec4 r) {
   float a = asin(r.y * 2.0 - 1.0) * 1.24;
