@@ -43,7 +43,7 @@ qt_add_qml_module(tamashi
         qml/PowerTab.qml
         qml/UpdateBar.qml
         qml/NotificationsTab.qml
-        qml/NotifyBurst.qml
+        qml/IconTip.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h

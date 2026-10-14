@@ -26,9 +26,9 @@ Window {
     readonly property bool clockPill: (Config.shell.island || {}).collapsed === "clock"
     // Segundos no relógio (Config > Ilha).
     readonly property bool clockSeconds: (Config.shell.clock || {}).seconds === true
-    // Notificação nova: a borda da ilha explode em vermelho (traço no
-    // contorno + faíscas), toca o som e fica pulsando até a lista ser vista;
-    // de tempos em tempos explode de novo.
+    // Notificação nova: a borda da ilha acende em vermelho (o traço abre do
+    // centro para os lados), toca o som e fica pulsando até a lista ser
+    // vista; de tempos em tempos acende forte de novo.
     readonly property bool notifyOn: (Config.shell.notifications || {}).enabled !== false
     readonly property bool alerting: notifyOn && Notifications.unread > 0 && !expanded
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
@@ -112,14 +112,7 @@ Window {
         if (!vertical || corner) h = Math.max(h, hoverMin)
         const b = boxFor(w, h)
         const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
-        let r = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
-        // A região também recorta o desenho: a explosão precisa caber nela.
-        if (burst.running) {
-            const a = burst.area
-            const x0 = Math.min(r.x, a.x), y0 = Math.min(r.y, a.y)
-            const x1 = Math.max(r.x + r.width, a.x + a.width), y1 = Math.max(r.y + r.height, a.y + a.height)
-            r = Qt.rect(x0, y0, x1 - x0, y1 - y0)
-        }
+        const r = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
         Shell.setInputRegion(root, th, t.frame.radius, r)
     }
 
@@ -240,8 +233,8 @@ Window {
     }
     Connections {
         target: Notifications
-        // Recolhida e na tela: explode (o som o NotificationService toca uma
-        // vez só, não por monitor). Aberta, só conta como não lida.
+        // Recolhida e na tela: a borda acende (o som o NotificationService
+        // toca uma vez só, não por monitor). Aberta, só conta como não lida.
         function onArrived() {
             if (!root.notifyOn)
                 return
@@ -258,7 +251,6 @@ Window {
         pulse.stop()
         fade.stop()
         explosion.restart()
-        burst.fire()
     }
     SequentialAnimation {
         id: explosion
@@ -289,7 +281,7 @@ Window {
             fade.restart()
         }
     }
-    // De tempos em tempos a borda pulsante explode de novo.
+    // De tempos em tempos a borda pulsante acende forte de novo.
     Timer {
         interval: 25000
         repeat: true
@@ -320,7 +312,7 @@ Window {
             property real islandRadius: root.t.island.radius
             // Transparência da moldura e da ilha (Config > Moldura).
             property color color: Qt.alpha(root.t.frame.color, root.t.frame.opacity === undefined ? 1 : root.t.frame.opacity)
-            // Borda vermelha da notificação (explode e pulsa).
+            // Borda vermelha da notificação (acende e pulsa).
             property color glowColor: "#ff4730"
             property real glow: root.glow
             property real glowSpread: root.glowSpread
@@ -357,23 +349,6 @@ Window {
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
             notifyOn: root.notifyOn
-        }
-
-        // Explosão da notificação, centrada no ponto (ou na pílula).
-        NotifyBurst {
-            id: burst
-            anchors.fill: parent
-            // A borda de baixo da ilha recolhida (ou a da moldura, com o ponto),
-            // de um encaixe ao outro; as faíscas caem para dentro da tela.
-            readonly property rect home: root.boxFor(Math.max(root.iw, root.t.frame.thickness), Math.max(root.ih, root.t.frame.thickness))
-            readonly property real fillet: root.t.frame.smoothing
-            from: root.ay !== 0 ? Qt.point(home.x - fillet, root.ay < 0 ? home.y + home.height : home.y)
-                                : Qt.point(root.ax < 0 ? home.x + home.width : home.x, home.y - fillet)
-            to: root.ay !== 0 ? Qt.point(home.x + home.width + fillet, from.y)
-                              : Qt.point(from.x, home.y + home.height + fillet)
-            normal: root.ay !== 0 ? Qt.point(0, -root.ay) : Qt.point(-root.ax, 0)
-            reach: 46
-            onRunningChanged: root.applyMask(root.expanded)
         }
     }
 }

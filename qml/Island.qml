@@ -36,8 +36,11 @@ Item {
     readonly property real insetLeft: ax < 0 ? frameT : 0
     readonly property real insetRight: ax > 0 ? frameT : 0
 
+    // Abas só com ícone (Config > Ilha): nas laterais some o nome e a
+    // coluna estreita; o nome vira dica com o mouse em cima.
+    readonly property bool iconTabs: (shell.island || {}).iconTabs === true
     // Coluna das abas no modo vertical.
-    readonly property real tabColumnWidth: 120
+    readonly property real tabColumnWidth: iconTabs ? 34 : 120
     // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
     // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
     // 4 px de cada; numa ilha baixa encolhe até caber (mínimo 24) em vez de
@@ -336,6 +339,7 @@ Item {
         // esquerda, abaixo da hora.
         Grid {
             id: tabBar
+            z: 2 // a dica de cada aba passa por cima do conteúdo
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
             x: island.vertical ? 0 : (parent.width - width) / 2
@@ -362,7 +366,7 @@ Item {
                         id: tabIcon
                         visible: parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
-                        x: island.vertical ? 14 : (parent.width - width) / 2
+                        x: island.vertical && !island.iconTabs ? 14 : (parent.width - width) / 2
                         text: parent.glyph
                         font.family: "Segoe Fluent Icons"
                         font.pixelSize: 15
@@ -370,7 +374,7 @@ Item {
                     }
                     Text {
                         id: label
-                        visible: !parent.iconTab || island.vertical
+                        visible: !parent.iconTab || (island.vertical && !island.iconTabs)
                         anchors.verticalCenter: parent.verticalCenter
                         x: island.vertical ? (parent.iconTab ? tabIcon.x + tabIcon.width + 10 : 14) : (parent.width - width) / 2
                         text: modelData
@@ -379,6 +383,11 @@ Item {
                         font.weight: current ? Font.DemiBold : Font.Normal
                     }
                     HoverHandler { id: tabHover }
+                    IconTip {
+                        text: label.visible ? "" : modelData
+                        hovered: tabHover.hovered
+                        tokens: island.tokens
+                    }
                     TapHandler {
                         onTapped: {
                             island.extraTab = ""
@@ -606,6 +615,13 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: island.openExtra(corner.panel)
         }
+        // Nos cantos de baixo: a dica sobe.
+        IconTip {
+            text: corner.panel
+            hovered: cornerArea.containsMouse
+            above: true
+            tokens: island.tokens
+        }
     }
 
     // Energia no canto de baixo à esquerda; configuração no oposto, com os
@@ -670,6 +686,11 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: island.openExtra("Notificações")
+        }
+        IconTip {
+            text: "Notificações"
+            hovered: bellArea.containsMouse
+            tokens: island.tokens
         }
     }
 
@@ -780,6 +801,11 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: island.openExtra("Bandeja")
+        }
+        IconTip {
+            text: "Bandeja"
+            hovered: trayArea.containsMouse
+            tokens: island.tokens
         }
     }
 
