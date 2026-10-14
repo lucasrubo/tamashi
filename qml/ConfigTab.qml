@@ -13,6 +13,14 @@ Item {
     readonly property real rowHeight: 38
 
     readonly property var sections: ["Ilha", "Teclado", "Sistema", "Moldura"]
+    // Abas só com ícone (Config > Ilha): as seções também viram ícone.
+    readonly property bool iconTabs: shellValue("island.iconTabs", false)
+    readonly property var sectionGlyphs: ({
+        "Ilha": "\uE7F4",
+        "Teclado": "\uE765",
+        "Sistema": "\uE770",
+        "Moldura": "\uE790"
+    })
     property string section: "Ilha"
 
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
@@ -160,6 +168,7 @@ Item {
     // Seções da Config, no mesmo estilo das abas da ilha.
     Row {
         id: sectionBar
+        z: 2 // a dica passa por cima da lista
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 4
         Repeater {
@@ -167,7 +176,7 @@ Item {
             delegate: Rectangle {
                 required property string modelData
                 readonly property bool on: modelData === tab.section
-                width: sectionLabel.implicitWidth + 22
+                width: tab.iconTabs ? 34 : sectionLabel.implicitWidth + 22
                 height: 26
                 radius: 13
                 color: on ? Qt.alpha(tab.text.accent, 0.18)
@@ -177,10 +186,16 @@ Item {
                 Text {
                     id: sectionLabel
                     anchors.centerIn: parent
-                    text: modelData
+                    text: tab.iconTabs ? tab.sectionGlyphs[modelData] : modelData
                     color: parent.on ? tab.text.accent : tab.text.secondary
-                    font.pixelSize: 12
+                    font.family: tab.iconTabs ? "Segoe Fluent Icons" : Qt.application.font.family
+                    font.pixelSize: tab.iconTabs ? 13 : 12
                     font.weight: parent.on ? Font.DemiBold : Font.Normal
+                }
+                IconTip {
+                    text: tab.iconTabs ? modelData : ""
+                    hovered: sectionArea.containsMouse
+                    tokens: tab.tokens
                 }
                 MouseArea {
                     id: sectionArea
@@ -538,6 +553,14 @@ Item {
                 options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }]
                 current: tab.shellValue("island.collapsed", "dot")
                 onPicked: value => Config.setValue("shell", "island.collapsed", value)
+            }
+        }
+        SettingRow {
+            label: "Abas só com ícones"
+            section: "Ilha"
+            Toggle {
+                checked: tab.shellValue("island.iconTabs", false)
+                onToggled: value => Config.setValue("shell", "island.iconTabs", value)
             }
         }
         SettingRow {
