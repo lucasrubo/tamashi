@@ -242,6 +242,22 @@ void WindowList::action(quintptr id, const QString &what)
     }
 }
 
+QVariantList WindowList::jumpList(quintptr id)
+{
+    m_jump = jumplist::forExe(appwin::exePath(reinterpret_cast<HWND>(id)));
+    QVariantList out;
+    for (const jumplist::Item &item : std::as_const(m_jump))
+        out.append(QVariantMap{{QStringLiteral("category"), item.category},
+                               {QStringLiteral("title"), item.title}});
+    return out;
+}
+
+void WindowList::openJump(int index)
+{
+    if (index >= 0 && index < m_jump.size())
+        jumplist::open(m_jump[index]);
+}
+
 void WindowList::close(quintptr id)
 {
     PostMessageW(reinterpret_cast<HWND>(id), WM_CLOSE, 0, 0);

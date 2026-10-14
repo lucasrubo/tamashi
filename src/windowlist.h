@@ -5,6 +5,8 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
+#include "jumplist.h"
+
 #include <windows.h>
 
 // Janelas abertas que apareceriam no Alt+Tab, na ordem em que surgiram
@@ -39,6 +41,10 @@ public:
     // Menu do clique direito: "location" (abrir local do arquivo),
     // "properties", "new" (nova janela do app), "minimize", "restore".
     Q_INVOKABLE void action(quintptr hwnd, const QString &what);
+    // Jump List do app da janela (recentes do VS Code, tarefas...):
+    // [{ category, title }]. openJump abre o item pelo índice dessa lista.
+    Q_INVOKABLE QVariantList jumpList(quintptr hwnd);
+    Q_INVOKABLE void openJump(int index);
 
 signals:
     void countChanged();
@@ -62,5 +68,6 @@ private:
     QList<Entry> m_items;
     QHash<HWND, QString> m_appNames;
     QList<HWINEVENTHOOK> m_hooks;
+    QList<jumplist::Item> m_jump;
     QTimer m_debounce;
 };

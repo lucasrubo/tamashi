@@ -57,7 +57,7 @@ FocusScope {
             showRow(row - rows + 1)
     }
     // Com o menu do clique direito aberto, a ilha cresce para caber ele.
-    implicitHeight: Math.max(rows * grid.cellHeight, contextMenu.visible ? contextMenu.height : 0)
+    implicitHeight: Math.max(rows * grid.cellHeight, contextMenu.visible ? contextMenu.y + contextMenu.height : 0)
     // Só a largura dos blocos (e dos pontinhos da rolagem).
     implicitWidth: vertical ? layoutWidth
         : Math.max(1, Math.min(grid.count, columns)) * grid.cellWidth + (rolling && lastRow > 0 ? 24 : 0)
@@ -269,9 +269,13 @@ FocusScope {
         id: contextMenu
         property var hwnd: 0
         property bool minimized: false
+        // Jump List do app (recentes, tarefas), já em linhas: cabeçalho por
+        // lista e até kMaxJump itens no total.
+        property var jumpRows: []
+        readonly property int kMaxJump: 5
         z: 10
         visible: false
-        width: 200
+        width: jumpRows.length > 0 ? 280 : 200
         height: menuColumn.implicitHeight + 8
         radius: 12
         color: Qt.darker(tab.tokens.frame.color, 0.85)
@@ -281,8 +285,23 @@ FocusScope {
         function openFor(hwnd, minimized, x, y) {
             contextMenu.hwnd = hwnd
             contextMenu.minimized = minimized
+            const rows = []
+            let shown = 0, last = ""
+            const items = Windows.jumpList(hwnd)
+            for (let i = 0; i < items.length && shown < kMaxJump; ++i) {
+                if (items[i].category !== last) {
+                    last = items[i].category
+                    rows.push({ header: true, label: last })
+                }
+                rows.push({ header: false, label: items[i].title, index: i })
+                ++shown
+            }
+            contextMenu.jumpRows = rows
+            // A ilha cresce até caber o menu; perto do clique, sem passar do alto
+            // que ela consegue ter.
+            const room = Math.max(tab.height, 330)
             contextMenu.x = Math.max(0, Math.min(x, tab.width - width))
-            contextMenu.y = Math.max(0, Math.min(y, tab.height - height))
+            contextMenu.y = Math.max(0, Math.min(y, room - height))
             contextMenu.visible = true
         }
         function run(what) {
@@ -300,6 +319,47 @@ FocusScope {
             x: 4
             y: 4
             width: parent.width - 8
+
+            // Jump List: cabeçalho da lista e itens (clicar abre).
+            Repeater {
+                model: contextMenu.jumpRows
+                delegate: Rectangle {
+                    required property var modelData
+                    width: menuColumn.width
+                    height: modelData.header ? 22 : 26
+                    radius: 8
+                    color: !modelData.header && jumpArea.containsMouse ? Qt.alpha(tab.text.accent, 0.16) : "transparent"
+                    Text {
+                        x: parent.modelData.header ? 10 : 34
+                        width: parent.width - x - 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.modelData.label
+                        elide: Text.ElideMiddle
+                        color: parent.modelData.header ? tab.text.secondary : tab.text.primary
+                        font.pixelSize: parent.modelData.header ? 10 : 12
+                        font.weight: parent.modelData.header ? Font.DemiBold : Font.Normal
+                    }
+                    MouseArea {
+                        id: jumpArea
+                        anchors.fill: parent
+                        enabled: !parent.modelData.header
+                        hoverEnabled: true
+                        onClicked: {
+                            contextMenu.visible = false
+                            Windows.openJump(parent.modelData.index)
+                            tab.activated()
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                visible: contextMenu.jumpRows.length > 0
+                width: menuColumn.width - 16
+                x: 8
+                height: 1
+                color: Qt.alpha(tab.text.primary, 0.1)
+            }
+
             Repeater {
                 // Glifos: E710 mais, E838 pasta, E946 info, E921 minimizar,
                 // E923 restaurar, E711 fechar.
