@@ -1,0 +1,81 @@
+{
+  "out": "hero",
+  "fade": 0.45,
+  "transition": "smoothup",
+  "segments": [
+    {
+      "src": "hero",
+      "trim": [
+        0.6,
+        4.6
+      ],
+      "zoom": {
+        "to": 3.0,
+        "cx": 0.5,
+        "cy": 0.06,
+        "from": 0.6,
+        "until": 1.8
+      }
+    },
+    {
+      "src": "pesquisa",
+      "trim": [
+        2.2,
+        5.6
+      ],
+      "zoom": {
+        "start": 2.5,
+        "to": 2.85,
+        "cx": 0.5,
+        "cy": 0.1,
+        "from": 0,
+        "until": 3.2
+      }
+    },
+    {
+      "src": "controles",
+      "trim": [
+        2.2,
+        5.4
+      ],
+      "zoom": {
+        "start": 2.6,
+        "to": 2.95,
+        "cx": 0.5,
+        "cy": 0.12,
+        "from": 0,
+        "until": 3.2
+      }
+    },
+    {
+      "src": "config",
+      "trim": [
+        3.0,
+        7.6
+      ],
+      "zoom": {
+        "start": 2.55,
+        "to": 2.85,
+        "cx": 0.5,
+        "cy": 0.14,
+        "from": 0,
+        "until": 4.2
+      }
+    },
+    {
+      "src": "controles",
+      "trim": [
+        7.1,
+        9.7
+      ],
+      "zoom": {
+        "start": 3.6,
+        "to": 4.2,
+        "cx": 0.5,
+        "cy": 0.185,
+        "from": 0,
+        "until": 2.6
+      }
+    }
+  ]
+}

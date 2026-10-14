@@ -517,7 +517,7 @@ Item {
             label: "Tama-chan"
             section: "Ilha"
             Toggle {
-                checked: tab.shellValue("mascot.enabled", true)
+                checked: tab.shellValue("mascot.enabled", false)
                 onToggled: value => Config.setValue("shell", "mascot.enabled", value)
             }
         }
@@ -533,15 +533,15 @@ Item {
             }
         }
         SettingRow {
-            label: "Tema da Tama-chan"
+            label: "Cor de destaque"
             section: "Ilha"
             Row {
                 spacing: 8
                 Repeater {
-                    model: ["vermelho", "azul", "roxo", "verde", "branco"]
+                    model: ["branco", "vermelho", "azul", "roxo", "verde"]
                     delegate: Rectangle {
                         required property string modelData
-                        readonly property bool on: tab.shellValue("mascot.theme", "vermelho") === modelData
+                        readonly property bool on: tab.shellValue("mascot.theme", "branco") === modelData
                         width: 22
                         height: 22
                         radius: 11

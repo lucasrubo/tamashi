@@ -16,7 +16,7 @@ Item {
     property bool frontIsA: true
 
     // vermelho | azul | roxo | verde | branco (assets/alma/<tema>/ ao lado do exe)
-    property string theme: "vermelho"
+    property string theme: "branco"
     onThemeChanged: show(restName, false)
 
     function urlFor(name) { return Config.assetsUrl + "alma/" + theme + "/" + name + ".webp" }

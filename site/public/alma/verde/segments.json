@@ -1,0 +1,43 @@
+{
+  "fps": 30,
+  "width": 166,
+  "height": 272,
+  "segments": [
+    {
+      "name": "respira",
+      "from": 0,
+      "to": 90
+    },
+    {
+      "name": "oi",
+      "from": 90,
+      "to": 186
+    },
+    {
+      "name": "pulo",
+      "from": 186,
+      "to": 276
+    },
+    {
+      "name": "curioso",
+      "from": 276,
+      "to": 372
+    },
+    {
+      "name": "danca",
+      "from": 372,
+      "to": 474
+    },
+    {
+      "name": "soneca",
+      "from": 474,
+      "to": 582
+    }
+  ],
+  "crop": [
+    45,
+    8,
+    211,
+    280
+  ]
+}

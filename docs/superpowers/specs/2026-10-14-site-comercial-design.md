@@ -40,9 +40,10 @@ Vem de `config/tokens.json`, para o site parecer o app:
 - acento nas cores dos temas da Tama-chan (vermelho `#f5837a`, azul `#76c9f9`, roxo
   `#a07df2`, verde `#88e7c0`, branco `#d6dae3`), com troca de tema na página; **tema padrão: branco**;
 - molas das animações equivalentes ao `anim.spring` do app (spring 3.5, damping 0.3, mass 1);
-- mascote e ícone de `assets/alma/*` e `assets/icon/*`, copiados para `site/public/`.
+- ícone de `assets/icon/*` e imagens da Tama-chan de `assets/alma/*`, copiados para `site/public/`.
+- **A Tama-chan não aparece na ilha**: por padrão a dock não tem mais mascote. Ela aparece só numa seção "Em breve" da landing, que anuncia o passo a passo guiado e o chat com IA (os dois chegam depois).
 
-Selo **"Beta fechado · lançamento em breve"** no header, no hero e no rodapé.
+Selo **"Beta fechado · lançamento em breve"** no hero da landing e no rodapé (decisão do usuário: não repetir no menu nem no topo das páginas).
 
 ## Páginas
 
@@ -50,7 +51,8 @@ Selo **"Beta fechado · lançamento em breve"** no header, no hero e no rodapé.
 1. Hero: título, subtítulo, selo de beta, vídeo do take 1 em loop e CTA da lista de espera.
 2. Faixa de recursos: 4–6 cartões, cada um com vídeo curto ou animação e link para `/recursos`.
 3. Bloco "como é usar": animação recriada da ilha abrindo, recolhendo e trocando de aba.
-4. CTA final da lista de espera, com a última versão e a data (vindas de `releases`) e link para `/versoes`.
+4. "Em breve": a Tama-chan como guia do passo a passo e do chat com IA.
+5. CTA final da lista de espera, com a última versão e a data (vindas de `releases`) e link para `/versoes`.
 
 ### `/recursos`: documentação
 Uma seção por recurso, com âncora, título, texto curto e mídia:
@@ -58,7 +60,7 @@ ilha (hover, recolher, posição), Apps (fixar, reordenar, janelas abertas, Jump
 Pesquisa (apps, arquivos, Configurações; digitar abre a Pesquisa), Controles (saída de
 som, Bluetooth, redes), Mídia, Bandeja + idioma do teclado, Energia, Calendário,
 Config (temas, transparência, abrir só com clique, reiniciar), moldura de tela e
-multi-monitor, comportamento em tela cheia, Tama-chan e temas, atualização
+multi-monitor, comportamento em tela cheia, temas de cor, atualização
 automática, envio de feedback.
 
 O texto é escrito a partir do código (`qml/*.qml`, `src/*`, `config/shell.json`),
@@ -132,7 +134,7 @@ Roteiro inicial:
 | 5 | Controles: saída de som, Bluetooth, redes | 7 s |
 | 6 | Cartão de mídia tocando | 5 s |
 | 7 | Bandeja e idioma do teclado | 4 s |
-| 8 | Config: temas da Tama-chan e transparência | 7 s |
+| 8 | Config: temas de cor e transparência | 7 s |
 | 9 | Win+Tab pela ilha | 5 s |
 | 10 | Alt → a ilha sai da frente | 4 s |
 

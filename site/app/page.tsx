@@ -1,0 +1,88 @@
+import Link from 'next/link';
+import Image from 'next/image';
+import { BetaBadge } from '@/components/BetaBadge';
+import { WaitlistForm } from '@/components/WaitlistForm';
+import { DemoVideo } from '@/components/DemoVideo';
+import { IslandLoop, IslandDemo } from '@/components/IslandDemo';
+import { FeatureCard } from '@/components/FeatureCard';
+import { fetchReleases, formatDate } from '@/lib/releases';
+
+export const revalidate = 600;
+
+const HERO_SCENES = [
+  { expanded: false },
+  { expanded: true, tab: 'Apps' },
+  { expanded: true, tab: 'Pesquisa' },
+  { expanded: true, tab: 'Controles' },
+];
+
+const FEATURES = [
+  { take: 'pesquisa', tab: 'Pesquisa', title: 'Aperte Win e digite', text: 'A ilha abre direto na Pesquisa: apps, arquivos e Configurações do Windows.', href: '/recursos#pesquisa' },
+  { take: 'apps', tab: 'Apps', title: 'Seus apps, do seu jeito', text: 'Fixe, arraste para reordenar e veja as janelas abertas. Clique direito traz a Jump List.', href: '/recursos#apps' },
+  { take: 'controles', tab: 'Controles', title: 'Controles na mão', text: 'Saída de som, Bluetooth e Wi-Fi sem abrir as Configurações.', href: '/recursos#controles' },
+  { take: 'config', tab: undefined, title: 'Do seu jeito', text: 'Cinco temas de cor, transparência ajustável e abrir só com clique.', href: '/recursos#config' },
+] as const;
+
+export default async function Home() {
+  const latest = (await fetchReleases())?.[0];
+
+  return (
+    <div className="mx-auto max-w-page px-4 sm:px-6">
+      <section aria-labelledby="hero-titulo" className="pt-block md:pt-24">
+        <BetaBadge />
+        <h1 id="hero-titulo" className="mt-6 max-w-3xl text-headline font-semibold tracking-tight md:text-display">
+          A barra do Windows virou uma <span className="text-accent">ilha viva</span>.
+        </h1>
+        <p className="mt-6 max-w-text text-lead text-muted">
+          Tamashi troca a barra de tarefas por uma ilha que abre quando você precisa: apps, pesquisa, controles e mídia, tudo com animação de verdade.
+        </p>
+        <div id="lista" className="mt-8 scroll-mt-24">
+          <WaitlistForm />
+        </div>
+        <div className="mt-block">
+          <DemoVideo
+            take="hero" priority
+            fallback={<div className="rounded-island bg-surface px-4 pt-4 pb-8 sm:px-8 sm:pt-8 md:pb-16"><IslandLoop scenes={HERO_SCENES} /></div>}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby="recursos-titulo" className="mt-section">
+        <h2 id="recursos-titulo" className="text-heading font-semibold tracking-tight">Tudo a um gesto de distância</h2>
+        <div className="mt-block grid gap-x-12 gap-y-16 md:grid-cols-2">
+          {FEATURES.map((f) => (
+            <FeatureCard
+              key={f.title} title={f.title} text={f.text} href={f.href}
+              media={<DemoVideo take={f.take} fallback={<div className="rounded-island bg-surface p-4 sm:p-6"><IslandDemo scene={{ expanded: true, tab: f.tab }} /></div>} />}
+            />
+          ))}
+        </div>
+        <p className="mt-12">
+          <Link href="/recursos" className="font-medium text-accent hover:underline">Ver todos os recursos →</Link>
+        </p>
+      </section>
+
+      <section id="em-breve" aria-labelledby="em-breve-titulo" className="mt-section grid scroll-mt-24 items-center gap-8 border-t border-line pt-12 md:grid-cols-4">
+        <div className="md:col-span-3">
+          <p className="text-caption font-medium uppercase tracking-wider text-accent">Em breve</p>
+          <h2 id="em-breve-titulo" className="mt-2 text-heading font-semibold tracking-tight">A Tama-chan vai te guiar</h2>
+          <p className="mt-4 max-w-text text-muted">
+            A alma do Tamashi ganha um papel novo: um passo a passo guiado para você conhecer cada canto da ilha, e um chat com IA para tirar dúvidas e fazer as coisas por você.
+          </p>
+        </div>
+        <Image src="/alma/branco/oi.webp" alt="Tama-chan acenando" width={128} height={128} unoptimized className="size-32 object-contain md:justify-self-end" />
+      </section>
+
+      <section aria-labelledby="beta-titulo" className="mt-section border-t border-line pt-12">
+        <h2 id="beta-titulo" className="text-heading font-semibold tracking-tight">Quer testar antes de todo mundo?</h2>
+        <p className="mt-4 max-w-text text-muted">O beta é fechado e as vagas abrem aos poucos. Deixe seu e-mail e a gente te chama.</p>
+        <div className="mt-8"><WaitlistForm /></div>
+        {latest && (
+          <p className="mt-4 text-small text-muted">
+            Última versão: <Link href="/versoes" className="text-fg hover:text-accent">v{latest.version}</Link> · {formatDate(latest.publishedAt)}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
