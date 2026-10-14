@@ -65,7 +65,7 @@ FocusScope {
     // -1 = sem seleção de teclado (uso só com o mouse).
     property int selected: -1
     // Menu do clique direito aberto: a ilha não fecha sozinha.
-    readonly property bool busy: contextMenu.visible || dragFrom >= 0
+    readonly property bool busy: contextMenu.visible || dragItem !== null
     readonly property bool menuOpen: contextMenu.visible
     function closeMenu() { contextMenu.visible = false }
 
@@ -98,10 +98,21 @@ FocusScope {
         tab.activated()
     }
 
-    // Arrastando um bloco (índices de linha): o bloco sob o cursor, do mesmo
-    // grupo (fixado ou não), recebe o lugar ao soltar.
-    property int dragFrom: -1
-    property int dragTo: -1
+    // Arrastando um bloco: ele vai mudando de lugar ao vivo (os outros abrem
+    // espaço, animados) e o ícone segue o cursor. Fixados só entre fixados,
+    // janelas só entre janelas.
+    property Item dragItem: null
+    property point ghostAt
+    property bool justDragged: false
+
+    // Casa da grade sob o ponto (coordenadas do conteúdo da grade), ou -1.
+    function slotAt(x, y) {
+        const col = Math.floor(x / grid.cellWidth), row = Math.floor(y / grid.cellHeight)
+        if (col < 0 || col >= tab.columns || row < 0)
+            return -1
+        const i = row * tab.columns + col
+        return i < grid.count ? i : -1
+    }
 
     Keys.onPressed: event => {
         switch (event.key) {
@@ -200,7 +211,9 @@ FocusScope {
             required property bool launcher
             required property int pinIndex
             readonly property bool picked: index === tab.selected
-            readonly property bool dropTarget: tab.dragFrom >= 0 && index === tab.dragTo && index !== tab.dragFrom
+            // Sendo arrastado: a casa dele fica marcada (é onde ele vai cair)
+            // e o ícone de verdade viaja com o cursor.
+            readonly property bool dragged: tab.dragItem === tile
 
             width: grid.cellWidth
             height: grid.cellHeight
@@ -212,9 +225,8 @@ FocusScope {
                 color: tile.picked ? Qt.alpha(tab.text.accent, 0.28)
                      : tile.active ? Qt.alpha(tab.text.accent, 0.16)
                      : (area.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
-                border.width: tile.active || tile.picked || tile.dropTarget ? 1 : 0
-                border.color: Qt.alpha(tab.text.accent, tile.picked || tile.dropTarget ? 0.8 : 0.45)
-                opacity: tab.dragFrom === tile.index ? 0.5 : 1
+                border.width: tile.active || tile.picked || tile.dragged ? 1 : 0
+                border.color: Qt.alpha(tab.text.accent, tile.picked || tile.dragged ? 0.8 : 0.45)
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -229,7 +241,8 @@ FocusScope {
                 asynchronous: true
                 smooth: true
                 mipmap: true
-                opacity: tile.minimized ? 0.5 : 1
+                opacity: tile.dragged ? 0.15 : tile.minimized ? 0.5 : 1
+                Behavior on opacity { NumberAnimation { duration: 120 } }
             }
 
             // Fixado: alfinete pequeno no canto.
@@ -250,6 +263,7 @@ FocusScope {
                 horizontalAlignment: tab.vertical ? Text.AlignLeft : Text.AlignHCenter
                 text: tile.title
                 color: tile.minimized || tile.launcher ? tab.text.secondary : tab.text.primary
+                opacity: tile.dragged ? 0.15 : 1
                 font.pixelSize: tab.vertical ? 12 : 11
                 wrapMode: tab.vertical ? Text.NoWrap : Text.Wrap
                 maximumLineCount: tab.vertical ? 1 : 2
@@ -262,29 +276,38 @@ FocusScope {
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 property point pressAt
-                onPressed: mouse => pressAt = Qt.point(mouse.x, mouse.y)
-                // Arrastar um bloco sobre outro do mesmo grupo troca a ordem ao soltar.
+                onPressed: mouse => {
+                    pressAt = Qt.point(mouse.x, mouse.y)
+                    tab.justDragged = false
+                }
                 onPositionChanged: mouse => {
                     if (!(pressedButtons & Qt.LeftButton))
                         return
-                    if (tab.dragFrom < 0) {
+                    if (tab.dragItem === null) {
                         if (Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) < 10)
                             return
-                        tab.dragFrom = tile.index
+                        tab.dragItem = tile
                     }
+                    tab.ghostAt = mapToItem(tab, mouse.x, mouse.y)
+                    // A casa sob o cursor pela geometria (e não pelo bloco que
+                    // está lá, que pode estar no meio da animação): sem vaivém.
                     const p = mapToItem(grid.contentItem, mouse.x, mouse.y)
-                    const target = grid.itemAt(p.x, p.y)
-                    tab.dragTo = target && target.pinned === tile.pinned ? target.index : -1
+                    const slot = tab.slotAt(p.x, p.y)
+                    const other = slot >= 0 ? grid.itemAtIndex(slot) : null
+                    if (other && slot !== tile.index && other.pinned === tile.pinned)
+                        Windows.moveRow(tile.index, slot)
                 }
                 onReleased: {
-                    if (tab.dragFrom >= 0 && tab.dragTo >= 0 && tab.dragTo !== tab.dragFrom)
-                        Windows.moveRow(tab.dragFrom, tab.dragTo)
+                    if (tab.dragItem === tile) {
+                        Windows.commitOrder()
+                        tab.dragItem = null
+                        tab.justDragged = true
+                    }
                 }
-                onCanceled: { tab.dragFrom = -1; tab.dragTo = -1 }
+                onCanceled: tab.dragItem = null
                 onClicked: mouse => {
-                    if (tab.dragFrom >= 0) {
-                        tab.dragFrom = -1
-                        tab.dragTo = -1
+                    if (tab.justDragged) {
+                        tab.justDragged = false
                         return
                     }
                     if (mouse.button === Qt.RightButton) {
@@ -329,6 +352,23 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // Ícone que segue o cursor durante o arraste.
+    Image {
+        visible: tab.dragItem !== null
+        z: 12
+        width: 34
+        height: 34
+        x: tab.ghostAt.x - width / 2
+        y: tab.ghostAt.y - height / 2
+        source: tab.dragItem ? tab.dragItem.icon : ""
+        sourceSize: Qt.size(64, 64)
+        smooth: true
+        mipmap: true
+        opacity: 0.95
+        scale: visible ? 1.1 : 0.8
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
     }
 
     // Clique direito num app: menu dentro da ilha. Clicar fora fecha.

@@ -222,11 +222,18 @@ void WindowList::moveRow(int from, int to)
         return;
     const Row a = m_rows[from], b = m_rows[to];
     if (a.pin >= 0 && b.pin >= 0) {
-        movePin(a.pin, b.pin);
+        // Ao vivo, sem gravar a cada passo: commitOrder grava ao soltar.
+        m_pins.move(a.pin, b.pin);
+        rebuildRows();
     } else if (a.pin < 0 && b.pin < 0 && a.entry >= 0 && b.entry >= 0) {
         m_items.move(a.entry, b.entry);
         rebuildRows();
     }
+}
+
+void WindowList::commitOrder()
+{
+    savePins();
 }
 
 void WindowList::launchPin(int pinIndex)
