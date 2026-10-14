@@ -165,7 +165,9 @@ Window {
             ax: root.ax
             ay: root.ay
             tokens: root.t
-            tabs: Config.shell.tabs
+            // Mídia virou parte dos Controles; Controles, Bandeja, Config e
+            // Energia abrem pelos botões da ilha. Configs antigas ainda as listam.
+            tabs: Config.shell.tabs.filter(t => ["Mídia", "Controles", "Bandeja", "Config", "Energia"].indexOf(t) < 0)
             shell: Config.shell
             expanded: root.expanded
             contentT: root.contentT

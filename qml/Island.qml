@@ -49,31 +49,33 @@ Item {
     readonly property real updateHeight: updateShown ? updateBar.implicitHeight + 8 : 0
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
-            + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight, updateHeight + contentHeight)
+            + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
+                                   updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
-        // A Alma no canto não pode ser cortada numa ilha baixa.
-        insetTop + insetBottom + mascotSize + clockHeight + 8)
+        // A Alma no canto (e a energia embaixo dela) não pode ser cortada
+        // numa ilha baixa.
+        insetTop + insetBottom + mascotSize + clockHeight + 8 + cornerSize + 18)
+    // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
+    readonly property real cornerSize: 30
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
     readonly property var text: tokens.text
     property int currentTab: 0
-    // Abas que viram ícone: nota (Mídia), equalizador (Controles), seta de
-    // ícones ocultos (Bandeja), calendário e engrenagem.
+    // Abas em ícone: janelas abertas (Apps), lupa (Pesquisa) e equalizador
+    // (Controles, nas laterais quando ainda listados).
     readonly property var tabGlyphs: ({
+        "Apps": "\uE7C4",
         "Pesquisa": "",
-        "Mídia": "",
-        "Controles": "",
-        "Bandeja": "",
-        "Calendário": "",
-        "Config": "",
-        "Energia": ""
+        "Controles": ""
     })
-    // Aba aberta fora da lista (o Calendário, aberto pela hora sob a Alma).
+    // Painel aberto fora das abas: Calendário (hora sob a Alma), Energia,
+    // Controles e Config (cantos de baixo) e Bandeja (ícones no canto de cima).
     property string extraTab: ""
     readonly property string currentName: extraTab !== "" ? extraTab : (tabs[currentTab] ?? "")
     onCurrentTabChanged: extraTab = ""
 
-    function openCalendar() {
-        extraTab = extraTab === "Calendário" ? "" : "Calendário"
+    // Clicar de novo no mesmo botão volta para a aba.
+    function openExtra(name) {
+        extraTab = extraTab === name ? "" : name
     }
 
     // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
@@ -320,7 +322,6 @@ Item {
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
                            : island.currentName === "Controles" ? controlsTab
-                           : island.currentName === "Mídia" ? mediaTab
                            : island.currentName === "Energia" ? powerTab : placeholder
         }
     }
@@ -363,14 +364,6 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             onDone: island.closeFromContent()
-        }
-    }
-
-    Component {
-        id: mediaTab
-        MediaTab {
-            tokens: island.tokens
-            layoutWidth: island.layoutWidth
         }
     }
 
@@ -427,9 +420,9 @@ Item {
         theme: (island.shell.mascot || {}).theme || "vermelho"
 
         // O estado acompanha a aba: curiosa (com a interrogação) na Pesquisa.
-        // Dança na aba Mídia com algo tocando.
+        // Dança nos Controles (onde fica o player) com algo tocando.
         restName: island.searchActive ? "curioso"
-                : island.currentName === "Mídia" && Media.playing ? "danca"
+                : island.currentName === "Controles" && Media.playing ? "danca"
                 : idle.sleepy ? "soneca" : "respira"
     }
 
@@ -460,7 +453,125 @@ Item {
             anchors.margins: -6
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: island.openCalendar()
+            onClicked: island.openExtra("Calendário")
+        }
+    }
+
+    // Botão redondo dos cantos (energia, configuração).
+    component CornerButton: Rectangle {
+        id: corner
+        required property string glyph
+        required property string panel
+        readonly property bool current: island.extraTab === panel
+        width: island.cornerSize
+        height: width
+        radius: width / 2
+        z: 1
+        visible: island.contentT > 0
+        opacity: island.fade(island.anim.contentDelayMs)
+        color: current ? Qt.alpha(island.text.accent, 0.18)
+             : cornerArea.containsMouse ? Qt.alpha(island.text.primary, 0.08) : "transparent"
+        Text {
+            anchors.centerIn: parent
+            text: corner.glyph
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: 14
+            color: corner.current || cornerArea.containsMouse ? island.text.accent : island.text.secondary
+        }
+        MouseArea {
+            id: cornerArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: island.openExtra(corner.panel)
+        }
+    }
+
+    // Energia embaixo da Alma; configuração no canto oposto, com os
+    // Controles logo acima. Nas laterais ficam lado a lado no pé da coluna.
+    CornerButton {
+        id: powerButton
+        glyph: "\uE7E8"
+        panel: "Energia"
+        x: island.vertical ? island.insetLeft + 18 : alma.x + (alma.width - width) / 2
+        y: island.height - island.insetBottom - 12 - height
+    }
+    CornerButton {
+        id: configButton
+        glyph: "\uE713"
+        panel: "Config"
+        x: island.vertical ? powerButton.x + 2 * (width + 6) : island.width - island.insetRight - 18 - width
+        y: powerButton.y
+    }
+    CornerButton {
+        glyph: "\uE9E9"
+        panel: "Controles"
+        x: island.vertical ? powerButton.x + width + 6 : configButton.x
+        y: island.vertical ? powerButton.y : configButton.y - height - 6
+    }
+
+    // Bandeja agrupada: ícones pequenos num grupo; clicar abre a bandeja
+    // completa (clique, menu e reorganizar ficam lá).
+    Rectangle {
+        id: trayPill
+        readonly property int maxIcons: 3
+        readonly property bool current: island.extraTab === "Bandeja"
+        visible: island.contentT > 0 && Tray.count > 0
+        opacity: island.fade(island.anim.contentDelayMs)
+        z: 1
+        x: island.vertical ? island.insetLeft + 18 : island.width - island.insetRight - 18 - width
+        y: island.vertical ? island.insetTop + 10 + island.mascotSize + island.clockHeight + 8 + tabBar.height + 8
+                           : island.insetTop + 10
+        width: trayRow.width + 14
+        height: 30
+        radius: height / 2
+        color: current ? Qt.alpha(island.text.accent, 0.18)
+             : trayArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
+
+        // Até 3 ícones empilhados, um por cima do outro (cada um num disco
+        // da cor da ilha, que recorta o vizinho), e "+N" com o resto.
+        Row {
+            id: trayRow
+            anchors.centerIn: parent
+            spacing: -6
+            Repeater {
+                model: Tray
+                delegate: Rectangle {
+                    required property int index
+                    required property string icon
+                    required property bool hidden
+                    visible: !hidden && index < trayPill.maxIcons
+                    z: trayPill.maxIcons - index
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    width: 20
+                    height: 20
+                    radius: 10
+                    color: island.tokens.frame.color
+                    Image {
+                        anchors.centerIn: parent
+                        width: 13
+                        height: 13
+                        source: parent.icon
+                        smooth: true
+                        mipmap: true
+                    }
+                }
+            }
+            Text {
+                visible: Tray.count > trayPill.maxIcons
+                anchors.verticalCenter: parent.verticalCenter
+                leftPadding: 10
+                text: "+" + (Tray.count - trayPill.maxIcons)
+                color: island.text.secondary
+                font.pixelSize: 10
+            }
+        }
+        MouseArea {
+            id: trayArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: island.openExtra("Bandeja")
         }
     }
 
