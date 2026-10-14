@@ -195,6 +195,15 @@ void WindowList::activate(quintptr id)
     AttachThreadInput(me, fg, FALSE);
 }
 
+QList<WindowList::Open> WindowList::openWindows()
+{
+    QList<Open> out;
+    if (s_self)
+        for (const Entry &e : std::as_const(s_self->m_items))
+            out.append({reinterpret_cast<quintptr>(e.hwnd), e.title, e.app});
+    return out;
+}
+
 void WindowList::close(quintptr id)
 {
     PostMessageW(reinterpret_cast<HWND>(id), WM_CLOSE, 0, 0);

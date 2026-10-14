@@ -6,6 +6,9 @@
   "island": {
     "position": "top"
   },
+  "apps": {
+    "layout": "row"
+  },
   "mascot": {
     "enabled": true,
     "theme": "vermelho"

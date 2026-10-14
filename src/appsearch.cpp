@@ -1,5 +1,6 @@
 #include "appsearch.h"
 #include "filesearch.h"
+#include "windowlist.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -22,6 +23,8 @@ namespace {
 
 constexpr int kMaxResults = 8;
 constexpr int kMaxFiles = 3;
+// Janelas que casam com o texto (sem texto, até kMaxResults).
+constexpr int kMaxWindows = 3;
 
 // Pontua o nome contra a busca: começo do nome > começo de palavra >
 // iniciais > trecho. -1 = não combina.
@@ -79,9 +82,9 @@ AppSearch::AppSearch(QObject *parent)
 
 void AppSearch::refreshIndex()
 {
-    if (m_indexedAt.isValid() && m_indexedAt.secsTo(QDateTime::currentDateTime()) < 60)
-        return;
-    buildIndex();
+    // As janelas mudam o tempo todo: refaz a busca mesmo com o índice novo.
+    if (!m_indexedAt.isValid() || m_indexedAt.secsTo(QDateTime::currentDateTime()) >= 60)
+        buildIndex();
     search();
 }
 
@@ -126,8 +129,19 @@ void AppSearch::setQuery(const QString &query)
 void AppSearch::search()
 {
     const QString q = m_query.trimmed().toLower();
+    m_windows.clear();
     m_local.clear();
     m_files.clear();
+
+    // Janelas abertas: pelo título ou pelo nome do app.
+    for (const WindowList::Open &w : WindowList::openWindows()) {
+        if (m_windows.size() >= (q.isEmpty() ? kMaxResults : kMaxWindows))
+            break;
+        if (!q.isEmpty() && score(w.title.toLower(), q) < 0 && score(w.app.toLower(), q) < 0)
+            continue;
+        m_windows.append({QStringLiteral("window"), w.title,
+                          w.app.isEmpty() ? QStringLiteral("Aberta") : w.app, QString::number(w.hwnd)});
+    }
 
     if (!q.isEmpty()) {
         if (looksLikeMath(q)) {
@@ -184,12 +198,13 @@ void AppSearch::queryFiles()
 
 void AppSearch::compose()
 {
-    // Calculadora e apps primeiro, depois arquivos, e a web por último;
-    // apps cedem lugar para caber tudo na ilha.
-    QList<Result> out;
+    // Janelas abertas primeiro, calculadora e apps, depois arquivos, e a web
+    // por último; apps cedem lugar para caber tudo na ilha. Sem texto, só as
+    // janelas.
+    QList<Result> out = m_windows;
     if (!m_query.trimmed().isEmpty()) {
-        const int room = kMaxResults - 1 - int(m_files.size());
-        out = m_local.mid(0, qMax(0, room));
+        const int room = kMaxResults - 1 - int(m_files.size()) - int(m_windows.size());
+        out += m_local.mid(0, qMax(0, room));
         out += m_files;
         out.append({QStringLiteral("web"), m_query.trimmed(), QStringLiteral("Pesquisar na web"),
                     m_query.trimmed()});
@@ -217,6 +232,8 @@ QVariant AppSearch::data(const QModelIndex &index, int role) const
     case DetailRole: return r.detail;
     case IconRole:
         // base64url: caminhos com acento ou barra não sobrevivem ao id da URL.
+        if (r.kind == u"window")
+            return QStringLiteral("image://appicon/%1").arg(r.target);
         if (r.kind == u"app" || r.kind == u"file")
             return QStringLiteral("image://appicon/%1/%2").arg(r.kind, QString::fromLatin1(
                 r.target.toUtf8().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)));
@@ -235,6 +252,11 @@ bool AppSearch::launch(int row)
     if (row < 0 || row >= m_results.size())
         return false;
     const Result &r = m_results[row];
+    if (r.kind == u"window") {
+        if (WindowList *windows = WindowList::instance())
+            windows->activate(r.target.toULongLong());
+        return true;
+    }
     if (r.kind == u"app") {
         const std::wstring target = (QStringLiteral("shell:AppsFolder\\") + r.target).toStdWString();
         return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr,

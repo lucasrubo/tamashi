@@ -29,6 +29,12 @@ public:
 
     // Clique: traz para frente; se já está em foco, minimiza.
     Q_INVOKABLE void activate(quintptr hwnd);
+
+    // Janelas abertas agora, para a Pesquisa (vazio se a lista ainda não
+    // foi criada).
+    struct Open { quintptr hwnd; QString title; QString app; };
+    static QList<Open> openWindows();
+    static WindowList *instance() { return s_self; }
     Q_INVOKABLE void close(quintptr hwnd);
 
 signals:

@@ -223,6 +223,8 @@ void Shell::startKeyboardHook()
 Shell::~Shell()
 {
     g_shell = nullptr;
+    if (m_topmostHook)
+        UnhookWinEvent(static_cast<HWINEVENTHOOK>(m_topmostHook));
     if (m_hookThread.joinable()) {
         PostThreadMessageW(m_hookThreadId, WM_QUIT, 0, 0);
         m_hookThread.join();
@@ -246,6 +248,26 @@ void Shell::attach(QQuickWindow *window)
     fitToScreen();
     window->show();
     applyTaskbar();
+
+    // A ilha já nasceu topmost (WindowStaysOnTopHint), mas houve vez de ela
+    // aparecer atrás das janelas depois de abrir muitos Exploradores. A cada
+    // troca de foco, devolve o topmost se ele tiver sumido.
+    m_topmostHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+        [](HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+            if (s_instance)
+                s_instance->ensureTopmost();
+        }, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+}
+
+void Shell::ensureTopmost()
+{
+    if (!m_window)
+        return;
+    const HWND self = reinterpret_cast<HWND>(m_window->winId());
+    if (GetWindowLongW(self, GWL_EXSTYLE) & WS_EX_TOPMOST)
+        return;
+    qWarning() << "shell: a ilha perdeu o topmost; restaurando";
+    SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 void Shell::applyTaskbar()

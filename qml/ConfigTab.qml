@@ -285,6 +285,15 @@ Item {
             }
         }
         SettingRow {
+            label: "Janelas abertas"
+            section: "Ilha"
+            Segmented {
+                options: [{ label: "Grade", value: "grid" }, { label: "Rolagem", value: "row" }]
+                current: tab.shellValue("apps.layout", "row")
+                onPicked: value => Config.setValue("shell", "apps.layout", value)
+            }
+        }
+        SettingRow {
             label: "Tama-chan"
             section: "Ilha"
             Toggle {

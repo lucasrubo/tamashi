@@ -29,6 +29,8 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        // Garante a lista de janelas criada: a Pesquisa também mostra elas.
+        Windows.count
         Search.query = ""
         Search.refreshIndex()
     }
@@ -106,7 +108,7 @@ FocusScope {
                 x: 14
                 width: 22
                 height: 22
-                visible: row.kind === "app" || row.kind === "file"
+                visible: row.kind === "app" || row.kind === "file" || row.kind === "window"
                 source: row.icon
                 sourceSize: Qt.size(48, 48)
                 asynchronous: true
@@ -136,7 +138,8 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
                 anchors.rightMargin: 14
-                text: row.kind === "calc" ? "Enter copia" : row.detail
+                text: row.kind === "calc" ? "Enter copia"
+                    : row.kind === "window" ? "Aberta · " + row.detail : row.detail
                 color: tab.text.secondary
                 font.pixelSize: 12
             }

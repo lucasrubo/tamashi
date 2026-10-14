@@ -78,4 +78,9 @@ private:
     std::thread m_hookThread;
     DWORD m_hookThreadId = 0;
     QMetaObject::Connection m_screenConn;
+    // Vigia do "sempre no topo": a cada troca de foco confere a ilha.
+    void *m_topmostHook = nullptr;
+
+public:
+    void ensureTopmost();
 };

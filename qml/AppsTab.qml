@@ -12,13 +12,50 @@ FocusScope {
     required property real layoutWidth
     // Nas laterais: lista de cima para baixo, ícone e título lado a lado.
     property bool vertical: false
+    // Rolagem, como uma dock: duas fileiras à mostra, as outras embaixo, e a
+    // roda do mouse passa de uma em uma.
+    property bool scrollRows: false
+    readonly property bool rolling: scrollRows && !vertical
     signal activated()
     signal done()
 
     readonly property var text: tokens.text
     readonly property int columns: vertical ? 1 : Math.max(1, Math.floor(layoutWidth / 96))
-    readonly property int maxRows: vertical ? 9 : 3
-    readonly property int rows: Math.max(1, Math.min(maxRows, Math.ceil(grid.count / columns)))
+    readonly property int maxRows: vertical ? 9 : scrollRows ? 2 : 3
+    readonly property int totalRows: Math.max(1, Math.ceil(grid.count / columns))
+    readonly property int rows: Math.min(maxRows, totalRows)
+    // Rolagem: primeira fileira à mostra e quantas posições existem.
+    readonly property int currentRow: Math.round(grid.contentY / grid.cellHeight)
+    readonly property int lastRow: Math.max(0, totalRows - rows)
+
+    // Ao abrir a ilha: a janela em foco à mostra (ou o começo), sem animar.
+    function revealActive() {
+        if (!rolling)
+            return
+        let row = 0
+        for (let i = 0; i < grid.count; ++i) {
+            const item = grid.itemAtIndex(i)
+            if (item && item.active) { row = Math.floor(i / columns); break }
+        }
+        rowScroll.stop()
+        grid.contentY = Math.min(row, lastRow) * grid.cellHeight
+    }
+
+    function showRow(row) {
+        row = Math.max(0, Math.min(lastRow, row))
+        rowScroll.stop()
+        rowScroll.to = row * grid.cellHeight
+        rowScroll.start()
+    }
+
+    // Garante a fileira de um índice à mostra (Win+Tab, setas).
+    function revealIndex(i) {
+        const row = Math.floor(i / columns)
+        if (row < currentRow)
+            showRow(row)
+        else if (row >= currentRow + rows)
+            showRow(row - rows + 1)
+    }
     implicitHeight: rows * grid.cellHeight
 
     // -1 = sem seleção de teclado (uso só com o mouse).
@@ -37,7 +74,10 @@ FocusScope {
         if (grid.count === 0)
             return
         selected = ((selected < 0 ? 0 : selected) + delta + grid.count) % grid.count
-        grid.positionViewAtIndex(selected, GridView.Contain)
+        if (rolling)
+            revealIndex(selected)
+        else
+            grid.positionViewAtIndex(selected, GridView.Contain)
     }
     function open(i) {
         const item = grid.itemAtIndex(i)
@@ -73,13 +113,42 @@ FocusScope {
         // Só a largura dos itens, centralizada: poucos apps ficam no meio.
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        // Rolagem: a ilha pode ser mais alta que as fileiras (Alma, botões dos
+        // cantos); sem prender a altura a fileira seguinte vazaria.
+        anchors.bottom: tab.rolling ? undefined : parent.bottom
+        height: tab.rolling ? tab.rows * cellHeight : undefined
+        // Todos os blocos criados: revealActive acha a janela em foco mesmo
+        // fora da vista.
+        cacheBuffer: tab.rolling ? 4000 : 0
         width: tab.vertical ? tab.layoutWidth : Math.max(1, Math.min(count, tab.columns)) * cellWidth
         clip: true
         model: Windows
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: tab.vertical ? tab.layoutWidth : 96
         cellHeight: tab.vertical ? 44 : 84
+        // Rolagem: sem arrastar, a roda troca de fileira inteira.
+        interactive: !tab.rolling
+
+        NumberAnimation on contentY {
+            id: rowScroll
+            running: false
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
+        WheelHandler {
+            enabled: tab.rolling && tab.lastRow > 0
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            // Touchpad manda rajadas pequenas: acumula até um "dente" da roda.
+            property real pending: 0
+            onWheel: event => {
+                pending += event.angleDelta.y
+                if (Math.abs(pending) < 120)
+                    return
+                const step = pending < 0 ? 1 : -1
+                pending = 0
+                tab.showRow((rowScroll.running ? rowScroll.to / grid.cellHeight : tab.currentRow) + step)
+            }
+        }
 
         delegate: Item {
             id: tile
@@ -172,6 +241,32 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: Windows.close(tile.hwnd)
+                }
+            }
+        }
+    }
+
+    // Rolagem: pontinhos ao lado dizendo onde está.
+    Column {
+        visible: tab.rolling && tab.lastRow > 0
+        anchors.left: grid.right
+        anchors.leftMargin: 6
+        anchors.verticalCenter: grid.verticalCenter
+        spacing: 4
+        Repeater {
+            model: tab.lastRow + 1
+            delegate: Rectangle {
+                required property int index
+                readonly property bool here: index === tab.currentRow
+                width: 4
+                height: here ? 12 : 4
+                radius: 2
+                color: here ? tab.text.accent : Qt.alpha(tab.text.primary, 0.25)
+                Behavior on height { NumberAnimation { duration: 150 } }
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    onClicked: tab.showRow(parent.index)
                 }
             }
         }

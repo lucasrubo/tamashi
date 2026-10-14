@@ -332,6 +332,7 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             vertical: island.vertical
+            scrollRows: ((island.shell.apps || {}).layout || "row") === "row"
             onDone: island.closeFromContent()
             onActivated: {
                 alma.play("pulo")
@@ -590,6 +591,8 @@ Item {
                 tabLoader.item.selected = -1
         }
         if (expanded) {
+            if (tabLoader.item && tabLoader.item.revealActive)
+                tabLoader.item.revealActive()
             idle.sleepy = false
             alma.play("oi")
         }

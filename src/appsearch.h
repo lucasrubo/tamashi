@@ -5,9 +5,9 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
-// Pesquisa da ilha: apps instalados (a mesma lista de "Todos os apps" do
-// Iniciar), arquivos do índice do Windows Search, conta de calculadora e
-// pesquisa na web.
+// Pesquisa da ilha: janelas abertas, apps instalados (a mesma lista de
+// "Todos os apps" do Iniciar), arquivos do índice do Windows Search, conta de
+// calculadora e pesquisa na web. Sem texto, lista as janelas abertas.
 class AppSearch : public QAbstractListModel
 {
     Q_OBJECT
@@ -44,7 +44,7 @@ private:
         QString parsingName; // AUMID ou caminho, relativo a shell:AppsFolder
     };
     struct Result {
-        QString kind; // "app" | "file" | "calc" | "web"
+        QString kind; // "window" | "app" | "file" | "calc" | "web"
         QString name;
         QString detail;
         QString target;
@@ -58,6 +58,7 @@ private:
     QList<App> m_apps;
     QDateTime m_indexedAt;
     QString m_query;
+    QList<Result> m_windows;
     QList<Result> m_local; // calculadora + apps
     QList<Result> m_files;
     QList<Result> m_results;
