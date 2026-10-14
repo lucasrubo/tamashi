@@ -15,7 +15,11 @@ Item {
     readonly property var sections: ["Ilha", "Teclado", "Sistema", "Moldura"]
     property string section: "Ilha"
 
-    implicitHeight: sectionBar.height + 10 + column.implicitHeight
+    // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
+    // lista passa disso e rola.
+    property real maxHeight: 100000
+    readonly property real listHeight: Math.min(column.implicitHeight, Math.max(120, maxHeight - sectionBar.height - 10))
+    implicitHeight: sectionBar.height + 10 + listHeight
     implicitWidth: column.width
 
     function shellValue(path, fallback) {
@@ -188,11 +192,24 @@ Item {
         }
     }
 
-    Column {
-        id: column
+    // Opções numa área com rolagem: na seção cheia (Ilha) ou com a ilha
+    // baixa, o fim da lista era cortado.
+    Flickable {
+        id: flick
         anchors.top: sectionBar.bottom
         anchors.topMargin: 10
         anchors.horizontalCenter: parent.horizontalCenter
+        width: column.width + 14
+        height: tab.listHeight
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        onHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+
+    Column {
+        id: column
         width: Math.min(520, tab.layoutWidth)
 
         SettingRow {
@@ -587,5 +604,17 @@ Item {
                 }
             }
         }
+    }
+    }
+
+    // Barrinha de posição da rolagem.
+    Rectangle {
+        visible: flick.interactive
+        x: flick.x + flick.width - width
+        y: flick.y + flick.visibleArea.yPosition * flick.height
+        width: 4
+        height: Math.max(20, flick.visibleArea.heightRatio * flick.height)
+        radius: 2
+        color: Qt.alpha(tab.text.primary, 0.25)
     }
 }

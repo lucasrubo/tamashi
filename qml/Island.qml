@@ -55,6 +55,11 @@ Item {
     // Aviso de versão nova acima do conteúdo (mais o respiro até ele).
     readonly property bool updateShown: Updater.state !== "idle"
     readonly property real updateHeight: updateShown ? updateBar.implicitHeight + 8 : 0
+    // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
+    // abas com lista comprida (Config) usam para rolar em vez de cortar.
+    readonly property real maxContentHeight: vertical
+        ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight
+        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
             + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
@@ -434,6 +439,7 @@ Item {
         ConfigTab {
             tokens: island.tokens
             shell: island.shell
+            maxHeight: island.maxContentHeight
             layoutWidth: island.layoutWidth
         }
     }
