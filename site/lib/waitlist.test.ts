@@ -28,6 +28,7 @@ describe('joinWaitlist', () => {
     const r = await joinWaitlist({ email: 'nope', honeypot: '' }, insert);
     expect(insert).not.toHaveBeenCalled();
     expect(r.status).toBe('invalid');
+    expect(r.email).toBe('nope');
   });
   it('duplicado responde que já está na lista', async () => {
     const insert = vi.fn().mockResolvedValue({ ok: false, duplicate: true });
@@ -38,5 +39,6 @@ describe('joinWaitlist', () => {
     const insert = vi.fn().mockRejectedValue(new Error('rede'));
     const r = await joinWaitlist({ email: 'a@b.com', honeypot: '' }, insert);
     expect(r.status).toBe('error');
+    expect(r.email).toBe('a@b.com');
   });
 });
