@@ -25,6 +25,7 @@
 - Duplicado na lista de espera responde **"Você já está na lista ✔"**.
 - Cores: fundo `#0e0e12`; texto `#ececf1` e `#8e8e9c`; acentos vermelho `#f5837a`, azul `#76c9f9`, roxo `#a07df2`, verde `#88e7c0`, branco `#d6dae3`.
 - **Tema padrão: branco** (`#d6dae3`): `DEFAULT_THEME`, `data-theme` inicial do `<html>` e `--accent` do `:root`.
+- **A Tama-chan não aparece na ilha** (por padrão a dock não tem mais mascote). Ela só aparece na seção "Em breve" da landing: passo a passo guiado e chat com IA.
 - Ilha: recolhida 200×34, expandida 760×420, raio 22.
 - Variáveis de ambiente: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, só no servidor (sem `NEXT_PUBLIC_`).
 - Vídeos: 30 fps, sem áudio, 1280–1600 px de largura, ~1,5 MB por take, WebM (VP9) + MP4 (H.264) + poster `.jpg`.
@@ -198,7 +199,7 @@ export function ThemePicker() {
   }, [theme]);
 
   return (
-    <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Tema da Tama-chan">
+    <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Tema de cor">
       {(Object.keys(THEMES) as ThemeName[]).map((name) => (
         <button
           key={name}
@@ -279,7 +280,7 @@ const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'Tamashi · beta fechado',
-  description: 'A barra do Windows vira uma ilha viva: apps, pesquisa, controles e a Tama-chan. Beta fechado, lançamento em breve.',
+  description: 'A barra do Windows vira uma ilha viva: apps, pesquisa, controles e mídia. Beta fechado, lançamento em breve.',
   icons: { icon: '/icon.png' },
 };
 
@@ -801,7 +802,7 @@ export const MEDIA = {
   controles: { ready: false, alt: 'Trocando a saída de som, Bluetooth e redes Wi-Fi' },
   midia:     { ready: false, alt: 'Cartão de mídia com a música tocando' },
   bandeja:   { ready: false, alt: 'Bandeja de ícones e troca de idioma do teclado' },
-  config:    { ready: false, alt: 'Trocando o tema da Tama-chan e a transparência' },
+  config:    { ready: false, alt: 'Trocando o tema de cor e a transparência' },
   wintab:    { ready: false, alt: 'Win+Tab alterna entre janelas pela ilha' },
   alt:       { ready: false, alt: 'Segurar Alt faz a ilha sair da frente' },
 };
@@ -856,7 +857,7 @@ export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; 
 
 - [ ] **Step 4: `components/IslandDemo.tsx`**
 
-Imita a ilha: pílula 200×34 recolhida, painel expandido com abas, e a Tama-chan à esquerda. A escala acompanha a largura do container: o painel expandido tem 760 px "lógicos" e encolhe no celular.
+Imita a ilha: pílula 200×34 recolhida (só a hora) e painel expandido com abas. Sem mascote. A escala acompanha a largura do container: o painel expandido tem 760 px "lógicos" e encolhe no celular.
 
 ```tsx
 'use client';
@@ -883,7 +884,6 @@ export function IslandDemo({ scene }: { scene: IslandScene }) {
         }}
       >
         <div className="flex h-[34px] items-center gap-2 px-3">
-          <img src="/alma/branco/idle.png" alt="" className="size-5" onError={(e) => (e.currentTarget.style.display = 'none')} />
           <span className="text-xs text-muted">12:34</span>
           <AnimatePresence>
             {scene.expanded && (
@@ -938,7 +938,7 @@ export function IslandLoop({ scenes, intervalMs = 2200 }: { scenes: IslandScene[
 }
 ```
 
-Antes de escrever: rode `ls site/public/alma/branco` e troque `idle.png` por um arquivo que exista lá (o `onError` esconde a imagem se o nome estiver errado, mas o certo é acertar o nome).
+A ilha **não** mostra a Tama-chan: por padrão a dock não tem mais a mascote.
 
 - [ ] **Step 5: `components/Keycap.tsx` e `components/ShortcutDemo.tsx`**
 
@@ -1068,7 +1068,7 @@ const FEATURES = [
   { take: 'pesquisa', tab: 'Pesquisa', title: 'Aperte Win e digite', text: 'A ilha abre direto na Pesquisa: apps, arquivos e Configurações do Windows.', href: '/recursos#pesquisa' },
   { take: 'apps', tab: 'Apps', title: 'Seus apps, do seu jeito', text: 'Fixe, arraste para reordenar e veja as janelas abertas. Clique direito traz a Jump List.', href: '/recursos#apps' },
   { take: 'controles', tab: 'Controles', title: 'Controles na mão', text: 'Saída de som, Bluetooth e Wi-Fi sem abrir as Configurações.', href: '/recursos#controles' },
-  { take: 'config', tab: 'Apps', title: 'A Tama-chan', text: 'Uma mascote que vive na ilha, em cinco temas de cor. Transparência ajustável.', href: '/recursos#tama-chan' },
+  { take: 'config', tab: 'Apps', title: 'Do seu jeito', text: 'Cinco temas de cor, transparência ajustável e abrir só com clique.', href: '/recursos#config' },
 ] as const;
 
 export default async function Home() {
@@ -1082,7 +1082,7 @@ export default async function Home() {
           A barra do Windows virou uma <span className="text-accent">ilha viva</span>.
         </h1>
         <p className="mt-5 max-w-xl text-lg text-muted">
-          Tamashi troca a barra de tarefas por uma ilha que abre quando você precisa: apps, pesquisa, controles, mídia e a Tama-chan, tudo com animação de verdade.
+          Tamashi troca a barra de tarefas por uma ilha que abre quando você precisa: apps, pesquisa, controles e mídia, tudo com animação de verdade.
         </p>
         <div id="lista" className="mt-8 flex w-full justify-center scroll-mt-24">
           <WaitlistForm />
@@ -1107,6 +1107,19 @@ export default async function Home() {
         </p>
       </section>
 
+      <section id="em-breve" className="mx-auto mt-28 max-w-6xl scroll-mt-24 px-4">
+        <div className="flex flex-col items-center gap-8 rounded-[22px] border border-line bg-surface/40 p-8 md:flex-row">
+          <img src="/alma/branco/MASCOTE.png" alt="Tama-chan" className="size-28 shrink-0 object-contain" />
+          <div>
+            <span className="text-xs font-medium uppercase tracking-wider text-accent">Em breve</span>
+            <h2 className="mt-2 text-2xl font-semibold">A Tama-chan vai te guiar</h2>
+            <p className="mt-2 text-muted">
+              A alma do Tamashi ganha um papel novo: um passo a passo guiado para você conhecer cada canto da ilha, e um chat com IA para tirar dúvidas e fazer as coisas por você.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="mx-auto mt-28 flex max-w-3xl flex-col items-center px-4 text-center">
         <h2 className="text-3xl font-semibold tracking-tight">Quer testar antes de todo mundo?</h2>
         <p className="mt-3 text-muted">O beta é fechado e as vagas abrem aos poucos. Deixe seu e-mail e a gente te chama.</p>
@@ -1122,10 +1135,12 @@ export default async function Home() {
 }
 ```
 
+Antes de escrever, rode `ls site/public/alma/branco` e troque `MASCOTE.png` por uma imagem da Tama-chan que exista lá (estática, de corpo inteiro ou rosto). Ela aparece **só** nesta seção "Em breve"; em nenhum outro lugar do site.
+
 - [ ] **Step 3: Verificar**
 
 Rodar `npm run typecheck && npm run build`. Esperado: verde.
-No navegador (1440 px e 375 px): o hero tem o selo, o form, e a ilha animada no lugar do vídeo; os 4 cards mostram a ilha na aba certa; "Entrar na lista" no header rola até o form; a última versão aparece no rodapé da landing.
+No navegador (1440 px e 375 px): a seção "Em breve" mostra a Tama-chan com o passo a passo e o chat de IA; o hero tem o selo, o form, e a ilha animada no lugar do vídeo; os 4 cards mostram a ilha na aba certa; "Entrar na lista" no header rola até o form; a última versão aparece no rodapé da landing.
 
 - [ ] **Step 4: Commit**
 
@@ -1142,7 +1157,7 @@ git add site && git commit -m "feat(site): landing com hero, recursos e lista de
 
 **Interfaces:**
 - Consumes: `DemoVideo`, `IslandDemo`, `TakeId`.
-- Produces: âncoras `#ilha #apps #pesquisa #controles #midia #bandeja #energia #calendario #config #moldura #tela-cheia #tama-chan #atualizacao #feedback`.
+- Produces: âncoras `#ilha #apps #pesquisa #controles #midia #bandeja #energia #calendario #config #moldura #tela-cheia #atualizacao #feedback`.
 
 - [ ] **Step 1: Conferir cada afirmação no código**
 
@@ -1164,7 +1179,7 @@ export type Recurso = { id: string; title: string; text: string; bullets: string
 export const RECURSOS: Recurso[] = [
   { id: 'ilha', title: 'A ilha', take: 'hero', tab: 'Apps',
     text: 'No lugar da barra de tarefas, uma ilha discreta no topo da tela. Passe o mouse ou aperte Win e ela se abre com uma animação de mola.',
-    bullets: ['Recolhida mostra a hora e a Tama-chan', 'A largura acompanha o conteúdo', 'Fecha sozinha quando o mouse sai', 'Opção de abrir só com clique'] },
+    bullets: ['Recolhida mostra só a hora', 'A largura acompanha o conteúdo', 'Fecha sozinha quando o mouse sai', 'Opção de abrir só com clique'] },
   { id: 'apps', title: 'Apps', take: 'apps', tab: 'Apps',
     text: 'Seus apps fixados e as janelas abertas, como na barra do Windows, só que mais bonito.',
     bullets: ['Fixe e desafixe apps', 'Arraste para reordenar fixados e janelas abertas, vendo ao vivo para onde o ícone vai', 'Animação ao abrir, fechar e reordenar', 'Clique direito: Jump List com recentes e tarefas'] },
@@ -1183,16 +1198,14 @@ export const RECURSOS: Recurso[] = [
   { id: 'energia', title: 'Energia', tab: 'Apps',
     text: 'Desligar, reiniciar, suspender e bloquear num canto da ilha.', bullets: [] },
   { id: 'calendario', title: 'Calendário', tab: 'Apps',
-    text: 'Clique na hora, embaixo da Tama-chan, para abrir o calendário.', bullets: [] },
+    text: 'Clique na hora para abrir o calendário.', bullets: [] },
   { id: 'config', title: 'Config', take: 'config', tab: 'Apps',
     text: 'Tudo ajustável sem editar arquivo.',
-    bullets: ['Tema da Tama-chan: vermelho, azul, roxo, verde ou branco', 'Transparência da ilha e da moldura, de 2 em 2%', 'Abrir só com clique', 'Iniciar com o Windows', 'Reiniciar o Tamashi', 'Ver a versão e procurar atualização'] },
+    bullets: ['Tema de cor: branco (padrão), vermelho, azul, roxo ou verde', 'Transparência da ilha e da moldura, de 2 em 2%', 'Abrir só com clique', 'Iniciar com o Windows', 'Reiniciar o Tamashi', 'Ver a versão e procurar atualização'] },
   { id: 'moldura', title: 'Moldura e vários monitores',
     text: 'Uma moldura fina e arredondada contorna a tela, e a ilha aparece em todos os monitores.', bullets: [] },
   { id: 'tela-cheia', title: 'Tela cheia',
     text: 'Jogo ou vídeo em tela cheia esconde a moldura e a ilha e suspende os atalhos. Janela maximizada não conta como tela cheia.', bullets: [] },
-  { id: 'tama-chan', title: 'A Tama-chan', take: 'config', tab: 'Apps',
-    text: 'A alma do Tamashi: uma mascote que vive na ilha e reage a você.', bullets: ['Cinco temas de cor', 'Pode ser desligada'] },
   { id: 'atualizacao', title: 'Atualização automática',
     text: 'O Tamashi procura versões novas sozinho e avisa na ilha. Um clique e pronto.', bullets: [] },
   { id: 'feedback', title: 'Feedback',
@@ -1595,7 +1608,7 @@ git add site && git commit -m "feat(site): scripts de gravação e edição com 
 Combinar no chat:
 - Ativar o "Não incomodar".
 - Fechar abas e janelas pessoais e escolher um papel de parede bonito.
-- Tamashi no tema que vai no hero.
+- Tamashi no tema branco (padrão), sem a Tama-chan na ilha.
 - Para o take de mídia, deixar uma música tocando.
 
 Perguntar se nomes de redes e dispositivos devem receber blur.
