@@ -470,6 +470,15 @@ Item {
             }
         }
         SettingRow {
+            label: "Abrir com"
+            section: "Ilha"
+            Segmented {
+                options: [{ label: "Hover", value: "hover" }, { label: "Clique", value: "click" }]
+                current: tab.shellValue("island.mode", "hover")
+                onPicked: value => Config.setValue("shell", "island.mode", value)
+            }
+        }
+        SettingRow {
             label: "Ilha recolhida"
             section: "Ilha"
             Segmented {

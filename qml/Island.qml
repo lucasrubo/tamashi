@@ -200,7 +200,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.hoverDelayMs
-        running: hover.hovered && !island.expanded && !island.hoverSuppressed
+        running: island.openOnHover && hover.hovered && !island.expanded && !island.hoverSuppressed
         onTriggered: island.expandRequested()
     }
     Timer {
@@ -237,8 +237,16 @@ Item {
     // Roda do mouse só abre a ilha recolhida. Aberta, o scroll é do conteúdo
     // (lista de apps, resultados); antes, rolar para cima fechava e o
     // touchpad, que manda rajadas, ficava abrindo e fechando.
+    // Abrir com clique (Config > Ilha > Abrir com): recolhida, só o clique
+    // abre; nem o hover nem a roda.
+    readonly property bool openOnHover: (shell.island || {}).mode !== "click"
+    TapHandler {
+        enabled: !island.expanded && !island.openOnHover
+        onTapped: island.expandRequested()
+    }
+
     WheelHandler {
-        enabled: !island.expanded
+        enabled: !island.expanded && island.openOnHover
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: island.expandRequested()
     }

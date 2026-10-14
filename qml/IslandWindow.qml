@@ -145,7 +145,10 @@ Window {
     // Pesquisa. Aberta pelo mouse, não: a pessoa pode estar digitando em
     // outro app com o mouse parado sobre a ilha.
     property bool openedByKeyboard: false
-    readonly property bool typeToSearch: expanded && openedByKeyboard && !islandItem.interactive
+    // Ilha aberta (pelo teclado ou pelo mouse) e ainda sem foco: digitar vai
+    // para a Pesquisa. Aberta pelo mouse ela fecha quando o mouse sai, então
+    // só pega o que é digitado com ela aberta na frente.
+    readonly property bool typeToSearch: expanded && !islandItem.interactive
     onTypeToSearchChanged: Shell.setTypeToSearch(root, typeToSearch)
 
     property bool altHeld: false
