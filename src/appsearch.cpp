@@ -123,8 +123,10 @@ AppSearch::AppSearch(QObject *parent)
     // Espera a digitação assentar antes de ir ao índice de arquivos.
     m_fileDebounce.setInterval(350);
     connect(&m_fileDebounce, &QTimer::timeout, this, &AppSearch::queryFiles);
-    // Já monta a lista de apps ao subir: a primeira Pesquisa abre pronta.
+    // Já monta a lista de apps e abre a conexão com o índice de arquivos ao
+    // subir: a primeira Pesquisa abre pronta.
     buildIndex();
+    filesearch::warmUp();
 }
 
 void AppSearch::refreshIndex()
@@ -271,11 +273,8 @@ void AppSearch::queryFiles()
     const quint64 generation = m_generation;
     const QString text = m_query.trimmed();
     QPointer<AppSearch> self(this);
-    QThreadPool::globalInstance()->start([self, generation, text] {
-        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        const QList<filesearch::Hit> hits = filesearch::query(text, kMaxFiles);
-        if (SUCCEEDED(com))
-            CoUninitialize();
+    // Thread de busca com a conexão ao Windows Search já aberta (filesearch).
+    filesearch::queryAsync(text, kMaxFiles, [self, generation](QList<filesearch::Hit> hits) {
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, generation, hits] {
             // Resposta de uma busca antiga: o texto já mudou.
             if (!self || generation != self->m_generation)

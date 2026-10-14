@@ -10,7 +10,15 @@
 #include <searchapi.h>
 #include <shlobj.h>
 
+#include <condition_variable>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <thread>
+
 namespace {
+
+using filesearch::Hit;
 
 // DBGUID_DEFAULT, sem depender de INITGUID/oledb GUIDs
 const GUID kDbGuidDefault = {0xc8b521fb, 0x5cf3, 0x11ce, {0xad, 0xe5, 0x00, 0xaa, 0x00, 0x44, 0x77, 0x3d}};
@@ -63,29 +71,40 @@ QString columnText(const Column &c)
     return QString::fromWCharArray(c.value, int(c.length / sizeof(wchar_t)));
 }
 
-} // namespace
+// Conexão com o Windows Search: abrir (gerenciador, catálogo, fonte OLE DB,
+// sessão) é o que demora, e a primeira vez ainda carrega o provedor. Fica
+// aberta na thread de busca e é reaproveitada por todas as consultas.
+struct Connection {
+    Com<ISearchQueryHelper> helper;
+    Com<IDBCreateCommand> commandFactory;
+    bool ready = false;
+};
 
-namespace filesearch {
-
-QList<Hit> query(const QString &text, int max)
+void reset(Connection &c)
 {
-    QList<Hit> hits;
-    const QString trimmed = text.trimmed();
-    if (trimmed.isEmpty() || max <= 0)
-        return hits;
+    if (c.helper.p) { c.helper.p->Release(); c.helper.p = nullptr; }
+    if (c.commandFactory.p) { c.commandFactory.p->Release(); c.commandFactory.p = nullptr; }
+    c.ready = false;
+}
 
+bool open(Connection &c)
+{
+    if (c.ready)
+        return true;
+    reset(c);
     Com<ISearchManager> manager;
     Com<ISearchCatalogManager> catalog;
-    Com<ISearchQueryHelper> helper;
     if (FAILED(CoCreateInstance(__uuidof(CSearchManager), nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&manager)))
         || FAILED(manager->GetCatalog(L"SystemIndex", &catalog))
-        || FAILED(catalog->GetQueryHelper(&helper))) {
+        || FAILED(catalog->GetQueryHelper(&c.helper))) {
         qWarning() << "filesearch: Windows Search indisponível";
-        return hits;
+        reset(c);
+        return false;
     }
 
     // Só nomes de arquivo, sem atalhos (.lnk já aparecem como apps). ItemUrl traz o caminho real; ItemPathDisplay vem traduzido
     // ("C:\Usuários") e não abre.
+    ISearchQueryHelper *helper = c.helper.p;
     helper->put_QuerySelectColumns(L"System.ItemUrl,System.ItemNameDisplay");
     helper->put_QueryContentProperties(L"System.ItemNameDisplay");
     const std::wstring where = (QStringLiteral("AND (") + personalScopes() + QStringLiteral(")")
@@ -95,42 +114,54 @@ QList<Hit> query(const QString &text, int max)
                                    .toStdWString();
     helper->put_QueryWhereRestrictions(where.c_str());
     helper->put_QuerySorting(L"System.Search.Rank DESC");
-    helper->put_QueryMaxResults(max);
 
-    LPWSTR sql = nullptr;
     LPWSTR connection = nullptr;
-    const std::wstring userQuery = trimmed.toStdWString();
-    if (FAILED(helper->GenerateSQLFromUserQuery(userQuery.c_str(), &sql))
-        || FAILED(helper->get_ConnectionString(&connection))) {
-        CoTaskMemFree(sql);
-        return hits;
+    if (FAILED(helper->get_ConnectionString(&connection))) {
+        reset(c);
+        return false;
     }
-
     Com<IDataInitialize> init;
     Com<IDBInitialize> source;
     Com<IDBCreateSession> sessionFactory;
-    Com<IDBCreateCommand> commandFactory;
+    const bool ok = SUCCEEDED(CoCreateInstance(__uuidof(MSDAINITIALIZE), nullptr, CLSCTX_INPROC_SERVER,
+                                               IID_PPV_ARGS(&init)))
+                    && SUCCEEDED(init->GetDataSource(nullptr, CLSCTX_INPROC_SERVER, connection,
+                                                     __uuidof(IDBInitialize), reinterpret_cast<IUnknown **>(&source)))
+                    && SUCCEEDED(source->Initialize())
+                    && SUCCEEDED(source->QueryInterface(IID_PPV_ARGS(&sessionFactory)))
+                    && SUCCEEDED(sessionFactory->CreateSession(nullptr, __uuidof(IDBCreateCommand),
+                                                               reinterpret_cast<IUnknown **>(&c.commandFactory)));
+    CoTaskMemFree(connection);
+    if (!ok) {
+        reset(c);
+        return false;
+    }
+    c.ready = true;
+    return true;
+}
+
+// Uma consulta na conexão aberta. false = a conexão caiu (refazer e tentar
+// de novo); true com lista vazia = não achou nada.
+bool runQuery(Connection &c, const QString &trimmed, int max, QList<Hit> &hits)
+{
+    c.helper->put_QueryMaxResults(max);
+    LPWSTR sql = nullptr;
+    const std::wstring userQuery = trimmed.toStdWString();
+    if (FAILED(c.helper->GenerateSQLFromUserQuery(userQuery.c_str(), &sql)))
+        return false;
+
     Com<ICommandText> command;
     Com<IRowset> rows;
     Com<IAccessor> accessor;
-    bool ok = SUCCEEDED(CoCreateInstance(__uuidof(MSDAINITIALIZE), nullptr, CLSCTX_INPROC_SERVER,
-                                         IID_PPV_ARGS(&init)))
-              && SUCCEEDED(init->GetDataSource(nullptr, CLSCTX_INPROC_SERVER, connection,
-                                               __uuidof(IDBInitialize), reinterpret_cast<IUnknown **>(&source)))
-              && SUCCEEDED(source->Initialize())
-              && SUCCEEDED(source->QueryInterface(IID_PPV_ARGS(&sessionFactory)))
-              && SUCCEEDED(sessionFactory->CreateSession(nullptr, __uuidof(IDBCreateCommand),
-                                                         reinterpret_cast<IUnknown **>(&commandFactory)))
-              && SUCCEEDED(commandFactory->CreateCommand(nullptr, __uuidof(ICommandText),
-                                                         reinterpret_cast<IUnknown **>(&command)))
-              && SUCCEEDED(command->SetCommandText(kDbGuidDefault, sql))
-              && SUCCEEDED(command->Execute(nullptr, __uuidof(IRowset), nullptr, nullptr,
-                                            reinterpret_cast<IUnknown **>(&rows)))
-              && rows && SUCCEEDED(rows->QueryInterface(IID_PPV_ARGS(&accessor)));
+    const bool ok = SUCCEEDED(c.commandFactory->CreateCommand(nullptr, __uuidof(ICommandText),
+                                                              reinterpret_cast<IUnknown **>(&command)))
+                    && SUCCEEDED(command->SetCommandText(kDbGuidDefault, sql))
+                    && SUCCEEDED(command->Execute(nullptr, __uuidof(IRowset), nullptr, nullptr,
+                                                  reinterpret_cast<IUnknown **>(&rows)))
+                    && rows && SUCCEEDED(rows->QueryInterface(IID_PPV_ARGS(&accessor)));
     CoTaskMemFree(sql);
-    CoTaskMemFree(connection);
     if (!ok)
-        return hits;
+        return false;
 
     DBBINDING bindings[2]{};
     const DBBYTEOFFSET offsets[2] = {offsetof(Row, path), offsetof(Row, name)};
@@ -148,7 +179,7 @@ QList<Hit> query(const QString &text, int max)
     }
     HACCESSOR handle = 0;
     if (FAILED(accessor->CreateAccessor(DBACCESSOR_ROWDATA, 2, bindings, sizeof(Row), &handle, nullptr)))
-        return hits;
+        return false;
 
     auto row = std::make_unique<Row>();
     HROW buffer[1];
@@ -166,7 +197,98 @@ QList<Hit> query(const QString &text, int max)
         rows->ReleaseRows(count, buffer, nullptr, nullptr, nullptr);
     }
     accessor->ReleaseAccessor(handle, nullptr);
-    return hits;
+    return true;
+}
+
+// Thread de busca: COM próprio, a conexão aberta e só o pedido mais novo
+// (digitando rápido, os do meio são descartados).
+struct Worker {
+    std::mutex lock;
+    std::condition_variable wake;
+    bool started = false;
+    bool hasJob = false;
+    QString text;
+    int max = 0;
+    std::function<void(QList<Hit>)> done;
+};
+
+Worker &worker()
+{
+    static Worker w;
+    return w;
+}
+
+void workerLoop()
+{
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    Connection conn;
+    // Aquecimento: abre a conexão (e o provedor) antes da primeira Pesquisa.
+    if (open(conn)) {
+        QList<Hit> ignored;
+        runQuery(conn, QStringLiteral("tamashi"), 1, ignored);
+    }
+    Worker &w = worker();
+    for (;;) {
+        QString text;
+        int max = 0;
+        std::function<void(QList<Hit>)> done;
+        {
+            std::unique_lock<std::mutex> guard(w.lock);
+            w.wake.wait(guard, [&w] { return w.hasJob; });
+            text = w.text;
+            max = w.max;
+            done = std::move(w.done);
+            w.hasJob = false;
+        }
+        QList<Hit> hits;
+        if (open(conn) && !runQuery(conn, text, max, hits)) {
+            // Conexão caiu (serviço reiniciou...): reabre e tenta uma vez.
+            hits.clear();
+            reset(conn);
+            if (open(conn))
+                runQuery(conn, text, max, hits);
+        }
+        if (done)
+            done(hits);
+    }
+}
+
+void ensureWorker()
+{
+    Worker &w = worker();
+    std::lock_guard<std::mutex> guard(w.lock);
+    if (w.started)
+        return;
+    w.started = true;
+    std::thread(workerLoop).detach();
+}
+
+} // namespace
+
+namespace filesearch {
+
+void warmUp()
+{
+    ensureWorker();
+}
+
+void queryAsync(const QString &text, int max, std::function<void(QList<Hit>)> done)
+{
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty() || max <= 0) {
+        done({});
+        return;
+    }
+    ensureWorker();
+    Worker &w = worker();
+    {
+        std::lock_guard<std::mutex> guard(w.lock);
+        w.text = trimmed;
+        w.max = max;
+        w.done = std::move(done);
+        w.hasJob = true;
+    }
+    w.wake.notify_one();
 }
 
 } // namespace filesearch
