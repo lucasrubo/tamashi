@@ -276,6 +276,29 @@ Item {
                 onToggled: value => Config.setValue("shell", "taskbar.takeOver", value)
             }
         }
+        SettingRow {
+            label: "Reiniciar o Tamashi"
+            section: "Sistema"
+            Rectangle {
+                width: restartLabel.implicitWidth + 24
+                height: 28
+                radius: 14
+                color: restartArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : Qt.alpha(tab.text.primary, 0.03)
+                Text {
+                    id: restartLabel
+                    anchors.centerIn: parent
+                    text: "Reiniciar"
+                    color: tab.text.secondary
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: restartArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: Shell.restart()
+                }
+            }
+        }
         // Versão instalada e consulta manual de atualização.
         SettingRow {
             label: "Versão " + Updater.currentVersion
@@ -385,6 +408,17 @@ Item {
             Stepper {
                 value: tab.tokens.frame.thickness
                 onChanged: value => Config.setValue("tokens", "frame.thickness", value)
+            }
+        }
+        SettingRow {
+            label: "Transparência"
+            section: "Moldura"
+            Stepper {
+                value: Math.round((1 - (tab.tokens.frame.opacity === undefined ? 1 : tab.tokens.frame.opacity)) * 100)
+                step: 10
+                to: 70
+                unit: "%"
+                onChanged: value => Config.setValue("tokens", "frame.opacity", Math.round(100 - value) / 100)
             }
         }
         SettingRow {

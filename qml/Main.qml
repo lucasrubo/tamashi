@@ -30,10 +30,11 @@ Window {
                                            : Math.min(t.island.expanded.width, islandItem.preferredWidthH)
     readonly property real openH: Math.min(islandItem.preferredHeight, vertical ? height - 120 : t.island.expanded.height)
     readonly property real span: t.island.collapsed.width
-    readonly property real targetW: expanded ? openW
+    // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
+    readonly property real targetW: fleeing ? 0 : expanded ? openW
                                   : clockPill ? (vertical ? pillDeep + 30 : pillLong)
                                   : (vertical || corner ? 0 : span)
-    readonly property real targetH: expanded ? openH
+    readonly property real targetH: fleeing ? 0 : expanded ? openH
                                   : clockPill ? (vertical ? pillDeep : pillDeep)
                                   : (vertical ? span : 0)
     property real iw: targetW
@@ -85,8 +86,9 @@ Window {
     // e só encolhe depois que a mola assenta.
     function applyMask(big) {
         const th = t.frame.thickness
-        // Fugindo (Alt): só a moldura pega clique, e o recorte some com a ilha.
-        if (fleeing) {
+        // Fugiu (Alt): só a moldura pega clique. Espera a ilha encolher antes,
+        // porque o recorte também corta o desenho e ela sumiria seca.
+        if (fleeMasked) {
             Shell.setInputRegion(th, t.frame.radius, Qt.rect(0, 0, 0, 0))
             return
         }
@@ -133,10 +135,24 @@ Window {
     // está atrás. Soltar o Alt (ou tirar o mouse dali) traz de volta, recolhida.
     property bool altHeld: false
     property bool fleeing: false
+    property bool fleeMasked: false
     onFleeingChanged: {
-        if (fleeing)
+        if (fleeing) {
             expanded = false
-        applyMask(expanded)
+            fleeMaskTimer.restart()
+        } else {
+            fleeMaskTimer.stop()
+            fleeMasked = false
+            applyMask(true)
+        }
+    }
+    Timer {
+        id: fleeMaskTimer
+        interval: 280
+        onTriggered: {
+            root.fleeMasked = true
+            root.applyMask(false)
+        }
     }
     Timer {
         interval: 50
@@ -189,7 +205,8 @@ Window {
             property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
             property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
             property real islandRadius: root.t.island.radius
-            property color color: root.t.frame.color
+            // Transparência da moldura e da ilha (Config > Moldura).
+            property color color: Qt.alpha(root.t.frame.color, root.t.frame.opacity === undefined ? 1 : root.t.frame.opacity)
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.
@@ -198,6 +215,9 @@ Window {
 
         Island {
             id: islandItem
+            // Fugindo: o conteúdo some antes da forma terminar de encolher.
+            opacity: root.fleeing ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             // Recolhida (profundidade 0) ainda precisa de uma faixa para o hover.
             readonly property rect box: root.boxFor(root.vertical || root.corner ? Math.max(root.iw, root.hoverMin) : root.iw,
                                                     root.vertical && !root.corner ? root.ih : Math.max(root.ih, root.hoverMin))

@@ -40,6 +40,15 @@ int main(int argc, char *argv[])
         return autostart::setEnabled(qstrcmp(argv[2], "on") == 0) ? 0 : 1;
     }
 
+    // --after <pid>: reinício pela Config. Espera a cópia antiga terminar de
+    // devolver a barra e soltar o mutex, e segue a subida normal.
+    if (argc >= 3 && qstrcmp(argv[1], "--after") == 0) {
+        if (HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, DWORD(strtoul(argv[2], nullptr, 10)))) {
+            WaitForSingleObject(old, 15000);
+            CloseHandle(old);
+        }
+    }
+
     // Duas instâncias brigariam pela barra e pelas AppBars.
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
     if (GetLastError() == ERROR_ALREADY_EXISTS)

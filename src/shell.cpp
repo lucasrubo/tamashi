@@ -8,6 +8,7 @@
 #include <QJSEngine>
 #include <QQuickWindow>
 #include <QRegion>
+#include <QProcess>
 #include <QScreen>
 #include <QTimer>
 #include <QtMath>
@@ -427,6 +428,14 @@ void Shell::quit()
 {
     restoreSystem();
     QCoreApplication::quit();
+}
+
+void Shell::restart()
+{
+    const QStringList args{QStringLiteral("--after"), QString::number(GetCurrentProcessId())};
+    if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), args))
+        return;
+    quit();
 }
 
 void Shell::handleHotkey(int id)
