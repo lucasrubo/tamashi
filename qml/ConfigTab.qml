@@ -18,8 +18,8 @@ Item {
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
     // lista passa disso e rola.
     property real maxHeight: 100000
-    readonly property real listHeight: Math.min(column.implicitHeight, Math.max(120, maxHeight - sectionBar.height - 10))
-    implicitHeight: sectionBar.height + 10 + listHeight
+    readonly property real listHeight: Math.min(column.implicitHeight, Math.max(120, maxHeight - header.height - 10))
+    implicitHeight: header.height + 10 + listHeight
     implicitWidth: column.width
 
     function shellValue(path, fallback) {
@@ -106,6 +106,8 @@ Item {
         property int from: 0
         property int to: 24
         property string unit: " px"
+        // Texto no lugar do zero (ex.: "Auto").
+        property string zeroText: ""
         signal changed(int value)
         spacing: 8
         StepButton { glyph: "−"; onPressed: stepper.changed(Math.max(stepper.from, stepper.value - stepper.step)) }
@@ -113,7 +115,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 44
             horizontalAlignment: Text.AlignHCenter
-            text: stepper.value + stepper.unit
+            text: stepper.value === 0 && stepper.zeroText !== "" ? stepper.zeroText : stepper.value + stepper.unit
             color: tab.text.primary
             font.pixelSize: 13
         }
@@ -126,18 +128,61 @@ Item {
     // Feedback aberto: a ilha aceita teclado (ver Island.interactive).
     property bool feedbackOpen: false
     property string feedbackKind: "bug"
-    readonly property bool wantsKeyboard: feedbackOpen && Feedback.state !== "sent"
-    function focusInput() { feedbackInput.forceActiveFocus() }
+    // Pesquisa nas opções: clicar no campo pede o teclado à ilha.
+    property bool searchOpen: false
+    property string query: ""
+    readonly property bool filtering: query.trim() !== ""
+    readonly property bool wantsKeyboard: searchOpen || (feedbackOpen && Feedback.state !== "sent")
+    function focusInput() {
+        if (searchOpen)
+            searchInput.forceActiveFocus()
+        else
+            feedbackInput.forceActiveFocus()
+    }
     onSectionChanged: feedbackOpen = false
+    onQueryChanged: {
+        feedbackOpen = false
+        flick.contentY = 0
+    }
+    function closeSearch() {
+        searchInput.text = ""
+        searchOpen = false
+    }
+
+    // Sem acento e sem caixa: "notificacao" acha "Notificações".
+    function fold(s) {
+        s = String(s).toLowerCase()
+        return typeof s.normalize === "function" ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s
+    }
+    // Todas as palavras digitadas precisam aparecer (em qualquer ordem).
+    function matches(haystack) {
+        const words = fold(query).split(/\s+/).filter(w => w.length > 0)
+        const h = fold(haystack)
+        return words.every(w => h.indexOf(w) >= 0)
+    }
+    function anyMatch() {
+        for (let i = 0; i < column.children.length; ++i) {
+            if (column.children[i].searchHit === true)
+                return true
+        }
+        return false
+    }
 
     component SettingRow: Item {
         id: settingRow
         required property string label
         // Seção da aba onde a opção aparece.
         required property string section
+        // Outras palavras que acham a opção na pesquisa.
+        property string keywords: ""
+        // Opção que só faz sentido às vezes (ex.: depende de outra).
+        property bool available: true
+        readonly property bool searchHit: available && tab.filtering
+                                          && tab.matches(label + " " + section + " " + keywords)
         // Com o feedback aberto, o Sistema mostra só ele: a lista inteira mais
         // o texto passava da altura da ilha e o botão Enviar era cortado.
-        visible: section === tab.section && !(tab.feedbackOpen && label !== "Enviar feedback")
+        visible: tab.filtering ? searchHit
+               : available && section === tab.section && !(tab.feedbackOpen && label !== "Enviar feedback")
         default property alias control: holder.data
         width: column.width
         height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
@@ -148,6 +193,16 @@ Item {
             color: tab.text.primary
             font.pixelSize: 13
         }
+        // Na pesquisa, de qual seção a opção é.
+        Text {
+            visible: tab.filtering
+            anchors.left: rowLabel.right
+            anchors.leftMargin: 8
+            anchors.baseline: rowLabel.baseline
+            text: settingRow.section
+            color: tab.text.secondary
+            font.pixelSize: 11
+        }
         Item {
             id: holder
             x: tab.compact ? 0 : parent.width - width
@@ -157,16 +212,93 @@ Item {
         }
     }
 
+    Column {
+        id: header
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 8
+
+    // Pesquisa nas opções.
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(520, tab.layoutWidth)
+        height: 30
+        radius: 15
+        color: Qt.alpha(tab.text.primary, 0.05)
+        border.width: 1
+        border.color: searchInput.activeFocus ? Qt.alpha(tab.text.accent, 0.5) : Qt.alpha(tab.text.primary, 0.08)
+        Text {
+            id: searchGlyph
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: "\uE721"
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: 12
+            color: tab.text.secondary
+        }
+        TextInput {
+            id: searchInput
+            anchors.left: searchGlyph.right
+            anchors.leftMargin: 8
+            anchors.right: clearSearch.left
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            color: tab.text.primary
+            selectionColor: Qt.alpha(tab.text.accent, 0.4)
+            font.pixelSize: 13
+            clip: true
+            selectByMouse: true
+            onTextChanged: tab.query = text
+            Keys.onEscapePressed: tab.closeSearch()
+            Text {
+                visible: searchInput.text.length === 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Pesquisar nas configurações"
+                color: tab.text.secondary
+                font.pixelSize: 13
+            }
+        }
+        // Até o primeiro clique a janela não aceita foco: o clique pede o
+        // teclado à ilha (wantsKeyboard) e depois o campo fica com ele.
+        MouseArea {
+            anchors.fill: parent
+            enabled: !tab.searchOpen
+            cursorShape: Qt.IBeamCursor
+            onClicked: {
+                tab.searchOpen = true
+                searchInput.forceActiveFocus()
+            }
+        }
+        Text {
+            id: clearSearch
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            visible: searchInput.text.length > 0 || tab.searchOpen
+            text: "\u2715"
+            color: clearArea.containsMouse ? tab.text.primary : tab.text.secondary
+            font.pixelSize: 11
+            MouseArea {
+                id: clearArea
+                anchors.fill: parent
+                anchors.margins: -6
+                hoverEnabled: true
+                onClicked: tab.closeSearch()
+            }
+        }
+    }
+
     // Seções da Config, no mesmo estilo das abas da ilha.
     Row {
         id: sectionBar
         anchors.horizontalCenter: parent.horizontalCenter
+        opacity: tab.filtering ? 0.5 : 1
         spacing: 4
         Repeater {
             model: tab.sections
             delegate: Rectangle {
                 required property string modelData
-                readonly property bool on: modelData === tab.section
+                readonly property bool on: modelData === tab.section && !tab.filtering
                 width: sectionLabel.implicitWidth + 22
                 height: 26
                 radius: 13
@@ -186,17 +318,21 @@ Item {
                     id: sectionArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: tab.section = parent.modelData
+                    onClicked: {
+                        tab.closeSearch()
+                        tab.section = parent.modelData
+                    }
                 }
             }
         }
+    }
     }
 
     // Opções numa área com rolagem: na seção cheia (Ilha) ou com a ilha
     // baixa, o fim da lista era cortado.
     Flickable {
         id: flick
-        anchors.top: sectionBar.bottom
+        anchors.top: header.bottom
         anchors.topMargin: 10
         anchors.horizontalCenter: parent.horizontalCenter
         width: column.width + 14
@@ -212,9 +348,20 @@ Item {
         id: column
         width: Math.min(520, tab.layoutWidth)
 
+        Text {
+            visible: tab.filtering && !tab.anyMatch()
+            width: column.width
+            height: tab.rowHeight
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: "Nenhuma opção encontrada"
+            color: tab.text.secondary
+            font.pixelSize: 13
+        }
         SettingRow {
             label: "Posição da ilha"
             section: "Ilha"
+            keywords: "lugar borda canto topo cima baixo esquerda direita lateral"
             // Mini tela: clica na borda ou no canto onde a ilha deve morar.
             Rectangle {
                 width: 3 * 26 + 8
@@ -262,6 +409,7 @@ Item {
         SettingRow {
             label: "Win+Tab"
             section: "Teclado"
+            keywords: "atalho visão de tarefas alternar janelas"
             Segmented {
                 options: [{ label: "Abre a ilha", value: "island" }, { label: "Do Windows", value: "windows" }]
                 current: tab.shellValue("hotkeys.winTab", "island")
@@ -271,6 +419,7 @@ Item {
         SettingRow {
             label: "Tecla Windows"
             section: "Teclado"
+            keywords: "win atalho menu iniciar start"
             Segmented {
                 options: [{ label: "Abre a ilha", value: "island" }, { label: "Menu Iniciar", value: "start" }]
                 current: tab.shellValue("hotkeys.winKey", "start")
@@ -297,6 +446,7 @@ Item {
         SettingRow {
             label: "Esconder a barra de tarefas"
             section: "Sistema"
+            keywords: "taskbar barra do windows"
             Toggle {
                 checked: tab.shellValue("taskbar.takeOver", true)
                 onToggled: value => Config.setValue("shell", "taskbar.takeOver", value)
@@ -308,7 +458,7 @@ Item {
         SettingRow {
             id: taskbarGapRow
             property bool reserves: Shell.taskbarReservesSpace()
-            visible: reserves && section === tab.section && !tab.feedbackOpen
+            available: reserves
             label: "Barra do Windows ocupando espaço"
             section: "Sistema"
             Timer {
@@ -341,6 +491,7 @@ Item {
         SettingRow {
             label: "Enviar feedback"
             section: "Sistema"
+            keywords: "bug ideia sugestão problema"
             Rectangle {
                 width: feedbackLabel.implicitWidth + 24
                 height: 28
@@ -370,7 +521,7 @@ Item {
         }
         // Texto do feedback: tipo, mensagem e enviar.
         Column {
-            visible: tab.section === "Sistema" && tab.feedbackOpen
+            visible: tab.section === "Sistema" && tab.feedbackOpen && !tab.filtering
             width: column.width
             spacing: 8
 
@@ -484,6 +635,7 @@ Item {
         SettingRow {
             label: "Versão " + Updater.currentVersion
             section: "Sistema"
+            keywords: "atualização atualizar update"
             Row {
                 spacing: 10
                 Text {
@@ -525,6 +677,7 @@ Item {
         SettingRow {
             label: "Abrir com"
             section: "Ilha"
+            keywords: "hover clique mouse passar"
             Segmented {
                 options: [{ label: "Hover", value: "hover" }, { label: "Clique", value: "click" }]
                 current: tab.shellValue("island.mode", "hover")
@@ -534,6 +687,7 @@ Item {
         SettingRow {
             label: "Ilha recolhida"
             section: "Ilha"
+            keywords: "fechada ponto hora relógio"
             Segmented {
                 options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }]
                 current: tab.shellValue("island.collapsed", "dot")
@@ -559,15 +713,47 @@ Item {
         SettingRow {
             label: "Janelas abertas"
             section: "Ilha"
+            keywords: "apps grade rolagem layout"
             Segmented {
                 options: [{ label: "Grade", value: "grid" }, { label: "Rolagem", value: "row" }]
                 current: tab.shellValue("apps.layout", "row")
                 onPicked: value => Config.setValue("shell", "apps.layout", value)
             }
         }
+        // Só na rolagem: quantas fileiras à mostra e quantos blocos em cada.
+        SettingRow {
+            label: "Fileiras à mostra"
+            section: "Ilha"
+            keywords: "janelas apps rolagem linhas"
+            available: tab.shellValue("apps.layout", "row") === "row"
+            Stepper {
+                value: tab.shellValue("apps.rows", 2)
+                step: 1
+                from: 1
+                to: 6
+                unit: ""
+                onChanged: value => Config.setValue("shell", "apps.rows", value)
+            }
+        }
+        SettingRow {
+            label: "Janelas por fileira"
+            section: "Ilha"
+            keywords: "apps rolagem itens colunas linha"
+            available: tab.shellValue("apps.layout", "row") === "row"
+            Stepper {
+                value: tab.shellValue("apps.perRow", 0)
+                step: 1
+                from: 0
+                to: 16
+                unit: ""
+                zeroText: "Auto"
+                onChanged: value => Config.setValue("shell", "apps.perRow", value)
+            }
+        }
         SettingRow {
             label: "Janelas só com ícones"
             section: "Ilha"
+            keywords: "apps compacto título"
             Toggle {
                 checked: tab.shellValue("apps.iconsOnly", false)
                 onToggled: value => Config.setValue("shell", "apps.iconsOnly", value)
@@ -576,6 +762,7 @@ Item {
         SettingRow {
             label: "Tama-chan"
             section: "Ilha"
+            keywords: "mascote alma"
             Toggle {
                 checked: tab.shellValue("mascot.enabled", false)
                 onToggled: value => Config.setValue("shell", "mascot.enabled", value)
@@ -596,6 +783,7 @@ Item {
         SettingRow {
             label: "Cor de destaque"
             section: "Ilha"
+            keywords: "tema cor acento branco vermelho azul roxo verde"
             Row {
                 spacing: 8
                 Repeater {
@@ -628,6 +816,7 @@ Item {
         SettingRow {
             label: "Transparência"
             section: "Moldura"
+            keywords: "opacidade"
             Stepper {
                 value: Math.round((1 - (tab.tokens.frame.opacity === undefined ? 1 : tab.tokens.frame.opacity)) * 100)
                 step: 2
@@ -639,6 +828,7 @@ Item {
         SettingRow {
             label: "Raio dos cantos"
             section: "Moldura"
+            keywords: "arredondado borda"
             Stepper {
                 value: tab.tokens.frame.radius
                 step: 5

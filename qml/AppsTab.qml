@@ -15,6 +15,12 @@ FocusScope {
     // Rolagem, como uma dock: duas fileiras à mostra, as outras embaixo, e a
     // roda do mouse passa de uma em uma.
     property bool scrollRows: false
+    // Rolagem (Config > Ilha): fileiras à mostra e blocos por fileira
+    // (0 = quantos couberem na largura da ilha).
+    property int rowsShown: 2
+    property int perRow: 0
+    // Altura que a ilha consegue dar: fileiras a mais que isso não aparecem.
+    property real maxHeight: 100000
     // Só ícones (Config > Ilha): blocos menores sem o título; o título vira
     // dica com o mouse em cima. Nas laterais a lista continua com título.
     property bool iconsOnly: false
@@ -24,8 +30,10 @@ FocusScope {
     signal done()
 
     readonly property var text: tokens.text
-    readonly property int columns: vertical ? 1 : Math.max(1, Math.floor(layoutWidth / grid.cellWidth))
-    readonly property int maxRows: vertical ? 9 : scrollRows ? 2 : 3
+    readonly property int fitColumns: Math.max(1, Math.floor(layoutWidth / grid.cellWidth))
+    readonly property int columns: vertical ? 1 : rolling && perRow > 0 ? Math.min(perRow, fitColumns) : fitColumns
+    readonly property int maxRows: vertical ? 9
+        : scrollRows ? Math.max(1, Math.min(rowsShown, Math.floor(maxHeight / grid.cellHeight))) : 3
     readonly property int totalRows: Math.max(1, Math.ceil(grid.count / columns))
     readonly property int rows: Math.min(maxRows, totalRows)
     // Rolagem: primeira fileira à mostra e quantas posições existem.

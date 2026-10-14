@@ -430,6 +430,9 @@ Item {
             vertical: island.vertical
             scrollRows: ((island.shell.apps || {}).layout || "row") === "row"
             iconsOnly: (island.shell.apps || {}).iconsOnly === true
+            rowsShown: (island.shell.apps || {}).rows || 2
+            perRow: (island.shell.apps || {}).perRow || 0
+            maxHeight: island.maxContentHeight
             onDone: island.closeFromContent()
             onActivated: {
                 soul.flare()
