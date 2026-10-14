@@ -56,8 +56,7 @@ FocusScope {
         else if (row >= currentRow + rows)
             showRow(row - rows + 1)
     }
-    // Com o menu do clique direito aberto, a ilha cresce para caber ele.
-    implicitHeight: Math.max(rows * grid.cellHeight, contextMenu.visible ? contextMenu.y + contextMenu.height : 0)
+    implicitHeight: rows * grid.cellHeight
     // Só a largura dos blocos (e dos pontinhos da rolagem).
     implicitWidth: vertical ? layoutWidth
         : Math.max(1, Math.min(grid.count, columns)) * grid.cellWidth + (rolling && lastRow > 0 ? 24 : 0)
@@ -129,7 +128,7 @@ FocusScope {
             if (item) Windows.close(item.hwnd)
             break
         }
-        case Qt.Key_Escape: tab.done(); break
+        case Qt.Key_Escape: if (menuOpen) closeMenu(); else tab.done(); break
         default: return
         }
         event.accepted = true
@@ -311,7 +310,7 @@ FocusScope {
                         return
                     }
                     if (mouse.button === Qt.RightButton) {
-                        const p = mapToItem(tab, mouse.x, mouse.y)
+                        const p = mapToGlobal(mouse.x, mouse.y)
                         contextMenu.openFor(tile, p.x, p.y)
                     } else if (mouse.button === Qt.MiddleButton) {
                         if (!tile.launcher)
@@ -371,7 +370,9 @@ FocusScope {
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
     }
 
-    // Clique direito num app: menu dentro da ilha. Clicar fora fecha.
+    // Clique direito num app: menu numa janela própria, que pode passar da
+    // ilha. Clicar na ilha fora dele, o app perder/ganhar foco ou a ilha
+    // recolher fecha.
     MouseArea {
         anchors.fill: parent
         z: 9
@@ -379,7 +380,11 @@ FocusScope {
         acceptedButtons: Qt.AllButtons
         onPressed: contextMenu.visible = false
     }
-    Rectangle {
+    Connections {
+        target: Qt.application
+        function onStateChanged() { contextMenu.visible = false }
+    }
+    Window {
         id: contextMenu
         property var hwnd: 0
         property bool minimized: false
@@ -389,16 +394,27 @@ FocusScope {
         // Jump List do app (recentes, tarefas), já em linhas: cabeçalho por
         // lista e até kMaxJump itens no total.
         property var jumpRows: []
-        readonly property int kMaxJump: 5
-        z: 10
+        readonly property int kMaxJump: 8
+        // Mesmo tipo de janela da ilha, presa a ela (fica sempre por cima) e
+        // na mesma tela (mesma escala).
+        transientParent: tab.Window.window
+        screen: tab.Window.window ? tab.Window.window.screen : Qt.application.screens[0]
+        flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
+        color: "transparent"
         visible: false
         width: jumpRows.length > 0 ? 280 : 200
-        height: menuColumn.implicitHeight + 8
-        radius: 12
-        color: Qt.darker(tab.tokens.frame.color, 0.85)
-        border.width: 1
-        border.color: Qt.alpha(tab.text.primary, 0.1)
+        // Altura pelas linhas, já na hora de abrir (a Column só arruma no
+        // quadro seguinte): cabeçalho 22, item 26, divisória 1, ação 30.
+        height: {
+            let h = 8
+            for (let i = 0; i < jumpRows.length; ++i)
+                h += jumpRows[i].header ? 22 : 26
+            if (jumpRows.length > 0)
+                h += 1
+            return h + actions.length * 30
+        }
 
+        // x, y: ponto do clique na tela (px lógicos).
         function openFor(tile, x, y) {
             contextMenu.hwnd = tile.hwnd
             contextMenu.minimized = tile.minimized
@@ -417,12 +433,15 @@ FocusScope {
                 ++shown
             }
             contextMenu.jumpRows = rows
-            // A ilha cresce até caber o menu; perto do clique, sem passar do alto
-            // que ela consegue ter.
-            const room = Math.max(tab.height, 330)
-            contextMenu.x = Math.max(0, Math.min(x, tab.width - width))
-            contextMenu.y = Math.max(0, Math.min(y, room - height))
-            contextMenu.visible = true
+            // Dentro da tela da ilha; sem espaço embaixo, abre para cima.
+            const m = 8
+            const left = tab.Screen.virtualX + m, top = tab.Screen.virtualY + m
+            const right = tab.Screen.virtualX + tab.Screen.width - m
+            const bottom = tab.Screen.virtualY + tab.Screen.height - m
+            contextMenu.x = Math.max(left, Math.min(x, right - width))
+            contextMenu.y = Math.max(top, y + height > bottom ? y - height : y)
+            contextMenu.show()
+            contextMenu.raise()
         }
         function run(what) {
             visible = false
@@ -456,11 +475,19 @@ FocusScope {
             { what: "close", label: "Fechar janela", glyph: "\uE711" }
         ]
 
+        Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: Qt.darker(tab.tokens.frame.color, 0.85)
+            border.width: 1
+            border.color: Qt.alpha(tab.text.primary, 0.1)
+        }
+
         Column {
             id: menuColumn
             x: 4
             y: 4
-            width: parent.width - 8
+            width: contextMenu.width - 8
 
             // Jump List: cabeçalho da lista e itens (clicar abre).
             Repeater {
