@@ -22,8 +22,9 @@ $out = Join-Path $raw "$Take.mkv"
 
 foreach ($n in 3, 2, 1) { Write-Host "$n..."; Start-Sleep 1 }
 Write-Host "GRAVANDO $Take ($Seconds s)"
-ffmpeg -hide_banner -loglevel error -y -f gdigrab -framerate 60 -draw_mouse 1 `
-    -offset_x $x -offset_y $b.Y -video_size "$($w)x$($h)" -i desktop `
+# ddagrab (Desktop Duplication): o gdigrab congela no primeiro quadro com a ilha na tela.
+ffmpeg -hide_banner -loglevel error -y -f lavfi `
+    -i "ddagrab=output_idx=0:framerate=60:draw_mouse=1:video_size=$($w)x$($h):offset_x=$($x - $b.X):offset_y=0,hwdownload,format=bgra" `
     -t $Seconds -c:v libx264rgb -crf 0 -preset ultrafast $out
 if ($LASTEXITCODE -ne 0) { throw "ffmpeg falhou" }
 Write-Host "ok: $out"
