@@ -526,10 +526,10 @@ Item {
             section: "Ilha"
             Stepper {
                 // Valores antigos (até 160) caem na faixa nova, como na ilha.
-                value: Math.max(40, Math.min(96, tab.shellValue("mascot.size", 56)))
-                step: 8
-                from: 40
-                to: 96
+                value: Math.max(28, Math.min(48, tab.shellValue("mascot.size", 36)))
+                step: 4
+                from: 28
+                to: 48
                 onChanged: value => Config.setValue("shell", "mascot.size", value)
             }
         }

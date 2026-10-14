@@ -31,10 +31,8 @@ Item {
 
     // Coluna das abas no modo vertical.
     readonly property real tabColumnWidth: 120
-    // Altura da Tama na borda de baixo (Config > Tamanho da Tama-chan).
-    readonly property real soulSize: Math.max(40, Math.min(96, (shell.mascot || {}).size || 56))
-    // Faixa no pé da ilha onde a chama sobe: o conteúdo para acima dela.
-    readonly property real soulBand: mascotOn ? Math.round(soulSize * 0.55) : 0
+    // Altura da Tama na linha de baixo (Config > Tamanho da Tama-chan).
+    readonly property real soulSize: Math.max(28, Math.min(48, (shell.mascot || {}).size || 36))
     // A hora fica no canto de cima; clicar abre o Calendário.
     readonly property real clockHeight: 22
     // Vertical: onde começam as abas, abaixo da hora.
@@ -59,10 +57,10 @@ Item {
     // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
     // abas com lista comprida (Config) usam para rolar em vez de cortar.
     readonly property real maxContentHeight: vertical
-        ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight - soulBand
-        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight - soulBand
+        ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight
+        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight
     readonly property real preferredHeight: Math.max(
-        insetTop + insetBottom + 10 + 18 + soulBand
+        insetTop + insetBottom + 10 + 18
             + (vertical ? Math.max(tabsTop + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
                                    updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
@@ -317,7 +315,7 @@ Item {
     Item {
         anchors.fill: parent
         anchors.topMargin: island.insetTop + 10
-        anchors.bottomMargin: island.insetBottom + 18 + island.soulBand
+        anchors.bottomMargin: island.insetBottom + 18
         anchors.leftMargin: island.insetLeft + 18
         anchors.rightMargin: island.insetRight + 18
         visible: island.contentT > 0
@@ -491,19 +489,18 @@ Item {
         }
     }
 
-    // Tama: uma chama acesa no meio da borda de baixo, só com a ilha aberta.
-    // A base da chama fica 2/11 da altura acima do pé do item (o quadro da
-    // alma vai de -2 a 9); o y põe essa base rente à borda e o fogo sobe para
-    // dentro da faixa soulBand. A largura é a do quadro (5.6 de 11).
+    // Tama: uma chama acesa no meio da linha de baixo (a dos botões dos
+    // cantos), só com a ilha aberta. Não reserva altura: o pé do item fica
+    // 3 px acima da borda interna, então o quadro inteiro (-2 a 9, o coração
+    // chega a -1.08) cabe dentro da ilha. A largura é a do quadro (5.6 de 11).
     readonly property bool mascotOn: (island.shell.mascot || {}).enabled === true
     SoulItem {
         id: soul
-        readonly property real edge: island.height - island.insetBottom
         height: island.soulSize
         width: height * 5.6 / 11
         // Centro da parte da ilha fora da moldura.
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
-        y: edge - height * 9 / 11
+        y: island.height - island.insetBottom - 3 - height
         z: 1
         running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp
         opacity: running ? 1 : 0
