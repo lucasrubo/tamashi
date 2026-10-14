@@ -9,8 +9,10 @@
 
 #include <windows.h>
 
-// Janelas abertas que apareceriam no Alt+Tab, na ordem em que surgiram
-// (como uma barra de tarefas). Atualiza por eventos do Windows.
+// A aba Apps, como a barra do Windows: primeiro os apps fixados, na ordem
+// escolhida (aberto = as janelas dele; fechado = um atalho que abre), depois
+// as outras janelas que apareceriam no Alt+Tab, na ordem em que surgiram.
+// Os fixados ficam em shell.json (apps.pinned). Atualiza por eventos.
 class WindowList : public QAbstractListModel
 {
     Q_OBJECT
@@ -19,7 +21,8 @@ class WindowList : public QAbstractListModel
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
-    enum Role { HwndRole = Qt::UserRole + 1, TitleRole, AppRole, IconRole, ActiveRole, MinimizedRole };
+    enum Role { HwndRole = Qt::UserRole + 1, TitleRole, AppRole, IconRole, ActiveRole, MinimizedRole,
+                PinnedRole, LauncherRole, PinIndexRole };
 
     explicit WindowList(QObject *parent = nullptr);
     ~WindowList() override;
@@ -27,7 +30,7 @@ public:
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
-    int count() const { return int(m_items.size()); }
+    int count() const { return int(m_rows.size()); }
 
     // Clique: traz para frente; se já está em foco, minimiza.
     Q_INVOKABLE void activate(quintptr hwnd);
@@ -46,6 +49,15 @@ public:
     Q_INVOKABLE QVariantList jumpList(quintptr hwnd);
     Q_INVOKABLE void openJump(int index);
 
+    // Fixar: o app da janela vai para o fim dos fixados.
+    Q_INVOKABLE void pin(quintptr hwnd);
+    Q_INVOKABLE void unpin(int pinIndex);
+    // Arrastar um fixado para o lugar de outro.
+    Q_INVOKABLE void movePin(int from, int to);
+    // Atalho de um fixado fechado: abre o app. E a Jump List dele.
+    Q_INVOKABLE void launchPin(int pinIndex);
+    Q_INVOKABLE QVariantList pinJumpList(int pinIndex);
+
 signals:
     void countChanged();
 
@@ -57,16 +69,36 @@ private:
         bool active = false;
         bool minimized = false;
     };
+    // Fixado: AUMID (apps da Store e os que definem um) ou o executável.
+    struct Pin {
+        QString aumid;
+        QString exe;
+        QString name;
+    };
+    // Linha da aba: uma janela (entry >= 0) ou o atalho de um fixado fechado.
+    struct Row {
+        int entry = -1;
+        int pin = -1;
+    };
 
     static void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                                     LONG idChild, DWORD, DWORD);
     void refresh();
+    void loadPins();
+    void savePins();
+    void rebuildRows();
+    bool matches(const Pin &pin, HWND hwnd);
     QList<Entry> enumerate();
     QString appNameFor(HWND hwnd);
 
     static WindowList *s_self;
     QList<Entry> m_items;
     QHash<HWND, QString> m_appNames;
+    QHash<HWND, QString> m_exes;
+    QHash<HWND, QString> m_aumids;
+    QList<Pin> m_pins;
+    QList<Row> m_rows;
+    QList<quintptr> m_rowKeys;
     QList<HWINEVENTHOOK> m_hooks;
     QList<jumplist::Item> m_jump;
     QTimer m_debounce;

@@ -1,5 +1,6 @@
 #include "windowlist.h"
 #include "appwindows.h"
+#include "config.h"
 
 #include <QDir>
 
@@ -67,7 +68,148 @@ WindowList::WindowList(QObject *parent)
         m_hooks << SetWinEventHook(from, to, nullptr, onWinEvent, 0, 0,
                                    WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
+    loadPins();
+    connect(Config::instance(), &Config::changed, this, [this] {
+        loadPins();
+        rebuildRows();
+    });
     refresh();
+}
+
+namespace {
+QString normalizedPath(const QString &path)
+{
+    return QDir::cleanPath(QDir::fromNativeSeparators(path)).toLower();
+}
+} // namespace
+
+void WindowList::loadPins()
+{
+    m_pins.clear();
+    const QVariantList list = Config::instance()->shell().value(QStringLiteral("apps")).toMap()
+                                  .value(QStringLiteral("pinned")).toList();
+    for (const QVariant &v : list) {
+        const QVariantMap m = v.toMap();
+        Pin p{m.value(QStringLiteral("aumid")).toString(), m.value(QStringLiteral("exe")).toString(),
+              m.value(QStringLiteral("name")).toString()};
+        if (!p.aumid.isEmpty() || !p.exe.isEmpty())
+            m_pins.append(p);
+    }
+}
+
+void WindowList::savePins()
+{
+    QVariantList list;
+    for (const Pin &p : std::as_const(m_pins))
+        list.append(QVariantMap{{QStringLiteral("aumid"), p.aumid}, {QStringLiteral("exe"), p.exe},
+                                {QStringLiteral("name"), p.name}});
+    // O Config avisa a mudança e a lista se refaz (loadPins + rebuildRows).
+    Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("apps.pinned"), list);
+}
+
+bool WindowList::matches(const Pin &pin, HWND hwnd)
+{
+    if (!pin.aumid.isEmpty())
+        return m_aumids.value(hwnd).compare(pin.aumid, Qt::CaseInsensitive) == 0;
+    return !pin.exe.isEmpty() && normalizedPath(m_exes.value(hwnd)) == normalizedPath(pin.exe);
+}
+
+void WindowList::rebuildRows()
+{
+    QList<Row> rows;
+    QList<bool> used(m_items.size(), false);
+    for (int p = 0; p < m_pins.size(); ++p) {
+        bool any = false;
+        for (int i = 0; i < m_items.size(); ++i) {
+            if (!used[i] && matches(m_pins[p], m_items[i].hwnd)) {
+                rows.append({i, p});
+                used[i] = true;
+                any = true;
+            }
+        }
+        if (!any)
+            rows.append({-1, p});
+    }
+    for (int i = 0; i < m_items.size(); ++i) {
+        if (!used[i])
+            rows.append({i, -1});
+    }
+
+    // Mesma sequência de linhas: só avisa que os dados mudaram (título, foco).
+    // Mudou a estrutura: refaz o modelo inteiro.
+    auto key = [this](const Row &r) {
+        return r.entry >= 0 ? reinterpret_cast<quintptr>(m_items[r.entry].hwnd) : quintptr(r.pin) + 1;
+    };
+    bool same = rows.size() == m_rows.size();
+    for (int i = 0; same && i < rows.size(); ++i)
+        same = rows[i].pin == m_rows[i].pin && key(rows[i]) == m_rowKeys.value(i);
+    const int before = int(m_rows.size());
+    if (same) {
+        m_rows = rows;
+        if (!m_rows.isEmpty())
+            emit dataChanged(index(0), index(int(m_rows.size()) - 1));
+    } else {
+        beginResetModel();
+        m_rows = rows;
+        endResetModel();
+    }
+    m_rowKeys.clear();
+    for (const Row &r : std::as_const(m_rows))
+        m_rowKeys.append(key(r));
+    if (int(m_rows.size()) != before)
+        emit countChanged();
+}
+
+void WindowList::pin(quintptr id)
+{
+    const HWND hwnd = reinterpret_cast<HWND>(id);
+    if (!m_exes.contains(hwnd))
+        return;
+    Pin p{m_aumids.value(hwnd), m_exes.value(hwnd), appNameFor(hwnd)};
+    for (const Pin &q : std::as_const(m_pins)) {
+        if (matches(q, hwnd))
+            return;
+    }
+    m_pins.append(p);
+    savePins();
+}
+
+void WindowList::unpin(int pinIndex)
+{
+    if (pinIndex < 0 || pinIndex >= m_pins.size())
+        return;
+    m_pins.removeAt(pinIndex);
+    savePins();
+}
+
+void WindowList::movePin(int from, int to)
+{
+    if (from < 0 || to < 0 || from >= m_pins.size() || to >= m_pins.size() || from == to)
+        return;
+    m_pins.move(from, to);
+    savePins();
+}
+
+void WindowList::launchPin(int pinIndex)
+{
+    if (pinIndex < 0 || pinIndex >= m_pins.size())
+        return;
+    const Pin &p = m_pins[pinIndex];
+    const std::wstring target = p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe).toStdWString()
+                                                  : (QStringLiteral("shell:AppsFolder\\") + p.aumid).toStdWString();
+    ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+QVariantList WindowList::pinJumpList(int pinIndex)
+{
+    m_jump.clear();
+    if (pinIndex >= 0 && pinIndex < m_pins.size())
+        m_jump = jumplist::forExe(m_pins[pinIndex].exe);
+    QVariantList out;
+    for (const jumplist::Item &item : std::as_const(m_jump))
+        out.append(QVariantMap{{QStringLiteral("category"), item.category},
+                               {QStringLiteral("title"), item.title}});
+    return out;
 }
 
 WindowList::~WindowList()
@@ -96,8 +238,14 @@ QList<WindowList::Entry> WindowList::enumerate()
 
     const HWND fg = GetForegroundWindow();
     QList<Entry> out;
-    for (HWND hwnd : std::as_const(handles))
+    for (HWND hwnd : std::as_const(handles)) {
+        // Executável e AUMID uma vez por janela: casam a janela com os fixados.
+        if (!m_exes.contains(hwnd)) {
+            m_exes.insert(hwnd, appwin::exePath(hwnd));
+            m_aumids.insert(hwnd, appwin::appUserModelId(hwnd));
+        }
         out.append({hwnd, titleOf(hwnd), appNameFor(hwnd), hwnd == fg, IsIconic(hwnd) != FALSE});
+    }
     return out;
 }
 
@@ -117,47 +265,59 @@ void WindowList::refresh()
     auto findIn = [](const QList<Entry> &list, HWND h) {
         return std::find_if(list.cbegin(), list.cend(), [h](const Entry &e) { return e.hwnd == h; });
     };
-    const int before = count();
 
     // Ordem estável: quem já estava fica no lugar, quem chegou vai para o fim.
     for (int i = int(m_items.size()) - 1; i >= 0; --i) {
         if (findIn(fresh, m_items[i].hwnd) == fresh.cend()) {
-            beginRemoveRows({}, i, i);
             m_appNames.remove(m_items[i].hwnd);
+            m_exes.remove(m_items[i].hwnd);
+            m_aumids.remove(m_items[i].hwnd);
             m_items.removeAt(i);
-            endRemoveRows();
         }
     }
-    for (int i = 0; i < m_items.size(); ++i) {
-        const Entry &f = *findIn(fresh, m_items[i].hwnd);
-        Entry &e = m_items[i];
-        if (e.title != f.title || e.active != f.active || e.minimized != f.minimized) {
-            e = f;
-            emit dataChanged(index(i), index(i));
-        }
-    }
+    for (Entry &e : m_items)
+        e = *findIn(fresh, e.hwnd);
     for (const Entry &f : fresh) {
-        if (findIn(m_items, f.hwnd) == m_items.cend()) {
-            beginInsertRows({}, int(m_items.size()), int(m_items.size()));
+        if (findIn(m_items, f.hwnd) == m_items.cend())
             m_items.append(f);
-            endInsertRows();
-        }
     }
-
-    if (count() != before)
-        emit countChanged();
+    rebuildRows();
 }
 
 int WindowList::rowCount(const QModelIndex &parent) const
 {
-    return parent.isValid() ? 0 : int(m_items.size());
+    return parent.isValid() ? 0 : int(m_rows.size());
 }
 
 QVariant WindowList::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || index.row() >= m_items.size())
+    if (!index.isValid() || index.row() >= m_rows.size())
         return {};
-    const Entry &e = m_items[index.row()];
+    const Row &r = m_rows[index.row()];
+    switch (role) {
+    case PinnedRole: return r.pin >= 0;
+    case LauncherRole: return r.entry < 0;
+    case PinIndexRole: return r.pin;
+    }
+    if (r.entry < 0) {
+        // Atalho de um fixado fechado.
+        const Pin &p = m_pins[r.pin];
+        switch (role) {
+        case HwndRole: return QVariant::fromValue(quintptr(0));
+        case TitleRole:
+        case AppRole: return p.name;
+        case IconRole: {
+            const bool aumid = !p.aumid.isEmpty();
+            return QStringLiteral("image://appicon/%1/%2").arg(aumid ? QStringLiteral("app") : QStringLiteral("file"),
+                QString::fromLatin1((aumid ? p.aumid : p.exe).toUtf8()
+                    .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)));
+        }
+        case ActiveRole:
+        case MinimizedRole: return false;
+        }
+        return {};
+    }
+    const Entry &e = m_items[r.entry];
     switch (role) {
     case HwndRole: return QVariant::fromValue(reinterpret_cast<quintptr>(e.hwnd));
     case TitleRole: return e.title;
@@ -172,7 +332,8 @@ QVariant WindowList::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> WindowList::roleNames() const
 {
     return {{HwndRole, "hwnd"}, {TitleRole, "title"}, {AppRole, "app"},
-            {IconRole, "icon"}, {ActiveRole, "active"}, {MinimizedRole, "minimized"}};
+            {IconRole, "icon"}, {ActiveRole, "active"}, {MinimizedRole, "minimized"},
+            {PinnedRole, "pinned"}, {LauncherRole, "launcher"}, {PinIndexRole, "pinIndex"}};
 }
 
 void WindowList::activate(quintptr id)

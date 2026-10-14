@@ -65,7 +65,7 @@ FocusScope {
     // -1 = sem seleção de teclado (uso só com o mouse).
     property int selected: -1
     // Menu do clique direito aberto: a ilha não fecha sozinha.
-    readonly property bool busy: contextMenu.visible
+    readonly property bool busy: contextMenu.visible || dragFrom >= 0
     readonly property bool menuOpen: contextMenu.visible
     function closeMenu() { contextMenu.visible = false }
 
@@ -91,9 +91,16 @@ FocusScope {
         const item = grid.itemAtIndex(i)
         if (!item)
             return
-        Windows.activate(item.hwnd)
+        if (item.launcher)
+            Windows.launchPin(item.pinIndex)
+        else
+            Windows.activate(item.hwnd)
         tab.activated()
     }
+
+    // Arrastando um fixado: o fixado sob o cursor recebe o lugar ao soltar.
+    property int dragFrom: -1
+    property int dragTo: -1
 
     Keys.onPressed: event => {
         switch (event.key) {
@@ -167,7 +174,12 @@ FocusScope {
             required property string icon
             required property bool active
             required property bool minimized
+            required property bool pinned
+            required property bool launcher
+            required property int pinIndex
             readonly property bool picked: index === tab.selected
+            readonly property bool dropTarget: tab.dragFrom >= 0 && pinned && pinIndex === tab.dragTo
+                                               && pinIndex !== tab.dragFrom
 
             width: grid.cellWidth
             height: grid.cellHeight
@@ -179,8 +191,9 @@ FocusScope {
                 color: tile.picked ? Qt.alpha(tab.text.accent, 0.28)
                      : tile.active ? Qt.alpha(tab.text.accent, 0.16)
                      : (area.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
-                border.width: tile.active || tile.picked ? 1 : 0
-                border.color: Qt.alpha(tab.text.accent, tile.picked ? 0.8 : 0.45)
+                border.width: tile.active || tile.picked || tile.dropTarget ? 1 : 0
+                border.color: Qt.alpha(tab.text.accent, tile.picked || tile.dropTarget ? 0.8 : 0.45)
+                opacity: tab.dragFrom >= 0 && tile.pinned && tile.pinIndex === tab.dragFrom ? 0.5 : 1
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -198,13 +211,24 @@ FocusScope {
                 opacity: tile.minimized ? 0.5 : 1
             }
 
+            // Fixado: alfinete pequeno no canto.
+            Text {
+                visible: tile.pinned
+                x: tab.vertical ? 4 : 9
+                y: tab.vertical ? 4 : 8
+                text: "\uE718"
+                font.family: "Segoe Fluent Icons"
+                font.pixelSize: 9
+                color: Qt.alpha(tab.text.secondary, 0.8)
+            }
+
             Text {
                 x: tab.vertical ? iconImage.x + iconImage.width + 10 : 7
                 y: tab.vertical ? (parent.height - height) / 2 : iconImage.y + iconImage.height + 6
                 width: tab.vertical ? parent.width - x - 34 : parent.width - 14
                 horizontalAlignment: tab.vertical ? Text.AlignLeft : Text.AlignHCenter
                 text: tile.title
-                color: tile.minimized ? tab.text.secondary : tab.text.primary
+                color: tile.minimized || tile.launcher ? tab.text.secondary : tab.text.primary
                 font.pixelSize: tab.vertical ? 12 : 11
                 wrapMode: tab.vertical ? Text.NoWrap : Text.Wrap
                 maximumLineCount: tab.vertical ? 1 : 2
@@ -216,12 +240,41 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                property point pressAt
+                onPressed: mouse => pressAt = Qt.point(mouse.x, mouse.y)
+                // Arrastar um fixado sobre outro troca a ordem ao soltar.
+                onPositionChanged: mouse => {
+                    if (!(pressedButtons & Qt.LeftButton) || !tile.pinned)
+                        return
+                    if (tab.dragFrom < 0) {
+                        if (Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) < 10)
+                            return
+                        tab.dragFrom = tile.pinIndex
+                    }
+                    const p = mapToItem(grid.contentItem, mouse.x, mouse.y)
+                    const target = grid.itemAt(p.x, p.y)
+                    tab.dragTo = target && target.pinned ? target.pinIndex : -1
+                }
+                onReleased: {
+                    if (tab.dragFrom >= 0 && tab.dragTo >= 0 && tab.dragTo !== tab.dragFrom)
+                        Windows.movePin(tab.dragFrom, tab.dragTo)
+                }
+                onCanceled: { tab.dragFrom = -1; tab.dragTo = -1 }
                 onClicked: mouse => {
+                    if (tab.dragFrom >= 0) {
+                        tab.dragFrom = -1
+                        tab.dragTo = -1
+                        return
+                    }
                     if (mouse.button === Qt.RightButton) {
                         const p = mapToItem(tab, mouse.x, mouse.y)
-                        contextMenu.openFor(tile.hwnd, tile.minimized, p.x, p.y)
+                        contextMenu.openFor(tile, p.x, p.y)
                     } else if (mouse.button === Qt.MiddleButton) {
-                        Windows.close(tile.hwnd)
+                        if (!tile.launcher)
+                            Windows.close(tile.hwnd)
+                    } else if (tile.launcher) {
+                        Windows.launchPin(tile.pinIndex)
+                        tab.activated()
                     } else {
                         Windows.activate(tile.hwnd)
                         tab.activated()
@@ -238,7 +291,7 @@ FocusScope {
                 width: 18
                 height: 18
                 radius: 9
-                visible: area.containsMouse || closeArea.containsMouse
+                visible: !tile.launcher && (area.containsMouse || closeArea.containsMouse)
                 color: closeArea.containsMouse ? Qt.alpha("#ff6b6b", 0.85) : Qt.alpha(tab.text.primary, 0.12)
 
                 Text {
@@ -269,6 +322,9 @@ FocusScope {
         id: contextMenu
         property var hwnd: 0
         property bool minimized: false
+        property bool pinned: false
+        property bool launcher: false
+        property int pinIndex: -1
         // Jump List do app (recentes, tarefas), já em linhas: cabeçalho por
         // lista e até kMaxJump itens no total.
         property var jumpRows: []
@@ -282,12 +338,15 @@ FocusScope {
         border.width: 1
         border.color: Qt.alpha(tab.text.primary, 0.1)
 
-        function openFor(hwnd, minimized, x, y) {
-            contextMenu.hwnd = hwnd
-            contextMenu.minimized = minimized
+        function openFor(tile, x, y) {
+            contextMenu.hwnd = tile.hwnd
+            contextMenu.minimized = tile.minimized
+            contextMenu.pinned = tile.pinned
+            contextMenu.launcher = tile.launcher
+            contextMenu.pinIndex = tile.pinIndex
             const rows = []
             let shown = 0, last = ""
-            const items = Windows.jumpList(hwnd)
+            const items = tile.launcher ? Windows.pinJumpList(tile.pinIndex) : Windows.jumpList(tile.hwnd)
             for (let i = 0; i < items.length && shown < kMaxJump; ++i) {
                 if (items[i].category !== last) {
                     last = items[i].category
@@ -308,11 +367,33 @@ FocusScope {
             visible = false
             if (what === "close")
                 Windows.close(hwnd)
+            else if (what === "pin")
+                Windows.pin(hwnd)
+            else if (what === "unpin")
+                Windows.unpin(pinIndex)
+            else if (what === "launch")
+                Windows.launchPin(pinIndex)
             else
                 Windows.action(hwnd, what)
-            if (what === "new" || what === "restore")
+            if (what === "new" || what === "restore" || what === "launch")
                 tab.activated()
         }
+
+        // Itens do menu: atalho de fixado fechado só abre e desafixa; janela
+        // tem as ações dela e fixar/desafixar.
+        readonly property var actions: launcher ? [
+            { what: "launch", label: "Abrir", glyph: "\uE8A7" },
+            { what: "unpin", label: "Desafixar", glyph: "\uE77A" }
+        ] : [
+            { what: "new", label: "Nova janela", glyph: "\uE710" },
+            { what: pinned ? "unpin" : "pin", label: pinned ? "Desafixar" : "Fixar na barra",
+              glyph: pinned ? "\uE77A" : "\uE718" },
+            { what: "location", label: "Abrir local do arquivo", glyph: "\uE838" },
+            { what: "properties", label: "Propriedades", glyph: "\uE946" },
+            { what: minimized ? "restore" : "minimize", label: minimized ? "Restaurar" : "Minimizar",
+              glyph: minimized ? "\uE923" : "\uE921" },
+            { what: "close", label: "Fechar janela", glyph: "\uE711" }
+        ]
 
         Column {
             id: menuColumn
@@ -361,17 +442,7 @@ FocusScope {
             }
 
             Repeater {
-                // Glifos: E710 mais, E838 pasta, E946 info, E921 minimizar,
-                // E923 restaurar, E711 fechar.
-                model: [
-                    { what: "new", label: "Nova janela", glyph: "" },
-                    { what: "location", label: "Abrir local do arquivo", glyph: "" },
-                    { what: "properties", label: "Propriedades", glyph: "" },
-                    { what: contextMenu.minimized ? "restore" : "minimize",
-                      label: contextMenu.minimized ? "Restaurar" : "Minimizar",
-                      glyph: contextMenu.minimized ? "" : "" },
-                    { what: "close", label: "Fechar janela", glyph: "" }
-                ]
+                model: contextMenu.actions
                 delegate: Rectangle {
                     required property var modelData
                     width: menuColumn.width
