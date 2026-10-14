@@ -55,6 +55,8 @@ public:
 public slots:
     void positionAppBars();
     void reregister();
+    // Confere a reserva da moldura na área de trabalho e refaz se sumiu.
+    void ensureWorkArea();
 
 private:
     void createAppBars();

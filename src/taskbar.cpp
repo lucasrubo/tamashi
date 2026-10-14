@@ -165,7 +165,10 @@ TaskbarController::TaskbarController(QObject *parent)
     // vezes, para a barra sumir antes de chegar a piscar.
     m_reapply.setInterval(500);
     QTimer::singleShot(20000, this, [this] { m_reapply.setInterval(3000); });
-    connect(&m_reapply, &QTimer::timeout, this, [] { taskbar::setVisible(false); });
+    connect(&m_reapply, &QTimer::timeout, this, [this] {
+        taskbar::setVisible(false);
+        ensureWorkArea();
+    });
 }
 
 TaskbarController::~TaskbarController()
@@ -262,6 +265,25 @@ void TaskbarController::reregister()
     createAppBars();
     positionAppBars();
     taskbar::setVisible(false);
+}
+
+// O Explorer, ao reiniciar, às vezes recalcula a área de trabalho depois
+// de as AppBars já terem sido registradas de novo (ou antes de estar pronto
+// para elas): a reserva da moldura sumia e janelas maximizadas ficavam por
+// baixo dela. Sem reserva nenhuma no monitor, registra tudo outra vez.
+void TaskbarController::ensureWorkArea()
+{
+    if (!m_active || m_thickness <= 0)
+        return;
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(m_monitorSource, MONITOR_DEFAULTTOPRIMARY), &mi);
+    if (!EqualRect(&mi.rcWork, &mi.rcMonitor))
+        return;
+    qWarning() << "taskbar: a área de trabalho perdeu a reserva da moldura; refazendo as AppBars";
+    m_explorerTray = nullptr;
+    destroyAppBars();
+    createAppBars();
+    positionAppBars();
 }
 
 void TaskbarController::positionAppBars()

@@ -54,6 +54,12 @@ struct NotifyIconIdentifier {
 
 LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    static const UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    if (msg == taskbarCreated) {
+        if (auto *self = TrayHost::instance())
+            QMetaObject::invokeMethod(self, &TrayHost::onTaskbarCreated, Qt::QueuedConnection);
+        return 0;
+    }
     if (msg == WM_COPYDATA) {
         if (auto *self = TrayHost::instance())
             return self->handleCopyData(reinterpret_cast<HWND>(wp), reinterpret_cast<const COPYDATASTRUCT *>(lp));
@@ -96,6 +102,7 @@ TrayHost::TrayHost(QObject *parent)
     RegisterClassW(&wc);
     m_window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kTrayClass, L"", WS_POPUP,
                                0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
+    m_explorerTray = taskbar::explorerTray();
     raiseAboveExplorer();
     taskbar::setTrayYield([this](bool yield) {
         if (yield)
@@ -132,6 +139,25 @@ TrayHost *TrayHost::create(QQmlEngine *, QJSEngine *)
 {
     QJSEngine::setObjectOwnership(s_instance, QJSEngine::CppOwnership);
     return s_instance;
+}
+
+void TrayHost::onTaskbarCreated()
+{
+    // O nosso próprio aviso (no começo e logo abaixo) também chega aqui: só
+    // age se a barra do Explorer é outra janela.
+    const HWND tray = taskbar::explorerTray();
+    if (!tray || tray == m_explorerTray)
+        return;
+    const bool first = m_explorerTray == nullptr;
+    m_explorerTray = tray;
+    if (first)
+        return;
+    // Explorer reiniciou: a barra nova nasce na frente da nossa, e os apps
+    // reenviaram os ícones só para ela. Volta para a frente e pede de novo.
+    raiseAboveExplorer();
+    QTimer::singleShot(1500, this, [] {
+        SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+    });
 }
 
 void TrayHost::raiseAboveExplorer()

@@ -57,6 +57,8 @@ public:
     QImage image(const QString &key) const;
 
     LRESULT handleCopyData(HWND from, const COPYDATASTRUCT *cds);
+    // TaskbarCreated chegou: se foi um Explorer novo, pede os ícones de novo.
+    void onTaskbarCreated();
 
 signals:
     void countChanged();
@@ -85,6 +87,8 @@ private:
 
     static TrayHost *s_instance;
     HWND m_window = nullptr;
+    // Barra do Explorer atual: mudou = o Explorer reiniciou.
+    HWND m_explorerTray = nullptr;
     QList<Icon> m_icons;
     mutable QMutex m_imagesLock;
     QHash<QString, QImage> m_images;
