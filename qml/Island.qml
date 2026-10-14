@@ -336,7 +336,6 @@ Item {
         // esquerda, abaixo da hora.
         Grid {
             id: tabBar
-            z: 2 // a dica de cada aba passa por cima do conteúdo
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
             x: island.vertical ? 0 : (parent.width - width) / 2

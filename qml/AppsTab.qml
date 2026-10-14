@@ -382,8 +382,8 @@ FocusScope {
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
     }
 
-    // Só ícones: o título da janela sob o mouse, como dica. Fica fora da
-    // grade (que recorta os blocos) e acompanha o bloco ao trocar de um
+    // Só ícones: o título da janela sob o mouse, como dica (numa janela
+    // própria, que pode passar da ilha). Acompanha o bloco ao trocar de um
     // para outro.
     property Item hoveredTile: null
     onHoveredTileChanged: {
@@ -394,17 +394,17 @@ FocusScope {
         tipAnchor.y = p.y
         tipAnchor.width = hoveredTile.width
         tipAnchor.height = hoveredTile.height
+        tileTip.place()
     }
     Item {
         id: tipAnchor
         z: 50
         visible: tab.compact
         IconTip {
+            id: tileTip
             text: tab.hoveredTile ? tab.hoveredTile.title : ""
             hovered: tab.hoveredTile !== null && tab.dragItem === null && !contextMenu.visible
             tokens: tab.tokens
-            // Embaixo a ilha acaba logo depois da fileira e cortaria a dica.
-            above: true
         }
     }
 
