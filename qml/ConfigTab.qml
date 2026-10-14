@@ -384,7 +384,7 @@ Item {
             Row {
                 spacing: 8
                 Repeater {
-                    model: ["vermelho", "azul", "roxo", "verde"]
+                    model: ["vermelho", "azul", "roxo", "verde", "branco"]
                     delegate: Rectangle {
                         required property string modelData
                         readonly property bool on: tab.shellValue("mascot.theme", "vermelho") === modelData

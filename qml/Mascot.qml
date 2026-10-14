@@ -15,7 +15,7 @@ Item {
     property bool oneShot: false
     property bool frontIsA: true
 
-    // vermelho | azul | roxo | verde (assets/alma/<tema>/ ao lado do exe)
+    // vermelho | azul | roxo | verde | branco (assets/alma/<tema>/ ao lado do exe)
     property string theme: "vermelho"
     onThemeChanged: show(restName, false)
 
