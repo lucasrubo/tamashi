@@ -40,6 +40,10 @@ Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "autostart"; Description: "Iniciar o Tamashi junto com o Windows"
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; Flags: unchecked
 
+; Sobras de versões anteriores (as imagens antigas da alma em assets\alma).
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\assets\alma"
+
 [Files]
 Source: "..\dist\Tamashi\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
