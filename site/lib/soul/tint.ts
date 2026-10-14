@@ -72,3 +72,15 @@ export class Mood {
     return { ...this.now };
   }
 }
+
+/** Brilho extra (cursor em cima, voz): sobe rápido rumo a `aim` e assenta devagar. */
+export class Glow {
+  aim = 0;
+  private now = 0;
+
+  tick(dt: number): number {
+    const rate = this.aim > this.now ? 12 : 3; // 1/s, como o nível do SoulItem
+    this.now += (this.aim - this.now) * Math.min(1, dt * rate);
+    return this.now;
+  }
+}

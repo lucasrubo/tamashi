@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from './palettes';
 import { STATES, stateOf } from './states';
-import { Mood, Tint } from './tint';
+import { Glow, Mood, Tint } from './tint';
 import { Touch } from './touch';
 
 describe('Tint', () => {
@@ -99,5 +99,21 @@ describe('Touch', () => {
     expect(trail[0]).toBeCloseTo(4);
     expect(trail[2]).toBeCloseTo(0);
     expect(trail[3]).toBeCloseTo(0);
+  });
+});
+
+describe('Glow', () => {
+  it('acende rápido rumo ao alvo e apaga devagar', () => {
+    const glow = new Glow();
+    glow.aim = 0.7;
+    const up = glow.tick(0.05);
+    expect(up).toBeGreaterThan(0.35);
+    for (let i = 0; i < 20; i++) glow.tick(0.05);
+    expect(glow.tick(0.05)).toBeCloseTo(0.7);
+    glow.aim = 0;
+    const down = glow.tick(0.05);
+    expect(down).toBeGreaterThan(0.55);
+    for (let i = 0; i < 60; i++) glow.tick(0.05);
+    expect(glow.tick(0.05)).toBeCloseTo(0);
   });
 });

@@ -506,7 +506,15 @@ Item {
         visible: running || opacity > 0
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         quality: "tiny"
-        interactive: true
+        // O cursor em cima não espalha as partículas: a Tama brilha mais
+        // (flare ao entrar, nível alto enquanto fica) e assenta devagar ao sair.
+        HoverHandler {
+            onHoveredChanged: {
+                if (hovered)
+                    soul.flare()
+                soul.level = hovered ? 0.7 : 0
+            }
+        }
         // Roxa pensando na Pesquisa; azul com música nos Controles; devagar
         // depois de um tempo parada.
         state: island.searchActive ? "thinking"

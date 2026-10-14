@@ -6,10 +6,13 @@ import { ASSEMBLY_END, FRAME } from '@/lib/soul/constants';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from '@/lib/soul/shaders';
 import { stateOf, type StateName } from '@/lib/soul/states';
 import { buildAvatarSwarm, densityOf } from '@/lib/soul/swarm';
-import { Mood, Tint } from '@/lib/soul/tint';
+import { Glow, Mood, Tint } from '@/lib/soul/tint';
 import { Touch, type View } from '@/lib/soul/touch';
 
 const FLARE_FADE = 1.4; // s para um flare apagar
+const HOVER_GLOW = 0.7; // brilho extra com o cursor em cima (interactive)
+// O cursor não mexe nas partículas: a esteira fica sempre longe e parada.
+const STILL_TRAIL = new Touch().trail();
 const CYCLE_EVERY = 4; // s em cada estado de `cycle`
 const FRAME_MS = 1000 / 30;
 const MAX_DPR = 2;
@@ -25,6 +28,7 @@ interface SoulProps {
   state?: StateName;
   /** Estados que a alma percorre, um a cada 4 s; manda sobre `state`. */
   cycle?: readonly StateName[];
+  /** Com o cursor em cima, a alma brilha mais (e assenta devagar ao sair). */
   interactive?: boolean;
   className?: string;
   label: string;
@@ -105,8 +109,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wanted = useRef({ state, cycle });
   const flareRef = useRef(() => {});
-  const moveRef = useRef<(x: number, y: number) => void>(() => {});
-  const leaveRef = useRef(() => {});
+  const glowRef = useRef<(on: boolean) => void>(() => {});
 
   useEffect(() => {
     wanted.current = { state, cycle };
@@ -120,7 +123,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
     let shown = first;
     const tint = new Tint(stateOf(first).palette);
     const mood = new Mood(stateOf(first));
-    const touch = new Touch();
+    const glow = new Glow();
     const view: View = { width: 1, height: 1, pxPerUnit: 1, yMid: (FRAME.top + FRAME.bottom) / 2 };
     let now = 0, fire = ASSEMBLY_END, flare = 0, level = 0, cycleClock = 0;
     let dpr = 1;
@@ -129,8 +132,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
     let raf = 0, last = -1, onScreen = false, lost = false;
 
     flareRef.current = () => { flare = 1; };
-    moveRef.current = (x, y) => touch.move(x, y, view);
-    leaveRef.current = () => touch.reset();
+    glowRef.current = (on) => { glow.aim = on ? HOVER_GLOW : 0; };
 
     // O estado que as props pedem agora; uma troca vira cor nova subindo pelo fogo.
     function follow(dt: number) {
@@ -148,10 +150,9 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       const drive = mood.tick(dt);
       now += dt;
       flare *= Math.exp(-dt / (FLARE_FADE / 3));
-      level = Math.min(1, drive.energy);
+      level = Math.min(1, drive.energy + glow.tick(dt));
       fire += dt * drive.pace * (1 + 0.4 * flare + 0.3 * level);
       tint.tick(dt);
-      touch.tick(dt);
     }
 
     // A alma cabe na caixa o maior que seu quadro deixa (resizeGL do zip).
@@ -182,7 +183,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       gl.uniform2f(at.uView, (2 * view.pxPerUnit) / view.width, (2 * view.pxPerUnit) / view.height);
       gl.uniform1f(at.uPx, view.pxPerUnit * dpr);
       gl.uniform1f(at.uDensity, densityOf(budget));
-      gl.uniform4fv(at.uTrail, touch.trail());
+      gl.uniform4fv(at.uTrail, STILL_TRAIL);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.POINTS, 0, count);
@@ -247,8 +248,7 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       cancelAnimationFrame(raf);
       if (gpu) releaseGpu(gpu);
       flareRef.current = () => {};
-      moveRef.current = () => {};
-      leaveRef.current = () => {};
+      glowRef.current = () => {};
     };
   }, [budget, reduced]);
 
@@ -259,9 +259,11 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
   return (
     <canvas
       ref={canvasRef} role="img" aria-label={label} className={className}
-      onPointerEnter={() => flareRef.current()}
-      onPointerMove={interactive ? (e) => moveRef.current(e.nativeEvent.offsetX, e.nativeEvent.offsetY) : undefined}
-      onPointerLeave={interactive ? () => leaveRef.current() : undefined}
+      onPointerEnter={() => {
+        flareRef.current();
+        if (interactive) glowRef.current(true);
+      }}
+      onPointerLeave={interactive ? () => glowRef.current(false) : undefined}
     />
   );
 }
