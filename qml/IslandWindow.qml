@@ -65,6 +65,11 @@ Window {
         return Qt.rect(x, y, w, h)
     }
 
+    // Janelas minimizadas encolhem para a ilha (e voltam dela): a caixa da
+    // ilha como está, com um mínimo para a animação não sumir num ponto.
+    readonly property rect minimizeTarget: boxFor(Math.max(iw, 48), Math.max(ih, t.frame.thickness + 8))
+    onMinimizeTargetChanged: Shell.setMinimizeTarget(root, minimizeTarget)
+
     // Para o shader, a ilha passa das bordas que toca, escondendo os cantos
     // daquele lado.
     readonly property rect islandRect: {
@@ -130,6 +135,7 @@ Window {
 
     Component.onCompleted: {
         Shell.attach(root)
+        Shell.setMinimizeTarget(root, minimizeTarget)
         applyMask(false)
         // Cria a Pesquisa já: ela monta a lista de apps em segundo plano.
         Search.count

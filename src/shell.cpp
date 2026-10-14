@@ -23,6 +23,23 @@ namespace {
 enum HotkeyId { ToggleIsland = 1, Panic = 2 };
 
 constexpr wchar_t kHotkeyClass[] = L"TamashiHotkeys";
+constexpr wchar_t kShellHookClass[] = L"TamashiShellHook";
+
+// O Windows pergunta aos ganchos do shell para onde a janela encolhe ao
+// minimizar (e de onde volta). A barra do Explorer também responde, mas
+// escondida: a resposta da ilha é a que vale para a animação.
+LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    static const UINT shellHook = RegisterWindowMessageW(L"SHELLHOOK");
+    if (msg == shellHook && (wp & 0x7fff) == HSHELL_GETMINRECT) {
+        auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        auto *info = reinterpret_cast<SHELLHOOKINFO *>(lp);
+        if (self && info && self->minimizeRect(info->hwnd, &info->rc))
+            return TRUE;
+        return FALSE;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
 
 LRESULT CALLBACK hotkeyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -299,6 +316,18 @@ Shell::Shell(QObject *parent)
                                      HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     SetWindowLongPtrW(m_hotkeyWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
 
+    // O gancho do shell não aceita janela só de mensagens: uma janela de
+    // verdade, nunca mostrada.
+    WNDCLASSW hookClass{};
+    hookClass.lpfnWndProc = shellHookProc;
+    hookClass.hInstance = wc.hInstance;
+    hookClass.lpszClassName = kShellHookClass;
+    RegisterClassW(&hookClass);
+    m_shellHookWindow = CreateWindowExW(WS_EX_TOOLWINDOW, kShellHookClass, L"", WS_POPUP, 0, 0, 0, 0,
+                                        nullptr, nullptr, wc.hInstance, nullptr);
+    SetWindowLongPtrW(m_shellHookWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+    RegisterShellHookWindow(m_shellHookWindow);
+
     connect(Config::instance(), &Config::changed, this, &Shell::applyConfig);
     registerHotkeys();
     applyBorders();
@@ -349,6 +378,10 @@ Shell::~Shell()
     restoreSystem();
     if (m_hotkeyWindow)
         DestroyWindow(m_hotkeyWindow);
+    if (m_shellHookWindow) {
+        DeregisterShellHookWindow(m_shellHookWindow);
+        DestroyWindow(m_shellHookWindow);
+    }
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -536,6 +569,35 @@ QRect Shell::availableGeometry(QWindow *window) const
 bool Shell::taskbarReservesSpace() const
 {
     return m_taskbar.isActive() && !taskbar::isAutoHide();
+}
+
+void Shell::setMinimizeTarget(QQuickWindow *window, const QRectF &rect)
+{
+    if (window)
+        m_minimizeTargets.insert(window, rect);
+}
+
+bool Shell::minimizeRect(HWND target, RECT *rc) const
+{
+    const HMONITOR mon = MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST);
+    for (const QPointer<QQuickWindow> &w : m_windows) {
+        if (!w || !w->isVisible() || MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST) != mon)
+            continue;
+        const auto it = m_minimizeTargets.constFind(w.data());
+        if (it == m_minimizeTargets.constEnd() || it->isEmpty())
+            return false;
+        // A janela da ilha cobre o monitor: origem física dela + rect lógico
+        // na escala daquele monitor.
+        RECT win{};
+        GetWindowRect(hwndOf(w), &win);
+        const qreal dpr = w->devicePixelRatio();
+        rc->left = win.left + qRound(it->left() * dpr);
+        rc->top = win.top + qRound(it->top() * dpr);
+        rc->right = win.left + qRound(it->right() * dpr);
+        rc->bottom = win.top + qRound(it->bottom() * dpr);
+        return true;
+    }
+    return false;
 }
 
 void Shell::openTaskbarSettings()

@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QQuickWindow>
 #include <QRectF>
+#include <QHash>
 #include <QSet>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
@@ -70,8 +71,14 @@ public:
     // moldura. Neste Windows só o próprio Configurações liga o autohide.
     Q_INVOKABLE bool taskbarReservesSpace() const;
     Q_INVOKABLE void openTaskbarSettings();
+    // Para onde as janelas daquele monitor encolhem ao minimizar (e de onde
+    // voltam): a ilha, em px lógicos da janela.
+    Q_INVOKABLE void setMinimizeTarget(QQuickWindow *window, const QRectF &rect);
 
     void handleHotkey(int id);
+    // HSHELL_GETMINRECT: o retângulo da ilha no monitor de `target`, em px
+    // físicos da tela; false se não há ilha naquele monitor.
+    bool minimizeRect(HWND target, RECT *rc) const;
 
     bool autostart();
     void setAutostart(bool on);
@@ -110,6 +117,10 @@ private:
     TaskbarController m_taskbar;
     WindowBorders m_borders{nullptr};
     HWND m_hotkeyWindow = nullptr;
+    // Ouve o gancho do shell (RegisterShellHookWindow): o Windows pergunta
+    // a ele para onde a janela encolhe ao minimizar.
+    HWND m_shellHookWindow = nullptr;
+    QHash<QQuickWindow *, QRectF> m_minimizeTargets;
     HWND m_previousForeground = nullptr;
     int m_autostart = -1; // -1 = ainda não consultado
     std::thread m_hookThread;
