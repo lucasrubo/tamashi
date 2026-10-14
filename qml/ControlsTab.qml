@@ -18,6 +18,7 @@ Item {
     readonly property color surface: Qt.alpha(text.primary, 0.06)
 
     implicitHeight: column.implicitHeight
+    implicitWidth: column.width
 
     // Arrastando uma barra o mouse sai da ilha; a ilha lê isto para não
     // fechar no meio do arraste.

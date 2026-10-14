@@ -15,6 +15,7 @@ Item {
     property string armed: ""
 
     implicitHeight: column.implicitHeight
+    implicitWidth: column.implicitWidth
 
     Timer {
         id: disarm

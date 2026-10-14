@@ -18,6 +18,7 @@ Item {
     // Estreito (ilha nas laterais): relógio em cima, mês embaixo.
     readonly property bool compact: layoutWidth < 420
     implicitHeight: layout.implicitHeight
+    implicitWidth: layout.implicitWidth
 
     function sameDay(a, b) {
         return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()

@@ -38,11 +38,19 @@ Item {
     // A hora fica embaixo da Alma; clicar abre o Calendário.
     readonly property real clockHeight: 22
 
+    // Margem dos dois lados (horizontal): a Alma no canto, ou só a hora e o
+    // botão de energia quando ela está desligada.
+    readonly property real sideWidth: mascotOn ? Math.max(72, mascotWidth + 20) : 56
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
-    // Horizontal: margem dos dois lados para a Alma no canto não cobrir os
-    // apps. Vertical: a coluna de conteúdo ao lado das abas.
+    // Horizontal: o máximo que cabe entre as margens. Vertical: a coluna de
+    // conteúdo ao lado das abas.
     readonly property real layoutWidth: vertical ? 300
-        : tokens.island.expanded.width - 36 - 2 * Math.max(72, mascotWidth + 20)
+        : tokens.island.expanded.width - 36 - 2 * sideWidth
+    // Horizontal: a ilha encolhe até a largura que a aba pede (implicitWidth),
+    // sem passar do máximo; aba sem largura própria usa o máximo.
+    readonly property real contentWidth: tabLoader.item && tabLoader.item.implicitWidth > 0
+        ? Math.min(layoutWidth, tabLoader.item.implicitWidth) : layoutWidth
+    readonly property real preferredWidthH: insetLeft + insetRight + 36 + 2 * sideWidth + Math.max(320, contentWidth)
     readonly property real contentHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
     // Aviso de versão nova acima do conteúdo (mais o respiro até ele).
     readonly property bool updateShown: Updater.state !== "idle"
@@ -53,8 +61,9 @@ Item {
                                    updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
         // A Alma no canto (e a energia embaixo dela) não pode ser cortada
-        // numa ilha baixa.
-        insetTop + insetBottom + mascotSize + clockHeight + 8 + cornerSize + 18)
+        // numa ilha baixa. Sem ela, cabem a bandeja e os dois botões da direita.
+        insetTop + insetBottom + (mascotOn ? mascotSize + clockHeight + 8 + cornerSize + 18
+                                           : 10 + 30 + 10 + 2 * cornerSize + 6 + 12))
     // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
     readonly property real cornerSize: 30
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
@@ -427,13 +436,14 @@ Item {
                 : idle.sleepy ? "soneca" : "respira"
     }
 
-    // Hora sob a Alma: clicar abre (ou fecha) o Calendário.
+    // Hora sob a Alma; sem ela, no canto de cima, na linha das abas. Clicar
+    // abre (ou fecha) o Calendário.
     Text {
         id: almaClock
-        visible: alma.visible
-        opacity: alma.opacity
-        anchors.horizontalCenter: alma.horizontalCenter
-        y: alma.y + alma.height - 6
+        visible: island.contentT > 0
+        opacity: island.fade(0)
+        x: island.mascotOn ? alma.x + (alma.width - width) / 2 : island.insetLeft + 18
+        y: island.mascotOn ? alma.y + alma.height - 6 : island.insetTop + 10 + (30 - height) / 2
         z: 1
         text: Qt.formatTime(almaTick.now, "HH:mm")
         color: island.currentName === "Calendário" || clockArea.containsMouse ? island.text.accent : island.text.primary
@@ -494,7 +504,7 @@ Item {
         id: powerButton
         glyph: "\uE7E8"
         panel: "Energia"
-        x: island.vertical ? island.insetLeft + 18 : alma.x + (alma.width - width) / 2
+        x: island.vertical || !island.mascotOn ? island.insetLeft + 18 : alma.x + (alma.width - width) / 2
         y: island.height - island.insetBottom - 12 - height
     }
     CornerButton {

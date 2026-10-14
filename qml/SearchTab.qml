@@ -14,6 +14,7 @@ FocusScope {
     property int selected: 0
 
     implicitHeight: field.height + (list.count > 0 ? 8 + list.count * rowHeight : 0)
+    implicitWidth: field.width
 
     // Cada abertura começa do zero (o Loader mantém a aba carregada).
     function focusInput() {

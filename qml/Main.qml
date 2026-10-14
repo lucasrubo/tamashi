@@ -26,7 +26,8 @@ Window {
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
-    readonly property real openW: vertical ? islandItem.preferredWidth : t.island.expanded.width
+    readonly property real openW: vertical ? islandItem.preferredWidth
+                                           : Math.min(t.island.expanded.width, islandItem.preferredWidthH)
     readonly property real openH: Math.min(islandItem.preferredHeight, vertical ? height - 120 : t.island.expanded.height)
     readonly property real span: t.island.collapsed.width
     readonly property real targetW: expanded ? openW

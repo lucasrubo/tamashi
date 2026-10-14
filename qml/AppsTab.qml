@@ -57,6 +57,9 @@ FocusScope {
             showRow(row - rows + 1)
     }
     implicitHeight: rows * grid.cellHeight
+    // Só a largura dos blocos (e dos pontinhos da rolagem).
+    implicitWidth: vertical ? layoutWidth
+        : Math.max(1, Math.min(grid.count, columns)) * grid.cellWidth + (rolling && lastRow > 0 ? 24 : 0)
 
     // -1 = sem seleção de teclado (uso só com o mouse).
     property int selected: -1

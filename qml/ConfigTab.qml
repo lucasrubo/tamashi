@@ -16,6 +16,7 @@ Item {
     property string section: "Ilha"
 
     implicitHeight: sectionBar.height + 10 + column.implicitHeight
+    implicitWidth: column.width
 
     function shellValue(path, fallback) {
         let v = tab.shell

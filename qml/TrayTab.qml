@@ -16,6 +16,7 @@ Item {
     property string hoveredTip: ""
 
     implicitHeight: column.implicitHeight
+    implicitWidth: column.width
 
     // Menu de app aberto ou arrastando um ícone: a ilha não fecha sozinha.
     property bool dragging: false
