@@ -13,6 +13,7 @@ void main() {
     vec2 c = vCorner * 0.5;
     float d2 = dot(c, c) * 4.0;
     if (d2 > 1.0) discard;
-    float a = exp(-d2 * 3.0) * (1.0 - d2) * vAlpha;
+    // Como no zip, onde o alpha de cada partícula satura em 1 antes do blend.
+    float a = min(1.0, exp(-d2 * 3.0) * (1.0 - d2) * vAlpha);
     fragColor = vec4(vColor * a, a);
 }

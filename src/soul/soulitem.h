@@ -101,6 +101,7 @@ private:
     float now_ = 0, fire_, flare_ = 0, level_ = 0, voice_ = 0, voiceAim_ = 0, pace_ = 1;
     bool interactive_ = false, running_ = true;
     QTimer timer_;
+    QMetaObject::Connection windowVisible_;
     QElapsedTimer clock_;
     qint64 lastNs_ = -1;
     std::shared_ptr<std::atomic_int> frames_ = std::make_shared<std::atomic_int>(0);

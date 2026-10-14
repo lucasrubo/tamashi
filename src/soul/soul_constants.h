@@ -30,6 +30,6 @@ inline constexpr int kBudgetFull[5] = {16000, 1500, 46000, 14000, 350};
 inline constexpr int kBudgetLite[5] = {6000, 600, 16000, 5000, 200};
 inline constexpr float kDensityFull = 1.0f, kDensityLite = 2.8f;
 inline constexpr int kBudgetTiny[5] = {2000, 200, 5300, 1650, 120};
-inline constexpr float kDensityTiny = 12.0f; // calibrada na tela
+inline constexpr float kDensityTiny = 13.0f; // calibrada na tela
 
 } // namespace soul::constants

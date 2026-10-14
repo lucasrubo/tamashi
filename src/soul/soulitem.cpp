@@ -51,9 +51,21 @@ class SoulRenderer : public QQuickRhiItemRenderer {
 protected:
     void initialize(QRhiCommandBuffer *) override
     {
+        QRhi *r = rhi();
+        // Outra QRhi (o item mudou de janela, ou grabToImage antes do show): tudo é refeito.
+        if (r != rhi_) {
+            pipeline_.reset();
+            rpDesc_.reset();
+            srb_.reset();
+            ubuf_.reset();
+            corners_.reset();
+            instances_.reset();
+            cornersUploaded_ = false;
+            instancesDirty_ = true;
+            rhi_ = r;
+        }
         if (pipeline_ && renderTarget()->renderPassDescriptor()->isCompatible(rpDesc_.get()))
             return;
-        QRhi *r = rhi();
         if (!corners_) {
             corners_.reset(r->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, sizeof(kCorners)));
             corners_->create();
@@ -95,7 +107,8 @@ protected:
         pipeline_->setSampleCount(renderTarget()->sampleCount());
         pipeline_->setShaderResourceBindings(srb_.get());
         pipeline_->setRenderPassDescriptor(rpDesc_.get());
-        pipeline_->create();
+        if (!pipeline_->create())
+            qWarning("SoulItem: o pipeline da alma não foi criado");
     }
 
     void synchronize(QQuickRhiItem *rhiItem) override
@@ -152,6 +165,7 @@ private:
     std::unique_ptr<QRhiGraphicsPipeline> pipeline_;
     std::shared_ptr<const std::vector<float>> packed_;
     std::shared_ptr<std::atomic_int> frames_;
+    QRhi *rhi_ = nullptr;
     SoulUniforms uniforms_{};
     int count_ = 0;
     bool instancesDirty_ = false, cornersUploaded_ = false;
@@ -248,6 +262,12 @@ void SoulItem::setQuality(const QString &name)
 void SoulItem::itemChange(ItemChange change, const ItemChangeData &value)
 {
     QQuickRhiItem::itemChange(change, value);
+    if (change == ItemSceneChange) {
+        // A janela escondida (ilha recolhida, minimizada) também para o render.
+        disconnect(windowVisible_);
+        if (value.window)
+            windowVisible_ = connect(value.window, &QWindow::visibleChanged, this, &SoulItem::updateTimer);
+    }
     if (change == ItemVisibleHasChanged || change == ItemSceneChange)
         updateTimer();
 }
@@ -267,7 +287,7 @@ void SoulItem::hoverMoveEvent(QHoverEvent *event)
 // 30 fps só quando alguém pode ver; ao voltar, o primeiro dt é 0 (o fogo não salta).
 void SoulItem::updateTimer()
 {
-    const bool on = running_ && isVisible() && window();
+    const bool on = running_ && isVisible() && window() && window()->isVisible();
     if (on && !timer_.isActive()) {
         lastNs_ = -1;
         timer_.start();
