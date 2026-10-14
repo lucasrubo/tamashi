@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { fetchReleases, formatDate } from '@/lib/releases';
-import { BetaBadge } from '@/components/BetaBadge';
 
 export const revalidate = 600;
 export const metadata: Metadata = { title: 'Versões · Tamashi' };
@@ -10,8 +9,7 @@ export default async function VersoesPage() {
 
   return (
     <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
-      <BetaBadge />
-      <h1 className="mt-6 text-headline font-semibold tracking-tight">Versões</h1>
+      <h1 className="text-headline font-semibold tracking-tight">Versões</h1>
       <p className="mt-4 max-w-text text-lead text-muted">Tudo o que mudou em cada atualização. O Tamashi se atualiza sozinho e avisa na ilha.</p>
 
       {releases === null ? (

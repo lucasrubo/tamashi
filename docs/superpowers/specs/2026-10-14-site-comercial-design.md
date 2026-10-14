@@ -43,7 +43,7 @@ Vem de `config/tokens.json`, para o site parecer o app:
 - ícone de `assets/icon/*` e imagens da Tama-chan de `assets/alma/*`, copiados para `site/public/`.
 - **A Tama-chan não aparece na ilha**: por padrão a dock não tem mais mascote. Ela aparece só numa seção "Em breve" da landing, que anuncia o passo a passo guiado e o chat com IA (os dois chegam depois).
 
-Selo **"Beta fechado · lançamento em breve"** no header, no hero e no rodapé.
+Selo **"Beta fechado · lançamento em breve"** no hero da landing e no rodapé (decisão do usuário: não repetir no menu nem no topo das páginas).
 
 ## Páginas
 

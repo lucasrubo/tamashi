@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { BetaBadge } from './BetaBadge';
 import { ThemePicker } from './ThemePicker';
 
 const NAV = [
@@ -17,7 +16,6 @@ export function SiteHeader() {
           <Image src="/icon.png" alt="" width={24} height={24} />
           Tamashi
         </Link>
-        <BetaBadge />
         <nav aria-label="Principal" className="ml-auto flex items-center gap-4 text-small text-muted">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className="hover:text-fg">{n.label}</Link>

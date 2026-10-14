@@ -2,15 +2,13 @@ import type { Metadata } from 'next';
 import { RECURSOS } from '@/content/recursos';
 import { DemoVideo } from '@/components/DemoVideo';
 import { IslandDemo } from '@/components/IslandDemo';
-import { BetaBadge } from '@/components/BetaBadge';
 
 export const metadata: Metadata = { title: 'Recursos · Tamashi' };
 
 export default function RecursosPage() {
   return (
     <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
-      <BetaBadge />
-      <h1 className="mt-6 text-headline font-semibold tracking-tight">Recursos</h1>
+      <h1 className="text-headline font-semibold tracking-tight">Recursos</h1>
       <p className="mt-4 max-w-text text-lead text-muted">Tudo o que o Tamashi faz hoje. Ele está em beta: a lista cresce a cada versão.</p>
 
       <nav aria-label="Recursos nesta página" className="mt-8">

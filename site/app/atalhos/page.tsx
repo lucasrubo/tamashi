@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
 import { ATALHOS, GESTOS } from '@/content/atalhos';
 import { ShortcutDemo } from '@/components/ShortcutDemo';
-import { BetaBadge } from '@/components/BetaBadge';
 
 export const metadata: Metadata = { title: 'Atalhos · Tamashi' };
 
 export default function AtalhosPage() {
   return (
     <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
-      <BetaBadge />
-      <h1 className="mt-6 text-headline font-semibold tracking-tight">Atalhos</h1>
+      <h1 className="text-headline font-semibold tracking-tight">Atalhos</h1>
       <p className="mt-4 max-w-text text-lead text-muted">O Tamashi foi feito para o teclado. Estes são os atalhos que já funcionam no beta.</p>
 
       <div className="mt-block space-y-12">
