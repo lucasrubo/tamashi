@@ -415,7 +415,7 @@ Item {
             section: "Moldura"
             Stepper {
                 value: Math.round((1 - (tab.tokens.frame.opacity === undefined ? 1 : tab.tokens.frame.opacity)) * 100)
-                step: 10
+                step: 2
                 to: 70
                 unit: "%"
                 onChanged: value => Config.setValue("tokens", "frame.opacity", Math.round(100 - value) / 100)
