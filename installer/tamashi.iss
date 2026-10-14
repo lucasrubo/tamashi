@@ -4,7 +4,8 @@
 ; Instala por usuário (sem administrador) em %LOCALAPPDATA%\Programs\Tamashi.
 
 #define AppName "Tamashi"
-#define AppVersion "0.1.0"
+; A versão vem do tamashi.exe (que a recebe do CMakeLists.txt).
+#define AppVersion GetStringFileInfo(SourcePath + "..\dist\Tamashi\tamashi.exe", "ProductVersion")
 #define AppExe "tamashi.exe"
 
 [Setup]
@@ -47,6 +48,8 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: "--autostart on"; Flags: runhidden waituntilterminated; Tasks: autostart
 Filename: "{app}\{#AppExe}"; Description: "Abrir o Tamashi agora"; Flags: postinstall nowait skipifsilent
+; Atualização automática (/VERYSILENT): reabre sozinho, sem perguntar.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitTamashi"

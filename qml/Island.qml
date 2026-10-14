@@ -44,10 +44,13 @@ Item {
     readonly property real layoutWidth: vertical ? 300
         : tokens.island.expanded.width - 36 - 2 * Math.max(72, mascotWidth + 20)
     readonly property real contentHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
+    // Aviso de versão nova acima do conteúdo (mais o respiro até ele).
+    readonly property bool updateShown: Updater.state !== "idle"
+    readonly property real updateHeight: updateShown ? updateBar.implicitHeight + 8 : 0
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
-            + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight, contentHeight)
-                        : 30 + 12 + contentHeight),
+            + (vertical ? Math.max(mascotSize + clockHeight + 8 + tabBar.implicitHeight, updateHeight + contentHeight)
+                        : 30 + 12 + updateHeight + contentHeight),
         // A Alma no canto não pode ser cortada numa ilha baixa.
         insetTop + insetBottom + mascotSize + clockHeight + 8)
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
@@ -199,7 +202,8 @@ Item {
         color: island.text.accent
         opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85)
         visible: opacity > 0 && !island.clockPill
-        scale: hover.hovered && !island.expanded ? 1.35 : 1
+        // Maior também com versão nova esperando: chama a abrir a ilha.
+        scale: (hover.hovered && !island.expanded) || Updater.state === "available" ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 
@@ -293,10 +297,20 @@ Item {
             }
         }
 
+        UpdateBar {
+            id: updateBar
+            visible: island.updateShown
+            tokens: island.tokens
+            // Centralizado sob as abas; nas laterais, no topo da coluna.
+            x: island.vertical ? island.tabColumnWidth + 16 : (parent.width - width) / 2
+            y: island.vertical ? 0 : tabBar.height + 8
+            opacity: tabLoader.opacity
+        }
+
         Loader {
             id: tabLoader
             x: island.vertical ? island.tabColumnWidth + 16 : 0
-            y: island.vertical ? 0 : tabBar.height + 12
+            y: (island.vertical ? 0 : tabBar.height + 12) + island.updateHeight
             width: parent.width - x
             height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)

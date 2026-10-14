@@ -1,7 +1,9 @@
 import QtQuick
 import Tamashi
 
-// Aba Controles: volume, brilho do monitor, Wi-Fi e Bluetooth.
+// Aba Controles: Wi-Fi, Bluetooth e som em blocos; volume e brilho em barras
+// largas; embaixo, o que está tocando (Spotify, YouTube...). Ligado fica
+// preenchido com a cor do tema.
 Item {
     id: tab
 
@@ -11,215 +13,209 @@ Item {
 
     readonly property var text: tokens.text
     readonly property string iconFont: "Segoe Fluent Icons"
+    // Texto sobre a cor do tema (as cores dos temas são claras).
+    readonly property color onAccent: "#16161c"
+    readonly property color surface: Qt.alpha(text.primary, 0.06)
 
     implicitHeight: column.implicitHeight
 
     // Arrastando uma barra o mouse sai da ilha; a ilha lê isto para não
     // fechar no meio do arraste.
-    readonly property bool busy: volumeRow.pressed || brightnessRow.pressed
+    readonly property bool busy: volumeBar.pressed || brightnessBar.pressed
 
     Component.onCompleted: Controls.refresh()
 
-    component Glyph: Text {
-        font.family: tab.iconFont
-        font.pixelSize: 16
-        color: tab.text.primary
-    }
-
-    // Barra deslizante 0..1: arrastar, clicar ou rolar a roda.
-    component Slider: Item {
-        id: slider
-        property real value: 0
-        readonly property alias pressed: area.pressed
-        signal moved(real value)
-        height: 24
-
-        function pick(x) { slider.moved(Math.max(0, Math.min(1, x / width))) }
-
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
-            height: 6
-            radius: 3
-            color: Qt.alpha(tab.text.primary, 0.12)
-            Rectangle {
-                width: parent.width * slider.value
-                height: parent.height
-                radius: parent.radius
-                color: tab.text.accent
-            }
-        }
-        Rectangle {
-            x: slider.width * slider.value - width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            width: area.pressed || area.containsMouse ? 16 : 12
-            height: width
-            radius: width / 2
-            color: tab.text.primary
-            Behavior on width { NumberAnimation { duration: 100 } }
-        }
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            onPressed: mouse => slider.pick(mouse.x)
-            onPositionChanged: mouse => { if (pressed) slider.pick(mouse.x) }
-        }
-        WheelHandler {
-            onWheel: event => slider.moved(Math.max(0, Math.min(1, slider.value + event.angleDelta.y / 1200)))
-        }
-    }
-
-    component ControlRow: Row {
-        id: controlRow
-        required property string glyph
-        required property real value
-        readonly property alias pressed: rowSlider.pressed
-        property bool dimmed: false
-        signal moved(real value)
-        signal glyphClicked()
-        spacing: 12
-        width: column.width
-
-        Item {
-            width: 28
-            height: 28
-            anchors.verticalCenter: parent.verticalCenter
-            Rectangle {
-                anchors.fill: parent
-                radius: 14
-                color: glyphArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : "transparent"
-            }
-            Glyph {
-                anchors.centerIn: parent
-                text: controlRow.glyph
-                color: controlRow.dimmed ? tab.text.secondary : tab.text.primary
-            }
-            MouseArea {
-                id: glyphArea
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: controlRow.glyphClicked()
-            }
-        }
-        Slider {
-            id: rowSlider
-            anchors.verticalCenter: parent.verticalCenter
-            width: controlRow.width - 28 - 44 - 2 * controlRow.spacing
-            value: controlRow.value
-            opacity: controlRow.dimmed ? 0.5 : 1
-            onMoved: value => controlRow.moved(value)
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 44
-            horizontalAlignment: Text.AlignRight
-            text: Math.round(controlRow.value * 100) + "%"
-            color: tab.text.secondary
-            font.pixelSize: 12
-        }
-    }
-
-    component RadioTile: Rectangle {
-        id: radioTile
+    // Bloco liga/desliga: ícone num círculo, nome e estado.
+    component Tile: Rectangle {
+        id: tile
         required property string glyph
         required property string label
+        required property string detail
         required property bool on
-        signal toggled(bool on)
-        width: (column.width - 8) / 2
-        height: 52
-        radius: 14
-        color: on ? Qt.alpha(tab.text.accent, tileArea.containsMouse ? 0.32 : 0.22)
-                  : Qt.alpha(tab.text.primary, tileArea.containsMouse ? 0.09 : 0.05)
-        border.width: 1
-        border.color: on ? Qt.alpha(tab.text.accent, 0.5) : Qt.alpha(tab.text.primary, 0.08)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        signal clicked()
+        height: 54
+        radius: 16
+        color: on ? Qt.lighter(tab.text.accent, tileArea.containsMouse ? 1.08 : 1)
+                  : Qt.alpha(tab.text.primary, tileArea.containsMouse ? 0.1 : 0.06)
+        Behavior on color { ColorAnimation { duration: 140 } }
 
-        Glyph {
-            x: 16
+        Rectangle {
+            id: bubble
+            x: 10
             anchors.verticalCenter: parent.verticalCenter
-            text: radioTile.glyph
-            color: radioTile.on ? tab.text.accent : tab.text.secondary
+            width: 32
+            height: 32
+            radius: 16
+            color: tile.on ? Qt.alpha(tab.onAccent, 0.12) : Qt.alpha(tab.text.primary, 0.08)
+            Text {
+                anchors.centerIn: parent
+                text: tile.glyph
+                font.family: tab.iconFont
+                font.pixelSize: 14
+                color: tile.on ? tab.onAccent : tab.text.primary
+            }
         }
         Column {
-            x: 46
+            anchors.left: bubble.right
+            anchors.leftMargin: 10
+            anchors.right: parent.right
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             Text {
-                text: radioTile.label
-                color: tab.text.primary
+                width: parent.width
+                text: tile.label
+                color: tile.on ? tab.onAccent : tab.text.primary
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
             Text {
-                text: radioTile.on ? "Ligado" : "Desligado"
-                color: tab.text.secondary
+                width: parent.width
+                text: tile.detail
+                color: tile.on ? Qt.alpha(tab.onAccent, 0.7) : tab.text.secondary
                 font.pixelSize: 11
+                elide: Text.ElideRight
             }
         }
         MouseArea {
             id: tileArea
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: radioTile.toggled(!radioTile.on)
+            onClicked: tile.clicked()
+        }
+    }
+
+    // Barra larga 0..1: arrastar, clicar ou rolar a roda. O ícone liga e
+    // desliga (mudo).
+    component Bar: Rectangle {
+        id: bar
+        required property string glyph
+        required property real value
+        property bool dimmed: false
+        readonly property alias pressed: area.pressed
+        signal moved(real value)
+        signal glyphClicked()
+        height: 36
+        radius: 14
+        color: tab.surface
+        clip: true
+
+        function pick(x) { bar.moved(Math.max(0, Math.min(1, x / width))) }
+
+        Rectangle {
+            id: fill
+            width: Math.max(bar.radius * 2, bar.width * bar.value)
+            height: parent.height
+            radius: bar.radius
+            color: bar.dimmed ? Qt.alpha(tab.text.accent, 0.35) : tab.text.accent
+            Behavior on width { enabled: !area.pressed; NumberAnimation { duration: 120 } }
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            onPressed: mouse => {
+                if (mouse.x < 40) {
+                    bar.glyphClicked()
+                    mouse.accepted = false
+                    return
+                }
+                bar.pick(mouse.x)
+            }
+            onPositionChanged: mouse => { if (pressed) bar.pick(mouse.x) }
+        }
+        WheelHandler {
+            onWheel: event => bar.moved(Math.max(0, Math.min(1, bar.value + event.angleDelta.y / 1200)))
+        }
+        Text {
+            x: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: bar.glyph
+            font.family: tab.iconFont
+            font.pixelSize: 14
+            color: fill.width > 30 && !bar.dimmed ? tab.onAccent : tab.text.primary
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: Math.round(bar.value * 100) + "%"
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+            color: fill.width > bar.width - 40 && !bar.dimmed ? tab.onAccent : tab.text.primary
         }
     }
 
     Column {
         id: column
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(440, tab.layoutWidth)
-        spacing: 10
+        width: Math.min(480, tab.layoutWidth)
+        spacing: 8
 
-        // Glifos: E767 volume, E74F mudo, E706 brilho, E701 Wi-Fi, E702 Bluetooth.
-        ControlRow {
-            id: volumeRow
-            glyph: Controls.muted ? "" : ""
+        // Glifos: E701 Wi-Fi, E702 Bluetooth, E767 volume, E74F mudo, E706 brilho.
+        Row {
+            id: tiles
+            spacing: 8
+            readonly property int count: (Controls.wifiAvailable ? 1 : 0) + (Controls.bluetoothAvailable ? 1 : 0) + 1
+            readonly property real tileWidth: (column.width - (count - 1) * spacing) / count
+
+            Tile {
+                visible: Controls.wifiAvailable
+                width: tiles.tileWidth
+                glyph: "\uE701"
+                label: "Wi-Fi"
+                detail: Controls.wifiOn ? "Ligado" : "Desligado"
+                on: Controls.wifiOn
+                onClicked: Controls.wifiOn = !Controls.wifiOn
+            }
+            Tile {
+                visible: Controls.bluetoothAvailable
+                width: tiles.tileWidth
+                glyph: "\uE702"
+                label: "Bluetooth"
+                detail: Controls.bluetoothOn ? "Ligado" : "Desligado"
+                on: Controls.bluetoothOn
+                onClicked: Controls.bluetoothOn = !Controls.bluetoothOn
+            }
+            Tile {
+                width: tiles.tileWidth
+                glyph: Controls.muted ? "\uE74F" : "\uE767"
+                label: "Som"
+                detail: Controls.muted ? "Mudo" : (Controls.outputName || "Ligado")
+                on: !Controls.muted
+                onClicked: Controls.muted = !Controls.muted
+            }
+        }
+
+        Bar {
+            id: volumeBar
+            width: column.width
+            glyph: Controls.muted ? "\uE74F" : "\uE767"
             value: Controls.volume
             dimmed: Controls.muted
             onMoved: value => Controls.volume = value
             onGlyphClicked: Controls.muted = !Controls.muted
         }
-        Text {
-            x: 40
-            visible: Controls.outputName !== ""
-            text: Controls.outputName
-            color: tab.text.secondary
-            font.pixelSize: 11
-            elide: Text.ElideRight
-            width: column.width - x
-        }
-        ControlRow {
-            id: brightnessRow
+        Bar {
+            id: brightnessBar
             visible: Controls.brightnessAvailable
-            glyph: ""
+            width: column.width
+            glyph: "\uE706"
             value: Controls.brightness / 100
             onMoved: value => Controls.brightness = Math.round(value * 100)
         }
 
-        Row {
-            spacing: 8
-            visible: Controls.wifiAvailable || Controls.bluetoothAvailable
-            RadioTile {
-                visible: Controls.wifiAvailable
-                glyph: ""
-                label: "Wi-Fi"
-                on: Controls.wifiOn
-                onToggled: on => Controls.wifiOn = on
-            }
-            RadioTile {
-                visible: Controls.bluetoothAvailable
-                glyph: ""
-                label: "Bluetooth"
-                on: Controls.bluetoothOn
-                onToggled: on => Controls.bluetoothOn = on
-            }
+        MediaCard {
+            visible: Media.available
+            width: column.width
+            tokens: tab.tokens
         }
 
         Text {
             anchors.right: parent.right
             text: "Mais em Configurações rápidas"
             color: moreArea.containsMouse ? tab.text.accent : tab.text.secondary
-            font.pixelSize: 12
+            font.pixelSize: 11
             font.underline: moreArea.containsMouse
             MouseArea {
                 id: moreArea

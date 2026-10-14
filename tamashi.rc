@@ -4,8 +4,8 @@
 IDI_ICON1 ICON "assets/icon/tamashi.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION TAMASHI_VERSION_MAJOR,TAMASHI_VERSION_MINOR,TAMASHI_VERSION_PATCH,0
+PRODUCTVERSION TAMASHI_VERSION_MAJOR,TAMASHI_VERSION_MINOR,TAMASHI_VERSION_PATCH,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -14,9 +14,9 @@ BEGIN
         BLOCK "041604b0"
         BEGIN
             VALUE "FileDescription", "Tamashi"
-            VALUE "FileVersion", "0.1.0"
+            VALUE "FileVersion", TAMASHI_VERSION
             VALUE "ProductName", "Tamashi"
-            VALUE "ProductVersion", "0.1.0"
+            VALUE "ProductVersion", TAMASHI_VERSION
             VALUE "OriginalFilename", "tamashi.exe"
             VALUE "CompanyName", "Lucas Rubo"
             VALUE "LegalCopyright", "Copyright (c) 2026 Lucas Rubo. Todos os direitos reservados."
