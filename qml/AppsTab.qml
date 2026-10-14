@@ -145,6 +145,27 @@ FocusScope {
         // Rolagem: sem arrastar, a roda troca de fileira inteira.
         interactive: !tab.rolling
 
+        // Reordenar, abrir e fechar janelas: os blocos deslizam para o lugar
+        // novo; quem chega cresce do centro, quem sai encolhe e some.
+        move: Transition {
+            NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic }
+        }
+        moveDisplaced: Transition {
+            NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic }
+        }
+        displaced: Transition {
+            NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic }
+            NumberAnimation { properties: "opacity,scale"; to: 1; duration: 200 }
+        }
+        add: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.7; to: 1; duration: 260; easing.type: Easing.OutBack }
+        }
+        remove: Transition {
+            NumberAnimation { property: "opacity"; to: 0; duration: 180 }
+            NumberAnimation { property: "scale"; to: 0.7; duration: 180; easing.type: Easing.InCubic }
+        }
+
         NumberAnimation on contentY {
             id: rowScroll
             running: false

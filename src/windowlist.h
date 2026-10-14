@@ -102,7 +102,7 @@ private:
     QHash<HWND, QString> m_aumids;
     QList<Pin> m_pins;
     QList<Row> m_rows;
-    QList<quintptr> m_rowKeys;
+    QStringList m_rowKeys;
     QList<HWINEVENTHOOK> m_hooks;
     QList<jumplist::Item> m_jump;
     QTimer m_debounce;

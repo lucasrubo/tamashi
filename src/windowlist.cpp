@@ -135,27 +135,53 @@ void WindowList::rebuildRows()
             rows.append({i, -1});
     }
 
-    // Mesma sequência de linhas: só avisa que os dados mudaram (título, foco).
-    // Mudou a estrutura: refaz o modelo inteiro.
+    // Identidade de cada linha: a janela, ou o fixado (pelo app, não pela
+    // posição, para reordenar fixados virar movimento e não troca).
     auto key = [this](const Row &r) {
-        return r.entry >= 0 ? reinterpret_cast<quintptr>(m_items[r.entry].hwnd) : quintptr(r.pin) + 1;
+        if (r.entry >= 0)
+            return QStringLiteral("w:%1").arg(reinterpret_cast<quintptr>(m_items[r.entry].hwnd));
+        const Pin &p = m_pins[r.pin];
+        return QStringLiteral("p:") + (p.aumid.isEmpty() ? p.exe.toLower() : p.aumid.toLower());
     };
-    bool same = rows.size() == m_rows.size();
-    for (int i = 0; same && i < rows.size(); ++i)
-        same = rows[i].pin == m_rows[i].pin && key(rows[i]) == m_rowKeys.value(i);
+    QStringList target;
+    for (const Row &r : std::as_const(rows))
+        target.append(key(r));
+
+    // Passo a passo (sai, move, entra) em vez de refazer tudo: a grade anima
+    // cada bloco indo para o lugar novo.
     const int before = int(m_rows.size());
-    if (same) {
-        m_rows = rows;
-        if (!m_rows.isEmpty())
-            emit dataChanged(index(0), index(int(m_rows.size()) - 1));
-    } else {
-        beginResetModel();
-        m_rows = rows;
-        endResetModel();
+    for (int i = int(m_rowKeys.size()) - 1; i >= 0; --i) {
+        if (!target.contains(m_rowKeys[i])) {
+            beginRemoveRows({}, i, i);
+            m_rows.removeAt(i);
+            m_rowKeys.removeAt(i);
+            endRemoveRows();
+        }
     }
-    m_rowKeys.clear();
-    for (const Row &r : std::as_const(m_rows))
-        m_rowKeys.append(key(r));
+    for (int i = 0; i < target.size(); ++i) {
+        if (i < m_rowKeys.size() && m_rowKeys[i] == target[i]) {
+            m_rows[i] = rows[i];
+            continue;
+        }
+        const int j = m_rowKeys.indexOf(target[i], i + 1);
+        if (j > i) {
+            beginMoveRows({}, j, j, {}, i);
+            m_rows.move(j, i);
+            m_rowKeys.move(j, i);
+            m_rows[i] = rows[i];
+            endMoveRows();
+        } else {
+            beginInsertRows({}, i, i);
+            m_rows.insert(i, rows[i]);
+            m_rowKeys.insert(i, target[i]);
+            endInsertRows();
+        }
+    }
+    m_rows = rows;
+    m_rowKeys = target;
+    // Título, foco, minimizada: tudo pode ter mudado nas que ficaram.
+    if (!m_rows.isEmpty())
+        emit dataChanged(index(0), index(int(m_rows.size()) - 1));
     if (int(m_rows.size()) != before)
         emit countChanged();
 }
@@ -307,6 +333,10 @@ QVariant WindowList::data(const QModelIndex &index, int role) const
     if (!index.isValid() || index.row() >= m_rows.size())
         return {};
     const Row &r = m_rows[index.row()];
+    // No meio de uma atualização passo a passo, uma linha ainda não
+    // atualizada pode apontar para um índice velho: nunca ler fora.
+    if (r.entry >= m_items.size() || r.pin >= m_pins.size() || (r.entry < 0 && r.pin < 0))
+        return {};
     switch (role) {
     case PinnedRole: return r.pin >= 0;
     case LauncherRole: return r.entry < 0;
