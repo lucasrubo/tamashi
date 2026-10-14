@@ -329,13 +329,34 @@ Shell *Shell::create(QQmlEngine *, QJSEngine *)
     return s_instance;
 }
 
+namespace {
+HWND hwndOf(QQuickWindow *window)
+{
+    return reinterpret_cast<HWND>(window->winId());
+}
+} // namespace
+
+// Uma janela (moldura + ilha) por monitor; cada uma se registra aqui.
 void Shell::attach(QQuickWindow *window)
 {
-    m_window = window;
-    fitToScreen();
+    if (!window || m_windows.contains(window))
+        return;
+    m_windows.append(window);
+    fitToScreen(window);
     window->show();
     applyTaskbar();
+    // Monitor desligado: a janela some (Instantiator) e a reserva dele sai.
+    connect(window, &QObject::destroyed, this, [this, window] {
+        m_typeToSearch.remove(window);
+        g_typeToSearch = !m_typeToSearch.isEmpty();
+        QTimer::singleShot(0, this, [this] {
+            m_windows.removeAll(nullptr);
+            applyTaskbar();
+        });
+    });
 
+    if (m_topmostHook)
+        return;
     // A ilha já nasceu topmost (WindowStaysOnTopHint), mas houve vez de ela
     // aparecer atrás das janelas depois de abrir muitos Exploradores. A cada
     // troca de foco, devolve o topmost se ele tiver sumido.
@@ -352,98 +373,111 @@ void Shell::attach(QQuickWindow *window)
     m_fullscreenPoll.start();
 }
 
-void Shell::checkFullscreen()
+// Monitor com um app em tela cheia na frente (nullptr = nenhum).
+static HMONITOR fullscreenMonitor()
 {
-    if (!m_window)
-        return;
-    const HWND self = reinterpret_cast<HWND>(m_window->winId());
+    const HWND fg = GetForegroundWindow();
+    if (!fg || !IsWindowVisible(fg) || IsIconic(fg))
+        return nullptr;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    if (pid == GetCurrentProcessId())
+        return nullptr;
 
     // Jogo em tela cheia exclusiva ou apresentação: o próprio Windows diz.
-    bool full = false;
     QUERY_USER_NOTIFICATION_STATE state{};
     if (SUCCEEDED(SHQueryUserNotificationState(&state))
         && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE))
-        full = true;
+        return MonitorFromWindow(fg, MONITOR_DEFAULTTOPRIMARY);
 
     // Janela sem borda do tamanho do monitor (acesso remoto, jogo em janela
-    // cheia, vídeo no navegador), no mesmo monitor da ilha. Janela maximizada
-    // normal não conta: ela respeita a área reservada pela moldura.
-    const HWND fg = GetForegroundWindow();
-    if (!full && fg && fg != self && IsWindowVisible(fg) && !IsIconic(fg)) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(fg, &pid);
-        wchar_t cls[64] = {};
-        GetClassNameW(fg, cls, 64);
-        const bool shell = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")
-                           || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
-        const HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
-        // Maximizada com barra de título nunca é tela cheia. Sem a reserva da
-        // moldura (acontecia em acesso remoto), um Chrome maximizado fica do
-        // tamanho do monitor (até passa, pelas bordas) e a ilha sumia.
-        const LONG style = GetWindowLongW(fg, GWL_STYLE);
-        const bool maximizedWindow = IsZoomed(fg) && (style & WS_CAPTION) == WS_CAPTION;
-        if (!shell && !maximizedWindow && pid != GetCurrentProcessId() && mon
-            && mon == MonitorFromWindow(self, MONITOR_DEFAULTTOPRIMARY)) {
-            MONITORINFO mi{sizeof(mi)};
-            RECT r{};
-            if (GetMonitorInfoW(mon, &mi) && GetWindowRect(fg, &r))
-                full = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top
-                       && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
-        }
-    }
+    // cheia, vídeo no navegador). Área de trabalho e barras não contam.
+    wchar_t cls[64] = {};
+    GetClassNameW(fg, cls, 64);
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")
+        || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd"))
+        return nullptr;
+    // Maximizada com barra de título nunca é tela cheia. Sem a reserva da
+    // moldura (acontecia em acesso remoto), um Chrome maximizado fica do
+    // tamanho do monitor (até passa, pelas bordas) e a ilha sumia.
+    const LONG style = GetWindowLongW(fg, GWL_STYLE);
+    if (IsZoomed(fg) && (style & WS_CAPTION) == WS_CAPTION)
+        return nullptr;
+    const HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+    MONITORINFO mi{sizeof(mi)};
+    RECT r{};
+    if (!mon || !GetMonitorInfoW(mon, &mi) || !GetWindowRect(fg, &r))
+        return nullptr;
+    const bool covers = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top
+                        && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
+    return covers ? mon : nullptr;
+}
 
-    if (full == m_fullscreenApp)
-        return;
-    m_fullscreenApp = full;
-    g_suspended = full;
+void Shell::checkFullscreen()
+{
+    const HMONITOR full = fullscreenMonitor();
+    // Teclas: o app em tela cheia está na frente, então os atalhos da ilha
+    // ficam suspensos não importa o monitor.
+    const bool any = full != nullptr;
+    g_suspended = any;
+    if (any != m_fullscreenApp) {
+        m_fullscreenApp = any;
+        emit fullscreenAppChanged();
+    }
+    // Só a janela do monitor do app sai de cena; as outras telas seguem.
     // Escondida de verdade (e não só transparente): nada desenhado por cima
     // do jogo, nada para pegar clique ou hover.
-    if (full) {
-        m_window->hide();
-    } else {
-        m_window->show();
-        ensureTopmost();
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (!w)
+            continue;
+        const bool hide = full && MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST) == full;
+        if (hide && w->isVisible()) {
+            w->hide();
+        } else if (!hide && !w->isVisible()) {
+            w->show();
+            SetWindowPos(hwndOf(w), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
     }
-    emit fullscreenAppChanged();
 }
 
 void Shell::ensureTopmost()
 {
-    if (!m_window)
-        return;
-    const HWND self = reinterpret_cast<HWND>(m_window->winId());
-    if (GetWindowLongW(self, GWL_EXSTYLE) & WS_EX_TOPMOST)
-        return;
-    qWarning() << "shell: a ilha perdeu o topmost; restaurando";
-    SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (!w || !w->isVisible())
+            continue;
+        const HWND self = hwndOf(w);
+        if (GetWindowLongW(self, GWL_EXSTYLE) & WS_EX_TOPMOST)
+            continue;
+        qWarning() << "shell: a ilha perdeu o topmost; restaurando";
+        SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
 }
 
 void Shell::applyTaskbar()
 {
-    if (!m_window)
-        return;
     const bool takeOver = Config::instance()->shell()
                               .value(QStringLiteral("taskbar")).toMap()
                               .value(QStringLiteral("takeOver"), true).toBool();
-    if (takeOver)
-        m_taskbar.takeOver(reinterpret_cast<HWND>(m_window->winId()), thicknessPx());
+    std::vector<TaskbarController::Target> targets;
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (w)
+            targets.push_back({hwndOf(w), thicknessPx(w)});
+    }
+    if (takeOver && !targets.empty())
+        m_taskbar.takeOver(targets);
     else
         m_taskbar.restore();
 }
 
-void Shell::fitToScreen()
+void Shell::fitToScreen(QQuickWindow *window)
 {
-    if (!m_window)
-        return;
-    QScreen *screen = QGuiApplication::primaryScreen();
-    m_window->setScreen(screen);
-    m_window->setGeometry(screen->geometry());
-
-    disconnect(m_screenConn);
-    m_screenConn = connect(screen, &QScreen::geometryChanged, this, [this] {
-        fitToScreen();
-        m_taskbar.setThickness(thicknessPx());
-        m_taskbar.positionAppBars();
+    QScreen *screen = window->screen() ? window->screen() : QGuiApplication::primaryScreen();
+    window->setGeometry(screen->geometry());
+    // Resolução ou escala mudou: a janela acompanha e a reserva se refaz.
+    // (Chamado uma vez por janela, no attach; a conexão morre com a janela.)
+    connect(screen, &QScreen::geometryChanged, window, [this, window] {
+        window->setGeometry(window->screen()->geometry());
+        applyTaskbar();
     });
 }
 
@@ -454,31 +488,61 @@ QPoint Shell::cursorPos() const
     return QPoint(p.x, p.y);
 }
 
-void Shell::setInputRegion(qreal thickness, qreal radius, const QRectF &island)
+QPointF Shell::cursorIn(QQuickWindow *window) const
 {
-    if (!m_window)
+    if (!window)
+        return {};
+    POINT p{};
+    GetCursorPos(&p);
+    ScreenToClient(hwndOf(window), &p);
+    const qreal dpr = window->devicePixelRatio();
+    return QPointF(p.x / dpr, p.y / dpr);
+}
+
+bool Shell::isTargetWindow(QQuickWindow *window) const
+{
+    // A ilha do monitor onde está o mouse; sem janela nesse monitor, a
+    // primeira (a do monitor principal na subida).
+    if (!window)
+        return false;
+    POINT p{};
+    GetCursorPos(&p);
+    const HMONITOR mon = MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY);
+    bool anyHere = false;
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (w && MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST) == mon)
+            anyHere = true;
+    }
+    if (!anyHere)
+        return !m_windows.isEmpty() && m_windows.first() == window;
+    return MonitorFromWindow(hwndOf(window), MONITOR_DEFAULTTONEAREST) == mon;
+}
+
+void Shell::setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island)
+{
+    if (!window)
         return;
 
-    const QRect outer(QPoint(0, 0), m_window->size());
+    const QRect outer(QPoint(0, 0), window->size());
     const int t = qCeil(thickness);
     const int r = qCeil(radius);
     const QRect inner = outer.adjusted(t, t, -t, -t);
     // O buraco evita os quadrados dos cantos internos, que o shader preenche
     // com a curva da moldura.
     const QRegion hole = QRegion(inner.adjusted(r, 0, -r, 0)) + QRegion(inner.adjusted(0, r, 0, -r));
-    m_window->setMask(QRegion(outer) - hole + QRegion(island.toAlignedRect()));
+    window->setMask(QRegion(outer) - hole + QRegion(island.toAlignedRect()));
 }
 
-void Shell::setInteractive(bool on)
+void Shell::setInteractive(QQuickWindow *window, bool on)
 {
-    if (!m_window)
+    if (!window)
         return;
-    const HWND self = reinterpret_cast<HWND>(m_window->winId());
+    const HWND self = hwndOf(window);
     if (on) {
         const HWND fg = GetForegroundWindow();
         if (fg != self)
             m_previousForeground = fg;
-        m_window->setFlag(Qt::WindowDoesNotAcceptFocus, false);
+        window->setFlag(Qt::WindowDoesNotAcceptFocus, false);
         SetWindowLongW(self, GWL_EXSTYLE, GetWindowLongW(self, GWL_EXSTYLE) & ~WS_EX_NOACTIVATE);
 
         // Mesmo truque da lista de apps: anexar à thread em foco libera a troca.
@@ -488,9 +552,9 @@ void Shell::setInteractive(bool on)
         SetForegroundWindow(self);
         SetFocus(self);
         AttachThreadInput(me, fgThread, FALSE);
-        m_window->requestActivate();
+        window->requestActivate();
     } else {
-        m_window->setFlag(Qt::WindowDoesNotAcceptFocus, true);
+        window->setFlag(Qt::WindowDoesNotAcceptFocus, true);
         SetWindowLongW(self, GWL_EXSTYLE, GetWindowLongW(self, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
         if (GetForegroundWindow() == self && m_previousForeground && IsWindow(m_previousForeground))
             SetForegroundWindow(m_previousForeground);
@@ -526,9 +590,13 @@ void Shell::quit()
     QCoreApplication::quit();
 }
 
-void Shell::setTypeToSearch(bool on)
+void Shell::setTypeToSearch(QQuickWindow *window, bool on)
 {
-    g_typeToSearch = on;
+    if (on)
+        m_typeToSearch.insert(window);
+    else
+        m_typeToSearch.remove(window);
+    g_typeToSearch = !m_typeToSearch.isEmpty();
 }
 
 void Shell::restart()
@@ -590,8 +658,9 @@ void Shell::registerHotkeys()
     }
 }
 
-int Shell::thicknessPx() const
+int Shell::thicknessPx(QQuickWindow *window) const
 {
-    const qreal dpr = m_window ? m_window->devicePixelRatio() : 1.0;
+    // Px físicos: cada monitor com a sua escala.
+    const qreal dpr = window ? window->devicePixelRatio() : 1.0;
     return qRound(Config::instance()->token(QStringLiteral("frame.thickness")).toReal() * dpr);
 }

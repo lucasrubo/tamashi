@@ -94,7 +94,7 @@ Item {
     readonly property bool interactive: searchActive
         || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
     onInteractiveChanged: {
-        Shell.setInteractive(interactive)
+        Shell.setInteractive(Window.window, interactive)
         if (interactive)
             Qt.callLater(() => {
                 if (tabLoader.item && tabLoader.item.focusInput)

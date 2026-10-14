@@ -27,6 +27,7 @@ qt_add_qml_module(tamashi
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/IslandWindow.qml
         qml/Island.qml
         qml/AppsTab.qml
         qml/Mascot.qml

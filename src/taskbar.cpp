@@ -176,14 +176,23 @@ TaskbarController::~TaskbarController()
     restore();
 }
 
-void TaskbarController::takeOver(HWND monitorOf, int thickness)
+void TaskbarController::takeOver(const std::vector<Target> &targets)
 {
-    m_monitorSource = monitorOf;
     if (m_active) {
-        setThickness(thickness);
+        // Monitor entrou ou saiu: refaz as AppBars; só espessura: reposiciona.
+        bool sameMonitors = targets.size() == m_targets.size();
+        for (size_t i = 0; sameMonitors && i < targets.size(); ++i)
+            sameMonitors = MonitorFromWindow(targets[i].monitorOf, MONITOR_DEFAULTTONEAREST)
+                           == MonitorFromWindow(m_targets[i].monitorOf, MONITOR_DEFAULTTONEAREST);
+        m_targets = targets;
+        if (!sameMonitors) {
+            destroyAppBars();
+            createAppBars();
+        }
+        positionAppBars();
         return;
     }
-    m_thickness = thickness;
+    m_targets = targets;
 
     // Se a execução anterior caiu sem restaurar, o "atual" já é o nosso
     // autohide; o original verdadeiro está salvo.
@@ -199,15 +208,6 @@ void TaskbarController::takeOver(HWND monitorOf, int thickness)
 
     m_reapply.start();
     m_active = true;
-}
-
-void TaskbarController::setThickness(int thickness)
-{
-    if (thickness == m_thickness)
-        return;
-    m_thickness = thickness;
-    if (m_active)
-        positionAppBars();
 }
 
 void TaskbarController::restore()
@@ -226,7 +226,8 @@ void TaskbarController::createAppBars()
 {
     registerBarClass();
     m_explorerTray = taskbar::explorerTray();
-    for (int i = 0; i < 4; ++i) {
+    // Quatro AppBars (uma por borda) para cada monitor com moldura.
+    for (size_t i = 0; i < 4 * m_targets.size(); ++i) {
         HWND h = CreateWindowExW(WS_EX_TOOLWINDOW, kBarClass, L"", WS_POPUP,
                                  0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
         SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
@@ -273,11 +274,17 @@ void TaskbarController::reregister()
 // baixo dela. Sem reserva nenhuma no monitor, registra tudo outra vez.
 void TaskbarController::ensureWorkArea()
 {
-    if (!m_active || m_thickness <= 0)
+    if (!m_active)
         return;
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromWindow(m_monitorSource, MONITOR_DEFAULTTOPRIMARY), &mi);
-    if (!EqualRect(&mi.rcWork, &mi.rcMonitor))
+    bool lost = false;
+    for (const Target &t : m_targets) {
+        if (t.thickness <= 0)
+            continue;
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromWindow(t.monitorOf, MONITOR_DEFAULTTONEAREST), &mi);
+        lost = lost || EqualRect(&mi.rcWork, &mi.rcMonitor);
+    }
+    if (!lost)
         return;
     qWarning() << "taskbar: a área de trabalho perdeu a reserva da moldura; refazendo as AppBars";
     m_explorerTray = nullptr;
@@ -288,20 +295,23 @@ void TaskbarController::ensureWorkArea()
 
 void TaskbarController::positionAppBars()
 {
-    if (m_bars.size() != 4)
+    if (m_bars.size() != 4 * m_targets.size())
         return;
 
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromWindow(m_monitorSource, MONITOR_DEFAULTTOPRIMARY), &mi);
-    const RECT m = mi.rcMonitor;
-    const int t = m_thickness;
+    // m_bars: quatro por monitor, na ordem de kEdges.
+    for (size_t k = 0; k < m_bars.size(); ++k) {
+        const Target &target = m_targets[k / 4];
+        const UINT edge = kEdges[k % 4];
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromWindow(target.monitorOf, MONITOR_DEFAULTTONEAREST), &mi);
+        const RECT m = mi.rcMonitor;
+        const int t = target.thickness;
 
-    for (int i = 0; i < 4; ++i) {
         APPBARDATA abd{sizeof(abd)};
-        abd.hWnd = m_bars[i];
-        abd.uEdge = kEdges[i];
+        abd.hWnd = m_bars[k];
+        abd.uEdge = edge;
         abd.rc = m;
-        switch (kEdges[i]) {
+        switch (edge) {
         case ABE_LEFT:   abd.rc.right = m.left + t; break;
         case ABE_TOP:    abd.rc.bottom = m.top + t; break;
         case ABE_RIGHT:  abd.rc.left = m.right - t; break;
@@ -310,14 +320,14 @@ void TaskbarController::positionAppBars()
         // QUERYPOS ajusta o retângulo para não colidir com outras AppBars;
         // depois reimpomos a espessura a partir da borda ajustada.
         taskbar::appBar(ABM_QUERYPOS, &abd);
-        switch (kEdges[i]) {
+        switch (edge) {
         case ABE_LEFT:   abd.rc.right = abd.rc.left + t; break;
         case ABE_TOP:    abd.rc.bottom = abd.rc.top + t; break;
         case ABE_RIGHT:  abd.rc.left = abd.rc.right - t; break;
         case ABE_BOTTOM: abd.rc.top = abd.rc.bottom - t; break;
         }
         taskbar::appBar(ABM_SETPOS, &abd);
-        MoveWindow(m_bars[i], abd.rc.left, abd.rc.top,
+        MoveWindow(m_bars[k], abd.rc.left, abd.rc.top,
                    abd.rc.right - abd.rc.left, abd.rc.bottom - abd.rc.top, FALSE);
     }
 }

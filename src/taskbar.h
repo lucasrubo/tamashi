@@ -44,9 +44,13 @@ public:
     explicit TaskbarController(QObject *parent = nullptr);
     ~TaskbarController() override;
 
-    // monitorOf: qualquer janela no monitor alvo. thickness em px físicos.
-    void takeOver(HWND monitorOf, int thickness);
-    void setThickness(int thickness);
+    // Um alvo por monitor com moldura: monitorOf é qualquer janela nele;
+    // thickness em px físicos (cada monitor com a sua escala).
+    struct Target {
+        HWND monitorOf;
+        int thickness;
+    };
+    void takeOver(const std::vector<Target> &targets);
     void restore();
     bool isActive() const { return m_active; }
 
@@ -64,8 +68,7 @@ private:
 
     bool m_active = false;
     bool m_origAutoHide = false;
-    int m_thickness = 0;
-    HWND m_monitorSource = nullptr;
+    std::vector<Target> m_targets;
     UINT m_taskbarCreatedMsg = 0;
     std::vector<HWND> m_bars;
     HWND m_explorerTray = nullptr;

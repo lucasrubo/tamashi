@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QQuickWindow>
 #include <QRectF>
+#include <QSet>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
@@ -39,14 +40,14 @@ public:
     Q_INVOKABLE void attach(QQuickWindow *window);
 
     // Só a moldura e a ilha recebem clique; o resto passa para os apps.
-    Q_INVOKABLE void setInputRegion(qreal thickness, qreal radius, const QRectF &island);
+    Q_INVOKABLE void setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island);
 
     // Devolve a barra e as bordas das janelas ao estado original.
     Q_INVOKABLE void restoreSystem();
 
     // Pesquisa precisa de teclado: a janela passa a aceitar foco e o pega.
     // Ao desligar, devolve o foco para a janela que estava ativa antes.
-    Q_INVOKABLE void setInteractive(bool on);
+    Q_INVOKABLE void setInteractive(QQuickWindow *window, bool on);
     Q_INVOKABLE void quit();
     // Fecha e abre de novo (Config > Sistema): a nova cópia espera esta sair.
     Q_INVOKABLE void restart();
@@ -54,7 +55,11 @@ public:
     Q_INVOKABLE QPoint cursorPos() const;
     // Ilha aberta pelo teclado e ainda sem foco: a primeira letra digitada
     // vai para a Pesquisa (typedToSearch), como no menu Iniciar.
-    Q_INVOKABLE void setTypeToSearch(bool on);
+    Q_INVOKABLE void setTypeToSearch(QQuickWindow *window, bool on);
+    // Cursor em coordenadas da janela (px lógicos), mesmo fora dela.
+    Q_INVOKABLE QPointF cursorIn(QQuickWindow *window) const;
+    // A tecla Win e os atalhos abrem a ilha do monitor onde está o mouse.
+    Q_INVOKABLE bool isTargetWindow(QQuickWindow *window) const;
 
     void handleHotkey(int id);
 
@@ -82,13 +87,15 @@ private:
     void applyConfig();
     void applyBorders();
     void applyTaskbar();
-    void fitToScreen();
+    void fitToScreen(QQuickWindow *window);
     void registerHotkeys();
     void startKeyboardHook();
-    int thicknessPx() const;
+    int thicknessPx(QQuickWindow *window) const;
 
     static Shell *s_instance;
-    QPointer<QQuickWindow> m_window;
+    // Uma janela (moldura + ilha) por monitor.
+    QList<QPointer<QQuickWindow>> m_windows;
+    QSet<QQuickWindow *> m_typeToSearch;
     TaskbarController m_taskbar;
     WindowBorders m_borders{nullptr};
     HWND m_hotkeyWindow = nullptr;
@@ -96,7 +103,6 @@ private:
     int m_autostart = -1; // -1 = ainda não consultado
     std::thread m_hookThread;
     DWORD m_hookThreadId = 0;
-    QMetaObject::Connection m_screenConn;
     // Vigia do "sempre no topo": a cada troca de foco confere a ilha.
     void *m_topmostHook = nullptr;
     // Tela cheia: confere a cada troca de foco e, por garantia, a cada meio
