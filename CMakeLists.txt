@@ -20,6 +20,10 @@ qt_add_executable(tamashi WIN32
     src/hardware.cpp src/hardware.h
     src/media.cpp src/media.h
     src/jumplist.cpp src/jumplist.h
+    src/soul/soul_swarm.cpp src/soul/soul_swarm.h
+    src/soul/soul_tint.cpp src/soul/soul_tint.h
+    src/soul/soul_touch.cpp src/soul/soul_touch.h
+    src/soul/soul_constants.h
 )
 
 qt_add_qml_module(tamashi
