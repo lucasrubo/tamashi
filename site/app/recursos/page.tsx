@@ -8,38 +8,43 @@ export const metadata: Metadata = { title: 'Recursos · Tamashi' };
 
 export default function RecursosPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-16">
+    <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
       <BetaBadge />
-      <h1 className="mt-4 text-4xl font-semibold tracking-tight">Recursos</h1>
-      <p className="mt-2 max-w-2xl text-muted">Tudo o que o Tamashi faz hoje. Ele está em beta: a lista cresce a cada versão.</p>
+      <h1 className="mt-6 text-headline font-semibold tracking-tight">Recursos</h1>
+      <p className="mt-4 max-w-text text-lead text-muted">Tudo o que o Tamashi faz hoje. Ele está em beta: a lista cresce a cada versão.</p>
 
-      <nav className="mt-8 flex flex-wrap gap-2 text-sm">
-        {RECURSOS.map((r) => (
-          <a key={r.id} href={`#${r.id}`} className="rounded-full border border-line px-3 py-1 text-muted hover:border-accent/50 hover:text-fg">{r.title}</a>
-        ))}
+      <nav aria-label="Recursos nesta página" className="mt-8">
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-small text-muted">
+          {RECURSOS.map((r) => (
+            <li key={r.id}><a href={`#${r.id}`} className="hover:text-fg">{r.title}</a></li>
+          ))}
+        </ul>
       </nav>
 
-      <div className="mt-16 space-y-24">
-        {RECURSOS.map((r, i) => (
-          <section key={r.id} id={r.id} className="grid scroll-mt-24 items-center gap-8 md:grid-cols-2">
-            <div className={i % 2 ? 'md:order-2' : ''}>
-              <h2 className="text-2xl font-semibold">{r.title}</h2>
-              <p className="mt-3 text-muted">{r.text}</p>
-              {r.bullets.length > 0 && (
-                <ul className="mt-4 space-y-1.5 text-sm">
-                  {r.bullets.map((b) => <li key={b} className="flex gap-2"><span className="text-accent">•</span>{b}</li>)}
-                </ul>
-              )}
+      <div className="mt-block">
+        {RECURSOS.map((r) => {
+          const stage = (
+            <div className="rounded-island bg-surface p-4 sm:p-8">
+              <IslandDemo scene={{ expanded: true, tab: r.tab }} />
             </div>
-            {(r.take || r.tab) && (
-              <div>
-                {r.take
-                  ? <DemoVideo take={r.take} fallback={<IslandDemo scene={{ expanded: true, tab: r.tab }} />} />
-                  : <IslandDemo scene={{ expanded: true, tab: r.tab }} />}
+          );
+          return (
+            <section key={r.id} id={r.id} aria-labelledby={`${r.id}-titulo`} className="grid scroll-mt-24 gap-x-12 gap-y-4 border-t border-line py-12 md:grid-cols-4">
+              <h2 id={`${r.id}-titulo`} className="text-title font-semibold">{r.title}</h2>
+              <div className="md:col-span-3">
+                <p className="max-w-text text-muted">{r.text}</p>
+                {r.bullets.length > 0 && (
+                  <ul className="mt-4 max-w-text list-disc space-y-1.5 pl-5 marker:text-accent">
+                    {r.bullets.map((b) => <li key={b}>{b}</li>)}
+                  </ul>
+                )}
+                {(r.take || r.tab) && (
+                  <div className="mt-8">{r.take ? <DemoVideo take={r.take} fallback={stage} /> : stage}</div>
+                )}
               </div>
-            )}
-          </section>
-        ))}
+            </section>
+          );
+        })}
       </div>
     </div>
   );

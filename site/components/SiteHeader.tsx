@@ -11,14 +11,14 @@ const NAV = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/60 bg-bg/80 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+    <header className="z-40 sm:sticky sm:top-0 border-b border-line bg-bg/90 backdrop-blur">
+      <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2 font-semibold">
           <Image src="/icon.png" alt="" width={24} height={24} />
           Tamashi
         </Link>
-        <BetaBadge className="hidden sm:inline-flex" />
-        <nav className="ml-auto flex items-center gap-4 text-sm text-muted">
+        <BetaBadge />
+        <nav aria-label="Principal" className="ml-auto flex items-center gap-4 text-small text-muted">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className="hover:text-fg">{n.label}</Link>
           ))}

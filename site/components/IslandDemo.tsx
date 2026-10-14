@@ -8,22 +8,26 @@ export type IslandScene = { expanded: boolean; tab?: string; content?: ReactNode
 
 const TABS = ['Apps', 'Pesquisa', 'Controles', 'Bandeja'];
 
+const { collapsed, expanded, radius } = ISLAND;
+const EXPANDED_SIZE = { width: `min(100%, ${expanded.w}px)`, aspectRatio: `${expanded.w} / ${expanded.h}` };
+
+// Decorativa: a ilha recriada nunca carrega informação que o texto ao lado não tenha.
+// O espaço da ilha aberta fica reservado para a página não pular quando ela abre.
 export function IslandDemo({ scene }: { scene: IslandScene }) {
-  const { collapsed, expanded, radius } = ISLAND;
   return (
-    <div className="flex w-full justify-center">
+    <div aria-hidden className="grid w-full grid-cols-1 justify-items-center">
+      <div className="invisible col-start-1 row-start-1" style={EXPANDED_SIZE} />
       <motion.div
         layout
         transition={SPRING}
-        className="relative overflow-hidden border border-white/5 bg-[#0e0e12] shadow-2xl shadow-black/70"
+        className="col-start-1 row-start-1 flex flex-col self-start overflow-hidden bg-island shadow-island ring-1 ring-island-edge ring-inset"
         style={{
           borderRadius: radius,
-          width: scene.expanded ? `min(100%, ${expanded.w}px)` : collapsed.w,
-          height: scene.expanded ? `min(55vw, ${expanded.h}px)` : collapsed.h,
+          ...(scene.expanded ? EXPANDED_SIZE : { width: collapsed.w, height: collapsed.h }),
         }}
       >
-        <div className="flex h-[34px] items-center gap-2 px-3">
-          <span className="text-xs text-muted">12:34</span>
+        <div className="flex shrink-0 items-center gap-2 px-3" style={{ height: collapsed.h }}>
+          <span className="text-caption text-muted">12:34</span>
           <AnimatePresence>
             {scene.expanded && (
               <motion.div
@@ -32,7 +36,7 @@ export function IslandDemo({ scene }: { scene: IslandScene }) {
                 className="ml-4 flex gap-1"
               >
                 {TABS.map((t) => (
-                  <span key={t} className={`rounded-full px-2.5 py-0.5 text-[11px] ${t === scene.tab ? 'bg-accent text-bg' : 'text-muted'}`}>{t}</span>
+                  <span key={t} className={`rounded-full px-2.5 py-0.5 text-tab ${t === scene.tab ? 'bg-accent text-bg' : 'text-muted'}`}>{t}</span>
                 ))}
               </motion.div>
             )}
@@ -44,23 +48,19 @@ export function IslandDemo({ scene }: { scene: IslandScene }) {
               key={scene.tab}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               transition={{ delay: 0.1, duration: 0.16 }}
-              className="h-[calc(100%-34px)] p-4"
+              className="min-h-0 flex-1 p-4"
             >
-              {scene.content ?? <PlaceholderGrid />}
+              {scene.content ?? (
+                <div className="grid grid-cols-6 gap-3 sm:grid-cols-8">
+                  {Array.from({ length: 16 }, (_, i) => (
+                    <div key={i} className="aspect-square rounded-tile bg-island-tile" style={{ opacity: 1 - i * 0.04 }} />
+                  ))}
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
       </motion.div>
-    </div>
-  );
-}
-
-function PlaceholderGrid() {
-  return (
-    <div className="grid h-full grid-cols-6 gap-3 sm:grid-cols-8">
-      {Array.from({ length: 16 }, (_, i) => (
-        <div key={i} className="aspect-square rounded-xl bg-white/[0.04]" style={{ opacity: 1 - i * 0.04 }} />
-      ))}
     </div>
   );
 }

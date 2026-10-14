@@ -27,7 +27,7 @@ export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; 
   return (
     <video
       ref={ref}
-      className="aspect-video w-full rounded-[22px] border border-line object-cover shadow-2xl shadow-black/60"
+      className="aspect-video w-full rounded-island bg-surface object-cover"
       poster={media.poster}
       aria-label={media.alt}
       autoPlay={visible && !reduced} loop={!reduced} controls={reduced} muted playsInline

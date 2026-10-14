@@ -1,13 +1,54 @@
 @import "tailwindcss";
 
 @theme {
+  --color-*: initial;
   --color-bg: #0e0e12;
   --color-surface: #16161c;
   --color-line: #26262f;
   --color-fg: #ececf1;
   --color-muted: #8e8e9c;
   --color-accent: var(--accent);
+  --color-danger: #f5837a;
+  --color-island: #0e0e12;
+  --color-island-edge: rgb(255 255 255 / 0.05);
+  --color-island-tile: rgb(255 255 255 / 0.04);
+
+  /* Escala de tipo: cada linha cai na grade de 4 px. */
+  --text-*: initial;
+  --text-tab: 0.6875rem;
+  --text-tab--line-height: 1rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.75rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-heading: 2rem;
+  --text-heading--line-height: 2.5rem;
+  --text-headline: 2.5rem;
+  --text-headline--line-height: 3rem;
+  --text-display: 3.5rem;
+  --text-display--line-height: 4rem;
+
+  --spacing-block: 3rem;
+  --spacing-section: 8rem;
+
+  --container-page: 72rem;
+  --container-text: 40rem;
+
+  --radius-*: initial;
+  --radius-key: 0.5rem;
+  --radius-tile: 0.75rem;
   --radius-island: 22px;
+
+  --shadow-*: initial;
+  --shadow-island: 0 16px 40px -16px rgb(0 0 0 / 0.7);
+  --shadow-key: 0 3px 0 0 var(--color-line);
+
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
@@ -20,6 +61,10 @@
 
 html, body { background: var(--color-bg); color: var(--color-fg); }
 body { overflow-x: hidden; }
+
+@layer base {
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
