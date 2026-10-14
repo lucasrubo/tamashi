@@ -36,10 +36,10 @@ O zip (em `C:\Users\lucas\Downloads\soul-avatar-qt.zip`) traz `qt/src/*` (C++/Qt
 | `calm` | white | 0.0 | 1.0 | repouso (padrão) |
 | `thinking` | purple | 0.2 | 1.5 | Pesquisa ativa (substitui o "curioso") |
 | `alert` | red | 0.65 | 1.9 | reservado: notificações |
-| `happy` | blue | 0.35 | 1.2 | reservado: chat |
+| `happy` | blue | 0.35 | 1.2 | Controles com música tocando (substitui a "dança"); depois, chat |
 
 Paletas `white`, `purple`, `red`, `blue` exatamente as do zip. Reações que hoje tocam "oi"/"pulo"
-(abrir a ilha, Island.qml:425 e :735) viram `flare()`. "soneca" (repouso longo, se existir) vira
+(abrir a ilha, Island.qml:425 e :735) viram `flare()`. "soneca" (repouso longo, `idle.sleepy`) vira
 `calm` com ritmo 0.6.
 
 ## 1. App
@@ -83,7 +83,7 @@ Paletas `white`, `purple`, `red`, `blue` exatamente as do zip. Reações que hoj
 - A ilha ganha altura só o necessário para a Tama não cobrir conteúdo (ela fica numa faixa própria
   embaixo, sobreposta à borda).
 - `running: island.mascotOn && island.contentT > 0 && !fullscreen`.
-- `state: island.searchActive ? "thinking" : "calm"`; `flare()` onde hoje há `alma.play(...)`.
+- `state: island.searchActive ? "thinking" : (Controles && Media.playing ? "happy" : "calm")`; com `idle.sleepy`, ritmo 0.6 (propriedade `pace` extra no `SoulItem`); `flare()` onde hoje há `alma.play(...)`.
 - Config: "Tama-chan" (liga/desliga) e "Tamanho da Tama-chan" continuam; o tamanho passa a valer
   para a altura da Tama na borda (faixa 40–96, padrão 56).
 
