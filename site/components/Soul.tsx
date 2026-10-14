@@ -53,18 +53,24 @@ function createGpu(canvas: HTMLCanvasElement, budget: SoulProps['budget']): Gpu 
   });
   if (!gl) return null;
   const program = gl.createProgram();
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`Soul: link: ${gl.getProgramInfoLog(program)}`);
-
-  const { data, count } = buildAvatarSwarm(budget);
   const vao = gl.createVertexArray();
   const buffer = gl.createBuffer();
+  try {
+    const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`Soul: link: ${gl.getProgramInfoLog(program)}`);
+  } catch (err) {
+    releaseGpu({ gl, program, vao, buffer });
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    throw err;
+  }
+
+  const { data, count } = buildAvatarSwarm(budget);
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -84,11 +90,12 @@ function createGpu(canvas: HTMLCanvasElement, budget: SoulProps['budget']): Gpu 
   return { gl, program, vao, buffer, count, at };
 }
 
-function releaseGpu({ gl, program, vao, buffer }: Gpu) {
+// Só os objetos: o contexto fica com o canvas, para um novo efeito (troca de budget, Fast Refresh)
+// reaproveitá-lo; o navegador o solta quando o canvas sai da página.
+function releaseGpu({ gl, program, vao, buffer }: Pick<Gpu, 'gl' | 'program' | 'vao' | 'buffer'>) {
   gl.deleteBuffer(buffer);
   gl.deleteVertexArray(vao);
   gl.deleteProgram(program);
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
 }
 
 /** A alma ao vivo (WebGL2, 30 fps, só enquanto se vê); sem WebGL2 ou com movimento reduzido, a imagem parada. */
@@ -146,20 +153,17 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
     }
 
     // A alma cabe na caixa o maior que seu quadro deixa (resizeGL do zip).
-    function resize(gl: WebGL2RenderingContext) {
-      view.width = Math.max(canvas!.clientWidth, 1);
-      view.height = Math.max(canvas!.clientHeight, 1);
+    function resize(width: number, height: number) {
+      view.width = Math.max(width, 1);
+      view.height = Math.max(height, 1);
       view.pxPerUnit = Math.min(view.height / (FRAME.top - FRAME.bottom), view.width / FRAME.minWidth);
       dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-      const w = Math.round(view.width * dpr), h = Math.round(view.height * dpr);
-      if (canvas!.width !== w || canvas!.height !== h) {
-        canvas!.width = w;
-        canvas!.height = h;
-      }
-      gl.viewport(0, 0, w, h);
+      canvas!.width = Math.round(view.width * dpr);
+      canvas!.height = Math.round(view.height * dpr);
     }
 
     function draw({ gl, at, vao, count }: Gpu) {
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       const was = tint.was, to = tint.to;
       gl.uniform1f(at.uTime, now);
       gl.uniform1f(at.uFire, fire);
@@ -187,7 +191,6 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       if (last >= 0 && t - last < FRAME_MS - 4) return; // 30 fps, com folga para o jitter do rAF
       const dt = last < 0 ? 0 : Math.min(0.1, (t - last) / 1000); // ao voltar, o fogo não salta
       last = t;
-      resize(gpu!.gl);
       step(dt);
       draw(gpu!);
     }
@@ -219,12 +222,15 @@ export function Soul({ budget, state = 'calm', cycle, interactive = false, class
       run();
     });
     io.observe(canvas);
+    const ro = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
+    ro.observe(canvas);
     const lost = () => setFailed(true);
     canvas.addEventListener('webglcontextlost', lost);
     document.addEventListener('visibilitychange', run);
 
     return () => {
       io.disconnect();
+      ro.disconnect();
       document.removeEventListener('visibilitychange', run);
       canvas.removeEventListener('webglcontextlost', lost);
       cancelAnimationFrame(raf);
