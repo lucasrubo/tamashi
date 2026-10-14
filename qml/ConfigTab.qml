@@ -131,7 +131,9 @@ Item {
         required property string label
         // Seção da aba onde a opção aparece.
         required property string section
-        visible: section === tab.section
+        // Com o feedback aberto, o Sistema mostra só ele: a lista inteira mais
+        // o texto passava da altura da ilha e o botão Enviar era cortado.
+        visible: section === tab.section && !(tab.feedbackOpen && label !== "Enviar feedback")
         default property alias control: holder.data
         width: column.width
         height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
