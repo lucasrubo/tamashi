@@ -34,7 +34,6 @@ qt_add_qml_module(tamashi
         qml/IslandWindow.qml
         qml/Island.qml
         qml/AppsTab.qml
-        qml/Mascot.qml
         qml/SearchTab.qml
         qml/ConfigTab.qml
         qml/CalendarTab.qml
@@ -77,7 +76,7 @@ target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::N
 add_custom_command(TARGET tamashi POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_SOURCE_DIR}/config $<TARGET_FILE_DIR:tamashi>/config
-    # Animações da Tama-chan (~5 MB por tema) ficam fora do exe
+    # Ícone do app (assets/icon) ao lado do exe
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tamashi>/assets
 )

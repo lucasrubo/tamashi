@@ -525,10 +525,11 @@ Item {
             label: "Tamanho da Tama-chan"
             section: "Ilha"
             Stepper {
-                value: tab.shellValue("mascot.size", 96)
+                // Valores antigos (até 160) caem na faixa nova, como na ilha.
+                value: Math.max(40, Math.min(96, tab.shellValue("mascot.size", 56)))
                 step: 8
-                from: 48
-                to: 160
+                from: 40
+                to: 96
                 onChanged: value => Config.setValue("shell", "mascot.size", value)
             }
         }
