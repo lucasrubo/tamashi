@@ -42,6 +42,8 @@ qt_add_qml_module(tamashi
         qml/MediaCard.qml
         qml/PowerTab.qml
         qml/UpdateBar.qml
+        qml/NotificationsTab.qml
+        qml/NotifyBurst.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
@@ -50,6 +52,7 @@ qt_add_qml_module(tamashi
         src/trayhost.cpp src/trayhost.h
         src/controls.cpp src/controls.h
         src/mediaservice.cpp src/mediaservice.h
+        src/notifications.cpp src/notifications.h
         src/power.cpp src/power.h
         src/updater.cpp src/updater.h
         src/feedback.cpp src/feedback.h
@@ -70,7 +73,7 @@ target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE 
     TAMASHI_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     TAMASHI_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     TAMASHI_VERSION_PATCH=${PROJECT_VERSION_PATCH})
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi winmm)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD
