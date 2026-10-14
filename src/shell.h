@@ -52,6 +52,9 @@ public:
     Q_INVOKABLE void restart();
     // Posição do cursor na tela (pixels físicos), mesmo fora da janela.
     Q_INVOKABLE QPoint cursorPos() const;
+    // Ilha aberta pelo teclado e ainda sem foco: a primeira letra digitada
+    // vai para a Pesquisa (typedToSearch), como no menu Iniciar.
+    Q_INVOKABLE void setTypeToSearch(bool on);
 
     void handleHotkey(int id);
 
@@ -72,6 +75,7 @@ signals:
     void taskViewCommit();
     // Alt apertado/solto (para a ilha sair da frente com o Alt segurado).
     void altHeldChanged(bool held);
+    void typedToSearch(const QString &text);
     void autostartChanged();
 
 private:

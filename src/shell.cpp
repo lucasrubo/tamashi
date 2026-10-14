@@ -80,6 +80,10 @@ std::atomic<bool> g_winTapOpensIsland{false};
 std::atomic<bool> g_winTabOpensIsland{true};
 // App em tela cheia: o hook não mexe em nada, as teclas vão para o app.
 std::atomic<bool> g_suspended{false};
+// Ilha aberta pelo teclado, ainda sem foco: letras vão para a Pesquisa.
+std::atomic<bool> g_typeToSearch{false};
+// Teclas engolidas para a Pesquisa: engole também o soltar delas.
+bool g_swallowedForSearch[256] = {};
 std::atomic<Shell *> g_shell{nullptr};
 
 // Avisa a interface sem esperar por ela.
@@ -128,6 +132,33 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
     if (!isWin) {
+        // Win solto, ilha aberta e começou a digitar: a letra vai para a
+        // Pesquisa (que abre e pega o foco); o app de trás não recebe nada.
+        if (key->vkCode < 256 && !down && g_swallowedForSearch[key->vkCode]) {
+            g_swallowedForSearch[key->vkCode] = false;
+            return 1;
+        }
+        if (down && g_typeToSearch && !g_winDown && key->vkCode < 256
+            && GetAsyncKeyState(VK_CONTROL) >= 0 && GetAsyncKeyState(VK_MENU) >= 0) {
+            BYTE state[256] = {};
+            if (GetAsyncKeyState(VK_SHIFT) < 0)
+                state[VK_SHIFT] = 0x80;
+            if (GetKeyState(VK_CAPITAL) & 1)
+                state[VK_CAPITAL] = 0x01;
+            const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
+            wchar_t buf[4] = {};
+            // 0x4: não mexe no estado do teclado (acentos pendentes do app).
+            const int n = ToUnicodeEx(key->vkCode, key->scanCode, state, buf, 4, 0x4, layout);
+            if (n == 1 && buf[0] >= 0x20 && buf[0] != 0x7f) {
+                g_swallowedForSearch[key->vkCode] = true;
+                const QString text = QString(QChar(buf[0]));
+                if (Shell *shell = g_shell.load())
+                    QMetaObject::invokeMethod(shell, [shell, text] { emit shell->typedToSearch(text); },
+                                              Qt::QueuedConnection);
+                return 1;
+            }
+        }
+
         // Alt segurado com o mouse sobre a ilha: ela sai da frente.
         if (key->vkCode == VK_LMENU || key->vkCode == VK_RMENU || key->vkCode == VK_MENU) {
             if (down != g_altDown) {
@@ -346,7 +377,12 @@ void Shell::checkFullscreen()
         const bool shell = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")
                            || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
         const HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
-        if (!shell && pid != GetCurrentProcessId() && mon
+        // Maximizada com barra de título nunca é tela cheia. Sem a reserva da
+        // moldura (acontecia em acesso remoto), um Chrome maximizado fica do
+        // tamanho do monitor (até passa, pelas bordas) e a ilha sumia.
+        const LONG style = GetWindowLongW(fg, GWL_STYLE);
+        const bool maximizedWindow = IsZoomed(fg) && (style & WS_CAPTION) == WS_CAPTION;
+        if (!shell && !maximizedWindow && pid != GetCurrentProcessId() && mon
             && mon == MonitorFromWindow(self, MONITOR_DEFAULTTOPRIMARY)) {
             MONITORINFO mi{sizeof(mi)};
             RECT r{};
@@ -488,6 +524,11 @@ void Shell::quit()
 {
     restoreSystem();
     QCoreApplication::quit();
+}
+
+void Shell::setTypeToSearch(bool on)
+{
+    g_typeToSearch = on;
 }
 
 void Shell::restart()

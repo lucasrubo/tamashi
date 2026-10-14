@@ -96,7 +96,30 @@ Item {
     onInteractiveChanged: {
         Shell.setInteractive(interactive)
         if (interactive)
-            Qt.callLater(() => { if (tabLoader.item && tabLoader.item.focusInput) tabLoader.item.focusInput() })
+            Qt.callLater(() => {
+                if (tabLoader.item && tabLoader.item.focusInput)
+                    tabLoader.item.focusInput()
+                // Letras digitadas antes de a Pesquisa pegar o foco.
+                if (pendingSearch !== "" && tabLoader.item && tabLoader.item.appendText) {
+                    tabLoader.item.appendText(pendingSearch)
+                    pendingSearch = ""
+                }
+            })
+    }
+
+    // Win e sair digitando: abre a Pesquisa com o que foi digitado.
+    property string pendingSearch: ""
+    function typeToSearch(text) {
+        if (searchActive && interactive && tabLoader.item && tabLoader.item.appendText) {
+            tabLoader.item.appendText(text)
+            return
+        }
+        pendingSearch += text
+        const i = tabs.indexOf("Pesquisa")
+        if (i < 0)
+            return
+        extraTab = ""
+        currentTab = i
     }
 
     // Win+Tab, como o Alt+Tab: com o Win segurado, o primeiro Tab abre a
@@ -636,6 +659,7 @@ Item {
         hoverArmed = expanded && hover.hovered
         if (!expanded) {
             holdOpen = false
+            pendingSearch = ""
             taskView = false
             if (tabLoader.item && tabLoader.item.selected !== undefined)
                 tabLoader.item.selected = -1

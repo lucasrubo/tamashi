@@ -9,6 +9,8 @@
 #include <QFileInfo>
 #include <QPointer>
 #include <QThreadPool>
+
+#include <thread>
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QRegularExpression>
@@ -121,22 +123,50 @@ AppSearch::AppSearch(QObject *parent)
     // Espera a digitação assentar antes de ir ao índice de arquivos.
     m_fileDebounce.setInterval(350);
     connect(&m_fileDebounce, &QTimer::timeout, this, &AppSearch::queryFiles);
+    // Já monta a lista de apps ao subir: a primeira Pesquisa abre pronta.
+    buildIndex();
 }
 
 void AppSearch::refreshIndex()
 {
-    // As janelas mudam o tempo todo: refaz a busca mesmo com o índice novo.
+    // Lista velha: refaz em segundo plano e segue com a atual enquanto isso.
+    // As janelas mudam o tempo todo: refaz a busca de qualquer jeito.
     if (!m_indexedAt.isValid() || m_indexedAt.secsTo(QDateTime::currentDateTime()) >= 60)
         buildIndex();
     search();
 }
 
+// Ler shell:AppsFolder leva de décimos a mais de um segundo: era feito na
+// thread da interface ao abrir a Pesquisa, e a ilha travava. Agora numa
+// thread própria; a resposta substitui a lista e refaz a busca.
 void AppSearch::buildIndex()
 {
-    m_apps.clear();
+    if (m_indexing)
+        return;
+    m_indexing = true;
+    QPointer<AppSearch> self(this);
+    std::thread([self] {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        QList<App> apps = collectApps();
+        if (SUCCEEDED(com))
+            CoUninitialize();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, apps] {
+            if (!self)
+                return;
+            self->m_indexing = false;
+            self->m_apps = apps;
+            self->m_indexedAt = QDateTime::currentDateTime();
+            self->search();
+        }, Qt::QueuedConnection);
+    }).detach();
+}
+
+QList<AppSearch::App> AppSearch::collectApps()
+{
+    QList<App> apps;
     IShellItem *folder = nullptr;
     if (FAILED(SHGetKnownFolderItem(FOLDERID_AppsFolder, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&folder))))
-        return;
+        return apps;
 
     IEnumShellItems *items = nullptr;
     if (SUCCEEDED(folder->BindToHandler(nullptr, BHID_EnumItems, IID_PPV_ARGS(&items)))) {
@@ -146,7 +176,7 @@ void AppSearch::buildIndex()
             if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &display))
                 && SUCCEEDED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &parsing))) {
                 const QString name = QString::fromWCharArray(display);
-                m_apps.append({name, name.toLower(), QString::fromWCharArray(parsing)});
+                apps.append({name, name.toLower(), QString::fromWCharArray(parsing)});
             }
             CoTaskMemFree(display);
             CoTaskMemFree(parsing);
@@ -155,7 +185,7 @@ void AppSearch::buildIndex()
         items->Release();
     }
     folder->Release();
-    m_indexedAt = QDateTime::currentDateTime();
+    return apps;
 }
 
 void AppSearch::setQuery(const QString &query)
@@ -164,8 +194,6 @@ void AppSearch::setQuery(const QString &query)
         return;
     m_query = query;
     emit queryChanged();
-    if (!m_indexedAt.isValid())
-        buildIndex();
     search();
 }
 

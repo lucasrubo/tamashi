@@ -24,6 +24,12 @@ FocusScope {
         input.forceActiveFocus()
     }
 
+    // Win e sair digitando: o texto chega antes do foco e entra aqui.
+    function appendText(t) {
+        input.text += t
+        input.cursorPosition = input.text.length
+    }
+
     function run(i) {
         if (Search.launch(i))
             tab.done()

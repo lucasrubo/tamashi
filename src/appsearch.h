@@ -51,12 +51,14 @@ private:
     };
 
     void buildIndex();
+    static QList<App> collectApps();
     void search();
     void queryFiles();
     void compose();
 
     QList<App> m_apps;
     QDateTime m_indexedAt;
+    bool m_indexing = false;
     QString m_query;
     QList<Result> m_windows;
     QList<Result> m_settings;

@@ -74,6 +74,8 @@ Window {
     title: "Tamashi"
 
     onExpandedChanged: {
+        if (!expanded)
+            openedByKeyboard = false
         contentAnim.stop()
         contentAnim.to = expanded ? contentTotal : 0
         contentAnim.duration = expanded ? contentTotal : 90 * scale
@@ -117,6 +119,8 @@ Window {
     Component.onCompleted: {
         Shell.attach(root)
         applyMask(false)
+        // Cria a Pesquisa já: ela monta a lista de apps em segundo plano.
+        Search.count
     }
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
     onActiveChanged: {
@@ -133,6 +137,13 @@ Window {
 
     // Alt segurado com o mouse sobre a ilha: ela some e deixa clicar no que
     // está atrás. Soltar o Alt (ou tirar o mouse dali) traz de volta, recolhida.
+    // Aberta pelo teclado (Win, atalho) e ainda sem foco: digitar vai para a
+    // Pesquisa. Aberta pelo mouse, não: a pessoa pode estar digitando em
+    // outro app com o mouse parado sobre a ilha.
+    property bool openedByKeyboard: false
+    readonly property bool typeToSearch: expanded && openedByKeyboard && !islandItem.interactive
+    onTypeToSearchChanged: Shell.setTypeToSearch(typeToSearch)
+
     property bool altHeld: false
     property bool fleeing: false
     property bool fleeMasked: false
@@ -181,7 +192,11 @@ Window {
     }
     Connections {
         target: Shell
-        function onToggleIslandRequested() { root.expanded = !root.expanded }
+        function onToggleIslandRequested() {
+            root.openedByKeyboard = !root.expanded
+            root.expanded = !root.expanded
+        }
+        function onTypedToSearch(text) { islandItem.typeToSearch(text) }
         function onSearchRequested() { islandItem.toggleSearch() }
         function onTaskViewStep(delta) { islandItem.taskViewStep(delta) }
         function onTaskViewArrow(dx, dy) { islandItem.taskViewArrow(dx, dy) }
