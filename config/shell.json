@@ -10,8 +10,8 @@
     "layout": "row"
   },
   "mascot": {
-    "enabled": true,
-    "theme": "vermelho"
+    "enabled": false,
+    "theme": "branco"
   },
   "hotkeys": {
     "winKey": "island",

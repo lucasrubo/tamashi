@@ -493,7 +493,7 @@ Item {
     }
 
     // Alma: só com a ilha aberta, no canto esquerdo.
-    readonly property bool mascotOn: (island.shell.mascot || {}).enabled !== false
+    readonly property bool mascotOn: (island.shell.mascot || {}).enabled === true
     Mascot {
         id: alma
         visible: island.mascotOn && island.contentT > 0
@@ -503,7 +503,7 @@ Item {
         x: island.insetLeft + 18
         y: island.insetTop
         z: 1
-        theme: (island.shell.mascot || {}).theme || "vermelho"
+        theme: (island.shell.mascot || {}).theme || "branco"
 
         // O estado acompanha a aba: curiosa (com a interrogação) na Pesquisa.
         // Dança nos Controles (onde fica o player) com algo tocando.

@@ -121,9 +121,9 @@ void Config::reload()
         m_shell = withValue(m_shell, {QStringLiteral("island"), QStringLiteral("position")},
                             userIsland.value(QStringLiteral("edge")));
 
-    // O tema da Tama-chan define a cor de destaque de toda a interface.
+    // O tema (antes "tema da Tama-chan") define a cor de destaque de toda a interface.
     const QString theme = m_shell.value(QStringLiteral("mascot")).toMap()
-                              .value(QStringLiteral("theme"), QStringLiteral("vermelho")).toString();
+                              .value(QStringLiteral("theme"), QStringLiteral("branco")).toString();
     const QVariant accent = m_tokens.value(QStringLiteral("themes")).toMap()
                                 .value(theme).toMap().value(QStringLiteral("accent"));
     if (accent.isValid())
