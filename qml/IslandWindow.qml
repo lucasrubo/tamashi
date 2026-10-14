@@ -90,8 +90,10 @@ Window {
     title: "Tamashi"
 
     onExpandedChanged: {
-        if (!expanded)
+        if (!expanded) {
             openedByKeyboard = false
+            Shell.islandCollapsed()
+        }
         contentAnim.stop()
         contentAnim.to = expanded ? contentTotal : 0
         contentAnim.duration = expanded ? contentTotal : 90 * scale

@@ -50,6 +50,10 @@ public:
     // Ao desligar, devolve o foco para a janela que estava ativa antes.
     Q_INVOKABLE void setInteractive(QQuickWindow *window, bool on);
     Q_INVOKABLE void quit();
+    // Atalho da ilha (toque no Win ou tecla configurada), inclusive com um
+    // app em tela cheia: aí a ilha aparece por cima até recolher.
+    void requestToggleIsland();
+    Q_INVOKABLE void islandCollapsed();
     // Fecha e abre de novo (Config > Sistema): a nova cópia espera esta sair.
     Q_INVOKABLE void restart();
     // Posição do cursor na tela (pixels físicos), mesmo fora da janela.
@@ -131,6 +135,8 @@ private:
     // segundo (app que entra em tela cheia sem trocar o foco, como o F11).
     QTimer m_fullscreenPoll;
     bool m_fullscreenApp = false;
+    // Ilha aberta pelo atalho por cima do app em tela cheia.
+    bool m_overGame = false;
 
 public:
     void ensureTopmost();

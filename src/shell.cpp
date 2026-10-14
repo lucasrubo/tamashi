@@ -95,7 +95,8 @@ bool g_swallowedDuringWin = false;
 bool g_taskViewActive = false;
 std::atomic<bool> g_winTapOpensIsland{false};
 std::atomic<bool> g_winTabOpensIsland{true};
-// App em tela cheia: o hook não mexe em nada, as teclas vão para o app.
+// App em tela cheia: as teclas vão para o app. Só o toque no Win continua
+// abrindo a ilha (por cima do jogo); o resto do hook não mexe em nada.
 std::atomic<bool> g_suspended{false};
 // Ilha aberta pelo teclado, ainda sem foco: letras vão para a Pesquisa.
 std::atomic<bool> g_typeToSearch{false};
@@ -142,11 +143,19 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const auto *key = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lp);
-    if ((key->flags & LLKHF_INJECTED) || g_suspended)
+    if (key->flags & LLKHF_INJECTED)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
+
+    if (g_suspended && !isWin) {
+        // Win+G, Win+Shift+S... no jogo: continua sendo combinação, e o
+        // soltar do Win não abre a ilha.
+        if (down && g_winDown)
+            g_winCombo = true;
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
+    }
 
     if (!isWin) {
         // Win solto, ilha aberta e começou a digitar: a letra vai para a
@@ -272,7 +281,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     SendInput(3, in, sizeof(INPUT));
 
     if (tap)
-        notify(&Shell::toggleIslandRequested);
+        notify(&Shell::requestToggleIsland);
     return 1;
 }
 
@@ -482,7 +491,9 @@ void Shell::checkFullscreen()
     // Teclas: o app em tela cheia está na frente, então os atalhos da ilha
     // ficam suspensos não importa o monitor.
     const bool any = full != nullptr;
-    g_suspended = any;
+    // Ilha aberta por cima do jogo: as teclas dela (digitar na Pesquisa)
+    // voltam a valer até ela recolher (islandCollapsed).
+    g_suspended = any && !m_overGame;
     if (any != m_fullscreenApp) {
         m_fullscreenApp = any;
         emit fullscreenAppChanged();
@@ -493,7 +504,7 @@ void Shell::checkFullscreen()
     for (QQuickWindow *w : std::as_const(m_windows)) {
         if (!w)
             continue;
-        const bool hide = full && MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST) == full;
+        const bool hide = full && !m_overGame && MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST) == full;
         if (hide && w->isVisible()) {
             w->hide();
         } else if (!hide && !w->isVisible()) {
@@ -501,6 +512,26 @@ void Shell::checkFullscreen()
             SetWindowPos(hwndOf(w), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
+}
+
+void Shell::requestToggleIsland()
+{
+    // Em tela cheia a ilha daquele monitor está escondida: volta à cena só
+    // enquanto estiver aberta (islandCollapsed esconde de novo). O Win
+    // tocado no jogo abre a ilha, nunca o Iniciar.
+    if (m_fullscreenApp && !m_overGame) {
+        m_overGame = true;
+        checkFullscreen();
+    }
+    emit toggleIslandRequested();
+}
+
+void Shell::islandCollapsed()
+{
+    if (!m_overGame)
+        return;
+    m_overGame = false;
+    checkFullscreen();
 }
 
 void Shell::ensureTopmost()
@@ -733,10 +764,8 @@ void Shell::restart()
 
 void Shell::handleHotkey(int id)
 {
-    if (id == ToggleIsland) {
-        if (!m_fullscreenApp)
-            emit toggleIslandRequested();
-    }
+    if (id == ToggleIsland)
+        requestToggleIsland();
     else if (id == Panic)
         quit();
 }
