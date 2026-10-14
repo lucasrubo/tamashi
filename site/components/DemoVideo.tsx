@@ -16,6 +16,14 @@ export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; 
     return () => io.disconnect();
   }, [priority]);
 
+  // <source> que entra depois da montagem não é lido sozinho: o vídeo precisa de load().
+  useEffect(() => {
+    const v = ref.current;
+    if (priority || !visible || !v) return;
+    v.load();
+    if (!reduced) v.play().catch(() => {});
+  }, [priority, visible, reduced]);
+
   useEffect(() => {
     if (!reduced || !ref.current) return;
     ref.current.pause();
