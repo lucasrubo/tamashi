@@ -18,3 +18,6 @@ export const ISLAND = {
 
 // SpringAnimation do Qt (spring 3.5, damping 0.3) traduzida a olho para o motion.
 export const SPRING = { type: 'spring', stiffness: 260, damping: 24, mass: 1 } as const;
+
+// Moldura da tela (config/tokens.json "frame"); o encaixe vira um arco simples no site.
+export const FRAME = { thickness: 10, radius: 25, fillet: 14, islandRadius: 20 } as const;
