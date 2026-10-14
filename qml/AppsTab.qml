@@ -371,8 +371,10 @@ FocusScope {
     }
 
     // Clique direito num app: menu numa janela própria, que pode passar da
-    // ilha. Clicar na ilha fora dele, o app perder/ganhar foco ou a ilha
-    // recolher fecha.
+    // ilha. Fecha com um clique em qualquer lugar fora dele (área de trabalho,
+    // outro app, abas, rodapé: hook do mouse do Shell), o app perder/ganhar
+    // foco ou a ilha recolher. Dentro da aba, o clique que fecha não chega
+    // aos apps.
     MouseArea {
         anchors.fill: parent
         z: 9
@@ -383,6 +385,11 @@ FocusScope {
     Connections {
         target: Qt.application
         function onStateChanged() { contextMenu.visible = false }
+    }
+    Connections {
+        target: Shell
+        enabled: contextMenu.visible
+        function onPressedOutside() { contextMenu.visible = false }
     }
     Window {
         id: contextMenu
@@ -402,6 +409,8 @@ FocusScope {
         flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
         color: "transparent"
         visible: false
+        onVisibleChanged: Shell.watchPressOutside(contextMenu, visible)
+        Component.onDestruction: Shell.watchPressOutside(contextMenu, false)
         width: jumpRows.length > 0 ? 280 : 200
         // Altura pelas linhas, já na hora de abrir (a Column só arruma no
         // quadro seguinte): cabeçalho 22, item 26, divisória 1, ação 30.
@@ -433,11 +442,13 @@ FocusScope {
                 ++shown
             }
             contextMenu.jumpRows = rows
-            // Dentro da tela da ilha; sem espaço embaixo, abre para cima.
+            // Dentro da área útil da tela da ilha (sem a barra do Windows);
+            // sem espaço embaixo, abre para cima.
             const m = 8
-            const left = tab.Screen.virtualX + m, top = tab.Screen.virtualY + m
-            const right = tab.Screen.virtualX + tab.Screen.width - m
-            const bottom = tab.Screen.virtualY + tab.Screen.height - m
+            const area = Shell.availableGeometry(tab.Window.window)
+            const left = area.x + m, top = area.y + m
+            const right = area.x + area.width - m
+            const bottom = area.y + area.height - m
             contextMenu.x = Math.max(left, Math.min(x, right - width))
             contextMenu.y = Math.max(top, y + height > bottom ? y - height : y)
             contextMenu.show()

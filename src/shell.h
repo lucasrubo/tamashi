@@ -60,6 +60,11 @@ public:
     Q_INVOKABLE QPointF cursorIn(QQuickWindow *window) const;
     // A tecla Win e os atalhos abrem a ilha do monitor onde está o mouse.
     Q_INVOKABLE bool isTargetWindow(QQuickWindow *window) const;
+    // Enquanto on, um clique de qualquer botão fora de window (outro app, a
+    // área de trabalho, o resto da ilha) emite pressedOutside.
+    Q_INVOKABLE void watchPressOutside(QWindow *window, bool on);
+    // Área útil da tela de window (sem a barra de tarefas), em px lógicos.
+    Q_INVOKABLE QRect availableGeometry(QWindow *window) const;
 
     void handleHotkey(int id);
 
@@ -81,6 +86,7 @@ signals:
     // Alt apertado/solto (para a ilha sair da frente com o Alt segurado).
     void altHeldChanged(bool held);
     void typedToSearch(const QString &text);
+    void pressedOutside();
     void autostartChanged();
 
 private:
