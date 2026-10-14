@@ -1,0 +1,12 @@
+[
+  { "id": "hero",      "trim": [0.5, 6.5], "zoom": { "to": 2.2, "cx": 0.5, "cy": 0.12, "from": 1.0, "until": 2.4 } },
+  { "id": "pesquisa",  "trim": [0.5, 6.5], "zoom": { "to": 2.0, "cx": 0.5, "cy": 0.18, "from": 0.3, "until": 1.3 } },
+  { "id": "apps",      "trim": [0.5, 6.5], "zoom": { "to": 2.0, "cx": 0.5, "cy": 0.18, "from": 0.3, "until": 1.3 } },
+  { "id": "jumplist",  "trim": [0.5, 4.5], "zoom": { "to": 2.2, "cx": 0.5, "cy": 0.2,  "from": 0.2, "until": 1.0 } },
+  { "id": "controles", "trim": [0.5, 7.5], "zoom": { "to": 2.0, "cx": 0.5, "cy": 0.2,  "from": 0.3, "until": 1.3 }, "blur": [] },
+  { "id": "midia",     "trim": [0.5, 5.5], "zoom": { "to": 2.4, "cx": 0.5, "cy": 0.15, "from": 0.3, "until": 1.3 } },
+  { "id": "bandeja",   "trim": [0.5, 4.5], "zoom": { "to": 2.4, "cx": 0.6, "cy": 0.1,  "from": 0.2, "until": 1.0 } },
+  { "id": "config",    "trim": [0.5, 7.5], "zoom": { "to": 2.0, "cx": 0.5, "cy": 0.2,  "from": 0.3, "until": 1.3 } },
+  { "id": "wintab",    "trim": [0.5, 5.5], "zoom": { "to": 2.0, "cx": 0.5, "cy": 0.18, "from": 0.3, "until": 1.3 } },
+  { "id": "alt",       "trim": [0.5, 4.5] }
+]
