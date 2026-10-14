@@ -15,12 +15,16 @@ FocusScope {
     // Rolagem, como uma dock: duas fileiras à mostra, as outras embaixo, e a
     // roda do mouse passa de uma em uma.
     property bool scrollRows: false
+    // Só ícones (Config > Ilha): blocos menores sem o título; o título vira
+    // dica com o mouse em cima. Nas laterais a lista continua com título.
+    property bool iconsOnly: false
+    readonly property bool compact: iconsOnly && !vertical
     readonly property bool rolling: scrollRows && !vertical
     signal activated()
     signal done()
 
     readonly property var text: tokens.text
-    readonly property int columns: vertical ? 1 : Math.max(1, Math.floor(layoutWidth / 96))
+    readonly property int columns: vertical ? 1 : Math.max(1, Math.floor(layoutWidth / grid.cellWidth))
     readonly property int maxRows: vertical ? 9 : scrollRows ? 2 : 3
     readonly property int totalRows: Math.max(1, Math.ceil(grid.count / columns))
     readonly property int rows: Math.min(maxRows, totalRows)
@@ -150,8 +154,8 @@ FocusScope {
         clip: true
         model: Windows
         boundsBehavior: Flickable.StopAtBounds
-        cellWidth: tab.vertical ? tab.layoutWidth : 96
-        cellHeight: tab.vertical ? 44 : 84
+        cellWidth: tab.vertical ? tab.layoutWidth : tab.compact ? 56 : 96
+        cellHeight: tab.vertical ? 44 : tab.compact ? 56 : 84
         // Rolagem: sem arrastar, a roda troca de fileira inteira.
         interactive: !tab.rolling
 
@@ -213,6 +217,13 @@ FocusScope {
             // Sendo arrastado: a casa dele fica marcada (é onde ele vai cair)
             // e o ícone de verdade viaja com o cursor.
             readonly property bool dragged: tab.dragItem === tile
+            readonly property bool hovered: area.containsMouse || closeArea.containsMouse
+            onHoveredChanged: {
+                if (hovered)
+                    tab.hoveredTile = tile
+                else if (tab.hoveredTile === tile)
+                    tab.hoveredTile = null
+            }
 
             width: grid.cellWidth
             height: grid.cellHeight
@@ -232,7 +243,7 @@ FocusScope {
             Image {
                 id: iconImage
                 x: tab.vertical ? 12 : (parent.width - width) / 2
-                y: tab.vertical ? (parent.height - height) / 2 : 12
+                y: tab.vertical || tab.compact ? (parent.height - height) / 2 : 12
                 width: tab.vertical ? 24 : 28
                 height: width
                 source: tile.icon
@@ -256,6 +267,7 @@ FocusScope {
             }
 
             Text {
+                visible: !tab.compact
                 x: tab.vertical ? iconImage.x + iconImage.width + 10 : 7
                 y: tab.vertical ? (parent.height - height) / 2 : iconImage.y + iconImage.height + 6
                 width: tab.vertical ? parent.width - x - 34 : parent.width - 14
@@ -368,6 +380,32 @@ FocusScope {
         opacity: 0.95
         scale: visible ? 1.1 : 0.8
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+    }
+
+    // Só ícones: o título da janela sob o mouse, como dica. Fica fora da
+    // grade (que recorta os blocos) e acompanha o bloco ao trocar de um
+    // para outro.
+    property Item hoveredTile: null
+    onHoveredTileChanged: {
+        if (!hoveredTile)
+            return
+        const p = hoveredTile.mapToItem(tab, 0, 0)
+        tipAnchor.x = p.x
+        tipAnchor.y = p.y
+        tipAnchor.width = hoveredTile.width
+        tipAnchor.height = hoveredTile.height
+    }
+    Item {
+        id: tipAnchor
+        z: 50
+        visible: tab.compact
+        IconTip {
+            text: tab.hoveredTile ? tab.hoveredTile.title : ""
+            hovered: tab.hoveredTile !== null && tab.dragItem === null && !contextMenu.visible
+            tokens: tab.tokens
+            // Embaixo a ilha acaba logo depois da fileira e cortaria a dica.
+            above: true
+        }
     }
 
     // Clique direito num app: menu numa janela própria, que pode passar da

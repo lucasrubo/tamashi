@@ -36,11 +36,8 @@ Item {
     readonly property real insetLeft: ax < 0 ? frameT : 0
     readonly property real insetRight: ax > 0 ? frameT : 0
 
-    // Abas só com ícone (Config > Ilha): nas laterais some o nome e a
-    // coluna estreita; o nome vira dica com o mouse em cima.
-    readonly property bool iconTabs: (shell.island || {}).iconTabs === true
     // Coluna das abas no modo vertical.
-    readonly property real tabColumnWidth: iconTabs ? 34 : 120
+    readonly property real tabColumnWidth: 120
     // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
     // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
     // 4 px de cada; numa ilha baixa encolhe até caber (mínimo 24) em vez de
@@ -366,7 +363,7 @@ Item {
                         id: tabIcon
                         visible: parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
-                        x: island.vertical && !island.iconTabs ? 14 : (parent.width - width) / 2
+                        x: island.vertical ? 14 : (parent.width - width) / 2
                         text: parent.glyph
                         font.family: "Segoe Fluent Icons"
                         font.pixelSize: 15
@@ -374,7 +371,7 @@ Item {
                     }
                     Text {
                         id: label
-                        visible: !parent.iconTab || (island.vertical && !island.iconTabs)
+                        visible: !parent.iconTab || island.vertical
                         anchors.verticalCenter: parent.verticalCenter
                         x: island.vertical ? (parent.iconTab ? tabIcon.x + tabIcon.width + 10 : 14) : (parent.width - width) / 2
                         text: modelData
@@ -433,6 +430,7 @@ Item {
             layoutWidth: island.layoutWidth
             vertical: island.vertical
             scrollRows: ((island.shell.apps || {}).layout || "row") === "row"
+            iconsOnly: (island.shell.apps || {}).iconsOnly === true
             onDone: island.closeFromContent()
             onActivated: {
                 soul.flare()

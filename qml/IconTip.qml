@@ -22,7 +22,7 @@ Rectangle {
     z: 100
     anchors.horizontalCenter: parent.horizontalCenter
     y: above ? -height - 6 : parent.height + 6
-    width: label.implicitWidth + 16
+    width: label.width + 16
     height: label.implicitHeight + 8
     radius: height / 2
     color: tokens ? Qt.lighter(tokens.frame.color, 1.9) : "#24242c"
@@ -35,6 +35,9 @@ Rectangle {
     Text {
         id: label
         anchors.centerIn: parent
+        // Títulos de janela compridos: corta com reticências.
+        width: Math.min(implicitWidth, 260)
+        elide: Text.ElideRight
         text: tip.text
         color: tip.tokens ? tip.tokens.text.primary : "#ececf1"
         font.pixelSize: 11
