@@ -3,8 +3,9 @@
 # veem a versão nova na próxima consulta e avisam na ilha.
 #
 # Antes: subir a versão em project() no CMakeLists.txt.
-# Uso:   $env:SUPABASE_SECRET_KEY = "sb_secret_..."   (nunca no repositório)
-#        powershell -File scripts\release.ps1 -Notes "o que mudou"
+# Chave: SUPABASE_SECRET_KEY=sb_secret_... no arquivo .env.release na raiz
+#        (fora do git), ou na variável de ambiente de mesmo nome.
+# Uso:   powershell -File scripts\release.ps1 -Notes "o que mudou"
 param(
     [string]$Notes = ""
 )
@@ -14,13 +15,21 @@ $SupabaseUrl = "https://jubhajgdwgkaogaoxoxf.supabase.co"
 $Bucket = "updates"
 $MaxBytes = 50MB  # limite por arquivo do plano gratuito
 
+$root = Split-Path $PSScriptRoot -Parent
 $key = $env:SUPABASE_SECRET_KEY
-if (-not $key) { throw "Defina SUPABASE_SECRET_KEY (chave secreta do projeto, em Settings > API Keys)." }
+$envFile = Join-Path $root ".env.release"
+if (-not $key -and (Test-Path $envFile)) {
+    foreach ($line in Get-Content $envFile) {
+        if ($line -match '^\s*SUPABASE_SECRET_KEY\s*=\s*(.+?)\s*$') { $key = $Matches[1].Trim('"') }
+    }
+}
+if (-not $key -or $key -like "*COLE_AQUI*") {
+    throw "Coloque a chave secreta (Settings > API Keys) em .env.release: SUPABASE_SECRET_KEY=sb_secret_..."
+}
 $headers = @{ apikey = $key }
 # Chave antiga (JWT service_role) também vai no Authorization; as novas (sb_secret_) não.
 if (-not $key.StartsWith("sb_")) { $headers.Authorization = "Bearer $key" }
 
-$root = Split-Path $PSScriptRoot -Parent
 $version = (Select-String -Path "$root\CMakeLists.txt" -Pattern 'project\(tamashi VERSION ([0-9.]+)').Matches[0].Groups[1].Value
 
 # Não publica a mesma versão duas vezes: o app compara pela versão.

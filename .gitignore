@@ -6,3 +6,6 @@ tools/mascot/node_modules/
 tools/mascot/frames/
 tools/mascot/frames-*/
 dist/
+
+# Chave secreta do Supabase para scripts/release.ps1
+.env.release
