@@ -27,7 +27,7 @@ export const RECURSOS: Recurso[] = [
     text: 'Clique na hora para abrir o calendário.', bullets: [] },
   { id: 'config', title: 'Config', take: 'config', tab: 'Apps',
     text: 'Tudo ajustável sem editar arquivo.',
-    bullets: ['Cor de destaque da interface: vermelho, azul, roxo, verde ou branco', 'Transparência da moldura e da ilha, de 2 em 2%', 'Espessura da moldura e raio dos cantos', 'Abrir só com clique', 'Iniciar com o Windows', 'Reiniciar o Tamashi', 'Ver a versão e procurar atualização'] },
+    bullets: ['Cor de destaque da interface: branco (padrão), vermelho, azul, roxo ou verde', 'Transparência da moldura e da ilha, de 2 em 2%', 'Espessura da moldura e raio dos cantos', 'Abrir só com clique', 'Iniciar com o Windows', 'Reiniciar o Tamashi', 'Ver a versão e procurar atualização'] },
   { id: 'moldura', title: 'Moldura e vários monitores',
     text: 'Uma moldura fina e arredondada contorna a tela, e a ilha aparece em todos os monitores.', bullets: [] },
   { id: 'tela-cheia', title: 'Tela cheia',
