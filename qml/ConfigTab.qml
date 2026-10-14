@@ -302,6 +302,42 @@ Item {
                 onToggled: value => Config.setValue("shell", "taskbar.takeOver", value)
             }
         }
+        // A barra escondida ainda reserva a faixa dela: janelas maximizadas
+        // param antes da moldura. Só o Configurações do Windows liga o
+        // "ocultar automaticamente", que libera o espaço.
+        SettingRow {
+            id: taskbarGapRow
+            property bool reserves: Shell.taskbarReservesSpace()
+            visible: reserves && section === tab.section && !tab.feedbackOpen
+            label: "Barra do Windows ocupando espaço"
+            section: "Sistema"
+            Timer {
+                interval: 2000
+                repeat: true
+                running: true
+                onTriggered: taskbarGapRow.reserves = Shell.taskbarReservesSpace()
+            }
+            Rectangle {
+                width: gapLabel.implicitWidth + 24
+                height: 28
+                radius: 14
+                color: gapArea.containsMouse ? Qt.alpha(tab.text.accent, 0.3) : Qt.alpha(tab.text.accent, 0.18)
+                Text {
+                    id: gapLabel
+                    anchors.centerIn: parent
+                    text: "Ligar ocultar automaticamente"
+                    color: tab.text.primary
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: gapArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Shell.openTaskbarSettings()
+                }
+            }
+        }
         SettingRow {
             label: "Enviar feedback"
             section: "Sistema"
@@ -502,6 +538,22 @@ Item {
                 options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }]
                 current: tab.shellValue("island.collapsed", "dot")
                 onPicked: value => Config.setValue("shell", "island.collapsed", value)
+            }
+        }
+        SettingRow {
+            label: "Segundos no relógio"
+            section: "Ilha"
+            Toggle {
+                checked: tab.shellValue("clock.seconds", false)
+                onToggled: value => Config.setValue("shell", "clock.seconds", value)
+            }
+        }
+        SettingRow {
+            label: "Notificações do Windows"
+            section: "Ilha"
+            Toggle {
+                checked: tab.shellValue("notifications.enabled", true)
+                onToggled: value => Config.setValue("shell", "notifications.enabled", value)
             }
         }
         SettingRow {

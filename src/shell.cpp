@@ -533,6 +533,16 @@ QRect Shell::availableGeometry(QWindow *window) const
     return screen ? screen->availableGeometry() : QRect();
 }
 
+bool Shell::taskbarReservesSpace() const
+{
+    return m_taskbar.isActive() && !taskbar::isAutoHide();
+}
+
+void Shell::openTaskbarSettings()
+{
+    ShellExecuteW(nullptr, L"open", L"ms-settings:taskbar", nullptr, nullptr, SW_SHOWNORMAL);
+}
+
 QPoint Shell::cursorPos() const
 {
     POINT p{};

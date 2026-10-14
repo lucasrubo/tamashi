@@ -282,7 +282,13 @@ void TaskbarController::ensureWorkArea()
             continue;
         MONITORINFO mi{sizeof(mi)};
         GetMonitorInfoW(MonitorFromWindow(t.monitorOf, MONITOR_DEFAULTTONEAREST), &mi);
-        lost = lost || EqualRect(&mi.rcWork, &mi.rcMonitor);
+        // As AppBars reservam a espessura nas quatro bordas: uma borda mais
+        // perto que isso do monitor perdeu a reserva (o Explorer recalcula a
+        // área só com a barra dele, e aí ela nem é igual ao monitor).
+        const RECT &w = mi.rcWork, &m = mi.rcMonitor;
+        const int th = t.thickness;
+        lost = lost || w.left < m.left + th || w.top < m.top + th
+                    || w.right > m.right - th || w.bottom > m.bottom - th;
     }
     if (!lost)
         return;

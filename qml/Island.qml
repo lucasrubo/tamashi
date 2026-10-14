@@ -21,6 +21,13 @@ Item {
     signal expandRequested()
     signal collapseRequested()
 
+    // Recolhida em pílula (modo hora) e o que vai nela; quem decide é a
+    // janela (IslandWindow).
+    property bool clockPill: false
+    property bool clockSeconds: false
+    property bool notifyOn: true
+    readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
+
     readonly property var anim: tokens.anim
 
     readonly property real frameT: tokens.frame.thickness
@@ -294,7 +301,6 @@ Item {
 
     // Recolhida no modo hora: só o relógio, no meio da parte da pílula fora
     // da moldura.
-    readonly property bool clockPill: (shell.island || {}).collapsed === "clock"
     Text {
         id: pillClock
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
@@ -304,7 +310,8 @@ Item {
         color: island.text.primary
         font.pixelSize: 13
         font.weight: Font.DemiBold
-        text: Qt.formatTime(clockTick.now, "HH:mm")
+        font.features: { "tnum": 1 }
+        text: Qt.formatTime(clockTick.now, island.clockFormat)
 
         QtObject { id: clockTick; property date now: new Date() }
         Timer {
@@ -405,7 +412,8 @@ Item {
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
                            : island.currentName === "Controles" ? controlsTab
-                           : island.currentName === "Energia" ? powerTab : placeholder
+                           : island.currentName === "Energia" ? powerTab
+                           : island.currentName === "Notificações" ? notificationsTab : placeholder
         }
     }
 
@@ -466,6 +474,16 @@ Item {
         TrayTab {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
+            onDone: island.closeFromContent()
+        }
+    }
+
+    Component {
+        id: notificationsTab
+        NotificationsTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            maxHeight: island.maxContentHeight
             onDone: island.closeFromContent()
         }
     }
@@ -536,7 +554,8 @@ Item {
         x: island.insetLeft + 18
         y: island.insetTop + 10 + (30 - height) / 2
         z: 1
-        text: Qt.formatTime(almaTick.now, "HH:mm")
+        text: Qt.formatTime(almaTick.now, island.clockFormat)
+        font.features: { "tnum": 1 }
         color: island.currentName === "Calendário" || clockArea.containsMouse ? island.text.accent : island.text.primary
         font.pixelSize: 14
         font.weight: Font.DemiBold
@@ -610,6 +629,48 @@ Item {
         panel: "Controles"
         x: island.vertical ? powerButton.x + width + 6 : configButton.x
         y: island.vertical ? powerButton.y : configButton.y - height - 6
+    }
+
+    // Sino das notificações, à esquerda do idioma (ou da bandeja); com
+    // notificação não vista ganha um ponto vermelho.
+    Rectangle {
+        id: bellPill
+        readonly property bool current: island.extraTab === "Notificações"
+        readonly property Item anchorItem: langPill.visible ? langPill : trayPill.visible ? trayPill : null
+        visible: island.contentT > 0 && island.notifyOn
+        opacity: island.fade(island.anim.contentDelayMs)
+        z: 1
+        x: island.vertical ? (anchorItem ? anchorItem.x + anchorItem.width + 6 : island.insetLeft + 18)
+         : (anchorItem ? anchorItem.x - width - 6 : island.width - island.insetRight - 18 - width)
+        y: trayPill.y
+        width: 30
+        height: 30
+        radius: 15
+        color: current ? Qt.alpha(island.text.accent, 0.18)
+             : bellArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
+        Text {
+            anchors.centerIn: parent
+            text: "\uEA8F"
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: 13
+            color: bellPill.current || bellArea.containsMouse ? island.text.accent : island.text.secondary
+        }
+        Rectangle {
+            visible: Notifications.unread > 0
+            x: parent.width - width - 5
+            y: 5
+            width: 7
+            height: 7
+            radius: 3.5
+            color: "#ff4730"
+        }
+        MouseArea {
+            id: bellArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: island.openExtra("Notificações")
+        }
     }
 
     // Idioma/layout do teclado (POR / BR), ao lado da bandeja; clicar troca
@@ -745,6 +806,9 @@ Item {
                 tabLoader.item.revealActive()
             idle.sleepy = false
             soul.flare()
+            // Abriu com notificação esperando: mostra a lista.
+            if (island.notifyOn && Notifications.unread > 0)
+                extraTab = "Notificações"
         }
     }
 }

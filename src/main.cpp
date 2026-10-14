@@ -3,6 +3,7 @@
 #include "config.h"
 #include "shell.h"
 #include "mediaservice.h"
+#include "notifications.h"
 #include "trayhost.h"
 #include "soul/soul_constants.h"
 #include "soul/soul_swarm.h"
@@ -179,6 +180,7 @@ int main(int argc, char *argv[])
     Shell shell(nullptr);
     TrayHost tray(nullptr);
     MediaService media(nullptr);
+    NotificationService notifications(nullptr);
     spawnWatchdog();
 
     QQmlApplicationEngine engine;
