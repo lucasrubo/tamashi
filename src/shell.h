@@ -65,6 +65,11 @@ public:
     Q_INVOKABLE void watchPressOutside(QWindow *window, bool on);
     // Área útil da tela de window (sem a barra de tarefas), em px lógicos.
     Q_INVOKABLE QRect availableGeometry(QWindow *window) const;
+    // A barra do Windows escondida ainda reserva a faixa dela (sem o
+    // "ocultar automaticamente" ligado): janelas maximizadas param antes da
+    // moldura. Neste Windows só o próprio Configurações liga o autohide.
+    Q_INVOKABLE bool taskbarReservesSpace() const;
+    Q_INVOKABLE void openTaskbarSettings();
 
     void handleHotkey(int id);
 
