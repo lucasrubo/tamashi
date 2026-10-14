@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { BetaBadge } from '@/components/BetaBadge';
 import { WaitlistForm } from '@/components/WaitlistForm';
 import { DemoVideo } from '@/components/DemoVideo';
 import { IslandLoop, IslandDemo } from '@/components/IslandDemo';
 import { FeatureCard } from '@/components/FeatureCard';
+import { Soul } from '@/components/Soul';
 import { fetchReleases, formatDate } from '@/lib/releases';
 
 export const revalidate = 600;
@@ -29,15 +29,20 @@ export default async function Home() {
   return (
     <div className="mx-auto max-w-page px-4 sm:px-6">
       <section aria-labelledby="hero-titulo" className="pt-block md:pt-24">
-        <BetaBadge />
-        <h1 id="hero-titulo" className="mt-6 max-w-3xl text-headline font-semibold tracking-tight md:text-display">
-          A barra do Windows virou uma <span className="text-accent">ilha viva</span>.
-        </h1>
-        <p className="mt-6 max-w-text text-lead text-muted">
-          Tamashi troca a barra de tarefas por uma ilha que abre quando você precisa: apps, pesquisa, controles e mídia, tudo com animação de verdade.
-        </p>
-        <div id="lista" className="mt-8 scroll-mt-24">
-          <WaitlistForm />
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between md:gap-12">
+          <div>
+            <BetaBadge />
+            <h1 id="hero-titulo" className="mt-6 max-w-3xl text-headline font-semibold tracking-tight md:text-display">
+              A barra do Windows virou uma <span className="text-accent">ilha viva</span>.
+            </h1>
+            <p className="mt-6 max-w-text text-lead text-muted">
+              Tamashi troca a barra de tarefas por uma ilha que abre quando você precisa: apps, pesquisa, controles e mídia, tudo com animação de verdade.
+            </p>
+            <div id="lista" className="mt-8 scroll-mt-24">
+              <WaitlistForm />
+            </div>
+          </div>
+          <Soul budget="tiny" label="A alma do Tamashi" className="order-first h-28 w-14 shrink-0 md:order-none md:mr-8 md:h-80 md:w-40" />
         </div>
         <div className="mt-block">
           <DemoVideo
@@ -70,7 +75,7 @@ export default async function Home() {
             A alma do Tamashi ganha um papel novo: um passo a passo guiado para você conhecer cada canto da ilha, e um chat com IA para tirar dúvidas e fazer as coisas por você.
           </p>
         </div>
-        <Image src="/alma/branco/oi.webp" alt="Tama-chan acenando" width={128} height={128} unoptimized className="size-32 object-contain md:justify-self-end" />
+        <Soul budget="lite" cycle={['calm', 'thinking', 'happy']} interactive label="A alma do Tamashi" className="h-56 w-28 md:justify-self-end" />
       </section>
 
       <section aria-labelledby="beta-titulo" className="mt-section border-t border-line pt-12">

@@ -3,6 +3,10 @@
 export type Budget = 'full' | 'lite' | 'tiny';
 
 export const TRAIL_N = 8;
+/** Relógio do fogo em que a última partícula pousa: a alma já começa formada. */
+export const ASSEMBLY_END = 8.6;
+/** O quadro da alma em unidades de mundo; ela cabe na caixa o maior que ele deixa. */
+export const FRAME = { bottom: -2.0, top: 9.0, minWidth: 5.6 } as const;
 export const TINT_SETTLE = 4.3;
 export const TINT_HURRY = 3.0;
 
