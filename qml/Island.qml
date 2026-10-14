@@ -110,6 +110,9 @@ Item {
         const i = tabs.indexOf("Apps")
         if (i < 0)
             return
+        // Painel aberto (Config, Bandeja...) por cima da aba: se a aba já era
+        // a Apps, trocar o índice não dispara nada e o painel ficava na frente.
+        extraTab = ""
         currentTab = i
         taskView = true
         expandRequested()
@@ -139,6 +142,7 @@ Item {
             collapseRequested()
             return
         }
+        extraTab = ""
         currentTab = i
         expandRequested()
     }
