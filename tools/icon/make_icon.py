@@ -6,7 +6,9 @@ Fonte: `tamashi --grab tools/icon/soul-1024.png --size 1024 --state calm
 Tamanhos grandes (>= 48 px) mostram a alma inteira (corpo + fumaça baixa);
 os pequenos (<= 32 px) recortam o coração brilhante da chama para continuar
 legíveis. O brilho se apaga em círculo antes da borda, para não sobrar um
-quadrado.
+quadrado. Os ícones do app (.ico e PNGs de assets/icon) vão sobre um quadrado
+arredondado escuro, para ler bem em fundos claros; a arte do site fica
+transparente (o site é só escuro).
 
 Uso: python tools/icon/make_icon.py <soul-1024.png>
 """
@@ -14,7 +16,7 @@ import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 BG = (0x0E, 0x0E, 0x12)
@@ -62,13 +64,30 @@ heart_side = bh * 0.5
 heart_src = square_crop((cx, body_b - heart_side / 2), heart_side)
 small = radial_fade(heart_src.resize((64, 64), Image.LANCZOS), inner=0.8)
 
-images = [large.resize((s, s), Image.LANCZOS) for s in (256, 128, 64, 48)]
-images += [small.resize((s, s), Image.LANCZOS) for s in (32, 24, 16)]
+def on_tile(art, side, pad=0.06, radius=0.22, ss=4):
+    """Alma sobre um quadrado arredondado #0e0e12 que ocupa o ícone todo.
+
+    Sem o fundo, a chama clara some em barras de tarefas e pastas claras.
+    """
+    big = side * ss
+    mask = Image.new("L", (big, big))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, big - 1, big - 1),
+                                           radius=round(big * radius), fill=255)
+    tile = Image.new("RGBA", (side, side), BG + (255,))
+    tile.putalpha(mask.resize((side, side), Image.LANCZOS))
+    inner = max(1, round(side * (1 - 2 * pad)))
+    art = art.resize((inner, inner), Image.LANCZOS)
+    tile.alpha_composite(art, ((side - inner) // 2, (side - inner) // 2))
+    return tile
+
+
+images = [on_tile(large, s) for s in (256, 128, 64, 48)]
+images += [on_tile(small, s) for s in (32, 24, 16)]
 icon_dir = ROOT / "assets" / "icon"
 images[0].save(icon_dir / "tamashi.ico", format="ICO",
                sizes=[im.size for im in images], append_images=images[1:])
-large.save(icon_dir / "tamashi-256.png", optimize=True)
-small.save(icon_dir / "tamashi-small.png", optimize=True)
+images[0].save(icon_dir / "tamashi-256.png", optimize=True)
+on_tile(small, 64).save(icon_dir / "tamashi-small.png", optimize=True)
 
 
 def on_dark(img, size):
