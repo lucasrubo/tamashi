@@ -1,0 +1,220 @@
+#version 440
+
+// A alma formada (avatar), um quad por partícula: o centro e o tamanho são os do shader de
+// pontos do zip (soul_generated.h), sem o voo de montagem; o quad cresce pelo canto.
+
+layout(location = 0) in vec2 corner;   // (-1,-1) (1,-1) (-1,1) (1,1)
+layout(location = 1) in vec4 aRand;    // por instância
+layout(location = 2) in vec4 aMeta;
+layout(location = 3) in vec4 aFly;
+
+layout(location = 0) out vec3 vColor;
+layout(location = 1) out float vAlpha;
+layout(location = 2) out vec2 vCorner;
+
+layout(std140, binding = 0) uniform buf {
+    float uTime;
+    float uFire;
+    float uFlare;
+    float uLevel;
+    vec4 uHot;      // rgb; vec4 pelo alinhamento std140
+    vec4 uMid;
+    vec4 uCool;
+    vec4 uHotWas;
+    vec4 uMidWas;
+    vec4 uCoolWas;
+    float uShift;
+    float uYMid;
+    vec2 uView;
+    float uPx;
+    float uDensity;
+    vec2 uViewport; // px do alvo de render
+    float uYSign;   // -1 onde o NDC tem y para baixo (Vulkan)
+    vec4 uTrail[8];
+};
+
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+    i.z + vec4(0.0, i1.z, i2.z, 1.0))
+    + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+    + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+const float PI = 3.14159265;
+struct Spark { vec2 xy; float size; float alpha; float heat; };
+vec3 ramp(float h, vec3 hot, vec3 mid, vec3 cool) {
+  return h < 0.5 ? mix(cool, mid, h * 2.0) : mix(mid, hot, h * 2.0 - 1.0);
+}
+float tintAt(vec2 p, float w) {
+  float delay = 0.300 * min(length(p - vec2(0.0, 0.6)), 9.000) + 0.600 * fract(w * 91.7);
+  return smoothstep(0.0, 1.0, (uShift - delay) / 1.000);
+}
+vec3 heatColor(float h, float k) {
+  return mix(ramp(h, uHotWas.rgb, uMidWas.rgb, uCoolWas.rgb), ramp(h, uHot.rgb, uMid.rgb, uCool.rgb), k);
+}
+float sway(float y) {
+  float lean = smoothstep(0.6, 4.5, y);
+  return lean * (0.30 * sin(y * 0.85 - uTime * 1.3) + 0.12 * sin(y * 2.1 - uTime * 2.4 + 1.3));
+}
+float lifeAt(float rate, float start) {
+  float since = uFire - (aFly.x + aFly.y);
+  return since < 0.0 ? start : fract(since * rate + start);
+}
+vec3 layerShape(float layer) {
+  if (layer < 0.5) return vec3(-0.78, 0.95, 0.58);
+  if (layer < 1.5) return vec3(-0.95, 1.75, 0.88);
+  return vec3(-1.08, 2.6, 1.18);
+}
+Spark core(vec4 r, float w) {
+  float layer = r.z < 0.24 ? 0.0 : (r.z < 0.56 ? 1.0 : 2.0);
+  vec3 shape = layerShape(layer);
+  float breath = 1.0 + 0.045 * sin(uTime * 1.6 - layer * 0.7) + 0.06 * uLevel + 0.1 * uFlare;
+  float rise = fract(r.x + uFire * mix(0.16, 0.3, w) * (1.0 + 0.25 * layer));
+  float v = 1.0 - sqrt(1.0 - rise);
+  float side = r.y < 0.5 ? -1.0 : 1.0;
+  float lobes = snoise(vec3(v * 3.2 - uTime * 1.5, side * 2.0 + layer * 5.0, uTime * 0.3));
+  float width = shape.z * sin(PI * pow(v, 0.6)) * (1.0 - 0.3 * v) * (1.0 + 0.22 * lobes) * breath;
+  float y = mix(shape.x, shape.y, v) * breath;
+  float across = fract(r.y * 2.0);
+  float x = side * (r.w < 0.4 ? pow(across, 0.25) : across) * width;
+  x += 0.18 * v * snoise(vec3(v * 2.0 - uTime * 1.2, layer * 7.0, 1.0)) + sway(y);
+  float ends = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.88, 1.0, v));
+  float glow = 1.0 + 5.0 * (breath - 1.0) * (1.0 - 0.5 * layer);
+  float alpha = (layer < 0.5 ? 0.3 : (layer < 1.5 ? 0.24 : 0.12)) * ends * glow;
+  float heat = layer < 0.5 ? 1.0 : (layer < 1.5 ? 0.8 - 0.15 * v : 0.58 - 0.2 * v);
+  return Spark(vec2(x, y), 0.05 + 0.03 * r.w, alpha, heat);
+}
+Spark halo(vec4 r, float w) {
+  float a = r.x * 2.0 * PI;
+  float rad = 0.2 + 1.5 * sqrt(r.y);
+  float flicker = 0.8 + 0.2 * sin(uTime * 2.0 + w * 30.0);
+  float alpha = 0.04 * (1.0 - rad / 1.8) * flicker * (1.0 + uFlare);
+  return Spark(vec2(cos(a), sin(a)) * rad + vec2(0.0, 0.25 * r.z), 0.4 + 0.4 * r.z, alpha, 0.6);
+}
+vec2 flameBirth(vec4 r) {
+  float a = asin(r.y * 2.0 - 1.0) * 1.24;
+  return vec2(sin(a), cos(a));
+}
+Spark flame(vec4 r, float w) {
+  float life = lifeAt(mix(0.32, 0.62, r.x), 0.08);
+  vec2 born = flameBirth(r);
+  float tongue = smoothstep(-0.6, 0.8, snoise(vec3(born.x * 2.4, uTime * 0.25, 3.7)));
+  float reach = mix(1.4, 6.2, tongue * (0.55 + 0.45 * r.z)) * (1.0 + 0.5 * uFlare + 0.45 * uLevel);
+  float y = born.y + reach * life;
+  float bulge = 1.0 + 0.22 * exp(-pow((y - 1.4) / 0.9, 2.0));
+  float x = born.x * 1.06 * bulge * pow(1.0 - smoothstep(0.5, 5.8, y), 0.85) + (r.z - 0.5) * 0.06;
+  float amp = 0.10 + 0.55 * smoothstep(0.3, 4.3, y);
+  vec3 q = vec3(x * 0.6, y * 0.5 - uTime * 0.95, uTime * 0.2);
+  x += snoise(q) * amp + sway(y);
+  y += snoise(q + 19.1) * amp * 0.3;
+  x += snoise(vec3(w * 37.0, y * 0.9 - uTime * 1.4, uTime * 0.35)) * (0.05 + 0.4 * amp);
+  float stray = step(0.9, fract(w * 23.7)) * smoothstep(0.25, 1.0, life);
+  x += sign(born.x + 0.01) * stray * stray * (0.8 + 1.4 * fract(w * 51.3));
+  y += stray * 0.8;
+  float fade = mix(1.0 - smoothstep(0.45, 1.0, life), 1.0 - life, step(0.9, fract(w * 23.7)));
+  float alpha = 0.3 * smoothstep(0.0, 0.07, life) * fade;
+  float heat = clamp(0.82 - life * 0.6 - smoothstep(0.5, 4.5, y) * 0.2, 0.25, 1.0);
+  return Spark(vec2(x, y), mix(0.045, 0.025, life) * (0.7 + 0.6 * r.w), alpha, heat);
+}
+Spark smoke(vec4 r, float w) {
+  float life = lifeAt(mix(0.09, 0.14, r.x), w);
+  float s = life * 6.5;
+  float phase = 1.7 * s - uTime * 1.2;
+  float amp = 0.12 + 0.11 * s;
+  float y0 = 2.4 + s;
+  vec2 xy = vec2(amp * sin(phase) + 0.25 * sin(0.7 * s - uTime * 0.45), y0 + amp * 0.55 * cos(phase));
+  xy.x += sway(y0);
+  xy += (r.yz - 0.5) * (0.06 + 0.07 * s);
+  xy += vec2(snoise(vec3(xy * 0.8, uTime * 0.3)), snoise(vec3(w * 41.0, s, uTime * 0.4)) * 0.5) * 0.09 * s;
+  float alpha = 0.07 * smoothstep(0.05, 0.3, life) * pow(1.0 - life, 1.6);
+  return Spark(xy, 0.03 + 0.02 * r.w + 0.01 * s, alpha, 0.55 - 0.4 * life);
+}
+Spark ember(vec4 r, float w) {
+  float life = lifeAt(mix(0.12, 0.28, r.x), w);
+  float y = 0.6 + r.z * 0.8 + life * (3.5 + 2.0 * r.w) * (1.0 + 0.6 * uFlare);
+  float drift = (r.y - 0.5) * 1.2 * (1.0 + life) + 0.25 * sin(uTime * (1.0 + r.w) + w * 40.0) * life;
+  float x = drift + sway(y) * 0.6;
+  float twinkle = 0.55 + 0.45 * sin(uTime * (6.0 + 6.0 * r.x) + w * 60.0);
+  float alpha = 0.9 * twinkle * smoothstep(0.0, 0.1, life) * (1.0 - life);
+  return Spark(vec2(x, y), 0.03 + 0.03 * r.w, alpha, 0.9 - 0.5 * life);
+}
+vec2 stir(vec2 p, float w) {
+  vec2 push = vec2(0.0);
+  float best = 0.0;
+  for (int i = 0; i < 7; i++) {
+    vec4 a = uTrail[i];
+    vec4 b = uTrail[i + 1];
+    vec2 ab = b.xy - a.xy;
+    float h = clamp(dot(p - a.xy, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+    vec2 d = p - (a.xy + ab * h);
+    vec2 vel = mix(a.zw, b.zw, h);
+    float near = exp(-dot(d, d) / 0.4);
+    float speed = smoothstep(0.3, 4.0, length(vel));
+    float k = near * speed * (1.0 - float(i) / 7.0);
+    if (k > best) {
+      best = k;
+      push = (d / (length(d) + 0.08) * 0.38 + vel * 0.05) * k;
+    }
+  }
+  return push * (0.6 + 0.8 * fract(w * 17.3));
+}
+Spark place(float part, vec4 r, float w) {
+  if (part < 0.5) return core(r, w);
+  if (part < 1.5) return halo(r, w);
+  if (part < 2.5) return flame(r, w);
+  if (part < 3.5) return smoke(r, w);
+  return ember(r, w);
+}
+void main() {
+  float w = aMeta.y;
+  Spark s = place(aMeta.x, aRand, w);
+  vec2 p = s.xy + stir(s.xy, w);
+  float k = tintAt(p, w);
+  float turning = sin(PI * k);
+  vColor = heatColor(min(1.0, s.heat + 0.25 * turning), k);
+  vAlpha = s.alpha * (1.0 + 0.6 * uFlare + 0.5 * uLevel) * (1.0 + 0.5 * turning) * uDensity;
+  vCorner = corner;
+  float size = max(1.0, s.size * uPx);
+  vec2 center = vec2(p.x * uView.x, (p.y - uYMid) * uView.y);
+  vec2 ndc = center + corner * size / uViewport;
+  gl_Position = vec4(ndc.x, ndc.y * uYSign, 0.0, 1.0);
+}

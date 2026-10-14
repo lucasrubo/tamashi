@@ -56,21 +56,22 @@ qt_add_qml_module(tamashi
         src/feedback.cpp src/feedback.h
         src/keyboardlang.cpp src/keyboardlang.h
         src/supabase.h
+        src/soul/soulitem.cpp src/soul/soulitem.h
 )
 
 qt_add_shaders(tamashi "shaders"
     PREFIX "/"
-    FILES shaders/frame.frag
+    FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag
 )
 
-target_include_directories(tamashi PRIVATE src)
+target_include_directories(tamashi PRIVATE src src/soul) # src/soul: o registro QML inclui <soulitem.h>
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE
     # Versão vem só do project() acima: o exe, o .rc e o instalador leem daqui.
     TAMASHI_VERSION="${PROJECT_VERSION}"
     TAMASHI_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     TAMASHI_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     TAMASHI_VERSION_PATCH=${PROJECT_VERSION_PATCH})
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD

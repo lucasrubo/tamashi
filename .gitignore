@@ -9,3 +9,7 @@ dist/
 
 # Chave secreta do Supabase para scripts/release.ps1
 .env.release
+
+# Build separado para rodar com o shell aberto, e config local do Claude
+build-dump/
+.claude/
