@@ -259,6 +259,26 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     return 1;
 }
 
+// Clique fora de uma janela (o menu do clique direito): o hook do mouse só
+// existe enquanto alguém vigia, na mesma thread do hook do teclado.
+constexpr UINT kWatchPresses = WM_APP + 1;
+constexpr UINT kUnwatchPresses = WM_APP + 2;
+HHOOK g_mouseHook = nullptr;
+std::atomic<HWND> g_pressWatched{nullptr};
+
+LRESULT CALLBACK mouseProc(int code, WPARAM wp, LPARAM lp)
+{
+    const bool press = wp == WM_LBUTTONDOWN || wp == WM_RBUTTONDOWN || wp == WM_MBUTTONDOWN
+                       || wp == WM_XBUTTONDOWN;
+    const HWND watched = g_pressWatched.load();
+    if (code == HC_ACTION && press && watched) {
+        const POINT pt = reinterpret_cast<const MSLLHOOKSTRUCT *>(lp)->pt;
+        if (GetAncestor(WindowFromPoint(pt), GA_ROOT) != watched)
+            notify(&Shell::pressedOutside);
+    }
+    return CallNextHookEx(g_mouseHook, code, wp, lp);
+}
+
 } // namespace
 
 Shell *Shell::s_instance = nullptr;
@@ -300,7 +320,17 @@ void Shell::startKeyboardHook()
         PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE); // cria a fila antes de avisar
         started.set_value(GetCurrentThreadId());
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message == kWatchPresses && !g_mouseHook) {
+                g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nullptr), 0);
+                if (!g_mouseHook)
+                    qWarning() << "shell: hook do mouse falhou" << GetLastError();
+            } else if (msg.message == kUnwatchPresses && g_mouseHook) {
+                UnhookWindowsHookEx(g_mouseHook);
+                g_mouseHook = nullptr;
+            }
         }
+        if (g_mouseHook)
+            UnhookWindowsHookEx(g_mouseHook);
         if (g_keyboardHook)
             UnhookWindowsHookEx(g_keyboardHook);
     });
@@ -479,6 +509,28 @@ void Shell::fitToScreen(QQuickWindow *window)
         window->setGeometry(window->screen()->geometry());
         applyTaskbar();
     });
+}
+
+void Shell::watchPressOutside(QWindow *window, bool on)
+{
+    if (!window)
+        return;
+    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    if (on) {
+        g_pressWatched = hwnd;
+        PostThreadMessageW(m_hookThreadId, kWatchPresses, 0, 0);
+    } else {
+        // Só para de vigiar se ainda for esta janela (outra pode ter assumido).
+        HWND expected = hwnd;
+        if (g_pressWatched.compare_exchange_strong(expected, nullptr))
+            PostThreadMessageW(m_hookThreadId, kUnwatchPresses, 0, 0);
+    }
+}
+
+QRect Shell::availableGeometry(QWindow *window) const
+{
+    QScreen *screen = window ? window->screen() : QGuiApplication::primaryScreen();
+    return screen ? screen->availableGeometry() : QRect();
 }
 
 QPoint Shell::cursorPos() const

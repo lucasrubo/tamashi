@@ -29,21 +29,22 @@ Item {
     readonly property real insetLeft: ax < 0 ? frameT : 0
     readonly property real insetRight: ax > 0 ? frameT : 0
 
-    // Coluna das abas e tamanho da Alma no modo vertical.
+    // Coluna das abas no modo vertical.
     readonly property real tabColumnWidth: 120
-    // Tamanho escolhido na Config (altura); nas laterais um pouco menor.
-    readonly property real mascotBase: (shell.mascot || {}).size || 96
-    readonly property real mascotSize: vertical ? Math.round(mascotBase * 0.75) : mascotBase
-    readonly property real mascotWidth: mascotSize * 166 / 272
-    // A hora fica embaixo da Alma; clicar abre o Calendário.
+    // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
+    // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
+    // 4 px de cada; numa ilha baixa encolhe até caber (mínimo 24) em vez de
+    // crescer a ilha. Vertical: ao lado dos botões de baixo, sem limite.
+    readonly property real soulSize: Math.max(28, Math.min(48, (shell.mascot || {}).size || 36))
+    readonly property real soulRoom: powerButton.y - 4 - (insetTop + 10 + 30 + 4)
+    readonly property real soulHeight: vertical ? soulSize : Math.max(24, Math.min(soulSize, soulRoom))
+    // A hora fica no canto de cima; clicar abre o Calendário.
     readonly property real clockHeight: 22
-    // Vertical: onde começam as abas, abaixo da Alma e da hora (ou só da hora
-    // quando a Alma está desligada).
-    readonly property real tabsTop: (mascotOn ? mascotSize : 0) + clockHeight + 8
+    // Vertical: onde começam as abas, abaixo da hora.
+    readonly property real tabsTop: clockHeight + 8
 
-    // Margem dos dois lados (horizontal): a Alma no canto, ou só a hora e o
-    // botão de energia quando ela está desligada.
-    readonly property real sideWidth: mascotOn ? Math.max(72, mascotWidth + 20) : 56
+    // Margem dos dois lados (horizontal): a hora e o botão de energia.
+    readonly property real sideWidth: 56
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
     // Horizontal: o máximo que cabe entre as margens. Vertical: a coluna de
     // conteúdo ao lado das abas.
@@ -68,10 +69,8 @@ Item {
             + (vertical ? Math.max(tabsTop + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
                                    updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
-        // A Alma no canto (e a energia embaixo dela) não pode ser cortada
-        // numa ilha baixa. Sem ela, cabem a bandeja e os dois botões da direita.
-        insetTop + insetBottom + (mascotOn ? mascotSize + clockHeight + 8 + cornerSize + 18
-                                           : 10 + 30 + 10 + 2 * cornerSize + 6 + 12))
+        // Numa ilha baixa ainda cabem a bandeja e os dois botões da direita.
+        insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12)
     // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
     readonly property real cornerSize: 30
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
@@ -84,7 +83,7 @@ Item {
         "Pesquisa": "",
         "Controles": ""
     })
-    // Painel aberto fora das abas: Calendário (hora sob a Alma), Energia,
+    // Painel aberto fora das abas: Calendário (hora no canto), Energia,
     // Controles e Config (cantos de baixo) e Bandeja (ícones no canto de cima).
     property string extraTab: ""
     readonly property string currentName: extraTab !== "" ? extraTab : (tabs[currentTab] ?? "")
@@ -325,12 +324,9 @@ Item {
         anchors.leftMargin: island.insetLeft + 18
         anchors.rightMargin: island.insetRight + 18
         visible: island.contentT > 0
-        // Menu do clique direito aberto: o conteúdo passa por cima da Alma,
-        // da hora e dos botões dos cantos (todos em z 1).
-        z: tabLoader.item && tabLoader.item.menuOpen ? 2 : 0
 
         // Horizontal: uma linha centralizada no topo. Vertical: coluna à
-        // esquerda, abaixo da Alma.
+        // esquerda, abaixo da hora.
         Grid {
             id: tabBar
             columns: island.vertical ? 1 : island.tabs.length
@@ -422,7 +418,7 @@ Item {
             scrollRows: ((island.shell.apps || {}).layout || "row") === "row"
             onDone: island.closeFromContent()
             onActivated: {
-                alma.play("pulo")
+                soul.flare()
                 island.closeFromContent()
             }
         }
@@ -495,34 +491,50 @@ Item {
         }
     }
 
-    // Alma: só com a ilha aberta, no canto esquerdo.
+    // Tama: uma chama acesa, só com a ilha aberta. Horizontal: na coluna da
+    // esquerda, centrada sobre o botão de energia e logo acima dele (soulHeight
+    // já cabe entre a hora e o botão). Vertical: na fileira de baixo, depois
+    // de energia, Controles e config, centrada na altura deles (antes da
+    // coluna do conteúdo, que começa 16 px depois das abas; abaixo da bandeja).
     readonly property bool mascotOn: (island.shell.mascot || {}).enabled === true
-    Mascot {
-        id: alma
-        visible: island.mascotOn && island.contentT > 0
-        opacity: island.fade(0)
-        height: island.mascotSize
-        width: island.mascotWidth
-        x: island.insetLeft + 18
-        y: island.insetTop
+    SoulItem {
+        id: soul
+        height: island.soulHeight
+        width: height * 5.6 / 11
+        x: island.vertical ? configButton.x + configButton.width + 8
+                           : powerButton.x + (powerButton.width - width) / 2
+        y: island.vertical ? powerButton.y + (powerButton.height - height) / 2
+                           : powerButton.y - 4 - height
         z: 1
-        theme: (island.shell.mascot || {}).theme || "branco"
-
-        // O estado acompanha a aba: curiosa (com a interrogação) na Pesquisa.
-        // Dança nos Controles (onde fica o player) com algo tocando.
-        restName: island.searchActive ? "curioso"
-                : island.currentName === "Controles" && Media.playing ? "danca"
-                : idle.sleepy ? "soneca" : "respira"
+        running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp
+        opacity: running ? 1 : 0
+        visible: running || opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        quality: "tiny"
+        // O cursor em cima não espalha as partículas: a Tama brilha mais
+        // (flare ao entrar, nível alto enquanto fica) e assenta devagar ao sair.
+        HoverHandler {
+            onHoveredChanged: {
+                if (hovered)
+                    soul.flare()
+                soul.level = hovered ? 0.7 : 0
+            }
+        }
+        // Roxa pensando na Pesquisa; azul com música nos Controles; devagar
+        // depois de um tempo parada.
+        state: island.searchActive ? "thinking"
+             : island.currentName === "Controles" && Media.playing ? "happy" : "calm"
+        pace: idle.sleepy ? 0.6 : 1
     }
 
-    // Hora sob a Alma; sem ela, no canto de cima, na linha das abas. Clicar
-    // abre (ou fecha) o Calendário.
+    // Hora no canto de cima, na linha das abas. Clicar abre (ou fecha) o
+    // Calendário.
     Text {
         id: almaClock
         visible: island.contentT > 0
         opacity: island.fade(0)
-        x: island.mascotOn ? alma.x + (alma.width - width) / 2 : island.insetLeft + 18
-        y: island.mascotOn ? alma.y + alma.height - 6 : island.insetTop + 10 + (30 - height) / 2
+        x: island.insetLeft + 18
+        y: island.insetTop + 10 + (30 - height) / 2
         z: 1
         text: Qt.formatTime(almaTick.now, "HH:mm")
         color: island.currentName === "Calendário" || clockArea.containsMouse ? island.text.accent : island.text.primary
@@ -577,13 +589,13 @@ Item {
         }
     }
 
-    // Energia embaixo da Alma; configuração no canto oposto, com os
+    // Energia no canto de baixo à esquerda; configuração no oposto, com os
     // Controles logo acima. Nas laterais ficam lado a lado no pé da coluna.
     CornerButton {
         id: powerButton
         glyph: "\uE7E8"
         panel: "Energia"
-        x: island.vertical || !island.mascotOn ? island.insetLeft + 18 : alma.x + (alma.width - width) / 2
+        x: island.insetLeft + 18
         y: island.height - island.insetBottom - 12 - height
     }
     CornerButton {
@@ -710,7 +722,7 @@ Item {
         }
     }
 
-    // Cinco minutos sem abrir a ilha: a Alma cochila. Ao abrir, dá oi.
+    // Cinco minutos sem abrir a ilha: a Tama desacelera. Ao abrir, aviva.
     QtObject { id: idle; property bool sleepy: false }
     Timer {
         interval: 5 * 60 * 1000
@@ -732,7 +744,7 @@ Item {
             if (tabLoader.item && tabLoader.item.revealActive)
                 tabLoader.item.revealActive()
             idle.sleepy = false
-            alma.play("oi")
+            soul.flare()
         }
     }
 }

@@ -26,6 +26,8 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=wizard-small.bmp
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Fechar o Tamashi é feito pelo próprio --quit (devolve a barra de tarefas).
@@ -37,6 +39,10 @@ Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 [Tasks]
 Name: "autostart"; Description: "Iniciar o Tamashi junto com o Windows"
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; Flags: unchecked
+
+; Sobras de versões anteriores (as imagens antigas da alma em assets\alma).
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\assets\alma"
 
 [Files]
 Source: "..\dist\Tamashi\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
