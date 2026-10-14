@@ -95,6 +95,8 @@ void notifyTaskViewArrow(int dx, int dy)
         QMetaObject::invokeMethod(shell, [shell, dx, dy] { emit shell->taskViewArrow(dx, dy); }, Qt::QueuedConnection);
 }
 
+bool g_altDown = false;
+
 // Setas engolidas no Win+Tab (bit por seta), para engolir também o soltar.
 unsigned g_swallowedArrows = 0;
 
@@ -121,6 +123,16 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
     if (!isWin) {
+        // Alt segurado com o mouse sobre a ilha: ela sai da frente.
+        if (key->vkCode == VK_LMENU || key->vkCode == VK_RMENU || key->vkCode == VK_MENU) {
+            if (down != g_altDown) {
+                g_altDown = down;
+                if (Shell *shell = g_shell.load())
+                    QMetaObject::invokeMethod(shell, [shell, down] { emit shell->altHeldChanged(down); },
+                                              Qt::QueuedConnection);
+            }
+        }
+
         if (down && g_winDown && !winReallyDown()) {
             g_winDown = false;
             g_winCombo = false;

@@ -630,6 +630,8 @@ Item {
             taskView = false
             if (tabLoader.item && tabLoader.item.selected !== undefined)
                 tabLoader.item.selected = -1
+            if (tabLoader.item && tabLoader.item.closeMenu)
+                tabLoader.item.closeMenu()
         }
         if (expanded) {
             if (tabLoader.item && tabLoader.item.revealActive)

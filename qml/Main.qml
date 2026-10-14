@@ -85,6 +85,11 @@ Window {
     // e só encolhe depois que a mola assenta.
     function applyMask(big) {
         const th = t.frame.thickness
+        // Fugindo (Alt): só a moldura pega clique, e o recorte some com a ilha.
+        if (fleeing) {
+            Shell.setInputRegion(th, t.frame.radius, Qt.rect(0, 0, 0, 0))
+            return
+        }
         let w = big ? Math.max(iw, openW) : iw
         let h = big ? Math.max(ih, openH) : ih
         // Recolhida ainda precisa da área do hover.
@@ -123,6 +128,41 @@ Window {
         target: Config
         function onChanged() { root.applyMask(root.expanded) }
     }
+
+    // Alt segurado com o mouse sobre a ilha: ela some e deixa clicar no que
+    // está atrás. Soltar o Alt (ou tirar o mouse dali) traz de volta, recolhida.
+    property bool altHeld: false
+    property bool fleeing: false
+    onFleeingChanged: {
+        if (fleeing)
+            expanded = false
+        applyMask(expanded)
+    }
+    Timer {
+        interval: 50
+        repeat: true
+        running: root.altHeld
+        onTriggered: {
+            const p = Shell.cursorPos()
+            const d = root.screen ? root.screen.devicePixelRatio : 1
+            const x = p.x / d - root.x, y = p.y / d - root.y
+            const b = root.islandRect
+            const pad = 8
+            const inside = x >= b.x - pad && x <= b.x + b.width + pad && y >= b.y - pad && y <= b.y + b.height + pad
+            // Ao fugir, guarda a área da ilha aberta: depois de recolhida, ela
+            // continua valendo enquanto o Alt estiver segurado.
+            if (inside && !root.fleeing)
+                root.fleeArea = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
+            const a = root.fleeArea
+            const inArea = x >= a.x && x <= a.x + a.width && y >= a.y && y <= a.y + a.height
+            root.fleeing = inside || (root.fleeing && inArea)
+        }
+    }
+    property rect fleeArea
+    onAltHeldChanged: {
+        if (!altHeld)
+            fleeing = false
+    }
     Connections {
         target: Shell
         function onToggleIslandRequested() { root.expanded = !root.expanded }
@@ -130,6 +170,7 @@ Window {
         function onTaskViewStep(delta) { islandItem.taskViewStep(delta) }
         function onTaskViewArrow(dx, dy) { islandItem.taskViewArrow(dx, dy) }
         function onTaskViewCommit() { islandItem.taskViewCommit() }
+        function onAltHeldChanged(held) { root.altHeld = held }
     }
 
     // Entrada suave: a moldura aparece num fade curto em vez de surgir seca.

@@ -56,13 +56,17 @@ FocusScope {
         else if (row >= currentRow + rows)
             showRow(row - rows + 1)
     }
-    implicitHeight: rows * grid.cellHeight
+    // Com o menu do clique direito aberto, a ilha cresce para caber ele.
+    implicitHeight: Math.max(rows * grid.cellHeight, contextMenu.visible ? contextMenu.height : 0)
     // Só a largura dos blocos (e dos pontinhos da rolagem).
     implicitWidth: vertical ? layoutWidth
         : Math.max(1, Math.min(grid.count, columns)) * grid.cellWidth + (rolling && lastRow > 0 ? 24 : 0)
 
     // -1 = sem seleção de teclado (uso só com o mouse).
     property int selected: -1
+    // Menu do clique direito aberto: a ilha não fecha sozinha.
+    readonly property bool busy: contextMenu.visible
+    function closeMenu() { contextMenu.visible = false }
 
     // Win+Tab: começa na janela seguinte à que está em foco.
     function beginSelection() {
@@ -210,9 +214,12 @@ FocusScope {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 onClicked: mouse => {
-                    if (mouse.button === Qt.MiddleButton) {
+                    if (mouse.button === Qt.RightButton) {
+                        const p = mapToItem(tab, mouse.x, mouse.y)
+                        contextMenu.openFor(tile.hwnd, tile.minimized, p.x, p.y)
+                    } else if (mouse.button === Qt.MiddleButton) {
                         Windows.close(tile.hwnd)
                     } else {
                         Windows.activate(tile.hwnd)
@@ -244,6 +251,96 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: Windows.close(tile.hwnd)
+                }
+            }
+        }
+    }
+
+    // Clique direito num app: menu dentro da ilha. Clicar fora fecha.
+    MouseArea {
+        anchors.fill: parent
+        z: 9
+        visible: contextMenu.visible
+        acceptedButtons: Qt.AllButtons
+        onPressed: contextMenu.visible = false
+    }
+    Rectangle {
+        id: contextMenu
+        property var hwnd: 0
+        property bool minimized: false
+        z: 10
+        visible: false
+        width: 200
+        height: menuColumn.implicitHeight + 8
+        radius: 12
+        color: Qt.darker(tab.tokens.frame.color, 0.85)
+        border.width: 1
+        border.color: Qt.alpha(tab.text.primary, 0.1)
+
+        function openFor(hwnd, minimized, x, y) {
+            contextMenu.hwnd = hwnd
+            contextMenu.minimized = minimized
+            contextMenu.x = Math.max(0, Math.min(x, tab.width - width))
+            contextMenu.y = Math.max(0, Math.min(y, tab.height - height))
+            contextMenu.visible = true
+        }
+        function run(what) {
+            visible = false
+            if (what === "close")
+                Windows.close(hwnd)
+            else
+                Windows.action(hwnd, what)
+            if (what === "new" || what === "restore")
+                tab.activated()
+        }
+
+        Column {
+            id: menuColumn
+            x: 4
+            y: 4
+            width: parent.width - 8
+            Repeater {
+                // Glifos: E710 mais, E838 pasta, E946 info, E921 minimizar,
+                // E923 restaurar, E711 fechar.
+                model: [
+                    { what: "new", label: "Nova janela", glyph: "" },
+                    { what: "location", label: "Abrir local do arquivo", glyph: "" },
+                    { what: "properties", label: "Propriedades", glyph: "" },
+                    { what: contextMenu.minimized ? "restore" : "minimize",
+                      label: contextMenu.minimized ? "Restaurar" : "Minimizar",
+                      glyph: contextMenu.minimized ? "" : "" },
+                    { what: "close", label: "Fechar janela", glyph: "" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: menuColumn.width
+                    height: 30
+                    radius: 8
+                    color: itemArea.containsMouse
+                           ? (modelData.what === "close" ? Qt.alpha("#ff6b6b", 0.25) : Qt.alpha(tab.text.accent, 0.16))
+                           : "transparent"
+                    Text {
+                        id: itemIcon
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.modelData.glyph
+                        font.family: "Segoe Fluent Icons"
+                        font.pixelSize: 12
+                        color: tab.text.secondary
+                    }
+                    Text {
+                        x: 34
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.modelData.label
+                        color: tab.text.primary
+                        font.pixelSize: 12
+                    }
+                    MouseArea {
+                        id: itemArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: contextMenu.run(parent.modelData.what)
+                    }
                 }
             }
         }

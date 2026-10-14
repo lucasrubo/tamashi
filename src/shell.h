@@ -61,6 +61,8 @@ signals:
     // Setas com o Win segurado durante o Win+Tab: dx -1/+1, dy -1/+1 (fileira).
     void taskViewArrow(int dx, int dy);
     void taskViewCommit();
+    // Alt apertado/solto (para a ilha sair da frente com o Alt segurado).
+    void altHeldChanged(bool held);
     void autostartChanged();
 
 private:

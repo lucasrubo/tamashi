@@ -1,7 +1,11 @@
 #include "windowlist.h"
 #include "appwindows.h"
 
+#include <QDir>
+
 #include <dwmapi.h>
+#include <shellapi.h>
+#include <shlobj.h>
 
 WindowList *WindowList::s_self = nullptr;
 
@@ -202,6 +206,40 @@ QList<WindowList::Open> WindowList::openWindows()
         for (const Entry &e : std::as_const(s_self->m_items))
             out.append({reinterpret_cast<quintptr>(e.hwnd), e.title, e.app});
     return out;
+}
+
+void WindowList::action(quintptr id, const QString &what)
+{
+    const HWND hwnd = reinterpret_cast<HWND>(id);
+    if (!IsWindow(hwnd))
+        return;
+    if (what == u"minimize") {
+        ShowWindow(hwnd, SW_MINIMIZE);
+        return;
+    }
+    if (what == u"restore") {
+        activate(id);
+        return;
+    }
+    const QString exe = appwin::exePath(hwnd);
+    if (exe.isEmpty())
+        return;
+    const std::wstring path = QDir::toNativeSeparators(exe).toStdWString();
+    if (what == u"location") {
+        // Abre a pasta com o executável já selecionado.
+        if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str())) {
+            SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+            ILFree(pidl);
+        }
+    } else if (what == u"properties") {
+        SHObjectProperties(nullptr, SHOP_FILEPATH, path.c_str(), nullptr);
+    } else if (what == u"new") {
+        // App da Store abre pelo AUMID; os outros, pelo executável.
+        const QString aumid = appwin::appUserModelId(hwnd);
+        const std::wstring target = aumid.isEmpty() ? path
+            : (QStringLiteral("shell:AppsFolder\\") + aumid).toStdWString();
+        ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
 }
 
 void WindowList::close(quintptr id)

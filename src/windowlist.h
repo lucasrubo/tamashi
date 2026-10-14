@@ -36,6 +36,9 @@ public:
     static QList<Open> openWindows();
     static WindowList *instance() { return s_self; }
     Q_INVOKABLE void close(quintptr hwnd);
+    // Menu do clique direito: "location" (abrir local do arquivo),
+    // "properties", "new" (nova janela do app), "minimize", "restore".
+    Q_INVOKABLE void action(quintptr hwnd, const QString &what);
 
 signals:
     void countChanged();
