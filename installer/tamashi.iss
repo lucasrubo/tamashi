@@ -52,6 +52,9 @@ Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+; O Windows guarda o ícone do exe em cache (Gerenciador de Tarefas, atalhos):
+; sem isto, quem atualiza continua vendo o ícone antigo.
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden waituntilterminated skipifdoesntexist
 Filename: "{app}\{#AppExe}"; Parameters: "--autostart on"; Flags: runhidden waituntilterminated; Tasks: autostart
 Filename: "{app}\{#AppExe}"; Description: "Abrir o Tamashi agora"; Flags: postinstall nowait skipifsilent
 ; Atualização automática (/VERYSILENT): reabre sozinho, sem perguntar.
