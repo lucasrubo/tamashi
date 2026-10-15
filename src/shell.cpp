@@ -146,7 +146,11 @@ void notify(void (Shell::*signal)())
 void notifyTaskViewStep(int delta)
 {
     if (Shell *shell = g_shell.load())
-        QMetaObject::invokeMethod(shell, [shell, delta] { emit shell->taskViewStep(delta); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(shell, [shell, delta] {
+            // Alt+Tab num jogo de tela cheia: a ilha abre por cima dele.
+            shell->showOverGame();
+            emit shell->taskViewStep(delta);
+        }, Qt::QueuedConnection);
 }
 void notifyTaskViewArrow(int dx, int dy)
 {
@@ -221,6 +225,46 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
 
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
+    // Fim do nosso Alt+Tab: abre a selecionada. Segura o Alt↑ real e
+    // manda E8↓ E8↑ Alt↑ injetados; sem a tecla no meio, o app da frente
+    // via um Alt tocado sozinho e abria o menu dele.
+    if (isAltKey(key->vkCode) && !down && g_altTabActive) {
+        g_altTabActive = false;
+        g_swallowAltTab = false;
+        updateAltHeld();
+        notify(&Shell::taskViewCommit);
+        INPUT in[3]{};
+        for (INPUT &i : in)
+            i.type = INPUT_KEYBOARD;
+        in[0].ki.wVk = 0xE8;
+        in[1].ki.wVk = 0xE8;
+        in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+        in[2].ki.wVk = static_cast<WORD>(key->vkCode);
+        in[2].ki.dwFlags = KEYEVENTF_KEYUP | (key->flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0);
+        SendInput(3, in, sizeof(INPUT));
+        return 1;
+    }
+
+    // Alt+Tab: no lugar do alternador do Windows, a ilha na aba Apps.
+    // Vale também em jogo de tela cheia (a ilha abre por cima, como no Win).
+    // O Alt vem do próprio evento do Tab (LLKHF_ALTDOWN): um Alt perdido
+    // não vira todo Tab em Alt+Tab, e num Alt+Tab rápido o
+    // GetAsyncKeyState ainda não via o Alt e o Tab ia para o Windows.
+    if (key->vkCode == VK_TAB && g_altTabOpensIsland && !g_winDown
+        && (g_swallowAltTab || (down && (key->flags & LLKHF_ALTDOWN)))) {
+        if (down) {
+            if (!g_altTabActive) {
+                g_altTabActive = true;
+                updateAltHeld();
+            }
+            notifyTaskViewStep(GetAsyncKeyState(VK_SHIFT) < 0 ? -1 : 1);
+            g_swallowAltTab = true;
+        } else {
+            g_swallowAltTab = false;
+        }
+        return 1;
+    }
+
     if (g_suspended && !isWin) {
         // Win+G, Win+Shift+S... no jogo: continua sendo combinação, e o
         // soltar do Win não abre a ilha.
@@ -255,45 +299,6 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
                                               Qt::QueuedConnection);
                 return 1;
             }
-        }
-
-        // Fim do nosso Alt+Tab: abre a selecionada. Segura o Alt↑ real e
-        // manda E8↓ E8↑ Alt↑ injetados; sem a tecla no meio, o app da frente
-        // via um Alt tocado sozinho e abria o menu dele.
-        if (isAltKey(key->vkCode) && !down && g_altTabActive) {
-            g_altTabActive = false;
-            g_swallowAltTab = false;
-            updateAltHeld();
-            notify(&Shell::taskViewCommit);
-            INPUT in[3]{};
-            for (INPUT &i : in)
-                i.type = INPUT_KEYBOARD;
-            in[0].ki.wVk = 0xE8;
-            in[1].ki.wVk = 0xE8;
-            in[1].ki.dwFlags = KEYEVENTF_KEYUP;
-            in[2].ki.wVk = static_cast<WORD>(key->vkCode);
-            in[2].ki.dwFlags = KEYEVENTF_KEYUP | (key->flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0);
-            SendInput(3, in, sizeof(INPUT));
-            return 1;
-        }
-
-        // Alt+Tab: no lugar do alternador do Windows, a ilha na aba Apps.
-        // O Alt vem do próprio evento do Tab (LLKHF_ALTDOWN): um Alt perdido
-        // não vira todo Tab em Alt+Tab, e num Alt+Tab rápido o
-        // GetAsyncKeyState ainda não via o Alt e o Tab ia para o Windows.
-        if (key->vkCode == VK_TAB && g_altTabOpensIsland && !g_winDown
-            && (g_swallowAltTab || (down && (key->flags & LLKHF_ALTDOWN)))) {
-            if (down) {
-                if (!g_altTabActive) {
-                    g_altTabActive = true;
-                    updateAltHeld();
-                }
-                notifyTaskViewStep(GetAsyncKeyState(VK_SHIFT) < 0 ? -1 : 1);
-                g_swallowAltTab = true;
-            } else {
-                g_swallowAltTab = false;
-            }
-            return 1;
         }
 
         if (down && g_winDown && !winReallyDown()) {
@@ -632,14 +637,19 @@ void Shell::checkFullscreen()
 
 void Shell::requestToggleIsland()
 {
+    // O Win tocado no jogo abre a ilha, nunca o Iniciar.
+    showOverGame();
+    emit toggleIslandRequested();
+}
+
+void Shell::showOverGame()
+{
     // Em tela cheia a ilha daquele monitor está escondida: volta à cena só
-    // enquanto estiver aberta (islandCollapsed esconde de novo). O Win
-    // tocado no jogo abre a ilha, nunca o Iniciar.
+    // enquanto estiver aberta (islandCollapsed esconde de novo).
     if (m_fullscreenApp && !m_overGame) {
         m_overGame = true;
         checkFullscreen();
     }
-    emit toggleIslandRequested();
 }
 
 void Shell::islandCollapsed()

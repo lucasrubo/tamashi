@@ -53,6 +53,8 @@ public:
     // Atalho da ilha (toque no Win ou tecla configurada), inclusive com um
     // app em tela cheia: aí a ilha aparece por cima até recolher.
     void requestToggleIsland();
+    // App em tela cheia: traz a ilha daquele monitor de volta até recolher.
+    void showOverGame();
     Q_INVOKABLE void islandCollapsed();
     // Fecha e abre de novo (Config > Sistema): a nova cópia espera esta sair.
     Q_INVOKABLE void restart();
