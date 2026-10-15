@@ -650,12 +650,12 @@ Item {
         y: island.vertical ? powerButton.y : configButton.y - height - 6
     }
 
-    // Sino das notificações, à esquerda do idioma (ou da bandeja); com
+    // Sino das notificações, à esquerda da bandeja; com
     // notificação não vista ganha um ponto vermelho.
     Rectangle {
         id: bellPill
         readonly property bool current: island.extraTab === "Notificações"
-        readonly property Item anchorItem: langPill.visible ? langPill : trayPill.visible ? trayPill : null
+        readonly property Item anchorItem: trayPill.visible ? trayPill : null
         visible: island.contentT > 0 && island.notifyOn
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
@@ -694,51 +694,6 @@ Item {
             text: "Notificações"
             hovered: bellArea.containsMouse
             tokens: island.tokens
-        }
-    }
-
-    // Idioma/layout do teclado (POR / BR), ao lado da bandeja; clicar troca
-    // para o próximo layout, como Win+Espaço.
-    Rectangle {
-        id: langPill
-        // Só aparece com mais de um layout instalado (dá para trocar).
-        visible: island.contentT > 0 && KeyboardLang.canSwitch
-        opacity: island.fade(island.anim.contentDelayMs)
-        z: 1
-        x: island.vertical ? trayPill.x + (trayPill.visible ? trayPill.width + 6 : 0)
-         : (trayPill.visible ? trayPill.x - width - 6 : island.width - island.insetRight - 18 - width)
-        y: trayPill.y
-        width: Math.max(langCode.implicitWidth, langRegion.implicitWidth) + 18
-        height: 30
-        radius: 10
-        color: langArea.containsMouse && KeyboardLang.canSwitch ? Qt.alpha(island.text.primary, 0.1)
-                                                                : Qt.alpha(island.text.primary, 0.05)
-        Column {
-            anchors.centerIn: parent
-            spacing: -2
-            Text {
-                id: langCode
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: KeyboardLang.language
-                color: island.text.primary
-                font.pixelSize: 10
-                font.weight: Font.DemiBold
-            }
-            Text {
-                id: langRegion
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: text !== ""
-                text: KeyboardLang.region
-                color: island.text.secondary
-                font.pixelSize: 8
-            }
-        }
-        MouseArea {
-            id: langArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: KeyboardLang.canSwitch ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: KeyboardLang.next()
         }
     }
 

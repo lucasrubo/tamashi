@@ -257,7 +257,7 @@ Item {
         Row {
             id: tiles
             spacing: 8
-            readonly property int count: (Controls.bluetoothAvailable ? 1 : 0) + 2
+            readonly property int count: (Controls.bluetoothAvailable ? 1 : 0) + (KeyboardLang.canSwitch ? 1 : 0) + 2
             readonly property real tileWidth: (column.width - (count - 1) * spacing) / count
 
             // Rede: Wi-Fi ou cabo. Com Wi-Fi o bloco liga e desliga o rádio;
@@ -306,6 +306,18 @@ Item {
                 expanded: tab.panel === "audio"
                 onClicked: Controls.muted = !Controls.muted
                 onExpandClicked: tab.togglePanel("audio")
+            }
+            // Idioma/layout do teclado (POR · BR): clicar passa para o
+            // próximo, como Win+Espaço. Só com mais de um layout instalado.
+            Tile {
+                visible: KeyboardLang.canSwitch
+                width: tiles.tileWidth
+                glyph: ""
+                label: "Teclado"
+                detail: KeyboardLang.region !== "" ? KeyboardLang.language + " · " + KeyboardLang.region
+                                                   : KeyboardLang.language
+                on: false
+                onClicked: KeyboardLang.next()
             }
         }
 
