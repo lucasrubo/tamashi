@@ -30,6 +30,16 @@ FocusScope {
         input.cursorPosition = input.text.length
     }
 
+    // Tira dos Recentes; false se a linha não for um recente.
+    function forget(i) {
+        const item = list.itemAtIndex(i)
+        if (!item || !item.recent)
+            return false
+        Search.forget(i)
+        tab.selected = Math.max(0, Math.min(tab.selected, list.count - 1))
+        return true
+    }
+
     function run(i) {
         if (Search.launch(i))
             tab.done()
@@ -74,6 +84,13 @@ FocusScope {
             Keys.onReturnPressed: tab.run(tab.selected)
             Keys.onEnterPressed: tab.run(tab.selected)
             Keys.onEscapePressed: tab.done()
+            // Delete tira dos Recentes o item escolhido (com o texto vazio
+            // ou o cursor no fim, para não brigar com apagar letras).
+            Keys.onDeletePressed: event => {
+                if (cursorPosition === text.length && tab.forget(tab.selected))
+                    return
+                event.accepted = false
+            }
         }
 
         Text {
@@ -103,6 +120,8 @@ FocusScope {
             required property string kind
             required property string icon
             required property string detail
+            required property bool recent
+            readonly property bool hovered: rowArea.containsMouse || forgetArea.containsMouse
 
             width: list.width
             height: tab.rowHeight
@@ -134,7 +153,7 @@ FocusScope {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 48
-                width: parent.width - x - detailText.implicitWidth - 28
+                width: parent.width - x - detailText.implicitWidth - (forgetButton.visible ? forgetButton.width + 6 : 0) - 28
                 text: row.name
                 color: tab.text.primary
                 font.pixelSize: 14
@@ -144,18 +163,44 @@ FocusScope {
             Text {
                 id: detailText
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                anchors.rightMargin: 14
+                anchors.right: forgetButton.visible ? forgetButton.left : parent.right
+                anchors.rightMargin: forgetButton.visible ? 6 : 14
                 text: row.kind === "calc" ? "Enter copia"
-                    : row.kind === "window" ? "Aberta · " + row.detail : row.detail
+                    : row.kind === "window" ? "Aberta · " + row.detail
+                    : row.recent ? "Recente · " + row.detail : row.detail
                 color: tab.text.secondary
                 font.pixelSize: 12
             }
             MouseArea {
+                id: rowArea
                 anchors.fill: parent
                 hoverEnabled: true
                 onEntered: tab.selected = row.index
                 onClicked: tab.run(row.index)
+            }
+            // Recente com o mouse em cima: × tira da lista.
+            Rectangle {
+                id: forgetButton
+                visible: row.recent && row.hovered
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                width: 22
+                height: 22
+                radius: 11
+                color: forgetArea.containsMouse ? Qt.alpha(tab.text.primary, 0.14) : "transparent"
+                Text {
+                    anchors.centerIn: parent
+                    text: "\u2715"
+                    color: forgetArea.containsMouse ? tab.text.primary : tab.text.secondary
+                    font.pixelSize: 10
+                }
+                MouseArea {
+                    id: forgetArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: tab.forget(row.index)
+                }
             }
         }
     }

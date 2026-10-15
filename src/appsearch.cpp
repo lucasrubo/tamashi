@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QPointer>
+#include <QSettings>
 #include <QThreadPool>
 
 #include <thread>
@@ -28,6 +29,13 @@ constexpr int kMaxFiles = 3;
 // Janelas que casam com o texto (sem texto, até kMaxResults).
 constexpr int kMaxWindows = 3;
 constexpr int kMaxSettings = 2;
+// Recentes guardados e quantos aparecem com a busca vazia.
+constexpr int kKeepRecent = 20;
+constexpr int kShowRecent = 6;
+// Sem texto e com Recentes, as janelas abertas cedem lugar.
+constexpr int kWindowsWithRecent = 3;
+// Item aberto há pouco sobe na lista ao digitar.
+constexpr int kRecentBoost = 200;
 
 // Páginas das Configurações do Windows (e alguns painéis clássicos), com
 // palavras em português e inglês para achar pelo que a pessoa lembrar.
@@ -125,8 +133,74 @@ AppSearch::AppSearch(QObject *parent)
     connect(&m_fileDebounce, &QTimer::timeout, this, &AppSearch::queryFiles);
     // Já monta a lista de apps e abre a conexão com o índice de arquivos ao
     // subir: a primeira Pesquisa abre pronta.
+    loadRecent();
     buildIndex();
     filesearch::warmUp();
+}
+
+void AppSearch::loadRecent()
+{
+    m_recent.clear();
+    const QVariantList list = QSettings().value(QStringLiteral("search/recent")).toList();
+    for (const QVariant &v : list) {
+        const QVariantMap m = v.toMap();
+        Result r{m.value(QStringLiteral("kind")).toString(), m.value(QStringLiteral("name")).toString(),
+                 m.value(QStringLiteral("detail")).toString(), m.value(QStringLiteral("target")).toString(), true};
+        if (!r.kind.isEmpty() && !r.target.isEmpty())
+            m_recent.append(r);
+    }
+}
+
+void AppSearch::saveRecent() const
+{
+    QVariantList list;
+    for (const Result &r : m_recent)
+        list.append(QVariantMap{{QStringLiteral("kind"), r.kind}, {QStringLiteral("name"), r.name},
+                                {QStringLiteral("detail"), r.detail}, {QStringLiteral("target"), r.target}});
+    QSettings().setValue(QStringLiteral("search/recent"), list);
+}
+
+// O mais novo vai para o topo; o mesmo item não se repete.
+void AppSearch::remember(const Result &r)
+{
+    if (r.kind != u"app" && r.kind != u"file" && r.kind != u"setting" && r.kind != u"web")
+        return;
+    for (qsizetype i = 0; i < m_recent.size(); ++i) {
+        if (m_recent[i].kind == r.kind && m_recent[i].target == r.target) {
+            m_recent.removeAt(i);
+            break;
+        }
+    }
+    Result stored = r;
+    stored.recent = true;
+    m_recent.prepend(stored);
+    while (m_recent.size() > kKeepRecent)
+        m_recent.removeLast();
+    saveRecent();
+}
+
+bool AppSearch::isRecent(const QString &kind, const QString &target) const
+{
+    for (const Result &r : m_recent) {
+        if (r.kind == kind && r.target == target)
+            return true;
+    }
+    return false;
+}
+
+void AppSearch::forget(int row)
+{
+    if (row < 0 || row >= m_results.size() || !m_results[row].recent)
+        return;
+    const Result gone = m_results[row];
+    for (qsizetype i = 0; i < m_recent.size(); ++i) {
+        if (m_recent[i].kind == gone.kind && m_recent[i].target == gone.target) {
+            m_recent.removeAt(i);
+            break;
+        }
+    }
+    saveRecent();
+    search();
 }
 
 void AppSearch::refreshIndex()
@@ -216,26 +290,47 @@ void AppSearch::search()
         for (const SettingPage &page : kSettings) {
             const int byName = score(QString::fromUtf8(page.name).toLower(), q);
             const int byWord = score(QString::fromUtf8(page.keywords), q);
-            const int s = qMax(byName, byWord >= 0 ? byWord - 1 : -1);
+            int s = qMax(byName, byWord >= 0 ? byWord - 1 : -1);
+            if (s >= 0 && isRecent(QStringLiteral("setting"), QString::fromLatin1(page.uri)))
+                s += kRecentBoost;
             if (s >= 0)
                 pages.append({s, &page});
         }
         std::stable_sort(pages.begin(), pages.end(),
                          [](const auto &a, const auto &b) { return a.first > b.first; });
-        for (const auto &[s, page] : pages.mid(0, kMaxSettings))
+        for (const auto &[s, page] : pages.mid(0, kMaxSettings)) {
+            const QString uri = QString::fromLatin1(page->uri);
             m_settings.append({QStringLiteral("setting"), QString::fromUtf8(page->name),
-                               QStringLiteral("Configurações"), QString::fromLatin1(page->uri)});
+                               QStringLiteral("Configurações"), uri, isRecent(QStringLiteral("setting"), uri)});
+        }
+    }
+
+    // Recentes que ainda existem (arquivo apagado sai da lista).
+    QList<Result> recent;
+    if (q.isEmpty()) {
+        for (const Result &r : std::as_const(m_recent)) {
+            if (recent.size() >= kShowRecent)
+                break;
+            if (r.kind == u"file" && !QFileInfo::exists(r.target))
+                continue;
+            recent.append(r);
+        }
     }
 
     // Janelas abertas: pelo título ou pelo nome do app.
+    const int maxWindows = !q.isEmpty() ? kMaxWindows
+                         : recent.isEmpty() ? kMaxResults : qMax(kWindowsWithRecent, kMaxResults - int(recent.size()));
     for (const WindowList::Open &w : WindowList::openWindows()) {
-        if (m_windows.size() >= (q.isEmpty() ? kMaxResults : kMaxWindows))
+        if (m_windows.size() >= maxWindows)
             break;
         if (!q.isEmpty() && score(w.title.toLower(), q) < 0 && score(w.app.toLower(), q) < 0)
             continue;
         m_windows.append({QStringLiteral("window"), w.title,
                           w.app.isEmpty() ? QStringLiteral("Aberta") : w.app, QString::number(w.hwnd)});
     }
+
+    // Sem texto: os Recentes vêm logo depois das janelas (compose).
+    m_local = recent.mid(0, qMax(0, kMaxResults - int(m_windows.size())));
 
     if (!q.isEmpty()) {
         if (looksLikeMath(q)) {
@@ -246,7 +341,9 @@ void AppSearch::search()
 
         QList<std::pair<int, const App *>> ranked;
         for (const App &app : std::as_const(m_apps)) {
-            const int s = score(app.lower, q);
+            int s = score(app.lower, q);
+            if (s >= 0 && isRecent(QStringLiteral("app"), app.parsingName))
+                s += kRecentBoost;
             if (s >= 0)
                 ranked.append({s, &app});
         }
@@ -255,7 +352,8 @@ void AppSearch::search()
         for (const auto &[s, app] : ranked) {
             if (m_local.size() >= kMaxResults - 1)
                 break;
-            m_local.append({QStringLiteral("app"), app->name, QStringLiteral("App"), app->parsingName});
+            m_local.append({QStringLiteral("app"), app->name, QStringLiteral("App"), app->parsingName,
+                            isRecent(QStringLiteral("app"), app->parsingName)});
         }
     }
 
@@ -281,7 +379,8 @@ void AppSearch::queryFiles()
                 return;
             self->m_files.clear();
             for (const filesearch::Hit &h : hits)
-                self->m_files.append({QStringLiteral("file"), h.name, QFileInfo(h.path).dir().dirName(), h.path});
+                self->m_files.append({QStringLiteral("file"), h.name, QFileInfo(h.path).dir().dirName(), h.path,
+                                      self->isRecent(QStringLiteral("file"), h.path)});
             self->compose();
         }, Qt::QueuedConnection);
     });
@@ -291,15 +390,17 @@ void AppSearch::compose()
 {
     // Janelas abertas primeiro, calculadora e apps, depois arquivos, e a web
     // por último; apps cedem lugar para caber tudo na ilha. Sem texto, só as
-    // janelas.
+    // janelas e os Recentes.
     QList<Result> out = m_windows;
-    if (!m_query.trimmed().isEmpty()) {
+    if (m_query.trimmed().isEmpty()) {
+        out += m_local;
+    } else {
         const int room = kMaxResults - 1 - int(m_files.size()) - int(m_windows.size()) - int(m_settings.size());
         out += m_local.mid(0, qMax(0, room));
         out += m_settings;
         out += m_files;
         out.append({QStringLiteral("web"), m_query.trimmed(), QStringLiteral("Pesquisar na web"),
-                    m_query.trimmed()});
+                    m_query.trimmed(), isRecent(QStringLiteral("web"), m_query.trimmed())});
     }
 
     beginResetModel();
@@ -322,6 +423,7 @@ QVariant AppSearch::data(const QModelIndex &index, int role) const
     case NameRole: return r.name;
     case KindRole: return r.kind;
     case DetailRole: return r.detail;
+    case RecentRole: return r.recent;
     case IconRole:
         // base64url: caminhos com acento ou barra não sobrevivem ao id da URL.
         if (r.kind == u"window")
@@ -336,14 +438,17 @@ QVariant AppSearch::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> AppSearch::roleNames() const
 {
-    return {{NameRole, "name"}, {KindRole, "kind"}, {IconRole, "icon"}, {DetailRole, "detail"}};
+    return {{NameRole, "name"}, {KindRole, "kind"}, {IconRole, "icon"}, {DetailRole, "detail"},
+            {RecentRole, "recent"}};
 }
 
 bool AppSearch::launch(int row)
 {
     if (row < 0 || row >= m_results.size())
         return false;
-    const Result &r = m_results[row];
+    // Cópia: guardar nos Recentes não pode mexer no item em uso.
+    const Result r = m_results[row];
+    remember(r);
     if (r.kind == u"window") {
         if (WindowList *windows = WindowList::instance())
             windows->activate(r.target.toULongLong());
