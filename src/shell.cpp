@@ -122,6 +122,11 @@ bool g_swallowedDuringWin = false;
 bool g_taskViewActive = false;
 std::atomic<bool> g_winTapOpensIsland{false};
 std::atomic<bool> g_winTabOpensIsland{true};
+// Alt+Tab no lugar do do Windows: como o Win+Tab, soltar o Alt abre a
+// selecionada.
+std::atomic<bool> g_altTabOpensIsland{false};
+bool g_altTabActive = false;
+bool g_swallowAltTab = false;
 // App em tela cheia: as teclas vão para o app. Só o toque no Win continua
 // abrindo a ilha (por cima do jogo); o resto do hook não mexe em nada.
 std::atomic<bool> g_suspended{false};
@@ -149,7 +154,31 @@ void notifyTaskViewArrow(int dx, int dy)
         QMetaObject::invokeMethod(shell, [shell, dx, dy] { emit shell->taskViewArrow(dx, dy); }, Qt::QueuedConnection);
 }
 
-bool g_altDown = false;
+// Alt segurado, como a interface o vê (sem contar o Alt de um Alt+Tab nosso,
+// que abre a ilha em vez de fazê-la fugir). Atômicas: a interface solta um
+// Alt preso (ver Shell::releaseStuckAlt).
+std::atomic<bool> g_altDown{false};
+std::atomic<bool> g_altHeldSent{false};
+
+void updateAltHeld()
+{
+    const bool held = g_altDown && !g_altTabActive;
+    if (held == g_altHeldSent.exchange(held))
+        return;
+    if (Shell *shell = g_shell.load())
+        QMetaObject::invokeMethod(shell, [shell, held] { emit shell->altHeldChanged(held); },
+                                  Qt::QueuedConnection);
+}
+
+bool isAltKey(DWORD vk)
+{
+    return vk == VK_LMENU || vk == VK_RMENU || vk == VK_MENU;
+}
+
+bool altReallyDown()
+{
+    return (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+}
 
 // Setas engolidas no Win+Tab (bit por seta), para engolir também o soltar.
 unsigned g_swallowedArrows = 0;
@@ -170,10 +199,26 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const auto *key = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lp);
+    const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
+
+    // O Alt conta mesmo injetado: gestos do touchpad (três dedos) e
+    // utilitários de notebook mandam Alt+Tab injetado, e ignorar o soltar
+    // deixava o Alt "preso" e a ilha fugindo do mouse.
+    if (isAltKey(key->vkCode) && down != g_altDown) {
+        g_altDown = down;
+        updateAltHeld();
+    }
+    // Alt↑ injetado no meio do nosso Alt+Tab: abre a selecionada e deixa passar.
+    if (isAltKey(key->vkCode) && !down && g_altTabActive && (key->flags & LLKHF_INJECTED)) {
+        g_altTabActive = false;
+        g_swallowAltTab = false;
+        updateAltHeld();
+        notify(&Shell::taskViewCommit);
+    }
+
     if (key->flags & LLKHF_INJECTED)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
-    const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
     if (g_suspended && !isWin) {
@@ -212,14 +257,42 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
             }
         }
 
-        // Alt segurado com o mouse sobre a ilha: ela sai da frente.
-        if (key->vkCode == VK_LMENU || key->vkCode == VK_RMENU || key->vkCode == VK_MENU) {
-            if (down != g_altDown) {
-                g_altDown = down;
-                if (Shell *shell = g_shell.load())
-                    QMetaObject::invokeMethod(shell, [shell, down] { emit shell->altHeldChanged(down); },
-                                              Qt::QueuedConnection);
+        // Fim do nosso Alt+Tab: abre a selecionada. Segura o Alt↑ real e
+        // manda E8↓ E8↑ Alt↑ injetados; sem a tecla no meio, o app da frente
+        // via um Alt tocado sozinho e abria o menu dele.
+        if (isAltKey(key->vkCode) && !down && g_altTabActive) {
+            g_altTabActive = false;
+            g_swallowAltTab = false;
+            updateAltHeld();
+            notify(&Shell::taskViewCommit);
+            INPUT in[3]{};
+            for (INPUT &i : in)
+                i.type = INPUT_KEYBOARD;
+            in[0].ki.wVk = 0xE8;
+            in[1].ki.wVk = 0xE8;
+            in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+            in[2].ki.wVk = static_cast<WORD>(key->vkCode);
+            in[2].ki.dwFlags = KEYEVENTF_KEYUP | (key->flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0);
+            SendInput(3, in, sizeof(INPUT));
+            return 1;
+        }
+
+        // Alt+Tab: no lugar do alternador do Windows, a ilha na aba Apps.
+        // Confere o teclado de verdade: um Alt perdido não pode virar todo
+        // Tab em Alt+Tab.
+        if (key->vkCode == VK_TAB && g_altTabOpensIsland && !g_winDown
+            && (g_swallowAltTab || (down && altReallyDown()))) {
+            if (down) {
+                if (!g_altTabActive) {
+                    g_altTabActive = true;
+                    updateAltHeld();
+                }
+                notifyTaskViewStep(GetAsyncKeyState(VK_SHIFT) < 0 ? -1 : 1);
+                g_swallowAltTab = true;
+            } else {
+                g_swallowAltTab = false;
             }
+            return 1;
         }
 
         if (down && g_winDown && !winReallyDown()) {
@@ -741,6 +814,16 @@ QPointF Shell::cursorIn(QQuickWindow *window) const
     return QPointF(p.x / dpr, p.y / dpr);
 }
 
+bool Shell::releaseStuckAlt()
+{
+    if (!g_altDown || altReallyDown())
+        return false;
+    g_altDown = false;
+    if (g_altHeldSent.exchange(false))
+        emit altHeldChanged(false);
+    return true;
+}
+
 bool Shell::isTargetWindow(QQuickWindow *window) const
 {
     // A ilha do monitor onde está o mouse; sem janela nesse monitor, a
@@ -877,6 +960,8 @@ void Shell::registerHotkeys()
     g_winTapOpensIsland = winOpensIsland;
     g_winTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
                               .value(QStringLiteral("winTab"), QStringLiteral("island")).toString() == u"island";
+    g_altTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
+                              .value(QStringLiteral("altTab"), QStringLiteral("windows")).toString() == u"island";
 
     UnregisterHotKey(m_hotkeyWindow, ToggleIsland);
     UnregisterHotKey(m_hotkeyWindow, Panic);

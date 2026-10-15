@@ -26,12 +26,35 @@ Item {
 
     anchors.fill: parent
 
+    // Tela que contém o ponto (px lógicos); sem nenhuma, a da janela.
+    function screenAt(x, y) {
+        const ss = Qt.application.screens
+        for (let i = 0; i < ss.length; i++) {
+            const s = ss[i]
+            if (x >= s.virtualX && x < s.virtualX + s.width && y >= s.virtualY && y < s.virtualY + s.height)
+                return s
+        }
+        return popup.screen
+    }
+
     // Posição na tela, presa ao botão (px lógicos, como as janelas do Qt).
-    // Quem move o botão com a dica aberta chama de novo.
+    // Sem espaço do lado pedido (ilha embaixo, tela pequena) vai para o
+    // outro, e nunca passa das bordas da tela. Quem move o botão com a dica
+    // aberta chama de novo.
     function place() {
-        const p = tip.mapToGlobal(tip.width / 2, above ? 0 : tip.height)
-        popup.x = Math.round(p.x - popup.width / 2)
-        popup.y = Math.round(above ? p.y - popup.height - 6 : p.y + 6)
+        const top = tip.mapToGlobal(tip.width / 2, 0)
+        const bottom = tip.mapToGlobal(tip.width / 2, tip.height)
+        const s = screenAt(top.x, top.y)
+        const m = 4
+        const minX = s.virtualX + m, maxX = s.virtualX + s.width - popup.width - m
+        const minY = s.virtualY + m, maxY = s.virtualY + s.height - popup.height - m
+        const upY = top.y - popup.height - 6
+        const downY = bottom.y + 6
+        let y = above ? upY : downY
+        if (above && y < minY) y = downY
+        else if (!above && y > maxY) y = upY
+        popup.x = Math.round(Math.max(minX, Math.min(maxX, top.x - popup.width / 2)))
+        popup.y = Math.round(Math.max(minY, Math.min(maxY, y)))
     }
 
     Window {

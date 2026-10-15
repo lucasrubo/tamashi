@@ -34,6 +34,8 @@ Window {
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
     readonly property real pillLong: clockSeconds ? 124 : 104
     readonly property real pillDeep: t.frame.thickness + 24
+    // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
+    readonly property real pillTall: clockSeconds ? 80 : 62
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
@@ -43,10 +45,10 @@ Window {
     readonly property real span: t.island.collapsed.width
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
     readonly property real targetW: fleeing ? 0 : expanded ? openW
-                                  : clockPill ? (vertical ? pillDeep + 30 : pillLong)
+                                  : clockPill ? (vertical ? pillDeep : pillLong)
                                   : (vertical || corner ? 0 : span)
     readonly property real targetH: fleeing ? 0 : expanded ? openH
-                                  : clockPill ? pillDeep
+                                  : clockPill ? (vertical ? pillTall : pillDeep)
                                   : (vertical ? span : 0)
     property real iw: targetW
     property real ih: targetH
@@ -193,6 +195,10 @@ Window {
         repeat: true
         running: root.altHeld
         onTriggered: {
+            // O soltar do Alt se perdeu (Alt+Tab em notebook): sem isso a
+            // ilha fugia do mouse até apertar o Alt de novo.
+            if (Shell.releaseStuckAlt())
+                return
             // Cursor nas coordenadas desta janela (cada monitor com a sua escala).
             const c = Shell.cursorIn(root)
             const x = c.x, y = c.y

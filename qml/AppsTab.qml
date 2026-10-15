@@ -22,16 +22,18 @@ FocusScope {
     // Altura que a ilha consegue dar: fileiras a mais que isso não aparecem.
     property real maxHeight: 100000
     // Só ícones (Config > Ilha): blocos menores sem o título; o título vira
-    // dica com o mouse em cima. Nas laterais a lista continua com título.
+    // dica com o mouse em cima. Vale também nas laterais, em grade.
     property bool iconsOnly: false
-    readonly property bool compact: iconsOnly && !vertical
+    readonly property bool compact: iconsOnly
+    // Nas laterais, sem "só ícones": lista com ícone e título em cada linha.
+    readonly property bool listMode: vertical && !compact
     readonly property bool rolling: scrollRows && !vertical
     signal activated()
     signal done()
 
     readonly property var text: tokens.text
     readonly property int fitColumns: Math.max(1, Math.floor(layoutWidth / grid.cellWidth))
-    readonly property int columns: vertical ? 1 : rolling && perRow > 0 ? Math.min(perRow, fitColumns) : fitColumns
+    readonly property int columns: listMode ? 1 : rolling && perRow > 0 ? Math.min(perRow, fitColumns) : fitColumns
     readonly property int maxRows: vertical ? 9
         : scrollRows ? Math.max(1, Math.min(rowsShown, Math.floor(maxHeight / grid.cellHeight))) : 3
     readonly property int totalRows: Math.max(1, Math.ceil(grid.count / columns))
@@ -158,12 +160,12 @@ FocusScope {
         // Todos os blocos criados: revealActive acha a janela em foco mesmo
         // fora da vista.
         cacheBuffer: tab.rolling ? 4000 : 0
-        width: tab.vertical ? tab.layoutWidth : Math.max(1, Math.min(count, tab.columns)) * cellWidth
+        width: tab.listMode ? tab.layoutWidth : Math.max(1, Math.min(count, tab.columns)) * cellWidth
         clip: true
         model: Windows
         boundsBehavior: Flickable.StopAtBounds
-        cellWidth: tab.vertical ? tab.layoutWidth : tab.compact ? 56 : 96
-        cellHeight: tab.vertical ? 44 : tab.compact ? 56 : 84
+        cellWidth: tab.listMode ? tab.layoutWidth : tab.compact ? 56 : 96
+        cellHeight: tab.listMode ? 44 : tab.compact ? 56 : 84
         // Rolagem: sem arrastar, a roda troca de fileira inteira.
         interactive: !tab.rolling
 
@@ -238,8 +240,8 @@ FocusScope {
 
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: tab.vertical ? 2 : 4
-                radius: tab.vertical ? 12 : 14
+                anchors.margins: tab.listMode ? 2 : 4
+                radius: tab.listMode ? 12 : 14
                 color: tile.picked ? Qt.alpha(tab.text.accent, 0.28)
                      : tile.active ? Qt.alpha(tab.text.accent, 0.16)
                      : (area.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
@@ -250,9 +252,9 @@ FocusScope {
 
             Image {
                 id: iconImage
-                x: tab.vertical ? 12 : (parent.width - width) / 2
-                y: tab.vertical || tab.compact ? (parent.height - height) / 2 : 12
-                width: tab.vertical ? 24 : 28
+                x: tab.listMode ? 12 : (parent.width - width) / 2
+                y: tab.listMode || tab.compact ? (parent.height - height) / 2 : 12
+                width: tab.listMode ? 24 : 28
                 height: width
                 source: tile.icon
                 sourceSize: Qt.size(64, 64)
@@ -266,8 +268,8 @@ FocusScope {
             // Fixado: alfinete pequeno no canto.
             Text {
                 visible: tile.pinned
-                x: tab.vertical ? 4 : 9
-                y: tab.vertical ? 4 : 8
+                x: tab.listMode ? 4 : 9
+                y: tab.listMode ? 4 : 8
                 text: "\uE718"
                 font.family: "Segoe Fluent Icons"
                 font.pixelSize: 9
@@ -276,16 +278,16 @@ FocusScope {
 
             Text {
                 visible: !tab.compact
-                x: tab.vertical ? iconImage.x + iconImage.width + 10 : 7
-                y: tab.vertical ? (parent.height - height) / 2 : iconImage.y + iconImage.height + 6
-                width: tab.vertical ? parent.width - x - 34 : parent.width - 14
-                horizontalAlignment: tab.vertical ? Text.AlignLeft : Text.AlignHCenter
+                x: tab.listMode ? iconImage.x + iconImage.width + 10 : 7
+                y: tab.listMode ? (parent.height - height) / 2 : iconImage.y + iconImage.height + 6
+                width: tab.listMode ? parent.width - x - 34 : parent.width - 14
+                horizontalAlignment: tab.listMode ? Text.AlignLeft : Text.AlignHCenter
                 text: tile.title
                 color: tile.minimized || tile.launcher ? tab.text.secondary : tab.text.primary
                 opacity: tile.dragged ? 0.15 : 1
-                font.pixelSize: tab.vertical ? 12 : 11
-                wrapMode: tab.vertical ? Text.NoWrap : Text.Wrap
-                maximumLineCount: tab.vertical ? 1 : 2
+                font.pixelSize: tab.listMode ? 12 : 11
+                wrapMode: tab.listMode ? Text.NoWrap : Text.Wrap
+                maximumLineCount: tab.listMode ? 1 : 2
                 elide: Text.ElideRight
             }
 
@@ -347,8 +349,8 @@ FocusScope {
 
             // Fechar: aparece no hover, por cima da área do bloco.
             Rectangle {
-                anchors.top: tab.vertical ? undefined : parent.top
-                anchors.verticalCenter: tab.vertical ? parent.verticalCenter : undefined
+                anchors.top: tab.listMode ? undefined : parent.top
+                anchors.verticalCenter: tab.listMode ? parent.verticalCenter : undefined
                 anchors.right: parent.right
                 anchors.margins: 7
                 width: 18

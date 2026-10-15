@@ -300,9 +300,11 @@ Item {
     }
 
     // Recolhida no modo hora: só o relógio, no meio da parte da pílula fora
-    // da moldura.
+    // da moldura. Nas laterais, em pé: uma parte da hora por linha.
     Text {
         id: pillClock
+        horizontalAlignment: Text.AlignHCenter
+        lineHeight: 0.92
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
         opacity: 1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))
@@ -311,7 +313,8 @@ Item {
         font.pixelSize: 13
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
-        text: Qt.formatTime(clockTick.now, island.clockFormat)
+        text: island.vertical ? island.clockFormat.split(":").map(f => Qt.formatTime(clockTick.now, f)).join("\n")
+                              : Qt.formatTime(clockTick.now, island.clockFormat)
 
         QtObject { id: clockTick; property date now: new Date() }
         Timer {

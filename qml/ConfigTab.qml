@@ -417,6 +417,16 @@ Item {
             }
         }
         SettingRow {
+            label: "Alt+Tab"
+            section: "Teclado"
+            keywords: "atalho alternar janelas trocar"
+            Segmented {
+                options: [{ label: "Abre a ilha", value: "island" }, { label: "Do Windows", value: "windows" }]
+                current: tab.shellValue("hotkeys.altTab", "windows")
+                onPicked: value => Config.setValue("shell", "hotkeys.altTab", value)
+            }
+        }
+        SettingRow {
             label: "Tecla Windows"
             section: "Teclado"
             keywords: "win atalho menu iniciar start"
