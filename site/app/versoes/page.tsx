@@ -8,7 +8,7 @@ export default async function VersoesPage() {
   const releases = await fetchReleases();
 
   return (
-    <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
+    <div className="mx-auto box-content max-w-text px-4 pt-block sm:px-6">
       <h1 className="text-headline font-semibold tracking-tight">Versões</h1>
       <p className="mt-4 max-w-text text-lead text-muted">Tudo o que mudou em cada atualização. O Tamashi se atualiza sozinho e avisa na ilha.</p>
 

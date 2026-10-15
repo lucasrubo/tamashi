@@ -10,7 +10,7 @@ export default async function FeedbackPage() {
   const items = await fetchBoard(isVoterId(voter) ? voter : null);
 
   return (
-    <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
+    <div className="mx-auto box-content max-w-text px-4 pt-block sm:px-6">
       <h1 className="text-headline font-semibold tracking-tight">Feedback</h1>
       <p className="mt-4 max-w-text text-lead text-muted">
         O que a comunidade pediu e em que pé está. Curta o que você também quer ver no Tamashi: o mais votado sobe na fila.
