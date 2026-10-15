@@ -1,0 +1,83 @@
+import { supabaseEnv, restHeaders } from './supabase';
+
+export type Vote = -1 | 0 | 1;
+export type FeedbackItem = {
+  id: number;
+  kind: 'bug' | 'ideia';
+  title: string;
+  status: string;
+  fixedIn: string;
+  createdAt: Date;
+  ups: number;
+  downs: number;
+  myVote: Vote;
+};
+type Row = {
+  id: number; kind: 'bug' | 'ideia'; title: string; status: string; fixed_in: string;
+  created_at: string; ups: number; downs: number; my_vote: number | null;
+};
+
+// Cookie com o id anônimo de quem vota: um voto por pessoa por feedback.
+export const VOTER_COOKIE = 'tamashi_voter';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isVoterId = (v: string | undefined): v is string => !!v && UUID.test(v);
+
+export type Stage = { label: string; tone: 'done' | 'doing' | 'waiting' | 'no' };
+
+// O status interno vira algo que a comunidade entende.
+export function stageOf(status: string, fixedIn: string): Stage {
+  switch (status) {
+    case 'resolvido': return { label: fixedIn ? `Incluído na v${fixedIn.replace(/^v/i, '')}` : 'Incluído', tone: 'done' };
+    case 'em andamento': return { label: 'Em andamento', tone: 'doing' };
+    case 'rejeitado': return { label: 'Não vai entrar', tone: 'no' };
+    default: return { label: 'Em análise', tone: 'waiting' };
+  }
+}
+
+export function toItem(r: Row): FeedbackItem {
+  const v = r.my_vote ?? 0;
+  return {
+    id: r.id, kind: r.kind, title: r.title, status: r.status, fixedIn: r.fixed_in,
+    createdAt: new Date(r.created_at), ups: r.ups, downs: r.downs,
+    myVote: v > 0 ? 1 : v < 0 ? -1 : 0,
+  };
+}
+
+// Mais curtido primeiro (saldo), empate pelo mais novo.
+export function rank(items: FeedbackItem[]): FeedbackItem[] {
+  return [...items].sort((a, b) => (b.ups - b.downs) - (a.ups - a.downs) || +b.createdAt - +a.createdAt);
+}
+
+// Aplica um voto na contagem local (para a tela responder na hora).
+export function applyVote(item: FeedbackItem, next: Vote): FeedbackItem {
+  const ups = item.ups - (item.myVote === 1 ? 1 : 0) + (next === 1 ? 1 : 0);
+  const downs = item.downs - (item.myVote === -1 ? 1 : 0) + (next === -1 ? 1 : 0);
+  return { ...item, ups, downs, myVote: next };
+}
+
+async function rpc(fn: string, body: unknown, fetcher: typeof fetch): Promise<Response> {
+  const env = supabaseEnv();
+  if (!env) throw new Error('SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY ausentes');
+  return fetcher(`${env.url}/rest/v1/rpc/${fn}`, {
+    method: 'POST', headers: restHeaders(env.key), body: JSON.stringify(body), cache: 'no-store',
+  });
+}
+
+export async function fetchBoard(voter: string | null, fetcher: typeof fetch = fetch): Promise<FeedbackItem[] | null> {
+  try {
+    const res = await rpc('feedback_board', { p_voter: voter }, fetcher);
+    if (!res.ok) return null;
+    return rank(((await res.json()) as Row[]).map(toItem));
+  } catch {
+    return null;
+  }
+}
+
+export async function sendVote(id: number, voter: string, value: Vote, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await rpc('feedback_vote', { p_id: id, p_voter: voter, p_value: value }, fetcher);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

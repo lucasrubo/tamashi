@@ -10,6 +10,7 @@ const NAV = [
   { href: '/recursos', label: 'Recursos' },
   { href: '/atalhos', label: 'Atalhos' },
   { href: '/versoes', label: 'Versões' },
+  { href: '/feedback', label: 'Feedback' },
 ];
 
 const { thickness: T, radius: R, fillet: S, islandRadius: IR } = FRAME;

@@ -1,0 +1,102 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { voteFeedback } from '@/app/actions';
+import { applyVote, stageOf, type FeedbackItem, type Stage, type Vote } from '@/lib/feedback';
+import { formatDate } from '@/lib/releases';
+
+type Filter = 'todos' | 'ideia' | 'bug' | 'incluidos';
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'ideia', label: 'Ideias' },
+  { id: 'bug', label: 'Bugs' },
+  { id: 'incluidos', label: 'Já incluídos' },
+];
+
+const TONE: Record<Stage['tone'], string> = {
+  done: 'bg-accent/18 text-accent',
+  doing: 'bg-fg/10 text-fg',
+  waiting: 'bg-fg/6 text-muted',
+  no: 'bg-danger/12 text-danger',
+};
+
+function Thumb({ down }: { down?: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      className={down ? 'rotate-180' : undefined}>
+      <path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Zm0 0 4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7" />
+    </svg>
+  );
+}
+
+function Card({ item, onVote }: { item: FeedbackItem; onVote: (v: Vote) => void }) {
+  const stage = stageOf(item.status, item.fixedIn);
+  const btn = (on: boolean) =>
+    `flex items-center gap-1.5 rounded-full px-3 py-1.5 text-small tabular-nums transition-colors ${on ? 'bg-accent text-bg' : 'text-muted hover:bg-fg/6 hover:text-fg'}`;
+
+  return (
+    <li className="border-t border-line py-6">
+      <article className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-caption">
+            <span className="font-medium uppercase tracking-wide text-muted">{item.kind === 'bug' ? 'Bug' : 'Ideia'}</span>
+            <span className={`rounded-full px-2.5 py-0.5 font-medium ${TONE[stage.tone]}`}>{stage.label}</span>
+            <time className="text-muted" dateTime={item.createdAt.toISOString()}>{formatDate(item.createdAt)}</time>
+          </div>
+          <p className="mt-2 whitespace-pre-line break-words">{item.title}</p>
+        </div>
+        <div className="flex shrink-0 gap-1" role="group" aria-label="Votar">
+          <button type="button" aria-pressed={item.myVote === 1} aria-label={`Curtir (${item.ups})`}
+            onClick={() => onVote(item.myVote === 1 ? 0 : 1)} className={btn(item.myVote === 1)}>
+            <Thumb /> {item.ups}
+          </button>
+          <button type="button" aria-pressed={item.myVote === -1} aria-label={`Não curtir (${item.downs})`}
+            onClick={() => onVote(item.myVote === -1 ? 0 : -1)} className={btn(item.myVote === -1)}>
+            <Thumb down /> {item.downs}
+          </button>
+        </div>
+      </article>
+    </li>
+  );
+}
+
+export function FeedbackBoard({ items: initial }: { items: FeedbackItem[] }) {
+  const [items, setItems] = useState(initial);
+  const [filter, setFilter] = useState<Filter>('todos');
+  const [error, setError] = useState('');
+  const [, startTransition] = useTransition();
+
+  // O voto aparece na hora; se o servidor recusar, volta como estava.
+  const vote = (item: FeedbackItem, next: Vote) => {
+    setError('');
+    setItems((xs) => xs.map((x) => (x.id === item.id ? applyVote(x, next) : x)));
+    startTransition(async () => {
+      if (await voteFeedback(item.id, next)) return;
+      setItems((xs) => xs.map((x) => (x.id === item.id ? item : x)));
+      setError('Não deu para registrar o voto. Tenta de novo?');
+    });
+  };
+
+  const shown = items.filter((x) =>
+    filter === 'todos' ? true : filter === 'incluidos' ? x.status === 'resolvido' : x.kind === filter);
+
+  return (
+    <section className="mt-block max-w-text">
+      <div role="tablist" aria-label="Filtrar" className="flex flex-wrap gap-1.5 text-small">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)}
+            className={`rounded-full px-3 py-1 transition-colors ${filter === f.id ? 'bg-accent/18 font-semibold text-accent' : 'text-muted hover:bg-fg/6 hover:text-fg'}`}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="mt-3 min-h-5 text-small text-danger">{error}</p>
+      {shown.length === 0 ? (
+        <p className="border-t border-line pt-6 text-muted">Nada por aqui ainda.</p>
+      ) : (
+        <ul className="mt-2">
+          {shown.map((x) => <Card key={x.id} item={x} onVote={(v) => vote(x, v)} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
