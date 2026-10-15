@@ -278,10 +278,11 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         }
 
         // Alt+Tab: no lugar do alternador do Windows, a ilha na aba Apps.
-        // Confere o teclado de verdade: um Alt perdido não pode virar todo
-        // Tab em Alt+Tab.
+        // O Alt vem do próprio evento do Tab (LLKHF_ALTDOWN): um Alt perdido
+        // não vira todo Tab em Alt+Tab, e num Alt+Tab rápido o
+        // GetAsyncKeyState ainda não via o Alt e o Tab ia para o Windows.
         if (key->vkCode == VK_TAB && g_altTabOpensIsland && !g_winDown
-            && (g_swallowAltTab || (down && altReallyDown()))) {
+            && (g_swallowAltTab || (down && (key->flags & LLKHF_ALTDOWN)))) {
             if (down) {
                 if (!g_altTabActive) {
                     g_altTabActive = true;
