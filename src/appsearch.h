@@ -35,6 +35,10 @@ public:
     Q_INVOKABLE bool launch(int row);
     // Tira um item dos Recentes (Delete ou o × na linha).
     Q_INVOKABLE void forget(int row);
+    // Menu do clique direito: [{ what, label, glyph }] do item (vazio = sem
+    // menu) e a ação escolhida. "open" é o mesmo que launch.
+    Q_INVOKABLE QVariantList actions(int row) const;
+    Q_INVOKABLE bool runAction(int row, const QString &what);
 
 signals:
     void queryChanged();
@@ -53,6 +57,11 @@ private:
         QString target;
         bool recent = false;
     };
+
+    // Caminho do arquivo por trás do item (app de desktop ou arquivo); vazio
+    // para app da Store, página das Configurações etc.
+    static QString filePath(const Result &r);
+    static bool canElevate(const Result &r);
 
     void buildIndex();
     static QList<App> collectApps();

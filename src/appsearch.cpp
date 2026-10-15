@@ -21,8 +21,12 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <propsys.h>
 
 namespace {
+
+// PKEY_Link_TargetParsingPath, sem depender de INITGUID/propkey.h
+const PROPERTYKEY kLinkTargetParsingPath = {{0xB9B4B3FC, 0x2B51, 0x4A42, {0xB5, 0xD8, 0x32, 0x41, 0x46, 0xAF, 0xCF, 0x25}}, 2};
 
 constexpr int kMaxResults = 8;
 constexpr int kMaxFiles = 3;
@@ -477,4 +481,124 @@ bool AppSearch::launch(int row)
     // Calculadora: Enter copia o resultado.
     QGuiApplication::clipboard()->setText(r.target);
     return true;
+}
+
+QString AppSearch::filePath(const Result &r)
+{
+    if (r.kind == u"file")
+        return QDir::toNativeSeparators(r.target);
+    if (r.kind != u"app")
+        return {};
+    // Item de shell:AppsFolder: o atalho do Iniciar aponta para o .exe.
+    const std::wstring name = (QStringLiteral("shell:AppsFolder\\") + r.target).toStdWString();
+    IShellItem2 *item = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(name.c_str(), nullptr, IID_PPV_ARGS(&item))))
+        return {};
+    QString path;
+    PWSTR value = nullptr;
+    if (SUCCEEDED(item->GetString(kLinkTargetParsingPath, &value)) && value) {
+        path = QString::fromWCharArray(value);
+        CoTaskMemFree(value);
+    }
+    item->Release();
+    return QFileInfo::exists(path) ? QDir::toNativeSeparators(path) : QString();
+}
+
+bool AppSearch::canElevate(const Result &r)
+{
+    // Só app de desktop com .exe de verdade: app da Store (AUMID com "!") e
+    // atalho para site não rodam como administrador.
+    if (r.kind == u"app")
+        return !r.target.contains(u'!') && filePath(r).endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive);
+    if (r.kind == u"file") {
+        static const QStringList runnable{QStringLiteral("exe"), QStringLiteral("bat"), QStringLiteral("cmd"),
+                                          QStringLiteral("msi"), QStringLiteral("lnk")};
+        return runnable.contains(QFileInfo(r.target).suffix().toLower());
+    }
+    return false;
+}
+
+QVariantList AppSearch::actions(int row) const
+{
+    if (row < 0 || row >= m_results.size())
+        return {};
+    const Result &r = m_results[row];
+    if (r.kind != u"app" && r.kind != u"file")
+        return {};
+    const auto item = [](const char *what, const QString &label, char16_t glyph) {
+        return QVariantMap{{QStringLiteral("what"), QString::fromLatin1(what)},
+                           {QStringLiteral("label"), label},
+                           {QStringLiteral("glyph"), QString(QChar(glyph))}};
+    };
+    QVariantList out{item("open", QStringLiteral("Abrir"), 0xE8A7)};
+    if (canElevate(r))
+        out << item("admin", QStringLiteral("Executar como administrador"), 0xE7EF);
+    if (!filePath(r).isEmpty()) {
+        out << item("location", QStringLiteral("Abrir local do arquivo"), 0xE838)
+            << item("copyPath", QStringLiteral("Copiar caminho"), 0xE8C8)
+            << item("properties", QStringLiteral("Propriedades"), 0xE946);
+    }
+    return out;
+}
+
+bool AppSearch::runAction(int row, const QString &what)
+{
+    if (row < 0 || row >= m_results.size())
+        return false;
+    if (what == u"open")
+        return launch(row);
+    const Result r = m_results[row];
+    const QString path = filePath(r);
+    const std::wstring wpath = path.toStdWString();
+
+    if (what == u"admin") {
+        if (!canElevate(r))
+            return false;
+        remember(r);
+        SHELLEXECUTEINFOW info{sizeof(info)};
+        info.lpVerb = L"runas";
+        info.nShow = SW_SHOWNORMAL;
+        std::wstring file;
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        if (r.kind == u"file") {
+            file = wpath;
+            info.lpFile = file.c_str();
+        } else {
+            // App do Iniciar: o verbo "runas" do próprio item (como no menu
+            // do Iniciar), que acha o .exe pelo atalho.
+            const std::wstring name = (QStringLiteral("shell:AppsFolder\\") + r.target).toStdWString();
+            if (FAILED(SHParseDisplayName(name.c_str(), nullptr, &pidl, 0, nullptr)))
+                return false;
+            info.fMask = SEE_MASK_INVOKEIDLIST;
+            info.lpIDList = pidl;
+        }
+        // Cancelar o UAC também cai aqui como falha; não é erro nosso.
+        const bool ok = ShellExecuteExW(&info);
+        if (pidl)
+            CoTaskMemFree(pidl);
+        if (!ok && r.kind == u"app" && !path.isEmpty()) {
+            if (GetLastError() == ERROR_CANCELLED)
+                return false;
+            return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"runas", wpath.c_str(), nullptr, nullptr,
+                                                            SW_SHOWNORMAL)) > 32;
+        }
+        return ok;
+    }
+    if (path.isEmpty())
+        return false;
+    if (what == u"location") {
+        if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(wpath.c_str())) {
+            SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+            ILFree(pidl);
+            return true;
+        }
+        return false;
+    }
+    if (what == u"copyPath") {
+        QGuiApplication::clipboard()->setText(path);
+        return true;
+    }
+    if (what == u"properties")
+        return SHObjectProperties(nullptr, SHOP_FILEPATH, wpath.c_str(), nullptr);
+    return false;
 }

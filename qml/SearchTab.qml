@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Tamashi
 
 // Aba Pesquisa: digita, setas escolhem, Enter abre, Esc fecha a ilha.
@@ -12,6 +13,10 @@ FocusScope {
     readonly property var text: tokens.text
     readonly property real rowHeight: 36
     property int selected: 0
+
+    // Menu do clique direito aberto: a ilha não fecha sozinha.
+    readonly property bool busy: contextMenu.visible
+    function closeMenu() { contextMenu.visible = false }
 
     implicitHeight: field.height + (list.count > 0 ? 8 + list.count * rowHeight : 0)
     implicitWidth: field.width
@@ -175,8 +180,16 @@ FocusScope {
                 id: rowArea
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onEntered: tab.selected = row.index
-                onClicked: tab.run(row.index)
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) {
+                        const p = rowArea.mapToGlobal(mouse.x, mouse.y)
+                        contextMenu.openFor(row.index, p.x, p.y)
+                    } else {
+                        tab.run(row.index)
+                    }
+                }
             }
             // Recente com o mouse em cima: × tira da lista.
             Rectangle {
@@ -200,6 +213,113 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: tab.forget(row.index)
+                }
+            }
+        }
+    }
+
+    // Clique direito num app ou arquivo: abrir, como administrador, local do
+    // arquivo... Numa janela própria (como o menu da aba Apps), que pode
+    // passar da ilha. Fecha com um clique fora ou a ilha perdendo o foco.
+    MouseArea {
+        anchors.fill: parent
+        z: 9
+        visible: contextMenu.visible
+        acceptedButtons: Qt.AllButtons
+        onPressed: contextMenu.visible = false
+    }
+    Connections {
+        target: Qt.application
+        function onStateChanged() { contextMenu.visible = false }
+    }
+    Connections {
+        target: Shell
+        enabled: contextMenu.visible
+        function onPressedOutside() { contextMenu.visible = false }
+    }
+    Connections {
+        target: Search
+        // A lista mudou (digitou, achou arquivos): a linha do menu não é mais a mesma.
+        function onQueryChanged() { contextMenu.visible = false }
+    }
+    Window {
+        id: contextMenu
+        property int row: -1
+        property var actions: []
+        transientParent: tab.Window.window
+        screen: tab.Window.window ? tab.Window.window.screen : Qt.application.screens[0]
+        flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
+        color: "transparent"
+        visible: false
+        onVisibleChanged: Shell.watchPressOutside(contextMenu, visible)
+        Component.onDestruction: Shell.watchPressOutside(contextMenu, false)
+        width: 230
+        height: 8 + actions.length * 30
+
+        // x, y: ponto do clique na tela (px lógicos).
+        function openFor(i, x, y) {
+            const items = Search.actions(i)
+            if (items.length === 0)
+                return
+            row = i
+            actions = items
+            // Dentro da área útil da tela; sem espaço embaixo, abre para cima.
+            const m = 8
+            const area = Shell.availableGeometry(tab.Window.window)
+            const right = area.x + area.width - m
+            const bottom = area.y + area.height - m
+            contextMenu.x = Math.max(area.x + m, Math.min(x, right - width))
+            contextMenu.y = Math.max(area.y + m, y + height > bottom ? y - height : y)
+            contextMenu.show()
+            contextMenu.raise()
+        }
+        function run(what) {
+            visible = false
+            if (Search.runAction(row, what) && what !== "copyPath")
+                tab.done()
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: Qt.darker(tab.tokens.frame.color, 0.85)
+            border.width: 1
+            border.color: Qt.alpha(tab.text.primary, 0.1)
+        }
+        Column {
+            id: menuColumn
+            x: 4
+            y: 4
+            width: contextMenu.width - 8
+            Repeater {
+                model: contextMenu.actions
+                delegate: Rectangle {
+                    required property var modelData
+                    width: menuColumn.width
+                    height: 30
+                    radius: 8
+                    color: itemArea.containsMouse ? Qt.alpha(tab.text.accent, 0.16) : "transparent"
+                    Text {
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.modelData.glyph
+                        font.family: "Segoe Fluent Icons"
+                        font.pixelSize: 12
+                        color: parent.modelData.what === "admin" ? tab.text.accent : tab.text.secondary
+                    }
+                    Text {
+                        x: 34
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.modelData.label
+                        color: tab.text.primary
+                        font.pixelSize: 12
+                    }
+                    MouseArea {
+                        id: itemArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: contextMenu.run(parent.modelData.what)
+                    }
                 }
             }
         }
