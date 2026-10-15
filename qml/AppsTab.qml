@@ -222,6 +222,9 @@ FocusScope {
             required property bool minimized
             required property bool pinned
             required property bool launcher
+            // Pedindo atenção (piscaria na barra do Windows): pisca em vermelho
+            // até ganhar o foco.
+            required property bool flashing
             required property int pinIndex
             readonly property bool picked: index === tab.selected
             // Sendo arrastado: a casa dele fica marcada (é onde ele vai cair)
@@ -248,6 +251,21 @@ FocusScope {
                 border.width: tile.active || tile.picked || tile.dragged ? 1 : 0
                 border.color: Qt.alpha(tab.text.accent, tile.picked || tile.dragged ? 0.8 : 0.45)
                 Behavior on color { ColorAnimation { duration: 120 } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: tab.listMode ? 2 : 4
+                radius: tab.listMode ? 12 : 14
+                visible: tile.flashing
+                color: Qt.alpha("#ff6b6b", 0.22)
+                border.width: 1
+                border.color: Qt.alpha("#ff6b6b", 0.8)
+                SequentialAnimation on opacity {
+                    running: tile.flashing
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1; to: 0.25; duration: 650; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 0.25; to: 1; duration: 650; easing.type: Easing.InOutSine }
+                }
             }
 
             Image {

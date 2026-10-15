@@ -1,6 +1,7 @@
 #include "shell.h"
 #include "autostart.h"
 #include "config.h"
+#include "windowlist.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -35,6 +36,12 @@ constexpr GUID kConsoleDisplayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 
 LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     static const UINT shellHook = RegisterWindowMessageW(L"SHELLHOOK");
+    // App pedindo atenção (o botão dele piscaria na barra): a ilha avisa.
+    if (msg == shellHook && wp == HSHELL_FLASH) {
+        if (WindowList *windows = WindowList::instance())
+            windows->setFlashing(reinterpret_cast<HWND>(lp));
+        return 0;
+    }
     if (msg == shellHook && (wp & 0x7fff) == HSHELL_GETMINRECT) {
         auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         auto *info = reinterpret_cast<SHELLHOOKINFO *>(lp);

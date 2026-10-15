@@ -30,7 +30,8 @@ Window {
     // centro para os lados), toca o som e fica pulsando até a lista ser
     // vista; de tempos em tempos acende forte de novo.
     readonly property bool notifyOn: (Config.shell.notifications || {}).enabled !== false
-    readonly property bool alerting: notifyOn && Notifications.unread > 0 && !expanded
+    // Também com app pedindo atenção (piscando na barra), até ele ganhar o foco.
+    readonly property bool alerting: notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) && !expanded
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
     readonly property real pillLong: clockSeconds ? 124 : 104
     readonly property real pillDeep: t.frame.thickness + 24
@@ -244,6 +245,17 @@ Window {
         function onTaskViewArrow(dx, dy) { islandItem.taskViewArrow(dx, dy) }
         function onTaskViewCommit() { islandItem.taskViewCommit() }
         function onAltHeldChanged(held) { root.altHeld = held }
+    }
+    Connections {
+        target: Windows
+        property int last: 0
+        // App novo pedindo atenção: a borda acende como numa notificação.
+        function onFlashingChanged() {
+            const grew = Windows.flashingCount > last
+            last = Windows.flashingCount
+            if (grew && root.notifyOn && root.visible && !root.expanded && !root.fleeing)
+                root.explode()
+        }
     }
     Connections {
         target: Notifications

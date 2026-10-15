@@ -327,7 +327,27 @@ void WindowList::refresh()
         if (findIn(m_items, f.hwnd) == m_items.cend())
             m_items.append(f);
     }
+    // Piscando até ganhar o foco (ou fechar).
+    const qsizetype flashing = m_flashing.size();
+    m_flashing.removeIf([&](HWND h) {
+        const auto it = findIn(m_items, h);
+        return it == m_items.cend() || it->active;
+    });
     rebuildRows();
+    if (m_flashing.size() != flashing)
+        emit flashingChanged();
+}
+
+void WindowList::setFlashing(HWND hwnd)
+{
+    if (!hwnd || hwnd == GetForegroundWindow() || m_flashing.contains(hwnd))
+        return;
+    m_flashing.insert(hwnd);
+    for (int i = 0; i < m_rows.size(); ++i) {
+        if (m_rows[i].entry >= 0 && m_rows[i].entry < m_items.size() && m_items[m_rows[i].entry].hwnd == hwnd)
+            emit dataChanged(index(i), index(i), {FlashingRole});
+    }
+    emit flashingChanged();
 }
 
 int WindowList::rowCount(const QModelIndex &parent) const
@@ -348,6 +368,7 @@ QVariant WindowList::data(const QModelIndex &index, int role) const
     case PinnedRole: return r.pin >= 0;
     case LauncherRole: return r.entry < 0;
     case PinIndexRole: return r.pin;
+    case FlashingRole: return r.entry >= 0 && m_flashing.contains(m_items[r.entry].hwnd);
     }
     if (r.entry < 0) {
         // Atalho de um fixado fechado.
@@ -383,7 +404,8 @@ QHash<int, QByteArray> WindowList::roleNames() const
 {
     return {{HwndRole, "hwnd"}, {TitleRole, "title"}, {AppRole, "app"},
             {IconRole, "icon"}, {ActiveRole, "active"}, {MinimizedRole, "minimized"},
-            {PinnedRole, "pinned"}, {LauncherRole, "launcher"}, {PinIndexRole, "pinIndex"}};
+            {PinnedRole, "pinned"}, {LauncherRole, "launcher"}, {PinIndexRole, "pinIndex"},
+            {FlashingRole, "flashing"}};
 }
 
 void WindowList::activate(quintptr id)

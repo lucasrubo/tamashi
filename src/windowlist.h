@@ -2,6 +2,7 @@
 
 #include <QAbstractListModel>
 #include <QHash>
+#include <QSet>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
@@ -19,10 +20,12 @@ class WindowList : public QAbstractListModel
     QML_NAMED_ELEMENT(Windows)
     QML_SINGLETON
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    // Janelas pedindo atenção (piscando na barra, FlashWindowEx).
+    Q_PROPERTY(int flashingCount READ flashingCount NOTIFY flashingChanged)
 
 public:
     enum Role { HwndRole = Qt::UserRole + 1, TitleRole, AppRole, IconRole, ActiveRole, MinimizedRole,
-                PinnedRole, LauncherRole, PinIndexRole };
+                PinnedRole, LauncherRole, PinIndexRole, FlashingRole };
 
     explicit WindowList(QObject *parent = nullptr);
     ~WindowList() override;
@@ -31,6 +34,10 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
     int count() const { return int(m_rows.size()); }
+    int flashingCount() const { return int(m_flashing.size()); }
+    // Janela começou a piscar (HSHELL_FLASH do gancho do shell); para
+    // quando ganha o foco ou fecha.
+    void setFlashing(HWND hwnd);
 
     // Clique: traz para frente; se já está em foco, minimiza.
     Q_INVOKABLE void activate(quintptr hwnd);
@@ -66,6 +73,7 @@ public:
 
 signals:
     void countChanged();
+    void flashingChanged();
 
 private:
     struct Entry {
@@ -106,6 +114,7 @@ private:
     QList<Row> m_rows;
     QStringList m_rowKeys;
     QList<HWINEVENTHOOK> m_hooks;
+    QSet<HWND> m_flashing;
     QList<jumplist::Item> m_jump;
     QTimer m_debounce;
 };
