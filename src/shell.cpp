@@ -16,6 +16,7 @@
 #include <atomic>
 
 #include <shellapi.h>
+#include <wtsapi32.h>
 #include <future>
 
 namespace {
@@ -24,6 +25,9 @@ enum HotkeyId { ToggleIsland = 1, Panic = 2 };
 
 constexpr wchar_t kHotkeyClass[] = L"TamashiHotkeys";
 constexpr wchar_t kShellHookClass[] = L"TamashiShellHook";
+// GUID_CONSOLE_DISPLAY_STATE (monitor ligado/desligado), aqui para não
+// depender de INITGUID.
+constexpr GUID kConsoleDisplayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 
 // O Windows pergunta aos ganchos do shell para onde a janela encolhe ao
 // minimizar (e de onde volta). A barra do Explorer também responde, mas
@@ -38,6 +42,29 @@ LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return TRUE;
         return FALSE;
     }
+    // Volta do standby, monitor religado, tela desbloqueada ou monitores
+    // trocados: as janelas da ilha podem ter ficado no tamanho e no lugar
+    // do monitor provisório (ou com a imagem velha). Recompõe tudo.
+    bool recover = msg == WM_DISPLAYCHANGE;
+    if (msg == WM_POWERBROADCAST) {
+        if (wp == PBT_APMRESUMEAUTOMATIC || wp == PBT_APMRESUMESUSPEND)
+            recover = true;
+        if (wp == PBT_POWERSETTINGCHANGE) {
+            const auto *ps = reinterpret_cast<const POWERBROADCAST_SETTING *>(lp);
+            // GUID_CONSOLE_DISPLAY_STATE: 0 desligado, 1 ligado, 2 escurecido.
+            if (ps && IsEqualGUID(ps->PowerSetting, kConsoleDisplayState)
+                && ps->DataLength >= sizeof(DWORD) && *reinterpret_cast<const DWORD *>(ps->Data) == 1)
+                recover = true;
+        }
+    }
+    if (msg == WM_WTSSESSION_CHANGE && (wp == WTS_SESSION_UNLOCK || wp == WTS_CONSOLE_CONNECT))
+        recover = true;
+    if (recover) {
+        if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
+            self->scheduleRecover();
+    }
+    if (msg == WM_POWERBROADCAST)
+        return TRUE;
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
@@ -336,6 +363,18 @@ Shell::Shell(QObject *parent)
                                         nullptr, nullptr, wc.hInstance, nullptr);
     SetWindowLongPtrW(m_shellHookWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     RegisterShellHookWindow(m_shellHookWindow);
+    // Avisos de monitor ligado/desligado e de tela desbloqueada.
+    m_displayNotify = RegisterPowerSettingNotification(m_shellHookWindow, &kConsoleDisplayState,
+                                                       DEVICE_NOTIFY_WINDOW_HANDLE);
+    WTSRegisterSessionNotification(m_shellHookWindow, NOTIFY_FOR_THIS_SESSION);
+
+    // Espera o Windows terminar de religar os monitores (chegam vários
+    // avisos seguidos); cada aviso novo empurra a recomposição.
+    m_recoverTimer.setSingleShot(true);
+    m_recoverTimer.setInterval(1500);
+    connect(&m_recoverTimer, &QTimer::timeout, this, &Shell::recoverWindows);
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, &Shell::scheduleRecover);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, &Shell::scheduleRecover);
 
     connect(Config::instance(), &Config::changed, this, &Shell::applyConfig);
     registerHotkeys();
@@ -387,7 +426,10 @@ Shell::~Shell()
     restoreSystem();
     if (m_hotkeyWindow)
         DestroyWindow(m_hotkeyWindow);
+    if (m_displayNotify)
+        UnregisterPowerSettingNotification(static_cast<HPOWERNOTIFY>(m_displayNotify));
     if (m_shellHookWindow) {
+        WTSUnRegisterSessionNotification(m_shellHookWindow);
         DeregisterShellHookWindow(m_shellHookWindow);
         DestroyWindow(m_shellHookWindow);
     }
@@ -563,16 +605,61 @@ void Shell::applyTaskbar()
         m_taskbar.restore();
 }
 
+// Monitor de cada janela (targetScreen no IslandWindow.qml), se ainda existir.
+static QScreen *targetScreenOf(QQuickWindow *window)
+{
+    auto *target = window->property("targetScreen").value<QScreen *>();
+    return target && QGuiApplication::screens().contains(target) ? target : nullptr;
+}
+
 void Shell::fitToScreen(QQuickWindow *window)
 {
-    QScreen *screen = window->screen() ? window->screen() : QGuiApplication::primaryScreen();
+    QScreen *screen = targetScreenOf(window);
+    if (!screen)
+        screen = window->screen() ? window->screen() : QGuiApplication::primaryScreen();
+    if (window->screen() != screen)
+        window->setScreen(screen);
     window->setGeometry(screen->geometry());
     // Resolução ou escala mudou: a janela acompanha e a reserva se refaz.
     // (Chamado uma vez por janela, no attach; a conexão morre com a janela.)
-    connect(screen, &QScreen::geometryChanged, window, [this, window] {
-        window->setGeometry(window->screen()->geometry());
+    connect(screen, &QScreen::geometryChanged, window, [this, window, screen] {
+        window->setGeometry(screen->geometry());
         applyTaskbar();
     });
+    // No standby o monitor some e o Qt joga a janela num monitor provisório;
+    // quando o de verdade volta, ela ficava lá (fora do lugar, no tamanho
+    // errado). Recompõe assim que der.
+    connect(window, &QWindow::screenChanged, this, [this, screen](QScreen *now) {
+        if (now != screen)
+            scheduleRecover();
+    });
+}
+
+void Shell::scheduleRecover()
+{
+    m_recoverTimer.start();
+}
+
+void Shell::recoverWindows()
+{
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (!w)
+            continue;
+        QScreen *screen = targetScreenOf(w);
+        if (!screen)
+            continue; // monitor que saiu: o Instantiator do Main.qml remove
+        // Esconde e mostra de novo: a imagem é refeita do zero (depois do
+        // standby a placa de vídeo pode ter perdido o que estava desenhado).
+        w->hide();
+        w->releaseResources();
+        if (w->screen() != screen)
+            w->setScreen(screen);
+        w->setGeometry(screen->geometry());
+    }
+    // Mostra de volta (menos onde houver app em tela cheia), já no topo.
+    checkFullscreen();
+    applyTaskbar();
+    ensureTopmost();
 }
 
 void Shell::watchPressOutside(QWindow *window, bool on)

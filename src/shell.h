@@ -110,6 +110,7 @@ private:
     void applyBorders();
     void applyTaskbar();
     void fitToScreen(QQuickWindow *window);
+    void recoverWindows();
     void registerHotkeys();
     void startKeyboardHook();
     int thicknessPx(QQuickWindow *window) const;
@@ -138,7 +139,12 @@ private:
     // Ilha aberta pelo atalho por cima do app em tela cheia.
     bool m_overGame = false;
 
+    // Volta do standby / monitor religado: recompõe as janelas da ilha.
+    QTimer m_recoverTimer;
+    void *m_displayNotify = nullptr;
+
 public:
+    void scheduleRecover();
     void ensureTopmost();
     void checkFullscreen();
 };
