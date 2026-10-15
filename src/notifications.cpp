@@ -6,10 +6,13 @@
 #include <QJSEngine>
 #include <QPointer>
 #include <QSet>
+#include <QUrl>
+#include <QXmlStreamReader>
 
 #include <windows.h>
 #include <shellapi.h>
 #include <mmsystem.h>
+#include <winsqlite/winsqlite3.h>
 
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -38,6 +41,62 @@ QString accessName(wunm::UserNotificationListenerAccessStatus status)
     case wunm::UserNotificationListenerAccessStatus::Denied: return QStringLiteral("denied");
     default: return QStringLiteral("unknown");
     }
+}
+
+// Link de uma notificação (toast com activationType="protocol"), lido do XML
+// dela no banco da Central de Notificações: o UserNotificationListener não
+// entrega o launch nem ativa a notificação de outro app. Acha pela id e
+// confere o app; senão, a do mesmo app que chegou mais perto do horário.
+// Vazio se não achar ou se o clique não for um link.
+QString toastLaunch(uint id, const QString &aumid, qint64 timeMs)
+{
+    if (aumid.isEmpty())
+        return {};
+    const QString path = QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"))
+        + QStringLiteral("/Microsoft/Windows/Notifications/wpndatabase.db");
+    sqlite3 *db = nullptr;
+    if (sqlite3_open_v2(path.toUtf8().constData(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) {
+        sqlite3_close(db);
+        return {};
+    }
+    sqlite3_busy_timeout(db, 200);
+
+    // ArrivalTime é FILETIME (100 ns desde 1601).
+    const qint64 fileTime = (timeMs + 11644473600000LL) * 10000LL;
+    const char *sql =
+        "SELECT n.Payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "WHERE h.PrimaryId = ?1 COLLATE NOCASE AND n.Type = 'toast' "
+        "ORDER BY (n.Id = ?2) DESC, abs(n.ArrivalTime - ?3) LIMIT 1";
+    QByteArray payload;
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+        const QByteArray app = aumid.toUtf8();
+        sqlite3_bind_text(stmt, 1, app.constData(), int(app.size()), SQLITE_TRANSIENT);
+        sqlite3_bind_int64(stmt, 2, id);
+        sqlite3_bind_int64(stmt, 3, fileTime);
+        if (sqlite3_step(stmt) == SQLITE_ROW)
+            payload = QByteArray(static_cast<const char *>(sqlite3_column_blob(stmt, 0)),
+                                 sqlite3_column_bytes(stmt, 0));
+    }
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+
+    QXmlStreamReader xml(payload);
+    while (xml.readNextStartElement()) {
+        if (xml.name() != u"toast")
+            break;
+        const auto attrs = xml.attributes();
+        if (attrs.value(u"activationType") != u"protocol")
+            return {};
+        // Só link de verdade (ms-screensketch:, https:...): nada de caminho
+        // de arquivo, que o ShellExecute executaria.
+        const QString launch = attrs.value(u"launch").toString().trimmed();
+        const QUrl url(launch);
+        if (!url.isValid() || url.scheme().size() < 2 || url.isLocalFile())
+            return {};
+        return launch;
+    }
+    return {};
 }
 
 QVariantMap read(const wun::UserNotification &n)
@@ -264,7 +323,13 @@ void NotificationService::open(uint id)
         if (m.value(QStringLiteral("id")).toUInt() != id)
             continue;
         const QString aumid = m.value(QStringLiteral("aumid")).toString();
-        if (!aumid.isEmpty()) {
+        // Como clicar na notificação do Windows: o link dela (o print abre a
+        // imagem no app de captura); sem link, só o app.
+        const QString launch = toastLaunch(id, aumid, qint64(m.value(QStringLiteral("time")).toDouble()));
+        if (!launch.isEmpty()) {
+            const std::wstring target = launch.toStdWString();
+            ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        } else if (!aumid.isEmpty()) {
             const std::wstring target = (QStringLiteral("shell:AppsFolder\\") + aumid).toStdWString();
             ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
