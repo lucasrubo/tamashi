@@ -618,6 +618,17 @@ Item {
                 }
             }
         }
+        // Desligado, o app não manda nada (ping, crashes nem log); o log e os
+        // relatórios continuam só no PC.
+        SettingRow {
+            label: "Enviar relatórios de erro"
+            section: "Sistema"
+            keywords: "diagnóstico crash log privacidade dados"
+            Toggle {
+                checked: tab.shellValue("diagnostics.enabled", true)
+                onToggled: value => Config.setValue("shell", "diagnostics.enabled", value)
+            }
+        }
         SettingRow {
             label: "Reiniciar o Tamashi"
             section: "Sistema"

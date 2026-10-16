@@ -202,6 +202,28 @@ QString readTail(const QString &path, int chars)
 
 QString osVersion() { return QSysInfo::prettyProductName().left(64); }
 
+// diagnostics.enabled do shell.json: o do usuário por cima do padrão ao lado
+// do exe, como no Config. Lido direto do disco porque o vigia não tem Config.
+bool uploadEnabled()
+{
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    const QString exeDir = QFileInfo(QDir::fromNativeSeparators(QString::fromWCharArray(exe))).path();
+    bool enabled = true;
+    for (const QString &path : {exeDir + QStringLiteral("/config/shell.json"),
+                                dataDir() + QStringLiteral("/Tamashi/shell.json")}) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QJsonValue value = QJsonDocument::fromJson(file.readAll())
+                                     .object().value(QStringLiteral("diagnostics")).toObject()
+                                     .value(QStringLiteral("enabled"));
+        if (value.isBool())
+            enabled = value.toBool();
+    }
+    return enabled;
+}
+
 } // namespace
 
 QString dataDir()
@@ -329,6 +351,14 @@ void Uploader::runOnce(bool withLog, std::function<void()> done)
     if (m_running) {
         if (done)
             done();
+        return;
+    }
+    // Desligado na Config: nada sai do PC (log e relatórios seguem em disco).
+    // done vai pelo laço de eventos: no vigia e no --send-diag ele chama
+    // quit(), que antes do exec() não faz nada.
+    if (!uploadEnabled()) {
+        if (done)
+            QTimer::singleShot(0, this, done);
         return;
     }
     m_running = true;
