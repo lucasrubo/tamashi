@@ -39,6 +39,9 @@ Item {
     Behavior on peekT { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     // Largura que a pílula pede para o resumo (a janela usa na mola).
     readonly property real peekWidth: insetLeft + insetRight + 32 + peekRow.implicitWidth
+    // O texto só aparece quando a pílula já esticou (90% → 100% da largura
+    // pedida), e some junto quando ela encolhe: nunca sai cortado.
+    readonly property real peekFit: Math.max(0, Math.min(1, (width - 0.9 * peekWidth) / (0.1 * peekWidth)))
     readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
 
     readonly property var anim: tokens.anim
@@ -298,7 +301,7 @@ Item {
         spacing: 7
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
-        opacity: island.peekT * (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale)))
+        opacity: island.peekT * island.peekFit * (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale)))
         visible: opacity > 0
         Image {
             anchors.verticalCenter: parent.verticalCenter

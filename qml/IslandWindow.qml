@@ -74,7 +74,9 @@ Window {
     // cantos todas vão para o lado aberto. Ordem à direita: notificação, som.
     readonly property bool bubblesOn: !expanded && !fleeing
     readonly property real bubbleD: 24
-    readonly property real bubbleGap: 5
+    // Negativo: vizinhas se sobrepõem um pouco e somam numa gota só, sem
+    // vão entre elas.
+    readonly property real bubbleGap: -2
     readonly property var rightBubbles: [alerting ? "alert" : "", soundBubbleOn ? "sound" : ""].filter(k => k !== "")
     // Centro da bolha na vaga n (pode ser fracionária, deslizando) do lado
     // side, com a ilha do tamanho w × h.
@@ -129,10 +131,13 @@ Window {
     function bubbleCircle(i) {
         return i < bubbleItems.length && bubbleItems[i] ? bubbleItems[i].circle : Qt.vector4d(0, 0, 0, 0)
     }
-    // Área de clique das bolhas, já no lugar final (a mola não refaz a máscara).
+    // Área de clique das bolhas, já no lugar final (a mola não refaz a
+    // máscara). A máscara também recorta o desenho: a folga (maskPad) cobre
+    // a contagem, o anel e a ponte até a vizinha.
     readonly property var bubbleMask: bubbleItems.filter(b => b && b.shown).map(b => {
         const c = bubbleCenter(b.side, b.slot, targetW, targetH)
-        return Qt.rect(c.x - bubbleD / 2 - 2, c.y - bubbleD / 2 - 2, bubbleD + 4, bubbleD + 4)
+        const r = bubbleD / 2 + b.maskPad
+        return Qt.rect(c.x - r, c.y - r, 2 * r, 2 * r)
     }).concat(bubbleItems.filter(b => b && b.tipShown).map(b => b.tipRect))
     onBubbleMaskChanged: applyMask(expanded)
 
@@ -221,8 +226,11 @@ Window {
             Shell.setInputRegion(root, th, t.frame.radius, Qt.rect(0, 0, 0, 0))
             return
         }
-        let w = big ? Math.max(iw, openW) : iw
-        let h = big ? Math.max(ih, openH) : ih
+        // Recolhida já cobre o tamanho para onde a mola vai (o resumo da
+        // notificação estica a pílula): sem isso o recorte cortava o desenho
+        // até a mola assentar.
+        let w = big ? Math.max(iw, openW) : Math.max(iw, targetW)
+        let h = big ? Math.max(ih, openH) : Math.max(ih, targetH)
         // Recolhida ainda precisa da área do hover.
         if (vertical || corner) w = Math.max(w, hoverMin)
         if (!vertical || corner) h = Math.max(h, hoverMin)
@@ -242,6 +250,8 @@ Window {
     // Trocar de aba muda o tamanho da ilha aberta. A área de clique também
     // recorta o desenho (SetWindowRgn), então precisa crescer antes da mola.
     onOpenWChanged: if (expanded) applyMask(true)
+    onTargetWChanged: if (!expanded) applyMask(false)
+    onTargetHChanged: if (!expanded) applyMask(false)
     onOpenHChanged: if (expanded) applyMask(true)
 
     Component.onCompleted: {
@@ -442,7 +452,7 @@ Window {
             property vector4d bubble7: root.bubbleCircle(7)
             property vector4d bubble8: root.bubbleCircle(8)
             property vector4d bubble9: root.bubbleCircle(9)
-            property real bubbleSmoothing: 10
+            property real bubbleSmoothing: 14
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.
@@ -486,6 +496,9 @@ Window {
             id: alertBubble
             host: root
             side: 1
+            // Por cima da vizinha: a contagem não some atrás dela.
+            z: 2
+            maskPad: 8
             slot: root.rightBubbles.indexOf("alert")
             onClicked: root.expanded = true
 
@@ -524,7 +537,7 @@ Window {
                 opacity: 0
                 ParallelAnimation {
                     id: burstRing
-                    NumberAnimation { target: burstShape; property: "scale"; from: 1; to: 2.1; duration: 700; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: burstShape; property: "scale"; from: 1; to: 1.5; duration: 700; easing.type: Easing.OutCubic }
                     NumberAnimation { target: burstShape; property: "opacity"; from: 1; to: 0; duration: 700; easing.type: Easing.OutQuad }
                 }
             }

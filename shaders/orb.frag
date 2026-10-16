@@ -49,11 +49,11 @@ void main()
 
     // Giro contínuo e calmo; o som soma velocidade e afasta as formas do
     // centro (mais "gosma"), sem trancos.
-    float spin = time * (0.6 + 1.2 * level);
-    float wob = 0.08 + 0.28 * level;
+    float spin = time * (0.25 + 0.45 * level);
+    float wob = 0.06 + 0.16 * level;
     float d = sdTri(rot(spin) * p, 0.40);
-    d = smin(d, sdTri(rot(-spin * 1.25 + 2.1) * (p + wob * vec2(sin(time * 0.9), cos(time * 0.7))), 0.34), 0.45);
-    d = smin(d, sdTri(rot(spin * 0.75 + 4.2) * (p - wob * vec2(cos(time * 0.6), sin(time * 1.1))), 0.30), 0.45);
+    d = smin(d, sdTri(rot(-spin * 1.25 + 2.1) * (p + wob * vec2(sin(time * 0.45), cos(time * 0.35))), 0.34), 0.45);
+    d = smin(d, sdTri(rot(spin * 0.75 + 4.2) * (p - wob * vec2(cos(time * 0.3), sin(time * 0.55))), 0.30), 0.45);
     // Cantos arredondados: a bolha fica mole, não pontuda.
     d -= 0.06;
 

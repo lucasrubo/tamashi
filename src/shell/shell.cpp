@@ -962,7 +962,7 @@ void Shell::setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, 
     const QRegion hole = QRegion(inner.adjusted(r, 0, -r, 0)) + QRegion(inner.adjusted(0, r, 0, -r));
     QRegion mask = QRegion(outer) - hole + QRegion(island.toAlignedRect());
     for (const QVariant &b : bubbles)
-        mask += QRegion(b.toRectF().toAlignedRect(), QRegion::Ellipse);
+        mask += QRegion(b.toRectF().toAlignedRect());
     window->setMask(mask);
 }
 

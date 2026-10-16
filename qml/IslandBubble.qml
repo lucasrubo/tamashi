@@ -12,6 +12,8 @@ Item {
     property int side: 1
     // Vaga na fila do lado (0 = colada na pílula); -1 = escondida.
     property int slot: -1
+    // Folga da área de clique (e de desenho) em volta do disco.
+    property real maskPad: 4
     readonly property bool shown: slot >= 0 && host.bubblesOn
 
     signal clicked()
