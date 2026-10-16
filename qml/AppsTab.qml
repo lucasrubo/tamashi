@@ -33,8 +33,9 @@ FocusScope {
 
     readonly property var text: tokens.text
     readonly property int fitColumns: Math.max(1, Math.floor(layoutWidth / grid.cellWidth))
-    readonly property int columns: listMode ? 1 : rolling && perRow > 0 ? Math.min(perRow, fitColumns) : fitColumns
-    readonly property int maxRows: vertical ? 9
+    // Nas laterais, uma coluna (lista, ou só os ícones um embaixo do outro).
+    readonly property int columns: listMode || vertical ? 1 : rolling && perRow > 0 ? Math.min(perRow, fitColumns) : fitColumns
+    readonly property int maxRows: vertical ? Math.max(1, Math.min(12, Math.floor(maxHeight / grid.cellHeight)))
         : scrollRows ? Math.max(1, Math.min(rowsShown, Math.floor(maxHeight / grid.cellHeight))) : 3
     readonly property int totalRows: Math.max(1, Math.ceil(grid.count / columns))
     readonly property int rows: Math.min(maxRows, totalRows)
