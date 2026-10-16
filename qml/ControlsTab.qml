@@ -441,12 +441,6 @@ Item {
             onMoved: value => Controls.brightness = Math.round(value * 100)
         }
 
-        MediaCard {
-            visible: Media.available
-            width: column.width
-            tokens: tab.tokens
-        }
-
         Text {
             anchors.right: parent.right
             text: "Mais em Configurações rápidas"

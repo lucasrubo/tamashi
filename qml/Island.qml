@@ -102,7 +102,7 @@ Item {
     readonly property real tabsTop: 30 + 8 + (claudeOn ? 30 + 6 : 0)
     // Altura da faixa toda (vertical), para a ilha não cortar os botões.
     readonly property real railHeight: tabsTop + tabBar.implicitHeight + 8
-        + (trayPill.visible ? 36 : 0) + (notifyOn ? 36 : 0) + 12 + 3 * cornerSize + 2 * 6
+        + (trayPill.visible ? 36 : 0) + (notifyOn ? 36 : 0) + (Media.available ? 36 : 0) + 12 + 3 * cornerSize + 2 * 6
         + (mascotOn ? soulHeight + 6 : 0)
 
     // Margem dos dois lados (horizontal): a hora e o botão de energia.
@@ -519,7 +519,8 @@ Item {
                            : island.currentName === "Controles" ? controlsTab
                            : island.currentName === "Energia" ? powerTab
                            : island.currentName === "Notificações" ? notificationsTab
-                           : island.currentName === "Claude" ? claudeTab : placeholder
+                           : island.currentName === "Claude" ? claudeTab
+                           : island.currentName === "Mídia" ? mediaTab : placeholder
         }
     }
 
@@ -595,6 +596,19 @@ Item {
             layoutWidth: island.layoutWidth
             maxHeight: island.maxContentHeight
             onDone: island.closeFromContent()
+        }
+    }
+
+    Component {
+        id: mediaTab
+        Item {
+            implicitWidth: Math.min(420, island.layoutWidth)
+            implicitHeight: mediaCard.implicitHeight
+            MediaCard {
+                id: mediaCard
+                width: parent.implicitWidth
+                tokens: island.tokens
+            }
         }
     }
 
@@ -866,6 +880,59 @@ Item {
         IconTip {
             text: "Notificações"
             hovered: bellArea.containsMouse
+            tokens: island.tokens
+        }
+    }
+
+    // Mídia: botão próprio (antes ficava dentro dos Controles), com a capa do
+    // que toca; abre o cartão de mídia. À esquerda do sino (nas laterais,
+    // embaixo dele). Botão direito: enviar para um lugar da borda.
+    Rectangle {
+        id: mediaPill
+        readonly property bool current: island.extraTab === "Mídia"
+        readonly property Item before: bellPill.visible ? bellPill : trayPill.visible ? trayPill : null
+        visible: island.contentT > 0 && Media.available && !island.isDocked("media")
+        opacity: island.fade(island.anim.contentDelayMs)
+        z: 1
+        x: island.vertical ? island.railX(width)
+         : (before ? before.x - width - 6 : island.width - island.insetRight - 18 - width)
+        y: island.vertical ? (before ? before.y + before.height + 6 : trayPill.y) : trayPill.y
+        width: 30
+        height: 30
+        radius: 15
+        color: current ? Qt.alpha(island.text.accent, 0.18)
+             : mediaArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
+        Image {
+            id: mediaCover
+            anchors.centerIn: parent
+            width: 16
+            height: 16
+            visible: Media.cover !== ""
+            source: visible ? Media.cover : ""
+            fillMode: Image.PreserveAspectCrop
+            smooth: true
+            mipmap: true
+        }
+        Text {
+            anchors.centerIn: parent
+            visible: !mediaCover.visible
+            text: "\uE8D6"
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: 13
+            color: mediaPill.current || mediaArea.containsMouse ? island.text.accent : island.text.secondary
+        }
+        MouseArea {
+            id: mediaArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("media", mediaArea, mouse)
+                                                              : island.openExtra("Mídia")
+        }
+        IconTip {
+            text: Media.title !== "" ? Media.title : "Mídia"
+            hovered: mediaArea.containsMouse
             tokens: island.tokens
         }
     }

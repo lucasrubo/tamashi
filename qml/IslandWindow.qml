@@ -730,10 +730,10 @@ Window {
             side: 1
             slot: root.rightBubbles.indexOf("sound")
             onClicked: {
-                if (root.openDocked("media") || root.openDocked("controls"))
+                if (root.openDocked("media"))
                     return
                 root.expanded = true
-                islandItem.extraTab = "Controles"
+                islandItem.extraTab = "Mídia"
             }
             onRightClicked: (x, y) => root.openSendMenu("media", x, y)
             AudioOrb {
