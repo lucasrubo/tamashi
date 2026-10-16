@@ -61,7 +61,9 @@ update public.profiles set role = 'admin' where username = '<seu username>';
 
 ## 8. Liberar alguém no beta
 
-Até existir o painel admin (parte 3), liberar é um `update`. A pessoa liberada ganha 3 convites:
+Pelo painel admin: em `/admin/usuarios`, filtre por **Na fila** e clique em **Liberar** (o botão pede um segundo clique para confirmar). A pessoa liberada ganha 3 convites e a liberação fica registrada em "Últimas ações".
+
+Sem o painel, ainda dá para liberar por SQL (esse caminho não grava o registro):
 
 ```sql
 update public.profiles set beta = 'liberado' where username = '<username>';
@@ -69,4 +71,23 @@ update public.profiles set beta = 'liberado' where username = '<username>';
 
 ## 9. Rodar os testes SQL
 
-No SQL Editor do Supabase, rode os três arquivos de `supabase/tests/` (`contas_perfis.sql`, `contas_convites.sql`, `contas_avatars.sql`). Cada um termina com `<nome> ok`. Eles escrevem em `auth.users` dentro de uma transação que é desfeita no final, então não deixam dados.
+No SQL Editor do Supabase, rode os quatro arquivos de `supabase/tests/` (`contas_perfis.sql`, `contas_convites.sql`, `contas_avatars.sql`, `admin.sql`). Cada um termina com `<nome> ok`. Eles escrevem em `auth.users` dentro de uma transação que é desfeita no final, então não deixam dados.
+
+## 10. Painel admin
+
+Só quem tem `role = 'admin'` (passo 7) vê o painel; para qualquer outro, logado ou não, `/admin` responde 404. O link **Painel admin** aparece no topo de `/conta` para o admin.
+
+- **Visão geral** (`/admin`): números do dia, 7 e 30 dias; gráficos de cadastros e ativos (30 dias), crashes por dia (90 dias) e pizzas de feedback; últimas ações dos admins.
+- **Crescimento**: cadastros e ativos por dia, semana, mês ou ano.
+- **Crashes**: crashes por dia e agrupados por local, exceção e versão; cada grupo abre as últimas 20 ocorrências com a pilha e o final do log.
+- **Feedback**: pizzas por tipo (bug, ideia) e por status.
+- **Usuários**: busca por username ou e-mail, filtro da fila e o botão de liberar.
+
+O que saber ao ler os números:
+
+- **Ativos** conta só dispositivos que enviam diagnóstico (o `device_seen` do app), um por dia. O histórico de uso começa no dia em que a migração do painel foi aplicada; antes disso os gráficos mostram zero.
+- **Crashes** ficam guardados 90 dias; depois somem do painel.
+- Todos os dias e semanas são no fuso de São Paulo, com a semana começando na segunda.
+- Todo dado vem de funções `admin_*` no banco, que recusam quem não é admin; o site nunca usa a chave secreta para isso.
+
+Para conferir o banco, rode `supabase/tests/admin.sql` no SQL Editor (passo 9); ele termina com `admin ok`.
