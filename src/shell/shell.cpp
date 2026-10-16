@@ -8,6 +8,7 @@
 #include <QDebug>
 #include <QGuiApplication>
 #include <QJSEngine>
+#include <QQmlEngine>
 #include <QQuickWindow>
 #include <QRegion>
 #include <QProcess>
@@ -452,6 +453,8 @@ Shell::Shell(QObject *parent)
     : QObject(parent)
 {
     s_instance = this;
+    m_trim.setSingleShot(true);
+    m_trim.callOnTimeout(this, &Shell::trimMemory);
 
     // Janela só de mensagens: WM_HOTKEY chega aqui mesmo durante loops
     // modais do Qt, o que não acontece com mensagens de thread.
@@ -701,10 +704,27 @@ void Shell::showOverGame()
 
 void Shell::islandCollapsed()
 {
+    // Uns segundos depois de recolher (recolher de novo adia).
+    m_trim.start(8000);
     if (!m_overGame)
         return;
     m_overGame = false;
     checkFullscreen();
+}
+
+void Shell::trimMemory()
+{
+    QQmlEngine *engine = nullptr;
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (!w)
+            continue;
+        // Texturas e caches de glifos de itens que não aparecem mais.
+        w->releaseResources();
+        if (!engine)
+            engine = qmlEngine(w);
+    }
+    if (engine)
+        engine->collectGarbage();
 }
 
 void Shell::ensureTopmost()

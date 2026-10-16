@@ -21,6 +21,7 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <psapi.h>
 
 #include <algorithm>
 #include <cmath>
@@ -253,6 +254,17 @@ int main(int argc, char *argv[])
     engine.loadFromModule("Tamashi", "Main");
 
     QTimer::singleShot(15000, [] { SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS); });
+
+    // Memória no log a cada 15 min: dá para ver se ela sobe com o tempo.
+    QTimer memoryLog;
+    memoryLog.callOnTimeout([] {
+        PROCESS_MEMORY_COUNTERS_EX m{};
+        m.cb = sizeof(m);
+        if (K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&m), sizeof(m)))
+            qInfo().noquote() << "memória:" << m.PrivateUsage / (1024 * 1024) << "MB privada,"
+                              << m.WorkingSetSize / (1024 * 1024) << "MB em uso";
+    });
+    memoryLog.start(15 * 60 * 1000);
 
     const int code = app.exec();
     CloseHandle(single);

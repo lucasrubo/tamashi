@@ -6,6 +6,9 @@ import QtQuick.Window
 // filho do botão e ocupa o mesmo retângulo; quem decide quando mostrar é
 // `hovered`. Desenhada numa janela própria (como o menu do clique direito):
 // dentro da ilha ela era cortada pela borda e pela região de clique.
+// A janela só existe enquanto a dica aparece (e apaga): uma janela nativa
+// guarda memória de desenho, e com uma por botão e por app a memória do
+// Tamashi subia a cada dica vista pela primeira vez.
 Item {
     id: tip
 
@@ -21,8 +24,21 @@ Item {
         onTriggered: tip.shown = true
     }
     onHoveredChanged: if (!hovered) shown = false
-    onShownChanged: if (shown) place()
+    onShownChanged: {
+        if (shown) {
+            linger.stop()
+            Qt.callLater(place)
+        } else {
+            linger.restart()
+        }
+    }
     onTextChanged: if (shown) Qt.callLater(place)
+    // Depois de apagar (120 ms), a janela sai de vez.
+    Timer {
+        id: linger
+        interval: 200
+    }
+    readonly property var popup: popupLoader.item
 
     anchors.fill: parent
 
@@ -34,7 +50,7 @@ Item {
             if (x >= s.virtualX && x < s.virtualX + s.width && y >= s.virtualY && y < s.virtualY + s.height)
                 return s
         }
-        return popup.screen
+        return popup ? popup.screen : Qt.application.screens[0]
     }
 
     // Posição na tela, presa ao botão (px lógicos, como as janelas do Qt).
@@ -42,6 +58,8 @@ Item {
     // outro, e nunca passa das bordas da tela. Quem move o botão com a dica
     // aberta chama de novo.
     function place() {
+        if (!popup)
+            return
         const top = tip.mapToGlobal(tip.width / 2, 0)
         const bottom = tip.mapToGlobal(tip.width / 2, tip.height)
         const s = screenAt(top.x, top.y)
@@ -57,6 +75,13 @@ Item {
         popup.y = Math.round(Math.max(minY, Math.min(maxY, y)))
     }
 
+    Loader {
+        id: popupLoader
+        active: tip.shown || linger.running
+        sourceComponent: popupComponent
+    }
+    Component {
+        id: popupComponent
     Window {
         id: popup
         transientParent: tip.Window.window
@@ -67,8 +92,8 @@ Item {
         width: bubble.width
         height: bubble.height
         onWidthChanged: if (visible) tip.place()
-        // Continua aberta enquanto a dica apaga.
-        visible: tip.shown || bubble.opacity > 0
+        // Continua aberta enquanto a dica apaga (o Loader segura um pouco).
+        visible: true
 
         Rectangle {
             id: bubble
@@ -92,5 +117,6 @@ Item {
                 font.pixelSize: 11
             }
         }
+    }
     }
 }

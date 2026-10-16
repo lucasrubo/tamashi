@@ -129,6 +129,10 @@ private:
     static Shell *s_instance;
     // Uma janela (moldura + ilha) por monitor.
     QList<QPointer<QQuickWindow>> m_windows;
+    // Recolheu: depois de um tempo parada, solta caches de desenho e roda o
+    // coletor do QML (a memória não fica no pico de quando estava aberta).
+    QTimer m_trim;
+    void trimMemory();
     QSet<QQuickWindow *> m_typeToSearch;
     TaskbarController m_taskbar;
     WindowBorders m_borders{nullptr};
