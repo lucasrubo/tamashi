@@ -21,12 +21,29 @@ do $$
 declare p public.profiles; w public.waitlist;
 begin
   select * into p from public.profiles where id = '00000000-0000-0000-0000-0000000000a1';
-  if p.username <> 'lucasrubo' or p.avatar_url <> 'https://x/a.png' or p.beta <> 'fila' or p.role <> 'user' then raise exception 'perfil a1: %', row_to_json(p); end if;
-  if (select username from public.profiles where id = '00000000-0000-0000-0000-0000000000b2') <> 'lucasrubo1' then raise exception 'desempate'; end if;
+  if p.username is distinct from 'lucasrubo' or p.avatar_url is distinct from 'https://x/a.png' or p.beta is distinct from 'fila' or p.role is distinct from 'user' then raise exception 'perfil a1: %', row_to_json(p); end if;
+  if (select username from public.profiles where id = '00000000-0000-0000-0000-0000000000b2') is distinct from 'lucasrubo1' then raise exception 'desempate'; end if;
   select * into w from public.waitlist where email = 'antigo@teste.dev';
-  if w.user_id <> p.id or w.created_at > now() - interval '9 days' then raise exception 'waitlist antigo: %', row_to_json(w); end if;
+  if w.user_id is distinct from p.id or w.created_at > now() - interval '9 days' then raise exception 'waitlist antigo: %', row_to_json(w); end if;
   if not exists (select 1 from public.waitlist where email = 'novo@teste.dev' and source = 'conta') then raise exception 'waitlist novo'; end if;
 end $$;
+
+-- 2b) anon só grava e-mail e origem na waitlist (nada de created_at ou user_id)
+set local role anon;
+do $$
+begin
+  begin
+    insert into public.waitlist (email, source, created_at) values ('x@teste.dev', 'site', now());
+    raise exception 'anon gravou created_at';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.waitlist (email, source, user_id) values ('y@teste.dev', 'site', '00000000-0000-0000-0000-0000000000a1');
+    raise exception 'anon gravou user_id';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
 
 -- 3) RLS: cada um só vê e edita o próprio perfil, e só username/avatar
 set local role authenticated;
