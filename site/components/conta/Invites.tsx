@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { createInvite } from '@/app/conta/actions';
+import { useActionState, useState } from 'react';
+import { createInvite, type FieldState } from '@/app/conta/actions';
 import { inviteUrl } from '@/lib/auth/invite';
 
 export type Convite = { codigo: string; created_at: string; usado_em: string | null; usado_por_username: string | null };
@@ -9,6 +9,7 @@ const data = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'nume
 
 export function Invites({ convites, saldo, origin }: { convites: Convite[]; saldo: number; origin: string }) {
   const [copiado, setCopiado] = useState<string | null>(null);
+  const [state, action, pending] = useActionState(createInvite, { ok: true, message: '' } as FieldState);
   const copiar = async (c: string) => {
     await navigator.clipboard.writeText(inviteUrl(origin, c));
     setCopiado(c);
@@ -27,9 +28,10 @@ export function Invites({ convites, saldo, origin }: { convites: Convite[]; sald
           </li>
         ))}
       </ul>
-      <form action={createInvite} className="flex items-center gap-3">
-        <button type="submit" disabled={saldo < 1} className="rounded-full bg-accent px-4 py-2 text-small font-medium text-bg disabled:opacity-50">Criar convite</button>
+      <form action={action} className="flex items-center gap-3">
+        <button type="submit" disabled={saldo < 1 || pending} className="rounded-full bg-accent px-4 py-2 text-small font-medium text-bg disabled:opacity-50">Criar convite</button>
         <span className="text-small text-muted">{saldo === 1 ? 'Resta 1 convite' : `Restam ${saldo} convites`}</span>
+        {state.message && <span aria-live="polite" className={`text-small ${state.ok ? 'text-muted' : 'text-danger'}`}>{state.message}</span>}
       </form>
     </div>
   );

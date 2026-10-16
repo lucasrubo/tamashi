@@ -39,21 +39,31 @@ export async function uploadAvatar(_prev: FieldState, form: FormData): Promise<F
   const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
   if (error) return { ok: false, message: 'Não deu para enviar a foto.' };
 
-  // Apaga as fotos anteriores da pasta.
+  const { data: pub } = bucket.getPublicUrl(path);
+  const { error: erroPerfil } = await supabase.from('profiles').update({ avatar_url: pub.publicUrl }).eq('id', user.id);
+  if (erroPerfil) {
+    await bucket.remove([path]);
+    return { ok: false, message: 'Não deu para trocar a foto.' };
+  }
+
+  // Só depois de salvar apaga as fotos anteriores da pasta.
   const { data: antigas } = await bucket.list(user.id);
   const sobras = (antigas ?? []).map((o) => `${user.id}/${o.name}`).filter((p) => p !== path);
   if (sobras.length) await bucket.remove(sobras);
 
-  const { data: pub } = bucket.getPublicUrl(path);
-  await supabase.from('profiles').update({ avatar_url: pub.publicUrl }).eq('id', user.id);
   revalidatePath('/conta');
   return { ok: true, message: 'Foto trocada.' };
 }
 
-export async function createInvite(): Promise<void> {
+export async function createInvite(_prev: FieldState, _form: FormData): Promise<FieldState> {
   const { supabase } = await session();
-  await supabase.rpc('criar_convite');
+  const { error } = await supabase.rpc('criar_convite');
+  if (error) {
+    console.error('criar_convite', error);
+    return { ok: false, message: error.message === 'sem convites' ? 'Você não tem convites sobrando.' : 'Não deu para criar o convite agora.' };
+  }
   revalidatePath('/conta');
+  return { ok: true, message: '' };
 }
 
 export async function deleteAccount(_prev: FieldState, form: FormData): Promise<FieldState> {
