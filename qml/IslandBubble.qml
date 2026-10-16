@@ -41,8 +41,9 @@ Item {
     Behavior on d { SpringAnimation { spring: bubble.host.t.anim.spring.spring; damping: bubble.host.t.anim.spring.damping; mass: bubble.host.t.anim.spring.mass; epsilon: 0.05 } }
 
     readonly property point c: host.bubbleCenter(side, n, host.iw, host.ih)
-    // Para o shader: centro e raio.
-    readonly property vector4d circle: Qt.vector4d(c.x, c.y, d / 2, host.bubbleJoin(n))
+    // Para o shader: centro e raio. O disco é 1,5 px menor que a vaga: um
+    // respiro fino até a borda da moldura, sem sair da linha da pílula.
+    readonly property vector4d circle: Qt.vector4d(c.x, c.y, Math.max(0, d / 2 - 1.5), host.bubbleJoin(n))
 
     x: c.x - width / 2
     y: c.y - height / 2
