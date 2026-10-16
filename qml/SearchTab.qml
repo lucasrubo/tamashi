@@ -123,7 +123,8 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             x: input.x
             visible: input.text.length === 0
-            text: "Pesquisar apps, fazer uma conta ou buscar na web"
+            // Na ilha estreita (laterais), a dica curta: a longa era cortada.
+            text: tab.layoutWidth < 420 ? "Pesquisar apps ou na web" : "Pesquisar apps, fazer uma conta ou buscar na web"
             color: tab.text.secondary
             font.pixelSize: 15
         }

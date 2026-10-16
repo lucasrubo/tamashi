@@ -59,6 +59,16 @@ Item {
 
     // Coluna das abas no modo vertical.
     readonly property real tabColumnWidth: 120
+    // Na lateral direita o layout vertical é espelhado: a coluna das abas, a
+    // hora e os botões ficam do lado da borda, como na esquerda.
+    readonly property bool mirrored: vertical && ax > 0
+    readonly property int dir: mirrored ? -1 : 1
+    // Lado de onde o layout vertical começa (a borda).
+    readonly property real startInset: mirrored ? insetRight : insetLeft
+    // x de um item de largura w posto a `x` do começo, já espelhado.
+    function mx(x, w) {
+        return mirrored ? width - x - w : x
+    }
     // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
     // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
     // 4 px de cada; numa ilha baixa encolhe até caber (mínimo 24) em vez de
@@ -400,7 +410,7 @@ Item {
             id: tabBar
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
-            x: island.vertical ? 0 : (parent.width - width) / 2
+            x: island.vertical ? (island.mirrored ? parent.width - width : 0) : (parent.width - width) / 2
             y: island.vertical ? island.tabsTop : 0
 
             Repeater {
@@ -461,16 +471,16 @@ Item {
             visible: island.updateShown
             tokens: island.tokens
             // Centralizado sob as abas; nas laterais, no topo da coluna.
-            x: island.vertical ? island.tabColumnWidth + 16 : (parent.width - width) / 2
+            x: island.vertical ? (island.mirrored ? 0 : island.tabColumnWidth + 16) : (parent.width - width) / 2
             y: island.vertical ? 0 : tabBar.height + 8
             opacity: tabLoader.opacity
         }
 
         Loader {
             id: tabLoader
-            x: island.vertical ? island.tabColumnWidth + 16 : 0
+            x: island.vertical && !island.mirrored ? island.tabColumnWidth + 16 : 0
             y: (island.vertical ? 0 : tabBar.height + 12) + island.updateHeight
-            width: parent.width - x
+            width: parent.width - (island.vertical ? island.tabColumnWidth + 16 : 0)
             height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
             sourceComponent: island.currentName === "Apps" ? appsTab
@@ -600,7 +610,7 @@ Item {
         id: soul
         height: island.soulHeight
         width: height * 5.6 / 11
-        x: island.vertical ? configButton.x + configButton.width + 8
+        x: island.vertical ? (island.mirrored ? configButton.x - 8 - width : configButton.x + configButton.width + 8)
                            : powerButton.x + (powerButton.width - width) / 2
         y: island.vertical ? powerButton.y + (powerButton.height - height) / 2
                            : powerButton.y - 4 - height
@@ -632,7 +642,7 @@ Item {
         id: almaClock
         visible: island.contentT > 0
         opacity: island.fade(0)
-        x: island.insetLeft + 18
+        x: island.mx(island.startInset + 18, width)
         y: island.insetTop + 10 + (30 - height) / 2
         z: 1
         text: Qt.formatTime(almaTick.now, island.clockFormat)
@@ -676,7 +686,7 @@ Item {
         visible: island.contentT > 0 && island.claudeOn
         opacity: island.fade(0)
         z: 1
-        x: almaClock.x + almaClock.width + 10
+        x: island.mirrored ? almaClock.x - 10 - width : almaClock.x + almaClock.width + 10
         y: island.insetTop + 10
         width: 30
         height: 30
@@ -746,20 +756,20 @@ Item {
         id: powerButton
         glyph: "\uE7E8"
         panel: "Energia"
-        x: island.insetLeft + 18
+        x: island.mx(island.startInset + 18, width)
         y: island.height - island.insetBottom - 12 - height
     }
     CornerButton {
         id: configButton
         glyph: "\uE713"
         panel: "Config"
-        x: island.vertical ? powerButton.x + 2 * (width + 6) : island.width - island.insetRight - 18 - width
+        x: island.vertical ? powerButton.x + island.dir * 2 * (width + 6) : island.width - island.insetRight - 18 - width
         y: powerButton.y
     }
     CornerButton {
         glyph: "\uE9E9"
         panel: "Controles"
-        x: island.vertical ? powerButton.x + width + 6 : configButton.x
+        x: island.vertical ? powerButton.x + island.dir * (width + 6) : configButton.x
         y: island.vertical ? powerButton.y : configButton.y - height - 6
     }
 
@@ -772,7 +782,8 @@ Item {
         visible: island.contentT > 0 && island.notifyOn
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
-        x: island.vertical ? (anchorItem ? anchorItem.x + anchorItem.width + 6 : island.insetLeft + 18)
+        x: island.vertical ? (anchorItem ? (island.mirrored ? anchorItem.x - 6 - width : anchorItem.x + anchorItem.width + 6)
+                                         : island.mx(island.startInset + 18, width))
          : (anchorItem ? anchorItem.x - width - 6 : island.width - island.insetRight - 18 - width)
         y: trayPill.y
         width: 30
@@ -822,7 +833,7 @@ Item {
         visible: island.contentT > 0 && Tray.count > 0
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
-        x: island.vertical ? island.insetLeft + 18 : island.width - island.insetRight - 18 - width
+        x: island.vertical ? island.mx(island.startInset + 18, width) : island.width - island.insetRight - 18 - width
         y: island.vertical ? island.insetTop + 10 + island.tabsTop + tabBar.height + 8
                            : island.insetTop + 10
         width: 30

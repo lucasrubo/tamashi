@@ -14,6 +14,8 @@ Item {
     readonly property var text: tokens.text
     readonly property color claude: "#d97757"
     readonly property real panelWidth: Math.min(layoutWidth, 560)
+    // Estreito (ilha nas laterais): os cards e o gráfico um embaixo do outro.
+    readonly property bool compact: panelWidth < 420
     readonly property real cardHeight: 164
 
     implicitWidth: panelWidth
@@ -88,11 +90,12 @@ Item {
         }
     }
 
-    Row {
+    Grid {
         id: cards
         anchors.horizontalCenter: parent.horizontalCenter
+        columns: tab.compact ? 1 : 2
         spacing: 12
-        readonly property real cardWidth: (tab.panelWidth - spacing) / 2
+        readonly property real cardWidth: tab.compact ? tab.panelWidth : (tab.panelWidth - spacing) / 2
 
         // Limites do plano.
         Card {
@@ -251,7 +254,7 @@ Item {
         anchors.topMargin: 14
         anchors.horizontalCenter: parent.horizontalCenter
         width: tab.panelWidth
-        height: 92
+        height: tab.compact ? 64 + 14 + 80 : 92
 
         Row {
             id: totals
@@ -273,7 +276,7 @@ Item {
             anchors.bottom: parent.bottom
             readonly property real maxTokens: Math.max(1, ...ClaudeUsage.days.map(d => d.tokens))
             readonly property real barArea: 62
-            width: parent.width - totals.width - 28
+            width: tab.compact ? parent.width : parent.width - totals.width - 28
             spacing: 6
             Repeater {
                 model: ClaudeUsage.days

@@ -39,8 +39,10 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 10
 
-        Row {
+        // Em linha; na ilha estreita (laterais), quebra em fileiras.
+        Grid {
             anchors.horizontalCenter: parent.horizontalCenter
+            columns: Math.max(1, Math.min(5, Math.floor((tab.layoutWidth + 8) / 86)))
             spacing: 8
 
             // Glifos: E72E cadeado, E708 lua, E748 sair, E777 reiniciar, E7E8 energia.
