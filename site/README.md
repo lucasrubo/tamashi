@@ -26,8 +26,10 @@ Sem elas, a lista de espera responde com erro e `/versoes` mostra o aviso de fal
 
 `media-src/record.ps1` grava um take. Depois, em duas etapas:
 
-1. `npx tsx media-src/edit.ts [takes...]` gera WebM, MP4 e poster dos takes de `takes.json` em `public/media/` (sem argumentos, todos).
-2. `npx tsx media-src/montage.ts` monta o hero (`media-src/montage.json`, lê `raw/hero.mkv`). O hero não está em `takes.json`, então o `edit.ts` nunca o sobrescreve.
+1. `npx tsx media-src/edit.ts [takes...]` gera WebM, MP4 e poster dos takes de `takes.json` em `public/media/` (sem argumentos, todos). O hero é um take dedicado, também em `takes.json`; `poster` é o segundo do corte usado como capa e `blur` pode ter `from`/`until`.
+2. Opcional: `npx tsx media-src/montage.ts` monta um hero com trechos de vários takes (`media-src/montage.json`) e sobrescreve `public/media/hero.*`.
+
+O hero toca sozinho em loop; os demais vídeos começam na capa com um botão de play.
 
  Marque o take como `ready` em `lib/media.ts` para trocar a animação recriada pelo vídeo.
 

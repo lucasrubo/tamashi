@@ -1,16 +1,22 @@
-﻿// Manifesto dos takes gravados (site/media-src/takes.json gera os arquivos).
-// ready=false â†’ a pÃ¡gina mostra a animaÃ§Ã£o recriada no lugar do vÃ­deo.
+// Manifesto dos takes gravados (site/media-src/takes.json gera os arquivos).
+// ready=false → a página mostra a animação recriada no lugar do vídeo.
 export const MEDIA = {
-  hero:      { ready: false, alt: 'A ilha do Tamashi abrindo: apps, pesquisa, controles e troca de cor' },
-  pesquisa:  { ready: false, alt: 'Pesquisa da ilha encontrando a Calculadora enquanto se digita' },
-  apps:      { ready: false, alt: 'Arrastando uma janela aberta para reordenar os apps na ilha' },
-  jumplist:  { ready: false, alt: 'Clique direito num app abre o menu com as aÃ§Ãµes da janela' },
-  controles: { ready: false, alt: 'Controles na ilha: rede, saÃ­da de som, volume, brilho e mÃºsica' },
-  midia:     { ready: false, alt: 'CartÃ£o de mÃ­dia com a mÃºsica tocando' },
-  bandeja:   { ready: false, alt: 'Bandeja com os Ã­cones do sistema dentro da ilha' },
-  config:    { ready: false, alt: 'Trocando a cor de destaque da interface na Config' },
-  wintab:    { ready: false, alt: 'Win+Tab alterna entre janelas pela ilha' },
-  alt:       { ready: false, alt: 'Segurar Alt faz a ilha sair da frente' },
+  hero:         { ready: true, alt: 'A ilha do Tamashi abrindo: apps, pesquisa e controles com música tocando' },
+  pesquisa:     { ready: true, alt: 'Pesquisa da ilha filtrando enquanto se digita, com clique direito para executar como administrador' },
+  apps:         { ready: true, alt: 'Arrastando a Calculadora para outra posição entre os apps da ilha' },
+  jumplist:     { ready: true, alt: 'Clique direito num app abre o menu com as ações da janela' },
+  controles:    { ready: true, alt: 'Controles na ilha: volume, brilho e troca da saída de som' },
+  midia:        { ready: true, alt: 'Cartão de mídia pausando e voltando a tocar a música' },
+  som:          { ready: true, alt: 'Linha ondulando com o som acima da hora na ilha recolhida' },
+  bandeja:      { ready: true, alt: 'Bandeja com os ícones do sistema dentro da ilha' },
+  notificacoes: { ready: true, alt: 'Notificações do Windows acendendo a borda da ilha e listadas no sino' },
+  config:       { ready: true, alt: 'Config com seções, moldura ajustável e troca da cor de destaque' },
+  minimizar:    { ready: true, alt: 'Minimizando a Calculadora: ela vai para a ilha e volta com um clique' },
+  atencao:      { ready: true, alt: 'App pedindo atenção acende a ilha e o ícone dele em vermelho' },
+  energia:      { ready: true, alt: 'Botão de energia com bloquear, suspender, sair, reiniciar e desligar' },
+  calendario:   { ready: true, alt: 'Clique na hora abre o calendário' },
+  wintab:       { ready: false, alt: 'Win+Tab alterna entre janelas pela ilha' },
+  alt:          { ready: false, alt: 'Segurar Alt faz a ilha sair da frente' },
 };
 
 export type TakeId = keyof typeof MEDIA;

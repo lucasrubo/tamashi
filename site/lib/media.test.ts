@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MEDIA, mediaFor, type TakeId } from './media';
+import takes from '../media-src/takes.json';
 
 describe('mediaFor', () => {
   it('take pronto → caminhos webm/mp4/poster', () => {
@@ -12,7 +13,9 @@ describe('mediaFor', () => {
     (MEDIA as Record<TakeId, { ready: boolean; alt: string }>).alt.ready = false;
     expect(mediaFor('alt')).toBeNull();
   });
-  it('tem os 10 takes do roteiro', () => {
-    expect(Object.keys(MEDIA)).toHaveLength(10);
+  it('todo take pronto tem um corte em takes.json', () => {
+    const cortes = new Set(takes.map((t) => t.id));
+    const prontos = (Object.keys(MEDIA) as TakeId[]).filter((id) => MEDIA[id].ready);
+    expect(prontos.filter((id) => !cortes.has(id))).toEqual([]);
   });
 });

@@ -2,16 +2,22 @@ import type { TakeId } from '../lib/media';
 
 // start > 1 começa já aproximado (push-in contínuo) e mantém o centro fixo em (cx, cy).
 export type Zoom = { to: number; cx: number; cy: number; from: number; until: number; start?: number };
-export type Blur = { x: number; y: number; w: number; h: number };
-// src: bruto de outro take (ex.: midia sai do controles.mkv).
-export type Take = { id: TakeId; trim: [number, number]; zoom?: Zoom; blur?: Blur[]; src?: TakeId };
+// from/until (segundos do corte): só borra nesse trecho, ex.: depois que a ilha abre.
+export type Blur = { x: number; y: number; w: number; h: number; from?: number; until?: number };
+// src: bruto de outro take (ex.: som sai do midia.mkv). poster: segundo do corte usado na capa.
+export type Take = { id: TakeId; trim: [number, number]; zoom?: Zoom; blur?: Blur[]; src?: TakeId; poster?: number };
 
 const FPS = 30;
 
 // Cada região é copiada, borrada e colada de volta; rótulos únicos porque o ffmpeg recusa repetidos.
+// O raio cabe na caixa: o boxblur recusa raio maior que metade do lado (no croma, um quarto).
 function blurChain(blur: Blur[] = []): string {
   return blur
-    .map((b, i) => `split[a${i}][b${i}];[b${i}]crop=${b.w}:${b.h}:${b.x}:${b.y},boxblur=20:2[bl${i}];[a${i}][bl${i}]overlay=${b.x}:${b.y}`)
+    .map((b, i) => {
+      const r = Math.max(1, Math.min(20, Math.floor(Math.min(b.w, b.h) / 4) - 1));
+      const when = b.from != null || b.until != null ? `:enable='between(t,${b.from ?? 0},${b.until ?? 1e6})'` : '';
+      return `split[a${i}][b${i}];[b${i}]crop=${b.w}:${b.h}:${b.x}:${b.y},boxblur=${r}:2[bl${i}];[a${i}][bl${i}]overlay=${b.x}:${b.y}${when}`;
+    })
     .join(',');
 }
 
@@ -52,6 +58,6 @@ export function ffmpegArgs(take: Take, src: { w: number; h: number }, input: str
   return [
     [...common, ...vf, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '38', '-row-mt', '1', '-deadline', 'good', `${outBase}.webm`],
     [...common, ...vf, '-c:v', 'libx264', '-crf', '26', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${outBase}.mp4`],
-    ['-y', '-i', `${outBase}.mp4`, '-vf', "select='eq(n,45)'", '-frames:v', '1', '-q:v', '3', `${outBase}.jpg`],
+    ['-y', '-i', `${outBase}.mp4`, '-vf', `select='eq(n,${Math.round((take.poster ?? 1.5) * FPS)})'`, '-frames:v', '1', '-q:v', '3', `${outBase}.jpg`],
   ];
 }
