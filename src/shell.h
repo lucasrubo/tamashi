@@ -148,8 +148,16 @@ private:
     QTimer m_recoverTimer;
     void *m_displayNotify = nullptr;
 
+    // Papel de parede, tema ou cor de destaque trocados: o Explorer refaz a
+    // área de trabalho e a ilha podia ficar atrás das janelas sem trocar o
+    // foco. Põe de volta no topo algumas vezes, até ele sossegar.
+    QTimer m_raiseTimer;
+    int m_raiseRetries = 0;
+    void raiseIslands();
+
 public:
     void scheduleRecover();
+    void scheduleRaise();
     void ensureTopmost();
     void checkFullscreen();
 };

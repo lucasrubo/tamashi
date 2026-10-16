@@ -70,6 +70,12 @@ LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
             self->scheduleRecover();
     }
+    // Papel de parede (SPI_SETDESKWALLPAPER), tema ou cor de destaque: o
+    // Explorer reordena as janelas sem trocar o foco, e a ilha ia para trás.
+    if (msg == WM_SETTINGCHANGE || msg == WM_THEMECHANGED || msg == WM_DWMCOLORIZATIONCOLORCHANGED) {
+        if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
+            self->scheduleRaise();
+    }
     if (msg == WM_POWERBROADCAST)
         return TRUE;
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -462,6 +468,15 @@ Shell::Shell(QObject *parent)
     connect(qGuiApp, &QGuiApplication::screenAdded, this, &Shell::scheduleRecover);
     connect(qGuiApp, &QGuiApplication::screenRemoved, this, &Shell::scheduleRecover);
 
+    m_raiseTimer.setSingleShot(true);
+    connect(&m_raiseTimer, &QTimer::timeout, this, [this] {
+        raiseIslands();
+        // A transição do papel de parede leva um tempo (e com vários
+        // monitores ele refaz um por um): confere de novo mais tarde.
+        if (m_raiseRetries-- > 0)
+            m_raiseTimer.start(1000);
+    });
+
     connect(Config::instance(), &Config::changed, this, &Shell::applyConfig);
     registerHotkeys();
     applyBorders();
@@ -569,7 +584,11 @@ void Shell::attach(QQuickWindow *window)
         }, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
     m_fullscreenPoll.setInterval(500);
-    connect(&m_fullscreenPoll, &QTimer::timeout, this, &Shell::checkFullscreen);
+    connect(&m_fullscreenPoll, &QTimer::timeout, this, [this] {
+        checkFullscreen();
+        // Nem toda perda do topmost vem com troca de foco.
+        ensureTopmost();
+    });
     m_fullscreenPoll.start();
 }
 
@@ -677,6 +696,23 @@ void Shell::ensureTopmost()
             continue;
         qWarning() << "shell: a ilha perdeu o topmost; restaurando";
         SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+void Shell::scheduleRaise()
+{
+    // Vêm vários avisos seguidos; cada um empurra a primeira subida.
+    m_raiseRetries = 3;
+    m_raiseTimer.start(200);
+}
+
+void Shell::raiseIslands()
+{
+    // Mesmo com WS_EX_TOPMOST ainda marcado a ilha podia ficar atrás:
+    // sobe sempre, sem conferir o estilo.
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (w && w->isVisible())
+            SetWindowPos(hwndOf(w), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
 
