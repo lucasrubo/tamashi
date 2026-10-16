@@ -2,9 +2,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { IslandDemo, type IslandScene } from './IslandDemo';
+import { DemoVideo } from './DemoVideo';
+import type { TakeId } from '@/lib/media';
 
 // Ciclo: repouso → teclas apertadas → ilha reage → solta → volta.
-export function ShortcutDemo({ keys, result, children }: { keys: string[]; result: IslandScene; children: ReactNode }) {
+export function ShortcutDemo({ keys, result, take, children }: { keys: string[]; result: IslandScene; take?: TakeId; children: ReactNode }) {
   const reduced = useReducedMotionSafe();
   const [phase, setPhase] = useState<0 | 1 | 2>(0);
   const shown = reduced ? 2 : phase;
@@ -35,9 +37,13 @@ export function ShortcutDemo({ keys, result, children }: { keys: string[]; resul
         </p>
         {children}
       </div>
-      <div className="rounded-island bg-surface p-4">
-        <IslandDemo scene={shown === 2 ? result : { expanded: false }} />
-      </div>
+      {take ? (
+        <DemoVideo take={take} fallback={<div className="rounded-island bg-surface p-4"><IslandDemo scene={result} /></div>} />
+      ) : (
+        <div className="rounded-island bg-surface p-4">
+          <IslandDemo scene={shown === 2 ? result : { expanded: false }} />
+        </div>
+      )}
     </article>
   );
 }

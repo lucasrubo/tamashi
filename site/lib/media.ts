@@ -15,8 +15,13 @@ export const MEDIA = {
   atencao:      { ready: true, alt: 'App pedindo atenção acende a ilha e o ícone dele em vermelho' },
   energia:      { ready: true, alt: 'Botão de energia com bloquear, suspender, sair, reiniciar e desligar' },
   calendario:   { ready: true, alt: 'Clique na hora abre o calendário' },
-  wintab:       { ready: false, alt: 'Win+Tab alterna entre janelas pela ilha' },
-  alt:          { ready: false, alt: 'Segurar Alt faz a ilha sair da frente' },
+  'atalho-win':          { ready: true, alt: 'Tecla Windows abre e fecha a ilha' },
+  'atalho-digitar':      { ready: true, alt: 'Win e digitar leva direto para a Pesquisa' },
+  'atalho-wink':         { ready: true, alt: 'Win+K abre e fecha a ilha na Pesquisa' },
+  'atalho-wintab':       { ready: true, alt: 'Win+Tab percorre as janelas na ilha e abre a Calculadora' },
+  'atalho-alttab':       { ready: true, alt: 'Alt+Tab pela ilha percorre as janelas e abre a Calculadora' },
+  'atalho-ctrlaltspace': { ready: true, alt: 'Ctrl+Alt+Espaço mostra e esconde a ilha' },
+  'atalho-alt':          { ready: true, alt: 'Segurar Alt com o mouse na ilha faz ela sair da frente' },
 };
 
 export type TakeId = keyof typeof MEDIA;

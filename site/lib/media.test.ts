@@ -10,8 +10,10 @@ describe('mediaFor', () => {
     });
   });
   it('take ainda não gravado → null (página usa a animação)', () => {
-    (MEDIA as Record<TakeId, { ready: boolean; alt: string }>).alt.ready = false;
-    expect(mediaFor('alt')).toBeNull();
+    const m = MEDIA as Record<TakeId, { ready: boolean; alt: string }>;
+    m['atalho-alt'].ready = false;
+    expect(mediaFor('atalho-alt')).toBeNull();
+    m['atalho-alt'].ready = true;
   });
   it('todo take pronto tem um corte em takes.json', () => {
     const cortes = new Set(takes.map((t) => t.id));

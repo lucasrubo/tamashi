@@ -12,7 +12,7 @@ export default function AtalhosPage() {
 
       <div className="mt-block space-y-12">
         {ATALHOS.map((a) => (
-          <ShortcutDemo key={a.title} keys={a.keys} result={a.result}>
+          <ShortcutDemo key={a.title} keys={a.keys} result={a.result} take={a.take}>
             <h2 className="mt-4 text-title font-semibold">{a.title}</h2>
             <p className="mt-2 max-w-text text-muted">{a.text}</p>
           </ShortcutDemo>

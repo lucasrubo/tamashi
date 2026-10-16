@@ -12,5 +12,12 @@
   { "id": "minimizar",    "trim": [0.8, 15.4], "poster": 4.0, "zoom": { "start": 1.33, "to": 1.4, "cx": 0.5, "cy": 0.375, "from": 0, "until": 14.6 } },
   { "id": "atencao",      "trim": [3.0, 12.6], "poster": 6.5, "zoom": { "start": 4.0, "to": 2.8, "cx": 0.5, "cy": 0.08, "from": 0.8, "until": 3.6 } },
   { "id": "energia",      "trim": [3.6, 10.0], "poster": 4.0, "zoom": { "start": 2.8, "to": 2.9, "cx": 0.5, "cy": 0.1, "from": 0, "until": 6.4 } },
-  { "id": "calendario",   "trim": [3.6, 10.0], "poster": 4.0, "zoom": { "start": 2.6, "to": 2.7, "cx": 0.5, "cy": 0.13, "from": 0, "until": 6.4 } }
+  { "id": "calendario",   "trim": [3.6, 10.0], "poster": 4.0, "zoom": { "start": 2.6, "to": 2.7, "cx": 0.5, "cy": 0.13, "from": 0, "until": 6.4 } },
+  { "id": "atalho-win",          "trim": [1.6, 8.0],  "poster": 2.5, "zoom": { "start": 2.8, "to": 2.9, "cx": 0.5, "cy": 0.08, "from": 0, "until": 6.4 } },
+  { "id": "atalho-digitar",      "trim": [1.6, 8.6],  "poster": 3.5, "zoom": { "start": 2.3, "to": 2.4, "cx": 0.5, "cy": 0.21, "from": 0, "until": 7.0 } },
+  { "id": "atalho-wink",         "trim": [1.6, 8.2],  "poster": 2.5, "zoom": { "start": 2.3, "to": 2.4, "cx": 0.5, "cy": 0.21, "from": 0, "until": 6.6 } },
+  { "id": "atalho-wintab",       "trim": [1.5, 10.5], "poster": 3.0, "zoom": { "start": 2.6, "to": 1.33, "cx": 0.5, "cy": 0.08, "from": 3.3, "until": 4.6 } },
+  { "id": "atalho-alttab",       "trim": [1.5, 10.5], "poster": 3.0, "zoom": { "start": 2.6, "to": 1.33, "cx": 0.5, "cy": 0.08, "from": 3.3, "until": 4.6 } },
+  { "id": "atalho-ctrlaltspace", "trim": [1.6, 8.2],  "poster": 2.5, "zoom": { "start": 2.8, "to": 2.9, "cx": 0.5, "cy": 0.08, "from": 0, "until": 6.6 } },
+  { "id": "atalho-alt",          "trim": [2.5, 11.0], "poster": 2.5, "zoom": { "start": 2.6, "to": 2.7, "cx": 0.5, "cy": 0.1, "from": 0, "until": 8.5 } }
 ]

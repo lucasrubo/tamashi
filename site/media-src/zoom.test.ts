@@ -5,7 +5,7 @@ const src = { w: 2560, h: 1440 };
 
 describe('buildFilter', () => {
   it('sem zoom: só escala para a largura de saída a 30 fps', () => {
-    expect(buildFilter({ id: 'alt', trim: [0, 4] }, src, 1600)).toBe('fps=30,scale=1600:-2:flags=lanczos');
+    expect(buildFilter({ id: 'atalho-alt', trim: [0, 4] }, src, 1600)).toBe('fps=30,scale=1600:-2:flags=lanczos');
   });
 
   it('zoom: zoompan com easing entre from e until, no tamanho de saída', () => {
@@ -26,7 +26,7 @@ describe('buildFilter', () => {
   });
 
   it('from == until não divide por zero', () => {
-    const t: Take = { id: 'alt', trim: [0, 4], zoom: { to: 2, cx: 0.5, cy: 0.5, from: 1, until: 1 } };
+    const t: Take = { id: 'atalho-alt', trim: [0, 4], zoom: { to: 2, cx: 0.5, cy: 0.5, from: 1, until: 1 } };
     expect(buildFilter(t, src, 1600)).toContain('clip((on-30)/1,0,1)');
   });
 
@@ -41,21 +41,21 @@ describe('buildFilter', () => {
 
 describe('blur com intervalo', () => {
   it('from/until liga o overlay só nesse trecho', () => {
-    const t: Take = { id: 'alt', trim: [0, 8], blur: [{ x: 0, y: 0, w: 100, h: 100, from: 3 }] };
+    const t: Take = { id: 'atalho-alt', trim: [0, 8], blur: [{ x: 0, y: 0, w: 100, h: 100, from: 3 }] };
     expect(buildFilter(t, src, 1600)).toContain("overlay=0:0:enable='between(t,3,1000000)'");
   });
 });
 
 describe('ffmpegArgs', () => {
   it('gera webm, mp4 e poster, sem áudio', () => {
-    const [webm, mp4, poster] = ffmpegArgs({ id: 'alt', trim: [0.5, 4.5] }, src, 'raw/alt.mkv', 'public/media/alt');
+    const [webm, mp4, poster] = ffmpegArgs({ id: 'atalho-alt', trim: [0.5, 4.5] }, src, 'raw/alt.mkv', 'public/media/alt');
     expect(webm).toEqual(expect.arrayContaining(['-ss', '0.5', '-t', '4', '-an', '-c:v', 'libvpx-vp9', 'public/media/alt.webm']));
     expect(mp4).toEqual(expect.arrayContaining(['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'public/media/alt.mp4']));
     expect(poster).toEqual(expect.arrayContaining(["select='eq(n,45)'", '-frames:v', '1', 'public/media/alt.jpg']));
   });
 
   it('poster escolhe o quadro da capa em segundos do corte', () => {
-    const [, , poster] = ffmpegArgs({ id: 'alt', trim: [0, 8], poster: 4 }, src, 'raw/alt.mkv', 'public/media/alt');
+    const [, , poster] = ffmpegArgs({ id: 'atalho-alt', trim: [0, 8], poster: 4 }, src, 'raw/alt.mkv', 'public/media/alt');
     expect(poster).toContain("select='eq(n,120)'");
   });
 });
