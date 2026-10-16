@@ -69,10 +69,11 @@ Window {
         onTriggered: { root.peekText = ""; root.peekMore = 0 }
     }
 
-    // Bolhas ao lado da ilha recolhida: discos colados na pílula (ao longo
-    // da borda; nas laterais, em cima e embaixo), empilhando para fora. Nos
-    // cantos todas vão para o lado aberto. Ordem à direita: notificação, som.
-    readonly property bool bubblesOn: !expanded && !fleeing
+    // Bolhas ao lado da ilha, recolhida ou aberta: discos na linha da pílula
+    // (ao longo da borda; nas laterais, em cima e embaixo), empilhando para
+    // fora. Nos cantos todas vão para o lado aberto. Ordem à direita:
+    // notificação (só recolhida: aberta, a lista já está à mostra), som.
+    readonly property bool bubblesOn: !fleeing
     readonly property real bubbleD: 24
     // Na linha da pílula, a 12 px dela, soltas (sem ponte com a moldura nem
     // com a pílula); entre si encostam e somam numa gota só.
@@ -491,6 +492,8 @@ Window {
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
             notifyOn: root.notifyOn
+            // Mouse numa bolha ao lado da ilha aberta: não conta como saída.
+            bubbleHovered: root.bubbleItems.some(b => b && b.hovered)
             peekText: root.peeking ? root.peekText : ""
             peekIcon: root.peekIcon
             peekMore: root.peekMore

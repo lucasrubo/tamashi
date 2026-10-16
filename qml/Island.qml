@@ -26,6 +26,7 @@ Item {
     property bool clockPill: false
     property bool clockSeconds: false
     property bool notifyOn: true
+    property bool bubbleHovered: false
     // Resumo da notificação nova numa linha, no lugar da hora; peekMore conta
     // as que chegaram por cima.
     property string peekText: ""
@@ -235,7 +236,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.collapseDelayMs
-        running: !hover.hovered && island.expanded && island.hoverArmed && !island.interactive
+        running: !hover.hovered && !island.bubbleHovered && island.expanded && island.hoverArmed && !island.interactive
                  && !island.holdOpen && !(tabLoader.item && tabLoader.item.busy === true)
         onTriggered: island.collapseRequested()
     }
