@@ -726,6 +726,16 @@ Item {
             }
         }
         SettingRow {
+            label: "Cor do som"
+            section: "Ilha"
+            keywords: "música visualizer cor roxo tema"
+            Segmented {
+                options: [{ label: "Roxa", value: "music" }, { label: "Do tema", value: "theme" }]
+                current: tab.shellValue("clock.soundColor", "music")
+                onPicked: value => Config.setValue("shell", "clock.soundColor", value)
+            }
+        }
+        SettingRow {
             label: "Segundos no relógio"
             section: "Ilha"
             Toggle {

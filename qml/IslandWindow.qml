@@ -36,6 +36,9 @@ Window {
     // ("orb") ou uma linha ondulando ("line") dentro.
     readonly property string soundStyle: (Config.shell.clock || {}).sound === "line" ? "line" : "orb"
     readonly property bool soundBubbleOn: Media.playing
+    // Cor do som: roxa, a cor da música (padrão), ou a de destaque do tema.
+    readonly property color soundColor: (Config.shell.clock || {}).soundColor === "theme" || !t.music
+                                        ? t.text.accent : t.music.accent
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
     readonly property real pillLong: clockSeconds ? 124 : 104
     readonly property real pillDeep: t.frame.thickness + 24
@@ -512,12 +515,12 @@ Window {
             AudioOrb {
                 anchors.centerIn: parent
                 visible: root.soundStyle === "orb"
-                accent: root.t.text.accent
+                accent: root.soundColor
             }
             AudioWave {
                 anchors.centerIn: parent
                 visible: root.soundStyle === "line"
-                accent: root.t.text.accent
+                accent: root.soundColor
             }
         }
     }
