@@ -44,10 +44,7 @@ export default async function Home() {
               Tamashi troca a barra de tarefas por uma ilha que abre quando você precisa: apps, pesquisa, controles e mídia, tudo com animação de verdade.
             </p>
             <div id="lista" className="mt-8 scroll-mt-24">
-              <div className="flex flex-col gap-3">
-                <MagicLinkForm />
-                <AuthButtons />
-              </div>
+              <MagicLinkForm aside={<AuthButtons icones />} />
             </div>
           </div>
           <Soul budget="tiny" interactive label="A alma do Tamashi" className="order-first hidden h-28 w-14 shrink-0 sm:block md:order-none md:mr-8 md:h-56 md:w-28" />
@@ -96,10 +93,7 @@ export default async function Home() {
         <h2 id="beta-titulo" className="text-heading font-semibold tracking-tight">Quer testar antes de todo mundo?</h2>
         <p className="mt-4 max-w-text text-muted">O beta é fechado e as vagas abrem aos poucos. Deixe seu e-mail e a gente te chama.</p>
         <div className="mt-8">
-          <div className="flex flex-col gap-3">
-            <MagicLinkForm />
-            <AuthButtons />
-          </div>
+          <MagicLinkForm aside={<AuthButtons icones />} />
         </div>
         {latest && (
           <p className="mt-4 text-small text-muted">
