@@ -33,6 +33,24 @@ constexpr wchar_t kShellHookClass[] = L"TamashiShellHook";
 // depender de INITGUID.
 constexpr GUID kConsoleDisplayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 
+// Janela "Taskman" (user32, sem cabeçalho): o Windows pergunta só a ela
+// (HSHELL_GETMINRECT) para onde a janela encolhe ao minimizar. É a barra do
+// Explorer, mesmo escondida; com a barra tomada, passa a ser a da ilha.
+using SetTaskmanWindowFn = BOOL(WINAPI *)(HWND);
+using GetTaskmanWindowFn = HWND(WINAPI *)();
+SetTaskmanWindowFn setTaskmanWindow()
+{
+    static const auto fn = reinterpret_cast<SetTaskmanWindowFn>(
+        reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetTaskmanWindow")));
+    return fn;
+}
+GetTaskmanWindowFn getTaskmanWindow()
+{
+    static const auto fn = reinterpret_cast<GetTaskmanWindowFn>(
+        reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetTaskmanWindow")));
+    return fn;
+}
+
 // O Windows pergunta aos ganchos do shell para onde a janela encolhe ao
 // minimizar (e de onde volta). A barra do Explorer também responde, mas
 // escondida: a resposta da ilha é a que vale para a animação.
@@ -43,6 +61,14 @@ LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (msg == shellHook && wp == HSHELL_FLASH) {
         if (WindowList *windows = WindowList::instance())
             windows->setFlashing(reinterpret_cast<HWND>(lp));
+        return 0;
+    }
+    // Explorer reiniciou: ele volta a ser o Taskman; a ilha retoma depois
+    // que ele terminar de subir.
+    static const UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    if (msg == taskbarCreated) {
+        if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
+            self->onTaskbarCreated();
         return 0;
     }
     if (msg == shellHook && (wp & 0x7fff) == HSHELL_GETMINRECT) {
@@ -553,6 +579,7 @@ Shell::~Shell()
     if (m_displayNotify)
         UnregisterPowerSettingNotification(static_cast<HPOWERNOTIFY>(m_displayNotify));
     if (m_shellHookWindow) {
+        setTaskman(false);
         WTSUnRegisterSessionNotification(m_shellHookWindow);
         DeregisterShellHookWindow(m_shellHookWindow);
         DestroyWindow(m_shellHookWindow);
@@ -640,11 +667,12 @@ static HMONITOR fullscreenMonitor()
     if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")
         || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd"))
         return nullptr;
-    // Maximizada com barra de título nunca é tela cheia. Sem a reserva da
-    // moldura (acontecia em acesso remoto), um Chrome maximizado fica do
-    // tamanho do monitor (até passa, pelas bordas) e a ilha sumia.
-    const LONG style = GetWindowLongW(fg, GWL_STYLE);
-    if (IsZoomed(fg) && (style & WS_CAPTION) == WS_CAPTION)
+    // Maximizada nunca é tela cheia (vídeo, jogo e acesso remoto em tela
+    // cheia não ficam maximizados). Sem a reserva da moldura (lado sem
+    // moldura, acesso remoto), um app maximizado fica do tamanho do monitor;
+    // os de barra própria (Chrome, Dia, Electron) não têm WS_CAPTION, e a
+    // ilha sumia: escondida, não abria nem batendo o mouse na borda.
+    if (IsZoomed(fg))
         return nullptr;
     const HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
     MONITORINFO mi{sizeof(mi)};
@@ -777,6 +805,32 @@ void Shell::applyTaskbar()
         m_taskbar.takeOver(targets);
     else
         m_taskbar.restore();
+    setTaskman(takeOver && !targets.empty());
+}
+
+void Shell::onTaskbarCreated()
+{
+    QTimer::singleShot(2000, this, [this] { applyTaskbar(); });
+}
+
+// Com a barra tomada, minimizar (e restaurar) anima para a ilha: a janela
+// do gancho do shell vira o Taskman. Sem a barra tomada, devolve.
+void Shell::setTaskman(bool claim)
+{
+    const auto set = setTaskmanWindow();
+    const auto get = getTaskmanWindow();
+    if (!set || !get || !m_shellHookWindow)
+        return;
+    const HWND current = get();
+    if (claim) {
+        if (current == m_shellHookWindow)
+            return;
+        m_prevTaskman = current;
+        set(m_shellHookWindow);
+    } else if (current == m_shellHookWindow) {
+        set(m_prevTaskman && IsWindow(m_prevTaskman) ? m_prevTaskman : nullptr);
+        m_prevTaskman = nullptr;
+    }
 }
 
 // Monitor de cada janela (targetScreen no IslandWindow.qml), se ainda existir.

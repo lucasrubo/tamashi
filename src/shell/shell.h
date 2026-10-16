@@ -96,6 +96,8 @@ public:
     // HSHELL_GETMINRECT: o retângulo da ilha no monitor de `target`, em px
     // físicos da tela; false se não há ilha naquele monitor.
     bool minimizeRect(HWND target, RECT *rc) const;
+    // Explorer (re)subiu: ele volta a ser o Taskman; a ilha retoma.
+    void onTaskbarCreated();
 
     bool autostart();
     void setAutostart(bool on);
@@ -142,6 +144,9 @@ private:
     // Ouve o gancho do shell (RegisterShellHookWindow): o Windows pergunta
     // a ele para onde a janela encolhe ao minimizar.
     HWND m_shellHookWindow = nullptr;
+    // Taskman de antes (a barra do Explorer), para devolver.
+    HWND m_prevTaskman = nullptr;
+    void setTaskman(bool claim);
     QHash<QQuickWindow *, QRectF> m_minimizeTargets;
     HWND m_previousForeground = nullptr;
     int m_autostart = -1; // -1 = ainda não consultado

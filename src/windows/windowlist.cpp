@@ -382,6 +382,11 @@ int WindowList::rowCount(const QModelIndex &parent) const
     return parent.isValid() ? 0 : int(m_rows.size());
 }
 
+bool WindowList::isRunning(int row) const
+{
+    return row >= 0 && row < m_rows.size() && m_rows[row].entry >= 0 && m_rows[row].entry < m_items.size();
+}
+
 QVariant WindowList::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() >= m_rows.size())

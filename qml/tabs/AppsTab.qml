@@ -84,23 +84,46 @@ FocusScope {
     readonly property bool menuOpen: contextMenu.visible
     function closeMenu() { contextMenu.visible = false }
 
-    // Win+Tab: começa na janela seguinte à que está em foco.
+    // Win+Tab e Alt+Tab: só as janelas abertas, como no Windows (os
+    // fixados parados ficam de fora). Começa na seguinte à que está em foco.
+    function runningStep(from, delta) {
+        const n = grid.count
+        for (let k = 1; k <= n; ++k) {
+            const i = ((from + delta * k) % n + n) % n
+            if (Windows.isRunning(i))
+                return i
+        }
+        return -1
+    }
     function beginSelection() {
         let current = -1
         for (let i = 0; i < grid.count; ++i) {
             const item = grid.itemAtIndex(i)
             if (item && item.active) { current = i; break }
         }
-        selected = grid.count === 0 ? -1 : (current + 1) % grid.count
+        selected = grid.count === 0 ? -1 : runningStep(current < 0 ? -1 : current, 1)
+        if (selected >= 0)
+            reveal(selected)
     }
+    function reveal(i) {
+        if (rolling)
+            revealIndex(i)
+        else
+            grid.positionViewAtIndex(i, GridView.Contain)
+    }
+    // Tab/Shift+Tab andam pelas abertas; as setas (dx + fileira), também,
+    // pulando os fixados parados no caminho.
     function move(delta) {
         if (grid.count === 0)
             return
-        selected = ((selected < 0 ? 0 : selected) + delta + grid.count) % grid.count
-        if (rolling)
-            revealIndex(selected)
-        else
-            grid.positionViewAtIndex(selected, GridView.Contain)
+        const from = selected < 0 ? 0 : selected
+        let i = ((from + delta) % grid.count + grid.count) % grid.count
+        if (!Windows.isRunning(i))
+            i = runningStep(i, delta < 0 ? -1 : 1)
+        if (i < 0)
+            return
+        selected = i
+        reveal(selected)
     }
     function open(i) {
         const item = grid.itemAtIndex(i)
@@ -281,7 +304,7 @@ FocusScope {
                 asynchronous: true
                 smooth: true
                 mipmap: true
-                opacity: tile.dragged ? 0.15 : tile.minimized ? 0.5 : 1
+                opacity: tile.dragged ? 0.15 : tile.launcher ? 0.4 : 1
                 Behavior on opacity { NumberAnimation { duration: 120 } }
             }
 
@@ -303,7 +326,7 @@ FocusScope {
                 width: tab.listMode ? parent.width - x - 34 : parent.width - 14
                 horizontalAlignment: tab.listMode ? Text.AlignLeft : Text.AlignHCenter
                 text: tile.title
-                color: tile.minimized || tile.launcher ? tab.text.secondary : tab.text.primary
+                color: tile.launcher ? Qt.alpha(tab.text.secondary, 0.7) : tab.text.primary
                 opacity: tile.dragged ? 0.15 : 1
                 font.pixelSize: tab.listMode ? 12 : 11
                 wrapMode: tab.listMode ? Text.NoWrap : Text.Wrap
