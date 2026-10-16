@@ -53,6 +53,7 @@ qt_add_qml_module(tamashi
         src/trayhost.cpp src/trayhost.h
         src/controls.cpp src/controls.h
         src/mediaservice.cpp src/mediaservice.h
+        src/audiolevel.cpp src/audiolevel.h
         src/notifications.cpp src/notifications.h
         src/power.cpp src/power.h
         src/updater.cpp src/updater.h
