@@ -24,6 +24,8 @@ Item {
     // Recolhida em pílula (modo hora) e o que vai nela; quem decide é a
     // janela (IslandWindow).
     property bool clockPill: false
+    // Recolhida escondida: nem o ponto aparece.
+    property bool hiddenIsland: false
     property bool clockSeconds: false
     property bool notifyOn: true
     property bool bubbleHovered: false
@@ -386,7 +388,7 @@ Item {
         radius: size / 2
         color: island.text.accent
         opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT)
-        visible: opacity > 0 && !island.clockPill
+        visible: opacity > 0 && !island.clockPill && !island.hiddenIsland
         // Maior também com versão nova esperando: chama a abrir a ilha.
         scale: (hover.hovered && !island.expanded) || Updater.state === "available" ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }

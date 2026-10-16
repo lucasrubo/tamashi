@@ -45,10 +45,11 @@ public:
     ~TaskbarController() override;
 
     // Um alvo por monitor com moldura: monitorOf é qualquer janela nele;
-    // thickness em px físicos (cada monitor com a sua escala).
+    // espessura em px físicos (cada monitor com a sua escala) em cada borda,
+    // na ordem esquerda, cima, direita, baixo (0 = sem moldura naquele lado).
     struct Target {
         HWND monitorOf;
-        int thickness;
+        int edges[4];
     };
     void takeOver(const std::vector<Target> &targets);
     void restore();

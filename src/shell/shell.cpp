@@ -764,8 +764,14 @@ void Shell::applyTaskbar()
                               .value(QStringLiteral("takeOver"), true).toBool();
     std::vector<TaskbarController::Target> targets;
     for (QQuickWindow *w : std::as_const(m_windows)) {
-        if (w)
-            targets.push_back({hwndOf(w), thicknessPx(w)});
+        if (!w)
+            continue;
+        // Lados com moldura (Config > Moldura); sem moldura, não reserva.
+        const QVariantMap sides = Config::instance()->shell().value(QStringLiteral("frame")).toMap()
+                                      .value(QStringLiteral("sides")).toMap();
+        const int th = thicknessPx(w);
+        auto on = [&](const char *side) { return sides.value(QLatin1StringView(side), true).toBool() ? th : 0; };
+        targets.push_back({hwndOf(w), {on("left"), on("top"), on("right"), on("bottom")}});
     }
     if (takeOver && !targets.empty())
         m_taskbar.takeOver(targets);
@@ -971,19 +977,27 @@ bool Shell::isTargetWindow(QQuickWindow *window) const
     return MonitorFromWindow(hwndOf(window), MONITOR_DEFAULTTONEAREST) == mon;
 }
 
-void Shell::setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island,
+void Shell::setInputRegion(QQuickWindow *window, const QRectF &insets, qreal radius, const QRectF &island,
                            const QVariantList &bubbles)
 {
     if (!window)
         return;
 
     const QRect outer(QPoint(0, 0), window->size());
-    const int t = qCeil(thickness);
+    const int l = qCeil(insets.x()), t = qCeil(insets.y()), rr = qCeil(insets.width()), b = qCeil(insets.height());
     const int r = qCeil(radius);
-    const QRect inner = outer.adjusted(t, t, -t, -t);
+    const QRect inner = outer.adjusted(l, t, -rr, -b);
     // O buraco evita os quadrados dos cantos internos, que o shader preenche
-    // com a curva da moldura.
-    const QRegion hole = QRegion(inner.adjusted(r, 0, -r, 0)) + QRegion(inner.adjusted(0, r, 0, -r));
+    // com a curva da moldura (só onde os dois lados do canto têm moldura).
+    QRegion hole(inner);
+    const auto cut = [&](bool on, int x, int y) {
+        if (on && r > 0)
+            hole -= QRegion(x, y, r, r);
+    };
+    cut(l > 0 && t > 0, inner.left(), inner.top());
+    cut(rr > 0 && t > 0, inner.right() - r + 1, inner.top());
+    cut(l > 0 && b > 0, inner.left(), inner.bottom() - r + 1);
+    cut(rr > 0 && b > 0, inner.right() - r + 1, inner.bottom() - r + 1);
     QRegion mask = QRegion(outer) - hole + QRegion(island.toAlignedRect());
     for (const QVariant &b : bubbles)
         mask += QRegion(b.toRectF().toAlignedRect());

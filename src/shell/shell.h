@@ -43,7 +43,9 @@ public:
 
     // Só a moldura, a ilha e as bolhas ao lado dela (caixas em volta dos
     // discos, em `bubbles`) recebem clique; o resto passa para os apps.
-    Q_INVOKABLE void setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island,
+    // insets: espessura da moldura em cada lado (x = esquerda, y = cima,
+    // width = direita, height = baixo; 0 = sem moldura daquele lado).
+    Q_INVOKABLE void setInputRegion(QQuickWindow *window, const QRectF &insets, qreal radius, const QRectF &island,
                                     const QVariantList &bubbles = {});
 
     // Devolve a barra e as bordas das janelas ao estado original.

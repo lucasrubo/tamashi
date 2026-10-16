@@ -13,8 +13,10 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 size;          // px lógicos
-    float thickness;
-    float radius;
+    // Espessura em cada lado (esquerda, cima, direita, baixo; 0 = sem
+    // moldura ali) e raio de cada canto de dentro (só onde os dois lados têm).
+    vec4 insets;
+    vec4 radii;         // baixo-direita, cima-direita, baixo-esquerda, cima-esquerda
     float smoothing;
     vec4 island;        // x, y, w, h
     float islandRadius;
@@ -77,11 +79,25 @@ float addWidget(float d, vec2 p, vec4 w, float k)
     return smoothUnion(d, sdRoundBox(p - (w.xy + w.zw * 0.5), w.zw * 0.5, widgetRadius), k);
 }
 
+// Retângulo arredondado com um raio por canto (y para baixo):
+// r.x baixo-direita, r.y cima-direita, r.z baixo-esquerda, r.w cima-esquerda.
+float sdRoundBox4(vec2 p, vec2 halfSize, vec4 r)
+{
+    r.xy = p.x > 0.0 ? r.xy : r.zw;
+    float k = p.y > 0.0 ? r.x : r.y;
+    k = min(k, min(halfSize.x, halfSize.y));
+    vec2 q = abs(p) - halfSize + k;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - k;
+}
+
 void main()
 {
     vec2 p = qt_TexCoord0 * size;
 
-    float inner = sdRoundBox(p - size * 0.5, size * 0.5 - vec2(thickness), radius);
+    // Lado sem moldura: o vão de dentro passa um pouco da borda da tela.
+    vec4 ins = mix(vec4(-2.0), insets, step(0.5, insets));
+    vec2 lo = ins.xy, hi = size - ins.zw;
+    float inner = sdRoundBox4(p - (lo + hi) * 0.5, (hi - lo) * 0.5, radii);
     float frame = -inner;
 
     vec2 islandHalf = island.zw * 0.5;

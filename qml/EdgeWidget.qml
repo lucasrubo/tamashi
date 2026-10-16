@@ -26,9 +26,10 @@ Item {
     readonly property int ax: corner.endsWith("left") ? -1 : corner.endsWith("right") ? 1 : 0
     readonly property int ay: corner.startsWith("top") ? -1 : corner.startsWith("bottom") ? 1 : 0
     readonly property real frameT: t.frame.thickness
-    // Faixa da moldura em cada eixo (só dos lados que toca).
-    readonly property real bandX: ax !== 0 ? frameT : 0
-    readonly property real bandY: ay !== 0 ? frameT : 0
+    // Faixa da moldura em cada eixo (só dos lados que toca, e se aquele lado
+    // tem moldura: Config > Moldura).
+    readonly property real bandX: ax < 0 ? host.sideT("left") : ax > 0 ? host.sideT("right") : 0
+    readonly property real bandY: ay < 0 ? host.sideT("top") : ay > 0 ? host.sideT("bottom") : 0
 
     // Aberto com o mouse no trecho da borda (mesmo atraso da ilha); fica
     // aberto enquanto o painel estiver ocupado (menu da bandeja aberto...).
@@ -145,8 +146,8 @@ Item {
         property real len: widget.hovered ? 30 : 18
         Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         // Centro do traço na janela.
-        readonly property real cx: widget.ax < 0 ? widget.frameT / 2 : widget.ax > 0 ? widget.host.width - widget.frameT / 2 : widget.host.width / 2
-        readonly property real cy: widget.ay < 0 ? widget.frameT / 2 : widget.ay > 0 ? widget.host.height - widget.frameT / 2 : widget.host.height / 2
+        readonly property real cx: widget.ax < 0 ? Math.max(3, widget.bandX / 2) : widget.ax > 0 ? widget.host.width - Math.max(3, widget.bandX / 2) : widget.host.width / 2
+        readonly property real cy: widget.ay < 0 ? Math.max(3, widget.bandY / 2) : widget.ay > 0 ? widget.host.height - Math.max(3, widget.bandY / 2) : widget.host.height / 2
         x: cx - width / 2 - widget.x
         y: cy - height / 2 - widget.y
         width: alongX ? len : widget.markThick
@@ -215,8 +216,8 @@ Item {
         clip: true
         Item {
             id: inner
-            x: widget.ax < 0 ? widget.frameT : 0
-            y: widget.ay < 0 ? widget.frameT : 0
+            x: widget.ax < 0 ? widget.bandX : 0
+            y: widget.ay < 0 ? widget.bandY : 0
             // Tamanho final (não o da mola): o painel não se rearruma crescendo.
             width: widget.cardW - widget.bandX
             height: widget.cardH - widget.bandY

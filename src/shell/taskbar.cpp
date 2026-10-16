@@ -278,17 +278,16 @@ void TaskbarController::ensureWorkArea()
         return;
     bool lost = false;
     for (const Target &t : m_targets) {
-        if (t.thickness <= 0)
+        if (t.edges[0] + t.edges[1] + t.edges[2] + t.edges[3] <= 0)
             continue;
         MONITORINFO mi{sizeof(mi)};
         GetMonitorInfoW(MonitorFromWindow(t.monitorOf, MONITOR_DEFAULTTONEAREST), &mi);
-        // As AppBars reservam a espessura nas quatro bordas: uma borda mais
-        // perto que isso do monitor perdeu a reserva (o Explorer recalcula a
-        // área só com a barra dele, e aí ela nem é igual ao monitor).
+        // As AppBars reservam a espessura de cada borda com moldura: uma borda
+        // mais perto que isso do monitor perdeu a reserva (o Explorer
+        // recalcula a área só com a barra dele, e aí ela nem é igual ao monitor).
         const RECT &w = mi.rcWork, &m = mi.rcMonitor;
-        const int th = t.thickness;
-        lost = lost || w.left < m.left + th || w.top < m.top + th
-                    || w.right > m.right - th || w.bottom > m.bottom - th;
+        lost = lost || w.left < m.left + t.edges[0] || w.top < m.top + t.edges[1]
+                    || w.right > m.right - t.edges[2] || w.bottom > m.bottom - t.edges[3];
     }
     if (!lost)
         return;
@@ -311,7 +310,8 @@ void TaskbarController::positionAppBars()
         MONITORINFO mi{sizeof(mi)};
         GetMonitorInfoW(MonitorFromWindow(target.monitorOf, MONITOR_DEFAULTTONEAREST), &mi);
         const RECT m = mi.rcMonitor;
-        const int t = target.thickness;
+        // Borda sem moldura: a AppBar fica com espessura 0 (não reserva nada).
+        const int t = target.edges[k % 4];
 
         APPBARDATA abd{sizeof(abd)};
         abd.hWnd = m_bars[k];

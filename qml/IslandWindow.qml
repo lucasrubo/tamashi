@@ -26,6 +26,26 @@ Window {
     // solta, a 8 px da moldura, com aro). Solta, ela não gruda na moldura e
     // tudo que encosta na borda (caixa, bolhas) anda floatGap para dentro.
     readonly property var islandCfg: Config.shell.island || {}
+    // Lados com moldura (Config > Moldura). Sem moldura num lado, ela some
+    // ali e os cantos daquele lado não são arredondados.
+    readonly property var frameSides: (Config.shell.frame || {}).sides || {}
+    function sideOn(side) {
+        return frameSides[side] !== false
+    }
+    function sideT(side) {
+        return sideOn(side) ? t.frame.thickness : 0
+    }
+    // Para o shader e a área de clique: esquerda, cima, direita, baixo.
+    readonly property rect frameInsets: Qt.rect(sideT("left"), sideT("top"), sideT("right"), sideT("bottom"))
+    // Raio de cada canto de dentro: baixo-dir, cima-dir, baixo-esq, cima-esq.
+    readonly property vector4d frameRadii: {
+        const r = t.frame.radius
+        const c = (a, b) => sideOn(a) && sideOn(b) ? r : 0
+        return Qt.vector4d(c("bottom", "right"), c("top", "right"), c("bottom", "left"), c("top", "left"))
+    }
+    // Faixa da moldura do lado onde a ilha encosta (0 sem moldura ali).
+    readonly property real islandSideT: ay < 0 ? sideT("top") : ay > 0 ? sideT("bottom")
+                                      : ax < 0 ? sideT("left") : sideT("right")
     readonly property bool floating: islandCfg.style === "floating"
     readonly property real floatGap: floating ? t.frame.thickness + 8 : 0
     // Quanto do item da ilha é vão até a borda (em cada eixo); o tamanho
@@ -53,7 +73,7 @@ Window {
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
     readonly property real pillLong: clockSeconds ? 124 : 104
     // Presa, parte da pílula fica sob a faixa da moldura; solta, é toda dela.
-    readonly property real pillDeep: floating ? 30 : t.frame.thickness + 24
+    readonly property real pillDeep: floating ? 30 : islandSideT + 24
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
     readonly property real pillTall: clockSeconds ? 80 : 62
 
@@ -85,7 +105,10 @@ Window {
     // (ao longo da borda; nas laterais, em cima e embaixo), empilhando para
     // fora. Nos cantos todas vão para o lado aberto. Ordem à direita:
     // notificação (só recolhida: aberta, a lista já está à mostra), som.
-    readonly property bool bubblesOn: !fleeing
+    // Escondida (Config > Ilha recolhida): recolhida, nada aparece (nem as
+    // bolhas); a borda ainda abre com o mouse e o resumo da notificação vem.
+    readonly property bool hiddenIsland: !floating && islandCfg.collapsed === "hidden"
+    readonly property bool bubblesOn: !fleeing && !(hiddenIsland && !expanded)
     readonly property real bubbleD: 24
     // Na linha da pílula, a 12 px dela, soltas (sem ponte com a moldura nem
     // com a pílula); entre si encostam e somam numa gota só.
@@ -105,7 +128,7 @@ Window {
         const start = corner && w < 1 ? t.frame.radius : 0
         const off = start + bubbleGap + bubbleD / 2 + n * bubbleStep
         // No meio da parte da pílula fora da moldura (a mesma linha da hora).
-        const dc = floating ? floatGap + pillDeep / 2 : t.frame.thickness + bubbleD / 2
+        const dc = floating ? floatGap + pillDeep / 2 : islandSideT + bubbleD / 2
         if (vertical)
             return Qt.point(ax < 0 ? dc : width - dc, s < 0 ? b.y - off : b.y + b.height + off)
         return Qt.point(s < 0 ? b.x - off : b.x + b.width + off, ay < 0 ? dc : height - dc)
@@ -324,7 +347,7 @@ Window {
         // Fugiu (Alt): só a moldura pega clique. Espera a ilha encolher antes,
         // porque o recorte também corta o desenho e ela sumiria seca.
         if (fleeMasked) {
-            Shell.setInputRegion(root, th, t.frame.radius, Qt.rect(0, 0, 0, 0))
+            Shell.setInputRegion(root, frameInsets, t.frame.radius, Qt.rect(0, 0, 0, 0))
             return
         }
         // Recolhida já cobre o tamanho para onde a mola vai (o resumo da
@@ -338,7 +361,7 @@ Window {
         const b = boxFor(w, h)
         const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
         const r = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
-        Shell.setInputRegion(root, th, t.frame.radius, r, bubbleMask.concat(edgeMask))
+        Shell.setInputRegion(root, frameInsets, t.frame.radius, r, bubbleMask.concat(edgeMask))
     }
 
     // Assentou: a área de clique volta ao tamanho exato da ilha (aberta ou
@@ -534,8 +557,8 @@ Window {
         ShaderEffect {
             anchors.fill: parent
             property vector2d size: Qt.vector2d(width, height)
-            property real thickness: root.t.frame.thickness
-            property real radius: root.t.frame.radius
+            property vector4d insets: Qt.vector4d(root.frameInsets.x, root.frameInsets.y, root.frameInsets.width, root.frameInsets.height)
+            property vector4d radii: root.frameRadii
             // Encolhe junto com a ilha: recolhida não sobra relevo na moldura.
             // Solta: sem curva de encaixe (ela nem encosta na moldura).
             property real smoothing: root.floating ? 0 : Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
@@ -602,9 +625,10 @@ Window {
             onExpandRequested: root.expanded = true
             onCollapseRequested: root.expanded = false
             clockPill: root.clockPill
+            hiddenIsland: root.hiddenIsland
             clockSeconds: root.clockSeconds
             notifyOn: root.notifyOn
-            edgeInset: root.floating ? root.floatGap : root.t.frame.thickness
+            edgeInset: root.floating ? root.floatGap : root.islandSideT
             docked: root.dockedPanels
             onSendRequested: (panel, x, y) => root.openSendMenu(panel, x, y)
             onDockedOpenRequested: panel => root.openDocked(panel)

@@ -723,7 +723,7 @@ Item {
             // Solta, ela sempre mostra a hora.
             available: tab.shellValue("island.style", "notch") !== "floating"
             Segmented {
-                options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }]
+                options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }, { label: "Escondida", value: "hidden" }]
                 current: tab.shellValue("island.collapsed", "dot")
                 onPicked: value => Config.setValue("shell", "island.collapsed", value)
             }
@@ -1183,6 +1183,44 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: Config.setValue("shell", "mascot.theme", parent.modelData)
+                        }
+                    }
+                }
+            }
+        }
+        SettingRow {
+            label: "Moldura nos lados"
+            section: "Aparência"
+            keywords: "moldura borda lados cima baixo esquerda direita esconder"
+            // Cada lado liga e desliga; sem moldura num lado, as janelas
+            // maximizadas vão até a borda ali.
+            Row {
+                spacing: 4
+                Repeater {
+                    model: [{ side: "top", label: "Cima" }, { side: "bottom", label: "Baixo" },
+                            { side: "left", label: "Esquerda" }, { side: "right", label: "Direita" }]
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool on: tab.shellValue("frame.sides." + modelData.side, true) !== false
+                        width: sideLabel.implicitWidth + 24
+                        height: 28
+                        radius: 14
+                        color: on ? Qt.alpha(tab.text.accent, 0.18)
+                                  : (sideArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : Qt.alpha(tab.text.primary, 0.03))
+                        Text {
+                            id: sideLabel
+                            anchors.centerIn: parent
+                            text: parent.modelData.label
+                            color: parent.on ? tab.text.accent : tab.text.secondary
+                            font.pixelSize: 12
+                            font.weight: parent.on ? Font.DemiBold : Font.Normal
+                        }
+                        MouseArea {
+                            id: sideArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Config.setValue("shell", "frame.sides." + parent.modelData.side, !parent.on)
                         }
                     }
                 }
