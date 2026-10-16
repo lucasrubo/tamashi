@@ -11,11 +11,11 @@ ShaderEffect {
     property real time: 0
     readonly property real level: AudioLevel.level
 
-    implicitWidth: 22
-    implicitHeight: 22
+    implicitWidth: 16
+    implicitHeight: 16
     width: implicitWidth
     height: implicitHeight
-    scale: 0.92 + 0.16 * level
+    scale: 0.94 + 0.12 * level
     fragmentShader: "qrc:/shaders/orb.frag.qsb"
 
     FrameAnimation {

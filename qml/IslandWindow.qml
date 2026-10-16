@@ -32,11 +32,14 @@ Window {
     readonly property bool notifyOn: (Config.shell.notifications || {}).enabled !== false
     // Também com app pedindo atenção (piscando na barra), até ele ganhar o foco.
     readonly property bool alerting: notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) && !expanded
+    // Música tocando com a pílula da hora: a bolha que reage ao som vem ao
+    // lado da hora. A pílula cresce dos dois lados para a hora seguir no meio.
+    readonly property bool orbShown: clockPill && Media.playing
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
-    readonly property real pillLong: clockSeconds ? 124 : 104
+    readonly property real pillLong: (clockSeconds ? 124 : 104) + (orbShown ? 16 : 0)
     readonly property real pillDeep: t.frame.thickness + 24
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
-    readonly property real pillTall: clockSeconds ? 80 : 62
+    readonly property real pillTall: (clockSeconds ? 80 : 62) + (orbShown ? 44 : 0)
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
@@ -374,6 +377,7 @@ Window {
             onCollapseRequested: root.expanded = false
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
+            showOrb: root.orbShown
             notifyOn: root.notifyOn
         }
     }

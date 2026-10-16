@@ -25,6 +25,8 @@ Item {
     // janela (IslandWindow).
     property bool clockPill: false
     property bool clockSeconds: false
+    // Música tocando: bolha que reage ao som ao lado da hora na pílula.
+    property bool showOrb: false
     property bool notifyOn: true
     readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
 
@@ -300,7 +302,9 @@ Item {
     }
 
     // Recolhida no modo hora: só o relógio, no meio da parte da pílula fora
-    // da moldura. Nas laterais, em pé: uma parte da hora por linha.
+    // da moldura. Nas laterais, em pé: uma parte da hora por linha. Com
+    // música, a bolha que reage ao som vem à direita (embaixo, nas
+    // laterais), sem tirar a hora do centro.
     Text {
         id: pillClock
         horizontalAlignment: Text.AlignHCenter
@@ -315,6 +319,15 @@ Item {
         font.features: { "tnum": 1 }
         text: island.vertical ? island.clockFormat.split(":").map(f => Qt.formatTime(clockTick.now, f)).join("\n")
                               : Qt.formatTime(clockTick.now, island.clockFormat)
+
+        AudioOrb {
+            x: island.vertical ? (parent.width - width) / 2 : parent.width + 6
+            y: island.vertical ? parent.height + 6 : (parent.height - height) / 2
+            accent: island.text.accent
+            opacity: island.showOrb ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        }
 
         QtObject { id: clockTick; property date now: new Date() }
         Timer {
