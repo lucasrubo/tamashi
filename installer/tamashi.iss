@@ -51,6 +51,19 @@ Source: "..\dist\Tamashi\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdi
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
+; "Fixar no Tamashi" no botão direito do Explorer (arquivos, pastas e o fundo
+; da pasta aberta). Sai junto na desinstalação. Config > Ilha liga e desliga.
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Fixar no Tamashi"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"
+Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" --pin ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Tamashi"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Fixar no Tamashi"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Tamashi"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Tamashi\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" --pin ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Tamashi"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Fixar no Tamashi"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Tamashi"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Tamashi\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" --pin ""%V"""
+
 [Run]
 ; O Windows guarda o ícone do exe em cache (Gerenciador de Tarefas, atalhos):
 ; sem isto, quem atualiza continua vendo o ícone antigo.

@@ -16,6 +16,17 @@ Item {
 
     signal clicked()
     readonly property bool hovered: area.containsMouse
+    // Dica no hover (nome do item, saída do script), fora da moldura.
+    property string tip: ""
+    readonly property bool tipShown: hovered && shown && tip !== ""
+    // Onde a dica fica, na janela: para dentro da tela a partir da bolha.
+    readonly property rect tipRect: {
+        const w = tipText.implicitWidth + 16, h = 22
+        const gap = host.bubbleD / 2 + 6
+        if (host.vertical)
+            return Qt.rect(host.ax < 0 ? c.x + gap : c.x - gap - w, c.y - h / 2, w, h)
+        return Qt.rect(c.x - w / 2, host.ay < 0 ? c.y + gap : c.y - gap - h, w, h)
+    }
 
     // Ao sair, fica na última vaga enquanto encolhe; ao trocar de vaga, desliza.
     property int lastSlot: 0
@@ -43,6 +54,27 @@ Item {
         anchors.fill: parent
         scale: Math.max(0, bubble.d / bubble.host.bubbleD)
         opacity: Math.max(0, Math.min(1, (bubble.d / bubble.host.bubbleD - 0.4) / 0.5))
+    }
+
+    Rectangle {
+        x: bubble.tipRect.x - bubble.x
+        y: bubble.tipRect.y - bubble.y
+        width: bubble.tipRect.width
+        height: bubble.tipRect.height
+        radius: height / 2
+        color: bubble.host.t.frame.color
+        border.width: 1
+        border.color: Qt.alpha(bubble.host.t.text.primary, 0.08)
+        opacity: bubble.tipShown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Text {
+            id: tipText
+            anchors.centerIn: parent
+            text: bubble.tip
+            color: bubble.host.t.text.primary
+            font.pixelSize: 11
+        }
     }
 
     MouseArea {

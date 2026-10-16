@@ -1,5 +1,6 @@
 #include "shell.h"
 #include "autostart.h"
+#include "pins.h"
 #include "config/config.h"
 #include "windows/windowlist.h"
 
@@ -91,6 +92,17 @@ LRESULT CALLBACK hotkeyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
             self->handleHotkey(static_cast<int>(wp));
         return 0;
+    }
+    // "Fixar no Tamashi" do Explorer: outro tamashi.exe --pin manda o caminho.
+    if (msg == WM_COPYDATA) {
+        const auto *data = reinterpret_cast<const COPYDATASTRUCT *>(lp);
+        if (data && data->dwData == kPinMessage && data->lpData) {
+            const QString path = QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),
+                                                         qsizetype(data->cbData / sizeof(wchar_t)));
+            // Fora do SendMessage: quem mandou não fica esperando a config gravar.
+            QMetaObject::invokeMethod(qApp, [path] { Pins::received(path); }, Qt::QueuedConnection);
+            return TRUE;
+        }
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }

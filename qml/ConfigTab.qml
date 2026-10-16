@@ -736,6 +736,77 @@ Item {
             }
         }
         SettingRow {
+            label: "Fixar widget à esquerda"
+            section: "Ilha"
+            keywords: "bolha fixar widget cpu memória ram bateria mídia esquerda"
+            Segmented {
+                options: [{ label: "CPU", value: "cpu" }, { label: "Memória", value: "ram" },
+                          { label: "Bateria", value: "battery" }, { label: "Mídia", value: "media" }]
+                current: ""
+                onPicked: value => Pins.addWidget(value)
+            }
+        }
+        SettingRow {
+            id: pinsRow
+            readonly property var items: tab.shellValue("island.bubbles.left", [])
+            label: "Fixados à esquerda"
+            section: "Ilha"
+            keywords: "bolha fixar app script pasta esquerda remover"
+            available: items.length > 0
+            // Cada fixado vira um chip; o × tira.
+            Flow {
+                width: Math.min(360, tab.layoutWidth - (tab.compact ? 0 : 160))
+                spacing: 4
+                layoutDirection: tab.compact ? Qt.LeftToRight : Qt.RightToLeft
+                Repeater {
+                    model: pinsRow.items
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: chipText.implicitWidth + 32
+                        height: 26
+                        radius: 13
+                        color: chipArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, 0.05)
+                        Text {
+                            id: chipText
+                            x: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.name || modelData.target
+                            width: Math.min(implicitWidth, 160)
+                            elide: Text.ElideMiddle
+                            color: tab.text.primary
+                            font.pixelSize: 12
+                        }
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 9
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\uE711"
+                            font.family: "Segoe Fluent Icons"
+                            font.pixelSize: 9
+                            color: chipArea.containsMouse ? tab.text.accent : tab.text.secondary
+                        }
+                        MouseArea {
+                            id: chipArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Pins.remove(index)
+                        }
+                    }
+                }
+            }
+        }
+        SettingRow {
+            label: "\"Fixar no Tamashi\" no Explorer"
+            section: "Ilha"
+            keywords: "botão direito menu contexto explorer fixar arquivo pasta app script"
+            Toggle {
+                checked: Pins.explorerMenu
+                onToggled: value => Pins.explorerMenu = value
+            }
+        }
+        SettingRow {
             label: "Segundos no relógio"
             section: "Ilha"
             Toggle {

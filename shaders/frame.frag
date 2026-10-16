@@ -26,6 +26,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 bubble3;
     vec4 bubble4;
     vec4 bubble5;
+    vec4 bubble6;
+    vec4 bubble7;
+    vec4 bubble8;
+    vec4 bubble9;
     float bubbleSmoothing;
 };
 
@@ -69,6 +73,10 @@ void main()
     d = addBubble(d, p, bubble3);
     d = addBubble(d, p, bubble4);
     d = addBubble(d, p, bubble5);
+    d = addBubble(d, p, bubble6);
+    d = addBubble(d, p, bubble7);
+    d = addBubble(d, p, bubble8);
+    d = addBubble(d, p, bubble9);
     float aa = max(fwidth(d), 1e-4);
     float a = clamp(0.5 - d / aa, 0.0, 1.0);
 

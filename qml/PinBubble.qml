@@ -1,0 +1,94 @@
+import QtQuick
+import Tamashi
+
+// Bolha da esquerda com um item fixado (Pins): app, pasta, arquivo ou
+// script pelo ícone; widget (CPU, memória, bateria, mídia) pelo valor.
+IslandBubble {
+    id: pin
+
+    required property var entry
+    required property int index
+
+    readonly property string type: entry.type || "file"
+    readonly property string target: entry.target || ""
+    readonly property string name: entry.name || target
+    // Comando escrito na config (não é caminho): sem ícone de arquivo.
+    readonly property bool isPath: /^([a-zA-Z]:\\|\\\\)/.test(target)
+    // Widgets de CPU, memória e bateria leem o SystemStats.
+    readonly property bool needsStats: type === "widget" && ["cpu", "ram", "battery"].indexOf(target) >= 0
+    readonly property color accent: host.t.text.accent
+
+    side: -1
+    // Nos cantos todas vão para o lado aberto, depois das da direita.
+    slot: host.leftSlot(index)
+    tip: type === "script" && output.output !== "" ? name + ": " + output.output
+       : type !== "widget" ? name
+       : target === "cpu" ? "CPU " + Math.round(SystemStats.cpu * 100) + "%"
+       : target === "ram" ? "Memória " + Math.round(SystemStats.ram * 100) + "%"
+       : target === "battery" ? (SystemStats.battery < 0 ? "Sem bateria"
+                                 : "Bateria " + SystemStats.battery + "%" + (SystemStats.charging ? " · carregando" : ""))
+       : Media.title !== "" ? Media.title + (Media.artist !== "" ? " · " + Media.artist : "") : "Mídia"
+    onClicked: host.openPin(entry)
+
+    ScriptOutput {
+        id: output
+        command: pin.type === "script" ? pin.target : ""
+        interval: pin.entry.interval || 0
+        active: pin.shown && pin.type === "script"
+    }
+
+    // Ícone do item (app, pasta, arquivo, script em arquivo).
+    Image {
+        anchors.centerIn: parent
+        visible: pin.type !== "widget" && pin.isPath
+        width: 16
+        height: 16
+        sourceSize: Qt.size(32, 32)
+        source: visible ? Pins.iconUrl(pin.target) : ""
+        smooth: true
+        mipmap: true
+    }
+    // Comando sem arquivo: o prompt.
+    Text {
+        anchors.centerIn: parent
+        visible: pin.type === "script" && !pin.isPath
+        text: ""
+        font.family: "Segoe Fluent Icons"
+        font.pixelSize: 12
+        color: pin.accent
+    }
+    // CPU, memória e bateria: o número, na cor de destaque (bateria baixa em
+    // vermelho, carregando em verde).
+    Text {
+        anchors.centerIn: parent
+        visible: pin.needsStats
+        readonly property int value: pin.target === "cpu" ? Math.round(SystemStats.cpu * 100)
+                                   : pin.target === "ram" ? Math.round(SystemStats.ram * 100)
+                                   : SystemStats.battery
+        text: value < 0 ? "—" : value
+        color: pin.target === "battery" && SystemStats.charging ? "#88e7c0"
+             : pin.target === "battery" && value >= 0 && value <= 15 ? "#ff4730" : pin.accent
+        font.pixelSize: value >= 100 ? 8 : 10
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }
+    }
+    // Mídia: a capa do que toca; sem nada, a nota.
+    Image {
+        anchors.centerIn: parent
+        visible: pin.type === "widget" && pin.target === "media" && Media.cover !== ""
+        width: 16
+        height: 16
+        source: visible ? Media.cover : ""
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
+        mipmap: true
+    }
+    Text {
+        anchors.centerIn: parent
+        visible: pin.type === "widget" && pin.target === "media" && Media.cover === ""
+        text: ""
+        font.family: "Segoe Fluent Icons"
+        font.pixelSize: 11
+        color: pin.accent
+    }
+}

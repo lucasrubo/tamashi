@@ -90,7 +90,42 @@ Window {
             return Qt.point(ax < 0 ? dc : width - dc, s < 0 ? b.y - off : b.y + b.height + off)
         return Qt.point(s < 0 ? b.x - off : b.x + b.width + off, ay < 0 ? dc : height - dc)
     }
-    readonly property var bubbleItems: [alertBubble, soundBubble]
+    // Fixados à esquerda (Pins). O modelo só muda quando a lista muda de
+    // verdade: qualquer mudança na config recria o objeto e as bolhas
+    // nasceriam de novo.
+    readonly property string leftKey: JSON.stringify(((Config.shell.island || {}).bubbles || {}).left || [])
+    property var leftModel: []
+    onLeftKeyChanged: syncLeft()
+    function syncLeft() {
+        const list = JSON.parse(leftKey)
+        // O shader tem 10 vagas; as da direita usam até 2.
+        leftModel = Array.isArray(list) ? list.slice(0, 8) : []
+    }
+    function leftSlot(i) {
+        return i + (corner ? rightBubbles.length : 0)
+    }
+    property var leftItems: []
+    function collectLeft() {
+        const out = []
+        for (let i = 0; i < leftRepeater.count; ++i)
+            if (leftRepeater.itemAt(i))
+                out.push(leftRepeater.itemAt(i))
+        leftItems = out
+    }
+    // Clique numa bolha fixada: widgets abrem o painel deles.
+    function openPin(entry) {
+        if (entry.type !== "widget") {
+            Pins.open(entry)
+            return
+        }
+        if (entry.target === "cpu" || entry.target === "ram") {
+            Pins.open({ type: "app", target: "taskmgr.exe" })
+            return
+        }
+        expanded = true
+        islandItem.extraTab = entry.target === "battery" ? "Energia" : "Controles"
+    }
+    readonly property var bubbleItems: [alertBubble, soundBubble].concat(leftItems)
     function bubbleCircle(i) {
         return i < bubbleItems.length && bubbleItems[i] ? bubbleItems[i].circle : Qt.vector4d(0, 0, 0, 0)
     }
@@ -98,7 +133,7 @@ Window {
     readonly property var bubbleMask: bubbleItems.filter(b => b && b.shown).map(b => {
         const c = bubbleCenter(b.side, b.slot, targetW, targetH)
         return Qt.rect(c.x - bubbleD / 2 - 2, c.y - bubbleD / 2 - 2, bubbleD + 4, bubbleD + 4)
-    })
+    }).concat(bubbleItems.filter(b => b && b.tipShown).map(b => b.tipRect))
     onBubbleMaskChanged: applyMask(expanded)
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
@@ -210,6 +245,7 @@ Window {
     onOpenHChanged: if (expanded) applyMask(true)
 
     Component.onCompleted: {
+        syncLeft()
         Shell.attach(root)
         Shell.setMinimizeTarget(root, minimizeTarget)
         applyMask(false)
@@ -351,6 +387,20 @@ Window {
         running: root.alerting && root.visible && !Shell.fullscreenApp
         onTriggered: if (!root.fleeing) alertBubble.burst()
     }
+    // CPU, memória e bateria só são lidas com a bolha delas aparecendo.
+    Binding {
+        target: SystemStats
+        property: "active"
+        value: root.visible && root.leftItems.some(b => b.shown && b.needsStats)
+    }
+    // Fixou ou desafixou pelo Explorer: avisa numa linha na pílula.
+    Connections {
+        target: Pins
+        function onPinned(name, added) {
+            if (root.visible && !root.expanded)
+                root.peek("", (added ? "Fixado: " : "Desafixado: ") + name, "", "")
+        }
+    }
     // O medidor de som só roda enquanto a bolha do som aparece.
     Binding {
         target: AudioLevel
@@ -388,6 +438,10 @@ Window {
             property vector4d bubble3: root.bubbleCircle(3)
             property vector4d bubble4: root.bubbleCircle(4)
             property vector4d bubble5: root.bubbleCircle(5)
+            property vector4d bubble6: root.bubbleCircle(6)
+            property vector4d bubble7: root.bubbleCircle(7)
+            property vector4d bubble8: root.bubbleCircle(8)
+            property vector4d bubble9: root.bubbleCircle(9)
             property real bubbleSmoothing: 10
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
@@ -500,6 +554,19 @@ Window {
                     font.weight: Font.Bold
                 }
             }
+        }
+
+        // Itens fixados à esquerda.
+        Repeater {
+            id: leftRepeater
+            model: root.leftModel
+            delegate: PinBubble {
+                required property var modelData
+                host: root
+                entry: modelData
+            }
+            onItemAdded: Qt.callLater(root.collectLeft)
+            onItemRemoved: Qt.callLater(root.collectLeft)
         }
 
         // Música tocando: a bolha que reage ao som. Clicar abre os Controles.

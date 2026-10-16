@@ -48,9 +48,12 @@ qt_add_qml_module(tamashi
         qml/AudioOrb.qml
         qml/AudioWave.qml
         qml/IslandBubble.qml
+        qml/PinBubble.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h
+        src/shell/pins.cpp src/shell/pins.h
+        src/system/stats.cpp src/system/stats.h
         src/windows/windowlist.cpp src/windows/windowlist.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
@@ -78,7 +81,7 @@ target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE 
     TAMASHI_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     TAMASHI_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     TAMASHI_VERSION_PATCH=${PROJECT_VERSION_PATCH})
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi winmm wtsapi32 winsqlite3)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 advapi32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi winmm wtsapi32 winsqlite3)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD

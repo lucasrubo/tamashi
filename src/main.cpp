@@ -3,6 +3,7 @@
 #include "config/config.h"
 #include "diag/diag.h"
 #include "shell/shell.h"
+#include "shell/pins.h"
 #include "media/mediaservice.h"
 #include "notifications/notifications.h"
 #include "system/trayhost.h"
@@ -19,6 +20,7 @@
 #include <QTimer>
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <cmath>
@@ -173,6 +175,29 @@ int main(int argc, char *argv[])
         }
         return 0;
     }
+    // --pin <caminho>: "Fixar no Tamashi" do Explorer. Com o Tamashi aberto,
+    // manda o caminho para ele (fixa ou desafixa na bolha da esquerda);
+    // fechado, só grava na config.
+    if (argc >= 3 && qstrcmp(argv[1], "--pin") == 0) {
+        // O caminho em UTF-16 (argv vem na página de código do sistema).
+        int wargc = 0;
+        LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+        const QString path = wargv && wargc >= 3 ? QString::fromWCharArray(wargv[2]) : QString::fromLocal8Bit(argv[2]);
+        LocalFree(wargv);
+        if (const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr)) {
+            const std::wstring w = path.toStdWString();
+            COPYDATASTRUCT data{kPinMessage, DWORD((w.size() + 1) * sizeof(wchar_t)), const_cast<wchar_t *>(w.c_str())};
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(hotkeys, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 3000, &result);
+            return 0;
+        }
+        QCoreApplication app(argc, argv);
+        QCoreApplication::setOrganizationName(QStringLiteral("Tamashi"));
+        QCoreApplication::setApplicationName(QStringLiteral("Tamashi"));
+        Config config(nullptr);
+        Pins::toggle(path);
+        return 0;
+    }
     // --autostart on|off: liga ou desliga o Iniciar com o Windows.
     if (argc >= 3 && qstrcmp(argv[1], "--autostart") == 0) {
         QCoreApplication app(argc, argv);
@@ -215,6 +240,7 @@ int main(int argc, char *argv[])
     TrayHost tray(nullptr);
     MediaService media(nullptr);
     NotificationService notifications(nullptr);
+    Pins pins(nullptr);
     spawnWatchdog();
 
     QQmlApplicationEngine engine;
