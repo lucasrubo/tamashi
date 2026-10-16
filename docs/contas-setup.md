@@ -7,11 +7,15 @@ Passo a passo manual para o login do Tamashi funcionar. Projeto Supabase: `jubha
 Authentication › URL Configuration:
 
 - **Site URL:** o domínio de produção.
-- **Redirect URLs:** liste todas as origens em uso, porque o PKCE exige que o login volte para a mesma origem em que começou:
-  - `https://<domínio>/auth/callback`
-  - `http://localhost:3000/auth/callback`
-  - `http://localhost:3460/auth/callback`
-  - Previews da Vercel, se usar: `https://*-<time>.vercel.app/auth/callback`
+- **Redirect URLs:** liste todas as origens em uso, porque o login precisa voltar para a mesma origem em que começou. Use padrões com `/**`: o site sempre acrescenta uma query ao callback (`?voltar=...&convite=...`), e uma URL exata não casaria:
+  - `https://<domínio>/**`
+  - `http://localhost:3000/**`
+  - `http://localhost:3460/**`
+  - Previews da Vercel, se usar: `https://*-<slug-do-time>.vercel.app/**`. O slug é o do seu time (ou conta pessoal) na Vercel, o mesmo que aparece no fim das URLs de preview (`tamashi-git-branch-<slug>.vercel.app`).
+
+O perfil e o lugar na fila só são criados quando a pessoa clica no link do e-mail (ou entra por Google/Discord). Pedir o link para um e-mail não ocupa nada.
+
+Antes de abrir ao público, ative o CAPTCHA (Cloudflare Turnstile) em Authentication › Attack Protection, para que ninguém dispare cadastros e links mágicos em massa. O formulário do site vai precisar mandar o token do CAPTCHA quando isso for ligado.
 
 ## 2. Google
 

@@ -15,7 +15,7 @@ npm run build
 
 ## Variáveis de ambiente
 
-Copie `.env.example` para `.env.local`. As duas só são lidas no servidor:
+Copie `.env.example` para `.env.local`. As três só são lidas no servidor:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
@@ -38,4 +38,4 @@ O hero toca sozinho em loop; os demais vídeos começam na capa com um botão de
 
 ## Deploy
 
-Na Vercel, importe o repositório com **Root Directory = `site`** e configure as duas variáveis de ambiente.
+Na Vercel, importe o repositório com **Root Directory = `site`** e configure as três variáveis de ambiente.
