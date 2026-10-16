@@ -93,7 +93,7 @@ Item {
     function railX(w) {
         return mx(startInset + 18 + (tabColumnWidth - w) / 2, w)
     }
-    // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
+    // Altura da Tama (Config > Tamanho da Tama). Horizontal: fica na
     // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
     // 4 px de cada; numa ilha baixa encolhe até caber (mínimo 24) em vez de
     // crescer a ilha. Vertical: ao lado dos botões de baixo, sem limite.

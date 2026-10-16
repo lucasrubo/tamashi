@@ -21,7 +21,7 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 pt-block text-center sm:px-6">
-      <Soul budget="lite" cycle={['calm', 'happy']} interactive label="A Tama-chan te dando boas-vindas" className="h-44 w-22 md:h-56 md:w-28" />
+      <Soul budget="lite" cycle={['calm', 'happy']} interactive label="A Tama te dando boas-vindas" className="h-44 w-22 md:h-56 md:w-28" />
       <h1 className="mt-6 text-heading font-semibold tracking-tight md:text-headline">Entre no Tamashi</h1>
       <p className="mt-3 text-muted">
         {convite ? 'Você foi convidado: entre e já fica liberado no beta.' : 'Crie sua conta ou entre com ela. Quem cria a conta já entra na fila do beta.'}

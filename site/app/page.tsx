@@ -76,7 +76,7 @@ export default async function Home() {
       <section id="em-breve" aria-labelledby="em-breve-titulo" className="mt-section grid scroll-mt-24 items-center gap-8 border-t border-line pt-12 md:grid-cols-4">
         <div className="md:col-span-3">
           <p className="text-caption font-medium uppercase tracking-wider text-accent">Em breve</p>
-          <h2 id="em-breve-titulo" className="mt-2 text-heading font-semibold tracking-tight">A Tama-chan vai te guiar</h2>
+          <h2 id="em-breve-titulo" className="mt-2 text-heading font-semibold tracking-tight">A Tama vai te guiar</h2>
           <p className="mt-4 max-w-text text-muted">
             A alma do Tamashi ganha um papel novo: um passo a passo guiado para você conhecer cada canto da ilha, e um chat com IA para tirar dúvidas e fazer as coisas por você.
           </p>

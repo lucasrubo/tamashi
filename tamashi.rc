@@ -1,6 +1,6 @@
 #include <winver.h>
 
-// Ícone do exe (Tama-chan), usado também pelo instalador e pelos atalhos.
+// Ícone do exe (Tama), usado também pelo instalador e pelos atalhos.
 IDI_ICON1 ICON "assets/icon/tamashi.ico"
 
 VS_VERSION_INFO VERSIONINFO

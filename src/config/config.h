@@ -19,7 +19,7 @@ class Config : public QObject
     QML_SINGLETON
     Q_PROPERTY(QVariantMap tokens READ tokens NOTIFY changed)
     Q_PROPERTY(QVariantMap shell READ shell NOTIFY changed)
-    // file:///<pasta do exe>/assets/ (animações da Tama-chan)
+    // file:///<pasta do exe>/assets/ (animações da Tama)
     Q_PROPERTY(QString assetsUrl READ assetsUrl CONSTANT)
 
 public:

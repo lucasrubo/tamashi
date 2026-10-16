@@ -32,7 +32,7 @@ Antes de abrir ao público, ative o CAPTCHA (Cloudflare Turnstile) em Authentica
 
 ## 4. Modelos de e-mail
 
-Os modelos prontos, com a cara do site (fundo escuro, a Tama-chan e o botão claro), estão em `supabase/templates/`. Em Authentication › Email Templates, abra cada um, cole o arquivo inteiro no corpo (aba Source) e use o assunto indicado:
+Os modelos prontos, com a cara do site (fundo escuro, a Tama e o botão claro), estão em `supabase/templates/`. Em Authentication › Email Templates, abra cada um, cole o arquivo inteiro no corpo (aba Source) e use o assunto indicado:
 
 | Modelo no Supabase | Arquivo | Assunto |
 |---|---|---|

@@ -140,7 +140,7 @@ void Config::reload()
         m_tokens = merged(m_tokens, m_tokens.value(QStringLiteral("light")).toMap());
     m_tokens.insert(QStringLiteral("scheme"), light ? QStringLiteral("light") : QStringLiteral("dark"));
 
-    // O tema (antes "tema da Tama-chan") define a cor de destaque de toda a interface.
+    // O tema (antes "tema da Tama") define a cor de destaque de toda a interface.
     const QString theme = m_shell.value(QStringLiteral("mascot")).toMap()
                               .value(QStringLiteral("theme"), QStringLiteral("branco")).toString();
     const QVariant accent = m_tokens.value(QStringLiteral("themes")).toMap()

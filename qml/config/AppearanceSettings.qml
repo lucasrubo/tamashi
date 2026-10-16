@@ -1,7 +1,7 @@
 import QtQuick
 import Tamashi
 
-// Config > Aparência: a Tama-chan, o estilo da ilha e o aro, a cor de
+// Config > Aparência: a Tama, o estilo da ilha e o aro, a cor de
 // destaque e a moldura.
 ConfigSection {
     id: sec
@@ -23,7 +23,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Tama-chan"
+        label: "Tama"
         section: "Aparência"
         keywords: "mascote alma"
         Toggle {
@@ -32,7 +32,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Tamanho da Tama-chan"
+        label: "Tamanho da Tama"
         section: "Aparência"
         Stepper {
             // Valores antigos (até 160) caem na faixa nova, como na ilha.

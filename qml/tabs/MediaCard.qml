@@ -124,7 +124,7 @@ Rectangle {
                 }
             }
 
-            // A Tama-chan como visualizer: roxa (a cor da música), dançando com
+            // A Tama como visualizer: roxa (a cor da música), dançando com
             // o volume do que toca; pausado, fica calma e devagar.
             SoulItem {
                 id: tama

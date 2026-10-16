@@ -8,7 +8,7 @@
 class QQmlEngine;
 class QJSEngine;
 
-// Lado Qt de media.h: o que está tocando, para a aba Mídia e a Tama-chan.
+// Lado Qt de media.h: o que está tocando, para a aba Mídia e a Tama.
 class MediaService : public QObject
 {
     Q_OBJECT
@@ -29,7 +29,7 @@ class MediaService : public QObject
 
 public:
     // Criado no main (acompanha a mídia mesmo com a aba fechada, para a
-    // Tama-chan dançar) e entregue ao QML por create().
+    // Tama dançar) e entregue ao QML por create().
     explicit MediaService(QObject *parent);
     ~MediaService() override;
 
