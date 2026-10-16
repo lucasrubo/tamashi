@@ -1,8 +1,9 @@
 #version 440
 
-// Bolha da pílula: três triângulos girando dentro de um disco, colados por
-// smooth-min (o "blur + contraste" do loader original), com aro fino e
-// halo na cor de destaque. level (volume) acelera, deforma e acende.
+// Som na bolha ao lado da ilha: três triângulos girando, colados por
+// smooth-min (o "blur + contraste" do loader original), na cor de destaque.
+// O disco é a própria bolha (desenhada pela moldura): aqui só as formas.
+// level (volume) acelera e deforma.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -41,8 +42,8 @@ float smin(float a, float b, float k)
 
 void main()
 {
-    // Disco de raio 1 ocupa 70% do item; o resto é do halo.
-    vec2 p = (qt_TexCoord0 - 0.5) * 2.0 / 0.70;
+    // Disco de raio 1 ocupa o item todo.
+    vec2 p = (qt_TexCoord0 - 0.5) * 2.0;
     float r = length(p);
     float aa = fwidth(r); // ~1 px
 
@@ -62,17 +63,7 @@ void main()
 
     float inside = 1.0 - smoothstep(1.0 - aa, 1.0, r);
     float blob = (1.0 - smoothstep(-aa, aa, d)) * inside;
-    // Aro de ~1 px, mais claro em cima, quase some embaixo.
-    float ring = (1.0 - smoothstep(0.0, aa, abs(r - 1.0 + aa * 0.5))) * mix(0.55, 0.15, smoothstep(-1.0, 1.0, p.y));
-    float halo = (1.0 - inside) * exp(-max(r - 1.0, 0.0) * (9.0 - 4.0 * level)) * (0.15 + 0.45 * level);
 
-    // Pré-multiplicado, de trás para frente: halo, disco, formas, aro.
-    vec4 c = vec4(accent.rgb * halo, halo);
-    vec4 disc = vec4(grad, 1.0) * (inside * 0.16);
-    c = disc + c * (1.0 - disc.a);
-    vec4 shape = vec4(grad, 1.0) * blob;
-    c = shape + c * (1.0 - shape.a);
-    vec4 rim = vec4(light, 1.0) * ring;
-    c = rim + c * (1.0 - rim.a);
-    fragColor = c * qt_Opacity;
+    // Pré-multiplicado.
+    fragColor = vec4(grad, 1.0) * blob * qt_Opacity;
 }

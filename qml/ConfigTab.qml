@@ -720,7 +720,7 @@ Item {
             section: "Ilha"
             keywords: "música visualizer bolha linha onda áudio"
             Segmented {
-                options: [{ label: "Bolha", value: "orb" }, { label: "Linha", value: "line" }]
+                options: [{ label: "Formas", value: "orb" }, { label: "Linha", value: "line" }]
                 current: tab.shellValue("clock.sound", "orb")
                 onPicked: value => Config.setValue("shell", "clock.sound", value)
             }

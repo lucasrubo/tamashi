@@ -32,17 +32,15 @@ Window {
     readonly property bool notifyOn: (Config.shell.notifications || {}).enabled !== false
     // Também com app pedindo atenção (piscando na barra), até ele ganhar o foco.
     readonly property bool alerting: notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) && !expanded
-    // Como o som aparece: "orb" (bolha ao lado da ilha) ou "line" (linha na
-    // faixa da moldura, só na pílula da hora).
+    // Música tocando: a bolha do som ao lado da ilha, com formas girando
+    // ("orb") ou uma linha ondulando ("line") dentro.
     readonly property string soundStyle: (Config.shell.clock || {}).sound === "line" ? "line" : "orb"
-    readonly property bool soundBubbleOn: Media.playing && soundStyle === "orb"
-    // A linha vai na faixa da moldura; com moldura fina, a pílula aprofunda.
-    readonly property bool lineShown: clockPill && Media.playing && soundStyle === "line"
+    readonly property bool soundBubbleOn: Media.playing
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
     readonly property real pillLong: clockSeconds ? 124 : 104
-    readonly property real pillDeep: t.frame.thickness + 24 + (lineShown && t.frame.thickness < 8 ? 8 : 0)
+    readonly property real pillDeep: t.frame.thickness + 24
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
-    readonly property real pillTall: (clockSeconds ? 80 : 62) + (lineShown ? 44 : 0)
+    readonly property real pillTall: clockSeconds ? 80 : 62
 
     // Resumo da notificação nova numa linha: a pílula estica ao longo da
     // borda por uns segundos e volta à hora. Nas laterais não cabe: só a bolha.
@@ -350,11 +348,11 @@ Window {
         running: root.alerting && root.visible && !Shell.fullscreenApp
         onTriggered: if (!root.fleeing) alertBubble.burst()
     }
-    // O medidor de som só roda enquanto a bolha (ou a linha) aparece.
+    // O medidor de som só roda enquanto a bolha do som aparece.
     Binding {
         target: AudioLevel
         property: "active"
-        value: root.visible && (soundBubble.shown || (root.lineShown && !root.expanded && !root.fleeing))
+        value: root.visible && soundBubble.shown
     }
     // Escondida por um app em tela cheia neste monitor: volta recolhida.
     onVisibleChanged: {
@@ -419,8 +417,6 @@ Window {
             onCollapseRequested: root.expanded = false
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
-            showOrb: root.lineShown
-            soundStyle: root.soundStyle
             notifyOn: root.notifyOn
             peekText: root.peeking ? root.peekText : ""
             peekIcon: root.peekIcon
@@ -515,6 +511,12 @@ Window {
             }
             AudioOrb {
                 anchors.centerIn: parent
+                visible: root.soundStyle === "orb"
+                accent: root.t.text.accent
+            }
+            AudioWave {
+                anchors.centerIn: parent
+                visible: root.soundStyle === "line"
                 accent: root.t.text.accent
             }
         }

@@ -25,11 +25,6 @@ Item {
     // janela (IslandWindow).
     property bool clockPill: false
     property bool clockSeconds: false
-    // Música tocando com o som em linha: ondula na faixa da moldura. A bolha
-    // fica ao lado da ilha (IslandWindow).
-    property bool showOrb: false
-    // Como o som aparece: "orb" (bolha) ou "line" (linha ondulando).
-    property string soundStyle: "orb"
     property bool notifyOn: true
     // Resumo da notificação nova numa linha, no lugar da hora; peekMore conta
     // as que chegaram por cima.
@@ -355,11 +350,8 @@ Item {
     }
 
     // Recolhida no modo hora: só o relógio, no meio da parte da pílula fora
-    // da moldura. Nas laterais, em pé: uma parte da hora por linha. Com
-    // música, o som aparece sem tirar a hora do centro: a bolha à direita;
-    // a linha na faixa da moldura, entre a hora e a borda da tela (moldura
-    // fina: logo acima da hora, e a pílula fica mais funda). Nas laterais,
-    // as duas vêm embaixo da hora.
+    // da moldura. Nas laterais, em pé: uma parte da hora por linha. O som
+    // fica na bolha ao lado da ilha (IslandWindow).
     Text {
         id: pillClock
         horizontalAlignment: Text.AlignHCenter
@@ -374,22 +366,6 @@ Item {
         font.features: { "tnum": 1 }
         text: island.vertical ? island.clockFormat.split(":").map(f => Qt.formatTime(clockTick.now, f)).join("\n")
                               : Qt.formatTime(clockTick.now, island.clockFormat)
-
-        AudioWave {
-            readonly property bool inBand: island.frameT >= 8
-            // Mais curta que a hora.
-            width: island.vertical ? implicitWidth : Math.round(parent.width * 0.6)
-            height: island.vertical ? implicitHeight : 8
-            x: (parent.width - width) / 2
-            // Na faixa: centrada nela.
-            y: island.vertical ? parent.height + 6
-             : island.ay < 0 ? (inBand ? (island.frameT - height) / 2 - pillClock.y : -height - 1)
-             : (inBand ? island.height - (island.frameT + height) / 2 - pillClock.y : parent.height + 1)
-            accent: island.text.accent
-            opacity: island.showOrb ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        }
 
         QtObject { id: clockTick; property date now: new Date() }
         Timer {

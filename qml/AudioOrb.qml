@@ -1,9 +1,9 @@
 import QtQuick
 import Tamashi
 
-// Bolha da pílula que reage ao som (AudioLevel): formas girando dentro de
-// um disco na cor de destaque, mais rápidas e acesas quanto mais alto.
-// Quem liga o medidor é a ilha.
+// Som na bolha ao lado da ilha (AudioLevel): formas girando na cor de
+// destaque, mais rápidas e soltas quanto mais alto. Quem liga o medidor é
+// a janela da ilha.
 ShaderEffect {
     id: orb
 
@@ -11,8 +11,8 @@ ShaderEffect {
     property real time: 0
     readonly property real level: AudioLevel.level
 
-    implicitWidth: 16
-    implicitHeight: 16
+    implicitWidth: 18
+    implicitHeight: 18
     width: implicitWidth
     height: implicitHeight
     scale: 0.94 + 0.12 * level
