@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import { ATALHOS, GESTOS } from '@/content/atalhos';
 import { ShortcutDemo } from '@/components/ShortcutDemo';
 
-export const metadata: Metadata = { title: 'Atalhos · Tamashi' };
+export const metadata: Metadata = pageMeta('/atalhos');
 
 export default function AtalhosPage() {
   return (

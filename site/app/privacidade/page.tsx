@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Privacidade · Tamashi' };
+export const metadata: Metadata = pageMeta('/privacidade');
 
 const EMAIL = 'lucasrubo1@gmail.com';
 

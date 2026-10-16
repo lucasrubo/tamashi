@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import { cookies } from 'next/headers';
 import { fetchBoard, isVoterId, VOTER_COOKIE } from '@/lib/feedback';
 import { FeedbackBoard } from '@/components/FeedbackBoard';
 
-export const metadata: Metadata = { title: 'Feedback · Tamashi' };
+export const metadata: Metadata = pageMeta('/feedback');
 
 export default async function FeedbackPage() {
   const voter = (await cookies()).get(VOTER_COOKIE)?.value;

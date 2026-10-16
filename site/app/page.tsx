@@ -6,6 +6,8 @@ import { IslandLoop, IslandDemo } from '@/components/IslandDemo';
 import { FeatureCard } from '@/components/FeatureCard';
 import { Soul } from '@/components/Soul';
 import { fetchReleases, formatDate } from '@/lib/releases';
+import { JsonLd } from '@/components/JsonLd';
+import { homeStructuredData } from '@/lib/structured';
 
 export const revalidate = 600;
 
@@ -28,6 +30,7 @@ export default async function Home() {
 
   return (
     <div className="mx-auto max-w-page px-4 sm:px-6">
+      <JsonLd data={homeStructuredData(latest?.version)} />
       <section aria-labelledby="hero-titulo" className="pt-block md:pt-24">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between md:gap-12">
           <div>

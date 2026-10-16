@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import { RECURSOS } from '@/content/recursos';
 import { DemoVideo } from '@/components/DemoVideo';
 import { IslandDemo } from '@/components/IslandDemo';
 
-export const metadata: Metadata = { title: 'Recursos · Tamashi' };
+export const metadata: Metadata = pageMeta('/recursos');
 
 export default function RecursosPage() {
   return (

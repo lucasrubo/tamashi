@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/site';
 import { fetchReleases, formatDate } from '@/lib/releases';
 
 export const revalidate = 600;
-export const metadata: Metadata = { title: 'Versões · Tamashi' };
+export const metadata: Metadata = pageMeta('/versoes');
 
 export default async function VersoesPage() {
   const releases = await fetchReleases();
