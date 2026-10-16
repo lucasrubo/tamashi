@@ -67,12 +67,17 @@ Rectangle {
         width: parent.width - 24
         spacing: 8
 
-        Row {
+        // Capa e título à esquerda, a Tama no meio do cartão, os botões à
+        // direita; o título vai até a Tama.
+        Item {
+            id: topRow
+            readonly property real spacing: 12
             width: parent.width
-            spacing: 12
+            height: Math.max(cover.height, buttons.height)
 
             Rectangle {
                 id: cover
+                anchors.verticalCenter: parent.verticalCenter
                 width: 52
                 height: 52
                 radius: 10
@@ -98,7 +103,8 @@ Rectangle {
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - cover.width - tama.width - buttons.width - 3 * parent.spacing
+                x: cover.width + topRow.spacing
+                width: Math.max(0, tama.x - x - topRow.spacing)
                 spacing: 2
                 Text {
                     width: parent.width
@@ -123,6 +129,8 @@ Rectangle {
             SoulItem {
                 id: tama
                 anchors.verticalCenter: parent.verticalCenter
+                // No meio do cartão; num cartão estreito, antes dos botões.
+                x: Math.min((card.width - width) / 2 - content.x, buttons.x - width - topRow.spacing)
                 height: 40
                 width: height * 5.6 / 11
                 quality: "tiny"
@@ -136,6 +144,7 @@ Rectangle {
             Row {
                 id: buttons
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
                 spacing: 6
                 MediaButton {
                     anchors.verticalCenter: parent.verticalCenter
