@@ -76,8 +76,9 @@ export function FeedbackBoard({ items: initial }: { items: FeedbackItem[] }) {
     });
   };
 
+  // O que já entrou fica só em "Já incluídos"; os outros filtros mostram o que está em aberto.
   const shown = items.filter((x) =>
-    filter === 'todos' ? true : filter === 'incluidos' ? x.status === 'resolvido' : x.kind === filter);
+    filter === 'incluidos' ? x.status === 'resolvido' : x.status !== 'resolvido' && (filter === 'todos' || x.kind === filter));
 
   return (
     <section className="mt-block max-w-text">
