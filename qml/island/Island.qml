@@ -126,15 +126,17 @@ Item {
     // Aviso de versão nova acima do conteúdo (mais o respiro até ele).
     readonly property bool updateShown: Updater.state !== "idle"
     readonly property real updateHeight: updateShown ? updateBar.implicitHeight + 8 : 0
+    // Horizontal: a hora vem centralizada numa linha logo abaixo das abas.
+    readonly property real clockRow: vertical ? 0 : 22
     // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
     // abas com lista comprida (Config) usam para rolar em vez de cortar.
     readonly property real maxContentHeight: vertical
         ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight
-        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight
+        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - clockRow - updateHeight
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
             + (vertical ? Math.max(railHeight, updateHeight + contentHeight)
-                        : 30 + 12 + updateHeight + contentHeight),
+                        : 30 + 12 + clockRow + updateHeight + contentHeight),
         // Numa ilha baixa ainda cabem a bandeja e os dois botões da direita.
         insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12)
     // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
@@ -509,14 +511,14 @@ Item {
             tokens: island.tokens
             // Centralizado sob as abas; nas laterais, no topo da coluna.
             x: island.vertical ? (island.mirrored ? 0 : island.tabColumnWidth + 16) : (parent.width - width) / 2
-            y: island.vertical ? 0 : tabBar.height + 8
+            y: island.vertical ? 0 : tabBar.height + 8 + island.clockRow
             opacity: tabLoader.opacity
         }
 
         Loader {
             id: tabLoader
             x: island.vertical && !island.mirrored ? island.tabColumnWidth + 16 : 0
-            y: (island.vertical ? 0 : tabBar.height + 12) + island.updateHeight
+            y: (island.vertical ? 0 : tabBar.height + 12 + island.clockRow) + island.updateHeight
             width: parent.width - (island.vertical ? island.tabColumnWidth + 16 : 0)
             height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
@@ -693,8 +695,11 @@ Item {
         id: almaClock
         visible: island.contentT > 0
         opacity: island.fade(0)
-        x: island.vertical ? island.railX(width) : island.insetLeft + 18
-        y: island.insetTop + 10 + (30 - height) / 2
+        // Horizontal: centralizada, logo abaixo da linha das abas.
+        x: island.vertical ? island.railX(width)
+                           : island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
+        y: island.vertical ? island.insetTop + 10 + (30 - height) / 2
+                           : island.insetTop + 10 + 30 + (island.clockRow - height) / 2 + 2
         z: 1
         // Na faixa estreita das laterais, sem os segundos (não cabem).
         text: Qt.formatTime(almaTick.now, island.vertical ? "HH:mm" : island.clockFormat)
@@ -748,7 +753,8 @@ Item {
         currentColor: "#d97757"
         tip: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "%" : "Claude"
         opacity: island.fade(0)
-        x: island.vertical ? island.railX(width) : almaClock.x + almaClock.width + 10
+        // Horizontal: no canto de cima à esquerda (onde a hora ficava).
+        x: island.vertical ? island.railX(width) : island.insetLeft + 18
         y: island.insetTop + 10 + (island.vertical ? 30 + 6 : 0)
         Text {
             anchors.centerIn: parent
