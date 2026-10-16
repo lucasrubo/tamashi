@@ -167,8 +167,11 @@ export function SiteHeader() {
                     ? <img src={me.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
                     : <span className="flex size-full items-center justify-center bg-accent text-caption font-semibold text-bg">{me.username[0].toUpperCase()}</span>}
                 </Link>
-              ) : (
+              ) : me === null ? (
                 <Link href="/entrar" className="ml-1.5 block whitespace-nowrap rounded-full bg-accent px-3 py-1 font-medium text-bg">Entrar na lista</Link>
+              ) : (
+                // Ainda não se sabe quem é: espaço do avatar vazio, sem piscar "Entrar".
+                <span aria-hidden className="ml-1.5 block size-7" />
               )}
             </motion.div>
           </nav>
