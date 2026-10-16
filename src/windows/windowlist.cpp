@@ -246,6 +246,33 @@ void WindowList::launchPin(int pinIndex)
     ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+namespace {
+QVariantMap bubbleTargetFor(const QString &aumid, const QString &exe, const QString &name)
+{
+    const QString target = aumid.isEmpty() ? QDir::toNativeSeparators(exe) : QStringLiteral("shell:AppsFolder\\") + aumid;
+    return {{QStringLiteral("target"), target}, {QStringLiteral("name"), name}};
+}
+} // namespace
+
+QVariantMap WindowList::bubbleTarget(quintptr id)
+{
+    const HWND hwnd = reinterpret_cast<HWND>(id);
+    QString exe = m_exes.value(hwnd);
+    if (exe.isEmpty())
+        exe = appwin::exePath(hwnd);
+    if (exe.isEmpty())
+        return {};
+    return bubbleTargetFor(m_aumids.value(hwnd), exe, appNameFor(hwnd));
+}
+
+QVariantMap WindowList::pinBubbleTarget(int pinIndex) const
+{
+    if (pinIndex < 0 || pinIndex >= m_pins.size())
+        return {};
+    const Pin &p = m_pins[pinIndex];
+    return bubbleTargetFor(p.aumid, p.exe, p.name);
+}
+
 QVariantList WindowList::pinJumpList(int pinIndex)
 {
     m_jump.clear();

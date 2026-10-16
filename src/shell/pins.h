@@ -49,6 +49,9 @@ public:
     Q_INVOKABLE void move(int from, int to);
     // Widget embutido: "cpu", "ram", "battery", "media".
     Q_INVOKABLE void addWidget(const QString &name);
+    // Pelo menu dos apps da ilha: fixa (ou tira) um app já com o nome.
+    Q_INVOKABLE bool has(const QString &target) const;
+    Q_INVOKABLE void toggleTarget(const QString &target, const QString &name);
 
 signals:
     // Fixou ou desafixou pelo Explorer: a ilha mostra numa linha.

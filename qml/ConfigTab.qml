@@ -776,13 +776,36 @@ Item {
                     delegate: Rectangle {
                         required property var modelData
                         required property int index
-                        width: chipText.implicitWidth + 32
+                        // Seta para trazer para perto da ilha (antes na fila);
+                        // na ilha, dá para arrastar a bolha também.
+                        readonly property bool canMove: index > 0
+                        width: chipText.implicitWidth + 32 + (canMove ? 18 : 0)
                         height: 26
                         radius: 13
-                        color: chipArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, 0.05)
+                        color: chipArea.containsMouse || moveArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, 0.05)
+                        Text {
+                            id: moveGlyph
+                            // Por cima da área do chip (que tira o item).
+                            z: 2
+                            visible: parent.canMove
+                            x: 9
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\uE76B"
+                            font.family: "Segoe Fluent Icons"
+                            font.pixelSize: 9
+                            color: moveArea.containsMouse ? tab.text.accent : tab.text.secondary
+                            MouseArea {
+                                id: moveArea
+                                anchors.fill: parent
+                                anchors.margins: -5
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Pins.move(index, index - 1)
+                            }
+                        }
                         Text {
                             id: chipText
-                            x: 10
+                            x: parent.canMove ? 27 : 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.name || modelData.target
                             width: Math.min(implicitWidth, 160)

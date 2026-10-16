@@ -12,8 +12,9 @@ IslandBubble {
     readonly property string type: entry.type || "file"
     readonly property string target: entry.target || ""
     readonly property string name: entry.name || target
-    // Comando escrito na config (não é caminho): sem ícone de arquivo.
-    readonly property bool isPath: /^([a-zA-Z]:\\|\\\\)/.test(target)
+    // Comando escrito na config (não é caminho): sem ícone de arquivo. App
+    // da Store fixado pelo menu (shell:AppsFolder\...) tem ícone.
+    readonly property bool isPath: /^([a-zA-Z]:\\|\\\\|shell:)/i.test(target)
     // Widgets de CPU, memória e bateria leem o SystemStats.
     readonly property bool needsStats: type === "widget" && ["cpu", "ram", "battery"].indexOf(target) >= 0
     readonly property color accent: host.t.text.accent
@@ -21,14 +22,21 @@ IslandBubble {
     side: -1
     // Nos cantos todas vão para o lado aberto, depois das da direita.
     slot: host.leftSlot(index)
-    tip: type === "script" && output.output !== "" ? name + ": " + output.output
-       : type !== "widget" ? name
-       : target === "cpu" ? "CPU " + Math.round(SystemStats.cpu * 100) + "%"
-       : target === "ram" ? "Memória " + Math.round(SystemStats.ram * 100) + "%"
-       : target === "battery" ? (SystemStats.battery < 0 ? "Sem bateria"
-                                 : "Bateria " + SystemStats.battery + "%" + (SystemStats.charging ? " · carregando" : ""))
-       : Media.title !== "" ? Media.title + (Media.artist !== "" ? " · " + Media.artist : "") : "Mídia"
+    function tipFor() {
+        return type === "script" && output.output !== "" ? name + ": " + output.output
+           : type !== "widget" ? name
+           : target === "cpu" ? "CPU " + Math.round(SystemStats.cpu * 100) + "%"
+           : target === "ram" ? "Memória " + Math.round(SystemStats.ram * 100) + "%"
+           : target === "battery" ? (SystemStats.battery < 0 ? "Sem bateria"
+                                     : "Bateria " + SystemStats.battery + "%" + (SystemStats.charging ? " · carregando" : ""))
+           : Media.title !== "" ? Media.title + (Media.artist !== "" ? " · " + Media.artist : "") : "Mídia"
+    }
     onClicked: host.openPin(entry)
+    // Arrastar ao longo da borda reorganiza os fixados.
+    draggable: true
+    onMoved: steps => Pins.move(index, Math.max(0, Math.min(host.leftModel.length - 1, index + steps)))
+    tip: dragging ? "" : tipText
+    readonly property string tipText: tipFor()
 
     ScriptOutput {
         id: output

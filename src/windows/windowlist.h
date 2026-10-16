@@ -69,6 +69,10 @@ public:
     Q_INVOKABLE void commitOrder();
     // Atalho de um fixado fechado: abre o app. E a Jump List dele.
     Q_INVOKABLE void launchPin(int pinIndex);
+    // O que fixar numa bolha da ilha para abrir este app: {target, name}.
+    // App da Store pelo AUMID (shell:AppsFolder\...), os outros pelo exe.
+    Q_INVOKABLE QVariantMap bubbleTarget(quintptr hwnd);
+    Q_INVOKABLE QVariantMap pinBubbleTarget(int pinIndex) const;
     Q_INVOKABLE QVariantList pinJumpList(int pinIndex);
 
 signals:

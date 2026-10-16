@@ -153,7 +153,8 @@ Window {
     // máscara). A máscara também recorta o desenho: a folga (maskPad) cobre
     // a contagem, o anel e a ponte até a vizinha.
     readonly property var bubbleMask: bubbleItems.filter(b => b && b.shown).map(b => {
-        const c = bubbleCenter(b.side, b.slot, targetW, targetH)
+        // Sendo arrastada, a área vai com ela.
+        const c = b.dragging ? b.c : bubbleCenter(b.side, b.slot, targetW, targetH)
         const r = bubbleD / 2 + b.maskPad
         return Qt.rect(c.x - r, c.y - r, 2 * r, 2 * r)
     }).concat(bubbleItems.filter(b => b && b.tipShown).map(b => b.tipRect))
@@ -602,11 +603,12 @@ Window {
         // Itens fixados à esquerda.
         Repeater {
             id: leftRepeater
-            model: root.leftModel
+            // Pelo número de itens: reordenar só troca o que cada bolha mostra,
+            // sem recriar (elas nasceriam de novo, crescendo do zero).
+            model: root.leftModel.length
             delegate: PinBubble {
-                required property var modelData
                 host: root
-                entry: modelData
+                entry: root.leftModel[index] || ({})
             }
             onItemAdded: Qt.callLater(root.collectLeft)
             onItemRemoved: Qt.callLater(root.collectLeft)

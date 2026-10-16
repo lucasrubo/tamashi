@@ -339,6 +339,10 @@ QImage fileIcon(const QString &path, int size)
     const QString suffix = QFileInfo(path).suffix().toLower();
     // Com o botão direito num atalho, o Explorer manda o alvo: para app da
     // Store, é o apelido sem ícone.
+    // App da Store fixado pelo menu da ilha: "shell:AppsFolder\<AUMID>".
+    static const QString appsFolder = QStringLiteral("shell:AppsFolder\\");
+    if (native.startsWith(appsFolder, Qt::CaseInsensitive))
+        return appsFolderIcon(native.mid(appsFolder.size()), size);
     const QString aumid = suffix == u"exe" ? aliasAumid(native) : QString();
     if (!aumid.isEmpty())
         img = appsFolderIcon(aumid, size);

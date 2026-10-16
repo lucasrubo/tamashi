@@ -496,6 +496,8 @@ FocusScope {
             contextMenu.pinned = tile.pinned
             contextMenu.launcher = tile.launcher
             contextMenu.pinIndex = tile.pinIndex
+            const target = tile.launcher ? Windows.pinBubbleTarget(tile.pinIndex) : Windows.bubbleTarget(tile.hwnd)
+            contextMenu.inBubble = target.target ? Pins.has(target.target) : false
             const rows = []
             let shown = 0, last = ""
             const items = tile.launcher ? Windows.pinJumpList(tile.pinIndex) : Windows.jumpList(tile.hwnd)
@@ -530,6 +532,10 @@ FocusScope {
                 Windows.unpin(pinIndex)
             else if (what === "launch")
                 Windows.launchPin(pinIndex)
+            else if (what === "bubble") {
+                const t = launcher ? Windows.pinBubbleTarget(pinIndex) : Windows.bubbleTarget(hwnd)
+                Pins.toggleTarget(t.target || "", t.name || "")
+            }
             else
                 Windows.action(hwnd, what)
             if (what === "new" || what === "restore" || what === "launch")
@@ -538,13 +544,19 @@ FocusScope {
 
         // Itens do menu: atalho de fixado fechado só abre e desafixa; janela
         // tem as ações dela e fixar/desafixar.
+        // Já está numa bolha da ilha (o menu muda para tirar).
+        property bool inBubble: false
+        readonly property var bubbleAction: ({ what: "bubble", label: inBubble ? "Tirar da bolha" : "Fixar na bolha",
+                                               glyph: inBubble ? "\uE77A" : "\uE840" })
         readonly property var actions: launcher ? [
             { what: "launch", label: "Abrir", glyph: "\uE8A7" },
-            { what: "unpin", label: "Desafixar", glyph: "\uE77A" }
+            { what: "unpin", label: "Desafixar", glyph: "\uE77A" },
+            bubbleAction
         ] : [
             { what: "new", label: "Nova janela", glyph: "\uE710" },
             { what: pinned ? "unpin" : "pin", label: pinned ? "Desafixar" : "Fixar na barra",
               glyph: pinned ? "\uE77A" : "\uE718" },
+            bubbleAction,
             { what: "location", label: "Abrir local do arquivo", glyph: "\uE838" },
             { what: "properties", label: "Propriedades", glyph: "\uE946" },
             { what: minimized ? "restore" : "minimize", label: minimized ? "Restaurar" : "Minimizar",

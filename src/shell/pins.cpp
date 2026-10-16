@@ -34,8 +34,16 @@ QString withoutNul(QString text)
     return text;
 }
 
+// App da Store fixado pelo menu: "shell:AppsFolder\<AUMID>", não é arquivo.
+bool isShellTarget(const QString &path)
+{
+    return path.startsWith(QLatin1StringView("shell:"), Qt::CaseInsensitive);
+}
+
 QString normalized(const QString &path)
 {
+    if (isShellTarget(path))
+        return withoutNul(path);
     return QDir::toNativeSeparators(QDir::cleanPath(QFileInfo(withoutNul(path)).absoluteFilePath()));
 }
 
@@ -46,6 +54,9 @@ bool isScript(const QString &suffix)
 
 QVariantMap entryFor(const QString &path)
 {
+    if (isShellTarget(path))
+        return {{QStringLiteral("type"), QStringLiteral("app")}, {QStringLiteral("target"), path},
+                {QStringLiteral("name"), path.section(u'\\', -1).section(u'!', -1)}};
     const QFileInfo fi(path);
     const QString suffix = fi.suffix().toLower();
     QString type = QStringLiteral("file");
@@ -218,6 +229,32 @@ void Pins::addWidget(const QString &name)
     items.append(QVariantMap{{QStringLiteral("type"), QStringLiteral("widget")},
                              {QStringLiteral("target"), name},
                              {QStringLiteral("name"), names.value(name)}});
+    save(items);
+}
+
+bool Pins::has(const QString &target) const
+{
+    const QString t = normalized(target);
+    for (const QVariant &v : list()) {
+        if (v.toMap().value(QStringLiteral("target")).toString().compare(t, Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return false;
+}
+
+void Pins::toggleTarget(const QString &target, const QString &name)
+{
+    if (target.isEmpty())
+        return;
+    if (!toggle(target) || name.isEmpty())
+        return;
+    // Fixou: troca o nome deduzido do caminho pelo nome do app.
+    QVariantList items = list();
+    if (items.isEmpty())
+        return;
+    QVariantMap last = items.last().toMap();
+    last.insert(QStringLiteral("name"), name);
+    items.last() = last;
     save(items);
 }
 
