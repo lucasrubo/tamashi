@@ -760,15 +760,74 @@ Item {
             }
         }
         SettingRow {
-            label: "Mídia num canto da tela"
+            id: dockRow
+            // Lugar -> painel (IslandWindow.corners); a Config não tem a janela.
+            readonly property var corners: tab.shellValue("widgets.corners", {})
+            readonly property var spots: Object.keys(corners).filter(k => corners[k])
+            readonly property var names: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
+                                            calendar: "Calendário", power: "Energia", controls: "Controles" })
+            readonly property var glyphs: ({ "top-left": "↖", "top": "↑", "top-right": "↗", "left": "←", "right": "→",
+                                             "bottom-left": "↙", "bottom": "↓", "bottom-right": "↘" })
+            label: "Fora da ilha"
             section: "Bolhas"
-            keywords: "widget mídia música canto borda controles player spotify"
-            Segmented {
-                options: [{ label: "Não", value: "off" }, { label: "↙", value: "bottom-left" }, { label: "↘", value: "bottom-right" },
-                          { label: "↖", value: "top-left" }, { label: "↗", value: "top-right" }]
-                current: tab.shellValue("widgets.media", "off")
-                onPicked: value => Config.setValue("shell", "widgets.media", value)
+            keywords: "widget canto lateral borda desacoplar enviar mídia claude notificações bandeja calendário energia controles"
+            available: spots.length > 0
+            // Cada painel fora vira um chip com o lugar; o × traz de volta.
+            Flow {
+                width: Math.min(360, tab.layoutWidth - (tab.compact ? 0 : 160))
+                spacing: 4
+                layoutDirection: tab.compact ? Qt.LeftToRight : Qt.RightToLeft
+                Repeater {
+                    model: dockRow.spots
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: dockText.implicitWidth + 32
+                        height: 26
+                        radius: 13
+                        color: dockArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, 0.05)
+                        Text {
+                            id: dockText
+                            x: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: (dockRow.glyphs[modelData] || "") + "  " + (dockRow.names[dockRow.corners[modelData]] || dockRow.corners[modelData])
+                            color: tab.text.primary
+                            font.pixelSize: 12
+                        }
+                        Text {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 9
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\uE711"
+                            font.family: "Segoe Fluent Icons"
+                            font.pixelSize: 9
+                            color: dockArea.containsMouse ? tab.text.accent : tab.text.secondary
+                        }
+                        MouseArea {
+                            id: dockArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const m = Object.assign({}, dockRow.corners)
+                                delete m[parent.modelData]
+                                Config.setValue("shell", "widgets.corners", m)
+                            }
+                        }
+                    }
+                }
             }
+        }
+        // Como mandar um painel para fora.
+        Text {
+            visible: !tab.filtering && tab.section === "Bolhas"
+            width: column.width
+            wrapMode: Text.WordWrap
+            text: "Botão direito no sino, na bandeja, no Claude, na hora (Calendário), na energia, nos controles ou "
+                + "na bolha do som (Mídia): Enviar para um canto ou para o meio de uma lateral da tela."
+            color: tab.text.secondary
+            font.pixelSize: 11
+            lineHeight: 1.2
+            bottomPadding: 6
         }
         SettingRow {
             id: pinsRow

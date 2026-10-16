@@ -27,6 +27,19 @@ Item {
     property bool clockSeconds: false
     property bool notifyOn: true
     property bool bubbleHovered: false
+    // Painéis desacoplados para um lugar da borda: o botão deles some daqui.
+    property var docked: []
+    function isDocked(panel) {
+        return docked.indexOf(panel) >= 0
+    }
+    // Botão direito num botão de painel: o menu de enviar (x, y na tela).
+    signal sendRequested(string panel, real x, real y)
+    // Clique num atalho de painel que está fora (a bolha da notificação...).
+    signal dockedOpenRequested(string panel)
+    function requestSend(panel, area, mouse) {
+        const g = area.mapToGlobal(mouse.x, mouse.y)
+        sendRequested(panel, g.x, g.y)
+    }
     // Resumo da notificação nova numa linha, no lugar da hora; peekMore conta
     // as que chegaram por cima.
     property string peekText: ""
@@ -681,7 +694,15 @@ Item {
             anchors.margins: -6
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: island.openExtra("Calendário")
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton)
+                    island.requestSend("calendar", clockArea, mouse)
+                else if (island.isDocked("calendar"))
+                    island.dockedOpenRequested("calendar")
+                else
+                    island.openExtra("Calendário")
+            }
         }
     }
 
@@ -699,7 +720,7 @@ Item {
         id: claudeBall
         readonly property bool current: island.extraTab === "Claude"
         readonly property color claude: "#d97757"
-        visible: island.contentT > 0 && island.claudeOn
+        visible: island.contentT > 0 && island.claudeOn && !island.isDocked("claude")
         opacity: island.fade(0)
         z: 1
         x: island.vertical ? island.railX(width) : almaClock.x + almaClock.width + 10
@@ -720,7 +741,9 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: island.openExtra("Claude")
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("claude", claudeArea, mouse)
+                                                              : island.openExtra("Claude")
         }
         IconTip {
             text: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "%" : "Claude"
@@ -734,12 +757,14 @@ Item {
         id: corner
         required property string glyph
         required property string panel
+        // Id do painel para levar a um lugar da borda ("" = não sai da ilha).
+        readonly property string dockId: panel === "Energia" ? "power" : panel === "Controles" ? "controls" : ""
         readonly property bool current: island.extraTab === panel
         width: island.cornerSize
         height: width
         radius: width / 2
         z: 1
-        visible: island.contentT > 0
+        visible: island.contentT > 0 && !(dockId !== "" && island.isDocked(dockId))
         opacity: island.fade(island.anim.contentDelayMs)
         color: current ? Qt.alpha(island.text.accent, 0.18)
              : cornerArea.containsMouse ? Qt.alpha(island.text.primary, 0.08) : "transparent"
@@ -755,7 +780,13 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: island.openExtra(corner.panel)
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => {
+                if (mouse.button !== Qt.RightButton)
+                    island.openExtra(corner.panel)
+                else if (corner.dockId !== "")
+                    island.requestSend(corner.dockId, cornerArea, mouse)
+            }
         }
         // Nos cantos de baixo: a dica sobe.
         IconTip {
@@ -795,7 +826,7 @@ Item {
         id: bellPill
         readonly property bool current: island.extraTab === "Notificações"
         readonly property Item anchorItem: trayPill.visible ? trayPill : null
-        visible: island.contentT > 0 && island.notifyOn
+        visible: island.contentT > 0 && island.notifyOn && !island.isDocked("notifications")
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
         x: island.vertical ? island.railX(width)
@@ -828,7 +859,9 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: island.openExtra("Notificações")
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("notifications", bellArea, mouse)
+                                                              : island.openExtra("Notificações")
         }
         IconTip {
             text: "Notificações"
@@ -846,7 +879,7 @@ Item {
         readonly property int maxIcons: 4
         readonly property int shownIcons: Math.min(maxIcons, Tray.count)
         readonly property bool current: island.extraTab === "Bandeja"
-        visible: island.contentT > 0 && Tray.count > 0
+        visible: island.contentT > 0 && Tray.count > 0 && !island.isDocked("tray")
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
         x: island.vertical ? island.railX(width) : island.width - island.insetRight - 18 - width
@@ -895,7 +928,9 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: island.openExtra("Bandeja")
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("tray", trayArea, mouse)
+                                                              : island.openExtra("Bandeja")
         }
         IconTip {
             text: Tray.count > trayPill.maxIcons ? "Bandeja · " + Tray.count + " ícones" : "Bandeja"
@@ -927,8 +962,8 @@ Item {
                 tabLoader.item.revealActive()
             idle.sleepy = false
             soul.flare()
-            // Abriu com notificação esperando: mostra a lista.
-            if (island.notifyOn && Notifications.unread > 0)
+            // Abriu com notificação esperando: mostra a lista (se ela mora aqui).
+            if (island.notifyOn && Notifications.unread > 0 && !island.isDocked("notifications"))
                 extraTab = "Notificações"
         }
     }

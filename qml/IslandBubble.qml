@@ -17,6 +17,8 @@ Item {
     readonly property bool shown: slot >= 0 && host.bubblesOn
 
     signal clicked()
+    // Botão direito (x, y na tela): o menu de enviar para um lugar da borda.
+    signal rightClicked(real x, real y)
     // Arrastar ao longo da borda e soltar: quantas vagas andou (+ = para
     // fora, longe da pílula). Só com draggable.
     signal moved(int steps)
@@ -101,6 +103,7 @@ Item {
         enabled: bubble.shown
         hoverEnabled: true
         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         property bool dragging: false
         property real startAt: 0
         // Posição do cursor ao longo da borda, na janela (o item anda junto).
@@ -110,7 +113,7 @@ Item {
         }
         onPressed: mouse => { startAt = along(mouse); dragging = false }
         onPositionChanged: mouse => {
-            if (!pressed || !bubble.draggable)
+            if (!pressed || !bubble.draggable || (pressedButtons & Qt.RightButton))
                 return
             const d = along(mouse) - startAt
             if (!dragging && Math.abs(d) > 5)
@@ -128,6 +131,15 @@ Item {
                 bubble.moved(steps)
         }
         onCanceled: { dragging = false; bubble.dragShift = 0 }
-        onClicked: if (!dragging) bubble.clicked()
+        onClicked: mouse => {
+            if (dragging)
+                return
+            if (mouse.button === Qt.RightButton) {
+                const g = mapToGlobal(mouse.x, mouse.y)
+                bubble.rightClicked(g.x, g.y)
+            } else {
+                bubble.clicked()
+            }
+        }
     }
 }

@@ -51,6 +51,7 @@ qt_add_qml_module(tamashi
         qml/PinBubble.qml
         qml/ClaudeTab.qml
         qml/EdgeWidget.qml
+        qml/SendMenu.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h

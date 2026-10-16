@@ -160,13 +160,73 @@ Window {
     }).concat(bubbleItems.filter(b => b && b.tipShown).map(b => b.tipRect))
     onBubbleMaskChanged: applyMask(expanded)
 
-    // Widgets nos cantos da tela (Config > Bolhas): por enquanto a mídia.
-    // No mesmo canto da ilha não cabe; fica desligado.
-    readonly property string mediaCorner: {
-        const c = (Config.shell.widgets || {}).media || "off"
-        return ["top-left", "top-right", "bottom-left", "bottom-right"].indexOf(c) >= 0 && c !== position ? c : ""
+    // Painéis desacoplados da ilha, presos a um lugar da borda da tela: os
+    // 4 cantos e o meio de cada lateral (o lugar da própria ilha não).
+    // Config: widgets.corners = { "bottom-right": "media", "top-left": "claude" }.
+    readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
+    readonly property var panelNames: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
+                                         calendar: "Calendário", power: "Energia", controls: "Controles" })
+    readonly property var panelGlyphs: ({ media: "\uE8D6", notifications: "\uEA8F", tray: "\uE712",
+                                          calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9" })
+    readonly property var corners: {
+        const w = Config.shell.widgets || {}
+        const m = Object.assign({}, w.corners || {})
+        // Versão anterior: só a mídia, em widgets.media.
+        if (!w.corners && w.media && w.media !== "off")
+            m[w.media] = "media"
+        const out = {}
+        for (const sp of spots) {
+            if (sp !== position && m[sp] && panelNames[m[sp]])
+                out[sp] = m[sp]
+        }
+        return out
     }
-    readonly property rect edgeMask: mediaWidget.visible || mediaWidget.active ? mediaWidget.maskRect : Qt.rect(0, 0, 0, 0)
+    readonly property var dockedPanels: Object.keys(corners).map(k => corners[k])
+    function cornerOf(panel) {
+        for (const sp in corners)
+            if (corners[sp] === panel)
+                return sp
+        return ""
+    }
+    // Manda o painel para um lugar ("" = de volta para a ilha). Quem estava
+    // naquele lugar volta para a ilha.
+    function dock(panel, spot) {
+        const m = {}
+        for (const sp in corners)
+            if (corners[sp] !== panel && sp !== spot)
+                m[sp] = corners[sp]
+        if (spot !== "")
+            m[spot] = panel
+        Config.setValue("shell", "widgets.corners", m)
+    }
+    function openSendMenu(panel, x, y) {
+        sendMenu.openFor(panel, x, y)
+    }
+    readonly property bool sendMenuOpen: sendMenu.visible
+    // Abre o painel no lugar dele, se estiver fora da ilha.
+    function openDocked(panel) {
+        for (const e of edgeItems)
+            if (e.panel === panel) {
+                e.open = true
+                return true
+            }
+        return false
+    }
+    property var edgeItems: []
+    function collectEdges() {
+        const out = []
+        for (let i = 0; i < edgeRepeater.count; ++i)
+            if (edgeRepeater.itemAt(i))
+                out.push(edgeRepeater.itemAt(i))
+        edgeItems = out
+    }
+    function edgeShape(i) {
+        return i < edgeItems.length ? edgeItems[i].shape : Qt.vector4d(0, 0, 0, 0)
+    }
+    function edgeSmooth(i) {
+        return i < edgeItems.length ? edgeItems[i].smoothing : 0
+    }
+    readonly property var edgeMask: edgeItems.map(e => e.maskRect).filter(r => r.width > 0)
     onEdgeMaskChanged: applyMask(expanded)
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
@@ -268,8 +328,7 @@ Window {
         const b = boxFor(w, h)
         const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
         const r = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
-        Shell.setInputRegion(root, th, t.frame.radius, r,
-                             edgeMask.width > 0 ? bubbleMask.concat([edgeMask]) : bubbleMask)
+        Shell.setInputRegion(root, th, t.frame.radius, r, bubbleMask.concat(edgeMask))
     }
 
     // Assentou: a área de clique volta ao tamanho exato da ilha (aberta ou
@@ -487,12 +546,18 @@ Window {
             property vector4d bubble9: root.bubbleCircle(9)
             // Bolhas soltas: só encostam na moldura e na ilha, sem ponte.
             property real bubbleSmoothing: 0
-            // Widgets dos cantos.
-            property vector4d widget0: mediaWidget.visible ? mediaWidget.shape : Qt.vector4d(0, 0, 0, 0)
-            property vector4d widget1: Qt.vector4d(0, 0, 0, 0)
+            // Painéis nos lugares da borda.
+            property vector4d widget0: root.edgeShape(0)
+            property vector4d widget1: root.edgeShape(1)
+            property vector4d widget2: root.edgeShape(2)
+            property vector4d widget3: root.edgeShape(3)
+            property vector4d widget4: root.edgeShape(4)
+            property vector4d widget5: root.edgeShape(5)
+            property vector4d widget6: root.edgeShape(6)
+            property vector4d widget7: root.edgeShape(7)
+            property vector4d widgetSmoothingA: Qt.vector4d(root.edgeSmooth(0), root.edgeSmooth(1), root.edgeSmooth(2), root.edgeSmooth(3))
+            property vector4d widgetSmoothingB: Qt.vector4d(root.edgeSmooth(4), root.edgeSmooth(5), root.edgeSmooth(6), root.edgeSmooth(7))
             property real widgetRadius: root.t.island.radius
-            property real widgetSmoothing0: mediaWidget.smoothing
-            property real widgetSmoothing1: 0
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.
@@ -530,6 +595,9 @@ Window {
             clockSeconds: root.clockSeconds
             notifyOn: root.notifyOn
             edgeInset: root.floating ? root.floatGap : root.t.frame.thickness
+            docked: root.dockedPanels
+            onSendRequested: (panel, x, y) => root.openSendMenu(panel, x, y)
+            onDockedOpenRequested: panel => root.openDocked(panel)
             // Mouse numa bolha ao lado da ilha aberta: não conta como saída.
             bubbleHovered: root.bubbleItems.some(b => b && b.hovered)
             peekText: root.peeking ? root.peekText : ""
@@ -547,7 +615,8 @@ Window {
             z: 2
             maskPad: 8
             slot: root.rightBubbles.indexOf("alert")
-            onClicked: root.expanded = true
+            onClicked: if (!root.openDocked("notifications")) root.expanded = true
+            onRightClicked: (x, y) => root.openSendMenu("notifications", x, y)
 
             function burst() {
                 burstRing.restart()
@@ -616,12 +685,18 @@ Window {
             }
         }
 
-        // Mídia num canto da tela.
-        EdgeWidget {
-            id: mediaWidget
-            host: root
-            anchor: root.mediaCorner || "bottom-right"
-            active: root.mediaCorner !== "" && Media.available && !root.fleeing
+        // Painéis desacoplados, um por lugar da borda.
+        Repeater {
+            id: edgeRepeater
+            model: root.spots
+            delegate: EdgeWidget {
+                required property string modelData
+                host: root
+                corner: modelData
+                panel: root.corners[modelData] || ""
+            }
+            onItemAdded: Qt.callLater(root.collectEdges)
+            onItemRemoved: Qt.callLater(root.collectEdges)
         }
 
         // Itens fixados à esquerda.
@@ -645,9 +720,12 @@ Window {
             side: 1
             slot: root.rightBubbles.indexOf("sound")
             onClicked: {
+                if (root.openDocked("media") || root.openDocked("controls"))
+                    return
                 root.expanded = true
                 islandItem.extraTab = "Controles"
             }
+            onRightClicked: (x, y) => root.openSendMenu("media", x, y)
             AudioOrb {
                 anchors.centerIn: parent
                 visible: root.soundStyle === "orb"
@@ -726,5 +804,10 @@ Window {
                 onTriggered: rim.time = (rim.time + frameTime) % 1000
             }
         }
+    }
+
+    SendMenu {
+        id: sendMenu
+        host: root
     }
 }

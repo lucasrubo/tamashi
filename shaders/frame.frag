@@ -34,11 +34,17 @@ layout(std140, binding = 0) uniform buf {
     float bubbleSmoothing;
     // Widgets nas bordas (mídia no canto...): retângulos arredondados presos
     // à moldura como mini-ilhas, cada um com a sua curva de encaixe.
-    vec4 widget0;
+    vec4 widget0;       // um por lugar: os 4 cantos e o meio de cada lateral
     vec4 widget1;
+    vec4 widget2;
+    vec4 widget3;
+    vec4 widget4;
+    vec4 widget5;
+    vec4 widget6;
+    vec4 widget7;
+    vec4 widgetSmoothingA; // curva de encaixe de cada um (0..3)
+    vec4 widgetSmoothingB; // (4..7)
     float widgetRadius;
-    float widgetSmoothing0;
-    float widgetSmoothing1;
 };
 
 float sdRoundBox(vec2 p, vec2 halfSize, float r)
@@ -64,6 +70,13 @@ float addBubble(float d, vec2 p, vec4 b)
     return smoothUnion(d, length(p - b.xy) - b.z, b.w * min(1.0, b.z / 12.0));
 }
 
+float addWidget(float d, vec2 p, vec4 w, float k)
+{
+    if (w.z < 0.5 || w.w < 0.5)
+        return d;
+    return smoothUnion(d, sdRoundBox(p - (w.xy + w.zw * 0.5), w.zw * 0.5, widgetRadius), k);
+}
+
 void main()
 {
     vec2 p = qt_TexCoord0 * size;
@@ -75,10 +88,14 @@ void main()
     float isl = sdRoundBox(p - (island.xy + islandHalf), islandHalf, islandRadius);
 
     float d = smoothUnion(frame, isl, smoothing);
-    if (widget0.z > 0.5 && widget0.w > 0.5)
-        d = smoothUnion(d, sdRoundBox(p - (widget0.xy + widget0.zw * 0.5), widget0.zw * 0.5, widgetRadius), widgetSmoothing0);
-    if (widget1.z > 0.5 && widget1.w > 0.5)
-        d = smoothUnion(d, sdRoundBox(p - (widget1.xy + widget1.zw * 0.5), widget1.zw * 0.5, widgetRadius), widgetSmoothing1);
+    d = addWidget(d, p, widget0, widgetSmoothingA.x);
+    d = addWidget(d, p, widget1, widgetSmoothingA.y);
+    d = addWidget(d, p, widget2, widgetSmoothingA.z);
+    d = addWidget(d, p, widget3, widgetSmoothingA.w);
+    d = addWidget(d, p, widget4, widgetSmoothingB.x);
+    d = addWidget(d, p, widget5, widgetSmoothingB.y);
+    d = addWidget(d, p, widget6, widgetSmoothingB.z);
+    d = addWidget(d, p, widget7, widgetSmoothingB.w);
     // As bolhas somam entre si (b.w) e depois se ligam à moldura e à ilha
     // com bubbleSmoothing (0 = soltas, só encostam).
     float bub = 1e6;
