@@ -1,6 +1,7 @@
 #include "appwindows.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QMutex>
@@ -86,6 +87,73 @@ QImage fromShellItem(IShellItem *item, int size)
         factory->Release();
     }
     return img;
+}
+
+// Ícone de um arquivo de ícone (exe, dll, ico) no índice dado; aceita
+// variáveis de ambiente (%SystemRoot%...), comuns em atalhos.
+QImage iconAt(const QString &location, int index, int size)
+{
+    if (location.isEmpty())
+        return {};
+    wchar_t expanded[MAX_PATH * 2];
+    if (!ExpandEnvironmentStringsW(reinterpret_cast<LPCWSTR>(location.utf16()), expanded, MAX_PATH * 2))
+        return {};
+    HICON big = nullptr;
+    QImage img;
+    if (SHDefExtractIconW(expanded, index, 0, &big, nullptr, MAKELONG(size, 0)) == S_OK && big) {
+        img = QImage::fromHICON(big);
+        DestroyIcon(big);
+    }
+    return img;
+}
+
+// Atalho (.lnk): o ícone que ele declara; sem ícone próprio, o do alvo
+// (exe, pasta ou app da Store, que vem como item do shell:AppsFolder).
+QImage linkIcon(const QString &path, int size)
+{
+    QImage img;
+    IShellLinkW *link = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))))
+        return img;
+    IPersistFile *file = nullptr;
+    if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file)))) {
+        if (SUCCEEDED(file->Load(reinterpret_cast<LPCOLESTR>(path.utf16()), STGM_READ))) {
+            wchar_t location[MAX_PATH * 2] = {};
+            int index = 0;
+            if (SUCCEEDED(link->GetIconLocation(location, MAX_PATH * 2, &index)) && location[0])
+                img = iconAt(QString::fromWCharArray(location), index, size);
+            PIDLIST_ABSOLUTE pidl = nullptr;
+            if (img.isNull() && SUCCEEDED(link->GetIDList(&pidl)) && pidl) {
+                IShellItem *item = nullptr;
+                if (SUCCEEDED(SHCreateItemFromIDList(pidl, IID_PPV_ARGS(&item)))) {
+                    img = fromShellItem(item, size);
+                    item->Release();
+                }
+                CoTaskMemFree(pidl);
+            }
+        }
+        file->Release();
+    }
+    link->Release();
+    return img;
+}
+
+// Atalho de internet (.url, ex.: jogos da Steam): IconFile e IconIndex.
+QImage urlIcon(const QString &path, int size)
+{
+    QString location;
+    int index = 0;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    for (const QByteArray &raw : f.readAll().split('\n')) {
+        const QString line = QString::fromLocal8Bit(raw).trimmed();
+        if (line.startsWith(QLatin1StringView("IconFile="), Qt::CaseInsensitive))
+            location = line.mid(9);
+        else if (line.startsWith(QLatin1StringView("IconIndex="), Qt::CaseInsensitive))
+            index = line.mid(10).toInt();
+    }
+    return iconAt(location, index, size);
 }
 
 QMutex g_cacheLock;
@@ -224,8 +292,16 @@ QImage fileIcon(const QString &path, int size)
 {
     QImage img;
     IShellItem *item = nullptr;
-    const std::wstring native = QDir::toNativeSeparators(path).toStdWString();
-    if (SUCCEEDED(SHCreateItemFromParsingName(native.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+    const QString native = QDir::toNativeSeparators(path);
+    // Atalhos: o ícone do que eles abrem. O do shell às vezes vem genérico
+    // (app da Store, ícone em %SystemRoot%, .url da Steam).
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == u"lnk")
+        img = linkIcon(native, size);
+    else if (suffix == u"url")
+        img = urlIcon(native, size);
+    if (img.isNull() && SUCCEEDED(SHCreateItemFromParsingName(reinterpret_cast<LPCWSTR>(native.utf16()), nullptr,
+                                                              IID_PPV_ARGS(&item)))) {
         img = fromShellItem(item, size);
         item->Release();
     }

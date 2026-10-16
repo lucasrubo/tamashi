@@ -19,8 +19,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 island;        // x, y, w, h
     float islandRadius;
     vec4 color;
-    // Bolhas: centro x, y, raio (0 = não desenha) e o quanto gruda (0 =
-    // bubbleSmoothing).
+    // Bolhas: centro x, y, raio (0 = não desenha) e o quanto gruda na
+    // bolha vizinha.
     vec4 bubble0;
     vec4 bubble1;
     vec4 bubble2;
@@ -49,13 +49,12 @@ float smoothUnion(float a, float b, float k)
     return min(a, b) - h * h * k * 0.25;
 }
 
-// Bolha pequena (entrando ou saindo) gruda menos, para não inchar a moldura.
+// Bolha pequena (entrando ou saindo) gruda menos, para não inchar a vizinha.
 float addBubble(float d, vec2 p, vec4 b)
 {
     if (b.z < 0.5)
         return d;
-    float k = b.w > 0.0 ? b.w : bubbleSmoothing;
-    return smoothUnion(d, length(p - b.xy) - b.z, k * min(1.0, b.z / 12.0));
+    return smoothUnion(d, length(p - b.xy) - b.z, b.w * min(1.0, b.z / 12.0));
 }
 
 void main()
@@ -69,16 +68,20 @@ void main()
     float isl = sdRoundBox(p - (island.xy + islandHalf), islandHalf, islandRadius);
 
     float d = smoothUnion(frame, isl, smoothing);
-    d = addBubble(d, p, bubble0);
-    d = addBubble(d, p, bubble1);
-    d = addBubble(d, p, bubble2);
-    d = addBubble(d, p, bubble3);
-    d = addBubble(d, p, bubble4);
-    d = addBubble(d, p, bubble5);
-    d = addBubble(d, p, bubble6);
-    d = addBubble(d, p, bubble7);
-    d = addBubble(d, p, bubble8);
-    d = addBubble(d, p, bubble9);
+    // As bolhas somam entre si (b.w) e depois se ligam à moldura e à ilha
+    // com bubbleSmoothing (0 = soltas, só encostam).
+    float bub = 1e6;
+    bub = addBubble(bub, p, bubble0);
+    bub = addBubble(bub, p, bubble1);
+    bub = addBubble(bub, p, bubble2);
+    bub = addBubble(bub, p, bubble3);
+    bub = addBubble(bub, p, bubble4);
+    bub = addBubble(bub, p, bubble5);
+    bub = addBubble(bub, p, bubble6);
+    bub = addBubble(bub, p, bubble7);
+    bub = addBubble(bub, p, bubble8);
+    bub = addBubble(bub, p, bubble9);
+    d = smoothUnion(d, bub, bubbleSmoothing);
     float aa = max(fwidth(d), 1e-4);
     float a = clamp(0.5 - d / aa, 0.0, 1.0);
 

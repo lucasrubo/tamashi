@@ -74,13 +74,14 @@ Window {
     // cantos todas vão para o lado aberto. Ordem à direita: notificação, som.
     readonly property bool bubblesOn: !expanded && !fleeing
     readonly property real bubbleD: 24
-    // A primeira fica um pouco afastada da pílula e se liga a ela por uma
-    // ponte fina; as seguintes encostam na anterior e somam mais.
+    // Soltas da moldura e da pílula (a 5 px da borda, a 12 px da pílula);
+    // entre si encostam e somam numa gota só.
     readonly property real bubbleGap: 12
+    readonly property real bubbleFrameGap: 5
     readonly property real bubbleStep: bubbleD
-    // Quanto cada bolha gruda (smooth union do shader), pela vaga.
+    // Quanto cada bolha gruda na vizinha (smooth union do shader).
     function bubbleJoin(n) {
-        return n < 0.5 ? 6 : 12
+        return 12
     }
     readonly property var rightBubbles: [alerting ? "alert" : "", soundBubbleOn ? "sound" : ""].filter(k => k !== "")
     // Centro da bolha na vaga n (pode ser fracionária, deslizando) do lado
@@ -91,8 +92,8 @@ Window {
         // Nos cantos com o ponto a ilha não tem tamanho: começa depois da curva.
         const start = corner && w < 1 ? t.frame.radius : 0
         const off = start + bubbleGap + bubbleD / 2 + n * bubbleStep
-        // Logo depois da faixa da moldura, encostada nela.
-        const dc = t.frame.thickness + bubbleD / 2
+        // Logo depois da faixa da moldura, sem encostar nela.
+        const dc = t.frame.thickness + bubbleFrameGap + bubbleD / 2
         if (vertical)
             return Qt.point(ax < 0 ? dc : width - dc, s < 0 ? b.y - off : b.y + b.height + off)
         return Qt.point(s < 0 ? b.x - off : b.x + b.width + off, ay < 0 ? dc : height - dc)
@@ -457,7 +458,8 @@ Window {
             property vector4d bubble7: root.bubbleCircle(7)
             property vector4d bubble8: root.bubbleCircle(8)
             property vector4d bubble9: root.bubbleCircle(9)
-            property real bubbleSmoothing: 12
+            // Bolhas soltas: só encostam na moldura e na ilha, sem ponte.
+            property real bubbleSmoothing: 0
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.
