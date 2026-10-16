@@ -34,6 +34,7 @@ export default function PrivacidadePage() {
             dados pessoais nele.
           </li>
           <li>Os votos no mural, ligados a um cookie anônimo do site.</li>
+          <li>Visitas ao site, contadas pelo Vercel Analytics sem cookies: a página vista, de onde você veio, o país e o tipo de navegador e aparelho.</li>
           <li>O e-mail que você deixar na lista de espera, só para avisar das novidades do Tamashi.</li>
         </ul>
       </section>
