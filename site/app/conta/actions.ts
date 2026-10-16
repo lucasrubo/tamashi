@@ -55,7 +55,7 @@ export async function uploadAvatar(_prev: FieldState, form: FormData): Promise<F
   return { ok: true, message: 'Foto trocada.' };
 }
 
-export async function createInvite(_prev: FieldState, _form: FormData): Promise<FieldState> {
+export async function createInvite(): Promise<FieldState> {
   const { supabase } = await session();
   const { error } = await supabase.rpc('criar_convite');
   if (error) {
