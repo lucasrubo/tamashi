@@ -76,7 +76,7 @@ Window {
     readonly property real bubbleD: 24
     // A primeira fica um pouco afastada da pílula e se liga a ela por uma
     // ponte fina; as seguintes encostam na anterior e somam mais.
-    readonly property real bubbleGap: 8
+    readonly property real bubbleGap: 12
     readonly property real bubbleStep: bubbleD
     // Quanto cada bolha gruda (smooth union do shader), pela vaga.
     function bubbleJoin(n) {
