@@ -1,0 +1,204 @@
+import QtQuick
+import Tamashi
+
+// Config > Aparência: a Tama-chan, o estilo da ilha e o aro, a cor de
+// destaque e a moldura.
+ConfigSection {
+    id: sec
+    readonly property bool floating: value("island.style", "notch") === "floating"
+    function setToken(path, v) {
+        Config.setValue("tokens", path, v)
+    }
+
+    SettingRow {
+        label: "Tama-chan"
+        section: "Aparência"
+        keywords: "mascote alma"
+        Toggle {
+            checked: sec.value("mascot.enabled", false)
+            onToggled: value => sec.set("mascot.enabled", value)
+        }
+    }
+    SettingRow {
+        label: "Tamanho da Tama-chan"
+        section: "Aparência"
+        Stepper {
+            // Valores antigos (até 160) caem na faixa nova, como na ilha.
+            value: Math.max(28, Math.min(48, sec.value("mascot.size", 36)))
+            step: 4
+            from: 28
+            to: 48
+            onChanged: value => sec.set("mascot.size", value)
+        }
+    }
+    SettingRow {
+        label: "Estilo da ilha"
+        section: "Aparência"
+        keywords: "notch flutuante pílula solta windows island aro"
+        Segmented {
+            options: [{ label: "Presa à moldura", value: "notch" }, { label: "Flutuante", value: "floating" }]
+            current: sec.value("island.style", "notch")
+            onPicked: value => sec.set("island.style", value)
+        }
+    }
+    SettingRow {
+        id: rimRow
+        // Um traço, cinza, os degradês prontos (tokens.rimPresets) ou duas
+        // cores próprias (island.rim.color: ["#..", "#.."] no shell.json).
+        readonly property var choices: ["hairline", "gray"].concat(Object.keys(sec.tab.tokens.rimPresets || {}))
+        readonly property var names: ({ hairline: "Traço", gray: "Cinza", apple: "Apple Intelligence", aurora: "Aurora",
+                                        sunset: "Sunset", ocean: "Ocean", claude: "Claude", neon: "Neon", mono: "Mono" })
+        readonly property var current: sec.value("island.rim.color", "hairline")
+        label: "Aro"
+        section: "Aparência"
+        keywords: "aro borda degradê gradiente cor apple aurora sunset ocean claude neon mono"
+        available: sec.floating
+        Row {
+            spacing: 6
+            Repeater {
+                model: rimRow.choices
+                delegate: Rectangle {
+                    required property string modelData
+                    readonly property var colors: modelData === "hairline" ? [Qt.alpha(sec.text.primary, 0.35)]
+                                                : modelData === "gray" ? ["#6b6b78"]
+                                                : sec.tab.tokens.rimPresets[modelData]
+                    readonly property bool on: rimRow.current === modelData
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: "transparent"
+                    border.width: on ? 2 : 0
+                    border.color: sec.text.primary
+                    // O disco mostra as cores do aro em degradê.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: parent.on ? 4 : 2
+                        radius: width / 2
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: colors[0] }
+                            GradientStop { position: 0.5; color: colors[Math.min(1, colors.length - 1)] }
+                            GradientStop { position: 1; color: colors[colors.length - 1] }
+                        }
+                    }
+                    MouseArea {
+                        id: rimArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sec.set("island.rim.color", parent.modelData)
+                    }
+                    IconTip { text: rimRow.names[modelData] || modelData; hovered: rimArea.containsMouse; tokens: sec.tab.tokens }
+                }
+            }
+        }
+    }
+    SettingRow {
+        label: "Espessura do aro"
+        section: "Aparência"
+        keywords: "aro borda fino médio grosso"
+        available: sec.floating
+        Segmented {
+            options: [{ label: "Fino", value: "thin" }, { label: "Médio", value: "medium" }, { label: "Grosso", value: "thick" }]
+            current: sec.value("island.rim.width", "thin")
+            onPicked: value => sec.set("island.rim.width", value)
+        }
+    }
+    SettingRow {
+        label: "Degradê girando"
+        section: "Aparência"
+        keywords: "aro animação girar movimento"
+        available: sec.floating
+        Toggle {
+            checked: sec.value("island.rim.animated", true)
+            onToggled: value => sec.set("island.rim.animated", value)
+        }
+    }
+    SettingRow {
+        label: "Brilho do aro"
+        section: "Aparência"
+        keywords: "aro glow brilho halo"
+        available: sec.floating
+        Toggle {
+            checked: sec.value("island.rim.glow", false)
+            onToggled: value => sec.set("island.rim.glow", value)
+        }
+    }
+    SettingRow {
+        label: "Cor de destaque"
+        section: "Aparência"
+        keywords: "tema cor acento branco vermelho azul roxo verde"
+        Row {
+            spacing: 8
+            Repeater {
+                model: ["branco", "vermelho", "azul", "roxo", "verde"]
+                delegate: Rectangle {
+                    required property string modelData
+                    readonly property bool on: sec.value("mascot.theme", "branco") === modelData
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: sec.tab.tokens.themes[modelData].accent
+                    border.width: on ? 2 : 0
+                    border.color: sec.text.primary
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sec.set("mascot.theme", parent.modelData)
+                    }
+                }
+            }
+        }
+    }
+    SettingRow {
+        label: "Moldura nos lados"
+        section: "Aparência"
+        keywords: "moldura borda lados cima baixo esquerda direita esconder"
+        // Cada lado liga e desliga; sem moldura num lado, as janelas
+        // maximizadas vão até a borda ali.
+        Row {
+            spacing: 4
+            Repeater {
+                model: [{ side: "top", label: "Cima" }, { side: "bottom", label: "Baixo" },
+                        { side: "left", label: "Esquerda" }, { side: "right", label: "Direita" }]
+                delegate: PillButton {
+                    required property var modelData
+                    label: modelData.label
+                    on: sec.value("frame.sides." + modelData.side, true) !== false
+                    onClicked: sec.set("frame.sides." + modelData.side, !on)
+                }
+            }
+        }
+    }
+    SettingRow {
+        label: "Espessura da moldura"
+        section: "Aparência"
+        Stepper {
+            value: sec.tab.tokens.frame.thickness
+            onChanged: value => sec.setToken("frame.thickness", value)
+        }
+    }
+    SettingRow {
+        label: "Transparência"
+        section: "Aparência"
+        keywords: "opacidade"
+        Stepper {
+            value: Math.round((1 - (sec.tab.tokens.frame.opacity === undefined ? 1 : sec.tab.tokens.frame.opacity)) * 100)
+            step: 2
+            to: 70
+            unit: "%"
+            onChanged: value => sec.setToken("frame.opacity", Math.round(100 - value) / 100)
+        }
+    }
+    SettingRow {
+        label: "Raio dos cantos"
+        section: "Aparência"
+        keywords: "arredondado borda"
+        Stepper {
+            value: sec.tab.tokens.frame.radius
+            step: 5
+            to: 60
+            onChanged: value => sec.setToken("frame.radius", value)
+        }
+    }
+}

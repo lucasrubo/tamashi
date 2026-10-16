@@ -1,0 +1,68 @@
+import QtQuick
+import Tamashi
+
+// Config > Sistema: barra de tarefas, bordas, início com o Windows e
+// relatórios de erro.
+ConfigSection {
+    id: sec
+
+    SettingRow {
+        label: "Bordas das janelas"
+        section: "Sistema"
+        Segmented {
+            options: [{ label: "Sem borda", value: "none" }, { label: "Padrão", value: "default" }]
+            current: sec.value("windowBorders", "default")
+            onPicked: value => sec.set("windowBorders", value)
+        }
+    }
+    SettingRow {
+        label: "Iniciar com o Windows"
+        section: "Sistema"
+        Toggle {
+            checked: Shell.autostart
+            onToggled: value => Shell.autostart = value
+        }
+    }
+    SettingRow {
+        label: "Esconder a barra de tarefas"
+        section: "Sistema"
+        keywords: "taskbar barra do windows"
+        Toggle {
+            checked: sec.value("taskbar.takeOver", true)
+            onToggled: value => sec.set("taskbar.takeOver", value)
+        }
+    }
+    // A barra escondida ainda reserva a faixa dela: janelas maximizadas
+    // param antes da moldura. Só o Configurações do Windows liga o
+    // "ocultar automaticamente", que libera o espaço.
+    SettingRow {
+        id: taskbarGapRow
+        property bool reserves: Shell.taskbarReservesSpace()
+        available: reserves
+        label: "Barra do Windows ocupando espaço"
+        section: "Sistema"
+        Timer {
+            interval: 2000
+            repeat: true
+            // Só com a Config à mostra.
+            running: sec.tab.section === "Sistema" || sec.tab.filtering
+            onTriggered: taskbarGapRow.reserves = Shell.taskbarReservesSpace()
+        }
+        PillButton {
+            label: "Ligar ocultar automaticamente"
+            accent: true
+            onClicked: Shell.openTaskbarSettings()
+        }
+    }
+    // Desligado, o app não manda nada (ping, crashes nem log); o log e os
+    // relatórios continuam só no PC.
+    SettingRow {
+        label: "Enviar relatórios de erro"
+        section: "Sistema"
+        keywords: "diagnóstico crash log privacidade dados"
+        Toggle {
+            checked: sec.value("diagnostics.enabled", true)
+            onToggled: value => sec.set("diagnostics.enabled", value)
+        }
+    }
+}

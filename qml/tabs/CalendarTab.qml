@@ -1,4 +1,5 @@
 import QtQuick
+import Tamashi
 
 // Aba Calendário: hora e data à esquerda, mês em grade à direita.
 Item {

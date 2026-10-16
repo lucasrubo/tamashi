@@ -27,31 +27,58 @@ qt_add_executable(tamashi WIN32
     src/soul/soul_constants.h
 )
 
+# QML em subpastas (island/, tabs/, config/, common/): cada uma ganha um
+# qmldir próprio, e os tipos de uma pasta enxergam os das outras pelo
+# import Tamashi.
+if(QT_KNOWN_POLICY_QTP0004)
+    qt_policy(SET QTP0004 NEW)
+endif()
+
 qt_add_qml_module(tamashi
     URI Tamashi
     VERSION 1.0
     QML_FILES
         qml/Main.qml
-        qml/IslandWindow.qml
-        qml/Island.qml
-        qml/AppsTab.qml
-        qml/SearchTab.qml
-        qml/ConfigTab.qml
-        qml/CalendarTab.qml
-        qml/TrayTab.qml
-        qml/ControlsTab.qml
-        qml/MediaCard.qml
-        qml/PowerTab.qml
-        qml/UpdateBar.qml
-        qml/NotificationsTab.qml
-        qml/IconTip.qml
-        qml/AudioOrb.qml
-        qml/AudioWave.qml
-        qml/IslandBubble.qml
-        qml/PinBubble.qml
-        qml/ClaudeTab.qml
-        qml/EdgeWidget.qml
-        qml/SendMenu.qml
+        qml/island/AlertBubble.qml
+        qml/island/AudioOrb.qml
+        qml/island/AudioWave.qml
+        qml/island/EdgeWidget.qml
+        qml/island/Island.qml
+        qml/island/IslandBubble.qml
+        qml/island/IslandWindow.qml
+        qml/island/PanelButton.qml
+        qml/island/PinBubble.qml
+        qml/island/RimEffect.qml
+        qml/island/SendMenu.qml
+        qml/tabs/AppsTab.qml
+        qml/tabs/CalendarTab.qml
+        qml/tabs/ClaudeTab.qml
+        qml/tabs/ControlsTab.qml
+        qml/tabs/MediaCard.qml
+        qml/tabs/NotificationsTab.qml
+        qml/tabs/PowerTab.qml
+        qml/tabs/SearchTab.qml
+        qml/tabs/TrayTab.qml
+        qml/config/AboutSettings.qml
+        qml/config/AppearanceSettings.qml
+        qml/config/BubbleSettings.qml
+        qml/config/ClaudeSettings.qml
+        qml/config/ConfigSection.qml
+        qml/config/ConfigTab.qml
+        qml/config/IslandSettings.qml
+        qml/config/KeyboardSettings.qml
+        qml/config/NotificationSettings.qml
+        qml/config/PillButton.qml
+        qml/config/RemovableChip.qml
+        qml/config/Segmented.qml
+        qml/config/SettingNote.qml
+        qml/config/SettingRow.qml
+        qml/config/StepButton.qml
+        qml/config/Stepper.qml
+        qml/config/SystemSettings.qml
+        qml/config/Toggle.qml
+        qml/common/IconTip.qml
+        qml/common/UpdateBar.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h

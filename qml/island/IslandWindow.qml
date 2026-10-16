@@ -245,7 +245,9 @@ Window {
     function openDocked(panel) {
         for (const e of edgeItems)
             if (e.has(panel)) {
-                e.open = true
+                // A ilha pode ter aberto no caminho até a bolha: fecha.
+                expanded = false
+                e.toggleFromOutside()
                 return true
             }
         return false
@@ -641,6 +643,9 @@ Window {
             docked: root.dockedPanels
             onSendRequested: (panel, x, y) => root.openSendMenu(panel, x, y)
             onDockedOpenRequested: panel => root.openDocked(panel)
+            // Notificações fora da ilha: o resumo não abre a ilha no hover
+            // (o clique nele abre o painel da borda).
+            peekOpensDocked: root.dockedPanels.indexOf("notifications") >= 0
             // Mouse numa bolha ao lado da ilha aberta: não conta como saída.
             bubbleHovered: root.bubbleItems.some(b => b && b.hovered)
             peekText: root.peeking ? root.peekText : ""
@@ -648,84 +653,14 @@ Window {
             peekMore: root.peekMore
         }
 
-        // Notificação não vista (ou app pedindo atenção): a Tama vermelha
-        // numa bolha, com um anel pulsando e a contagem.
-        IslandBubble {
+        // Notificação não vista (ou app pedindo atenção): a Tama vermelha.
+        AlertBubble {
             id: alertBubble
             host: root
             side: 1
-            // Por cima da vizinha: a contagem não some atrás dela.
-            z: 2
-            maskPad: 8
             slot: root.rightBubbles.indexOf("alert")
             onClicked: if (!root.openDocked("notifications")) root.expanded = true
             onRightClicked: (x, y) => root.openSendMenu("notifications", x, y)
-
-            function burst() {
-                burstRing.restart()
-                tama.flare()
-            }
-
-            Rectangle {
-                id: ring
-                anchors.centerIn: parent
-                width: parent.width + 4
-                height: width
-                radius: width / 2
-                color: Qt.alpha("#ff4730", 0.18 * opacity)
-                border.color: "#ff4730"
-                border.width: 1.5
-                opacity: 0.3
-                SequentialAnimation on opacity {
-                    running: alertBubble.shown
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.9; duration: 900; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
-                }
-            }
-            // Chegou agora: um anel abre para fora e some.
-            Rectangle {
-                id: burstShape
-                anchors.centerIn: parent
-                width: parent.width
-                height: width
-                radius: width / 2
-                color: "transparent"
-                border.color: "#ff4730"
-                border.width: 2
-                opacity: 0
-                ParallelAnimation {
-                    id: burstRing
-                    NumberAnimation { target: burstShape; property: "scale"; from: 1; to: 1.5; duration: 700; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: burstShape; property: "opacity"; from: 1; to: 0; duration: 700; easing.type: Easing.OutQuad }
-                }
-            }
-            SoulItem {
-                id: tama
-                anchors.centerIn: parent
-                height: 20
-                width: height * 5.6 / 11
-                state: "alert"
-                quality: "tiny"
-                running: alertBubble.visible && !Shell.fullscreenApp
-            }
-            Rectangle {
-                visible: Notifications.unread > 0
-                x: parent.width - width / 2 - 3
-                y: -3
-                width: Math.max(height, count.implicitWidth + 6)
-                height: 13
-                radius: height / 2
-                color: "#ff4730"
-                Text {
-                    id: count
-                    anchors.centerIn: parent
-                    text: Notifications.unread > 99 ? "99+" : Notifications.unread
-                    color: "white"
-                    font.pixelSize: 8
-                    font.weight: Font.Bold
-                }
-            }
         }
 
         // Painéis desacoplados, um por lugar da borda.
@@ -756,7 +691,7 @@ Window {
             onItemRemoved: Qt.callLater(root.collectLeft)
         }
 
-        // Música tocando: a bolha que reage ao som. Clicar abre os Controles.
+        // Música tocando: a bolha que reage ao som. Clicar abre a Mídia.
         IslandBubble {
             id: soundBubble
             host: root
@@ -781,72 +716,8 @@ Window {
             }
         }
 
-        // Aro da ilha solta (Config > Aparência): uma faixa por dentro da
-        // borda da ilha e das bolhas, numa cor, num degradê pronto ou em duas
-        // cores próprias, que pode girar e brilhar para fora. Desenha numa
-        // caixa só em volta da ilha: girando, não recalcula a tela inteira.
-        ShaderEffect {
-            id: rim
-            readonly property var cfg: root.islandCfg.rim || {}
-            readonly property var colors: {
-                const c = cfg.color || "hairline"
-                if (Array.isArray(c) && c.length > 0)
-                    return c.slice(0, 4)
-                if (c === "gray")
-                    return ["#6b6b78"]
-                const preset = (root.t.rimPresets || {})[c]
-                return preset ? preset.slice(0, 4) : [Qt.alpha(root.t.text.primary, 0.16)]
-            }
-            // Caixa da ilha e das bolhas visíveis, com folga para o brilho.
-            readonly property rect box: {
-                const b = root.islandRect
-                let x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height
-                for (const it of root.bubbleItems) {
-                    if (!it || !it.visible)
-                        continue
-                    const c = it.circle
-                    x0 = Math.min(x0, c.x - c.z); y0 = Math.min(y0, c.y - c.z)
-                    x1 = Math.max(x1, c.x + c.z); y1 = Math.max(y1, c.y + c.z)
-                }
-                const pad = 18
-                return Qt.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
-            }
-            visible: root.floating && root.iw > 1 && root.ih > 1
-            x: box.x
-            y: box.y
-            width: box.width
-            height: box.height
-            property vector2d size: Qt.vector2d(width, height)
-            property vector2d origin: Qt.vector2d(x, y)
-            property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
-            property real islandRadius: root.t.island.radius
-            property vector4d bubble0: root.bubbleCircle(0)
-            property vector4d bubble1: root.bubbleCircle(1)
-            property vector4d bubble2: root.bubbleCircle(2)
-            property vector4d bubble3: root.bubbleCircle(3)
-            property vector4d bubble4: root.bubbleCircle(4)
-            property vector4d bubble5: root.bubbleCircle(5)
-            property vector4d bubble6: root.bubbleCircle(6)
-            property vector4d bubble7: root.bubbleCircle(7)
-            property vector4d bubble8: root.bubbleCircle(8)
-            property vector4d bubble9: root.bubbleCircle(9)
-            property color color0: colors[0]
-            property color color1: colors[Math.min(1, colors.length - 1)]
-            property color color2: colors[Math.min(2, colors.length - 1)]
-            property color color3: colors[Math.min(3, colors.length - 1)]
-            property real stops: colors.length
-            property real rimWidth: cfg.width === "thick" ? 3 : cfg.width === "medium" ? 2 : 1
-            property real glow: cfg.glow === true ? 1 : 0
-            property real time: 0
-            // Uma volta a cada ~12 s; com uma cor só, não há o que girar.
-            readonly property bool spinning: cfg.animated !== false && colors.length > 1
-            property real spin: spinning ? 0.08 : 0
-            fragmentShader: "qrc:/shaders/rim.frag.qsb"
-            FrameAnimation {
-                running: rim.visible && rim.spinning && root.visible && !Shell.fullscreenApp
-                onTriggered: rim.time = (rim.time + frameTime) % 1000
-            }
-        }
+        // Aro da ilha solta (Config > Aparência).
+        RimEffect { host: root }
     }
 
     SendMenu {

@@ -45,6 +45,9 @@ Item {
     // Resumo da notificação nova numa linha, no lugar da hora; peekMore conta
     // as que chegaram por cima.
     property string peekText: ""
+    // Notificações desacopladas: o resumo leva ao painel da borda, não à ilha.
+    property bool peekOpensDocked: false
+    readonly property bool peekToDock: peekOpensDocked && peekText !== "" && !expanded
     property string peekIcon: ""
     property int peekMore: 0
     readonly property bool peeking: peekText !== ""
@@ -272,7 +275,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.hoverDelayMs
-        running: island.openOnHover && hover.hovered && !island.expanded && !island.hoverSuppressed
+        running: island.openOnHover && hover.hovered && !island.expanded && !island.hoverSuppressed && !island.peekToDock
         onTriggered: island.expandRequested()
     }
     Timer {
@@ -313,8 +316,12 @@ Item {
     // abre; nem o hover nem a roda.
     readonly property bool openOnHover: (shell.island || {}).mode !== "click"
     TapHandler {
-        enabled: !island.expanded && !island.openOnHover
+        enabled: !island.expanded && !island.openOnHover && !island.peekToDock
         onTapped: island.expandRequested()
+    }
+    TapHandler {
+        enabled: island.peekToDock
+        onTapped: island.dockedOpenRequested("notifications")
     }
 
     WheelHandler {
@@ -732,135 +739,76 @@ Item {
         property: "active"
         value: island.expanded && island.claudeOn && !Shell.fullscreenApp
     }
-    Rectangle {
+    PanelButton {
         id: claudeBall
-        readonly property bool current: island.extraTab === "Claude"
-        readonly property color claude: "#d97757"
-        visible: island.contentT > 0 && island.claudeOn && !island.isDocked("claude")
+        island: island
+        panel: "Claude"
+        dockId: "claude"
+        shown: island.claudeOn
+        currentColor: "#d97757"
+        tip: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "%" : "Claude"
         opacity: island.fade(0)
-        z: 1
         x: island.vertical ? island.railX(width) : almaClock.x + almaClock.width + 10
         y: island.insetTop + 10 + (island.vertical ? 30 + 6 : 0)
-        width: 30
-        height: 30
-        radius: 15
-        color: current ? Qt.alpha(claude, 0.18)
-             : claudeArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
         Text {
             anchors.centerIn: parent
             text: "\u273B"
-            color: claudeBall.claude
+            color: "#d97757"
             font.pixelSize: 13
-        }
-        MouseArea {
-            id: claudeArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("claude", claudeArea, mouse)
-                                                              : island.openExtra("Claude")
-        }
-        IconTip {
-            text: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "%" : "Claude"
-            hovered: claudeArea.containsMouse
-            tokens: island.tokens
-        }
-    }
-
-    // Botão redondo dos cantos (energia, configuração).
-    component CornerButton: Rectangle {
-        id: corner
-        required property string glyph
-        required property string panel
-        // Id do painel para levar a um lugar da borda ("" = não sai da ilha).
-        readonly property string dockId: panel === "Energia" ? "power" : panel === "Controles" ? "controls" : ""
-        readonly property bool current: island.extraTab === panel
-        width: island.cornerSize
-        height: width
-        radius: width / 2
-        z: 1
-        visible: island.contentT > 0 && !(dockId !== "" && island.isDocked(dockId))
-        opacity: island.fade(island.anim.contentDelayMs)
-        color: current ? Qt.alpha(island.text.accent, 0.18)
-             : cornerArea.containsMouse ? Qt.alpha(island.text.primary, 0.08) : "transparent"
-        Text {
-            anchors.centerIn: parent
-            text: corner.glyph
-            font.family: "Segoe Fluent Icons"
-            font.pixelSize: 14
-            color: corner.current || cornerArea.containsMouse ? island.text.accent : island.text.secondary
-        }
-        MouseArea {
-            id: cornerArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => {
-                if (mouse.button !== Qt.RightButton)
-                    island.openExtra(corner.panel)
-                else if (corner.dockId !== "")
-                    island.requestSend(corner.dockId, cornerArea, mouse)
-            }
-        }
-        // Nos cantos de baixo: a dica sobe.
-        IconTip {
-            text: corner.panel
-            hovered: cornerArea.containsMouse
-            above: true
-            tokens: island.tokens
         }
     }
 
     // Energia no canto de baixo à esquerda; configuração no oposto, com os
     // Controles logo acima. Nas laterais ficam lado a lado no pé da coluna.
-    CornerButton {
+    PanelButton {
         id: powerButton
+        island: island
+        flat: true
+        tipAbove: true
+        width: island.cornerSize
         glyph: "\uE7E8"
         panel: "Energia"
+        dockId: "power"
         x: island.vertical ? island.railX(width) : island.insetLeft + 18
         y: island.height - island.insetBottom - 12 - height
     }
-    CornerButton {
+    PanelButton {
         id: configButton
+        island: island
+        flat: true
+        tipAbove: true
+        width: island.cornerSize
         glyph: "\uE713"
         panel: "Config"
         x: island.vertical ? powerButton.x : island.width - island.insetRight - 18 - width
         y: island.vertical ? powerButton.y - 2 * (height + 6) : powerButton.y
     }
-    CornerButton {
+    PanelButton {
+        island: island
+        flat: true
+        tipAbove: true
+        width: island.cornerSize
         glyph: "\uE9E9"
         panel: "Controles"
+        dockId: "controls"
         x: island.vertical ? powerButton.x : configButton.x
         y: island.vertical ? powerButton.y - height - 6 : configButton.y - height - 6
     }
 
     // Sino das notificações, à esquerda da bandeja; com
     // notificação não vista ganha um ponto vermelho.
-    Rectangle {
+    PanelButton {
         id: bellPill
-        readonly property bool current: island.extraTab === "Notificações"
         readonly property Item anchorItem: trayPill.visible ? trayPill : null
-        visible: island.contentT > 0 && island.notifyOn && !island.isDocked("notifications")
-        opacity: island.fade(island.anim.contentDelayMs)
-        z: 1
+        island: island
+        panel: "Notificações"
+        dockId: "notifications"
+        glyph: "\uEA8F"
+        shown: island.notifyOn
         x: island.vertical ? island.railX(width)
          : (anchorItem ? anchorItem.x - width - 6 : island.width - island.insetRight - 18 - width)
         // Vertical: embaixo da bandeja (ou no lugar dela).
         y: island.vertical && anchorItem ? trayPill.y + trayPill.height + 6 : trayPill.y
-        width: 30
-        height: 30
-        radius: 15
-        color: current ? Qt.alpha(island.text.accent, 0.18)
-             : bellArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
-        Text {
-            anchors.centerIn: parent
-            text: "\uEA8F"
-            font.family: "Segoe Fluent Icons"
-            font.pixelSize: 13
-            color: bellPill.current || bellArea.containsMouse ? island.text.accent : island.text.secondary
-        }
         Rectangle {
             visible: Notifications.unread > 0
             x: parent.width - width - 5
@@ -870,42 +818,24 @@ Item {
             radius: 3.5
             color: "#ff4730"
         }
-        MouseArea {
-            id: bellArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("notifications", bellArea, mouse)
-                                                              : island.openExtra("Notificações")
-        }
-        IconTip {
-            text: "Notificações"
-            hovered: bellArea.containsMouse
-            tokens: island.tokens
-        }
     }
 
     // Mídia: botão próprio (antes ficava dentro dos Controles), com a capa do
     // que toca; abre o cartão de mídia. À esquerda do sino (nas laterais,
     // embaixo dele). Botão direito: enviar para um lugar da borda.
-    Rectangle {
+    PanelButton {
         id: mediaPill
-        readonly property bool current: island.extraTab === "Mídia"
         readonly property Item before: bellPill.visible ? bellPill : trayPill.visible ? trayPill : null
-        visible: island.contentT > 0 && Media.available && !island.isDocked("media")
-        opacity: island.fade(island.anim.contentDelayMs)
-        z: 1
+        island: island
+        panel: "Mídia"
+        dockId: "media"
+        shown: Media.available
+        glyph: Media.cover !== "" ? "" : "\uE8D6"
+        tip: Media.title !== "" ? Media.title : "Mídia"
         x: island.vertical ? island.railX(width)
          : (before ? before.x - width - 6 : island.width - island.insetRight - 18 - width)
         y: island.vertical ? (before ? before.y + before.height + 6 : trayPill.y) : trayPill.y
-        width: 30
-        height: 30
-        radius: 15
-        color: current ? Qt.alpha(island.text.accent, 0.18)
-             : mediaArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
         Image {
-            id: mediaCover
             anchors.centerIn: parent
             width: 16
             height: 16
@@ -915,50 +845,24 @@ Item {
             smooth: true
             mipmap: true
         }
-        Text {
-            anchors.centerIn: parent
-            visible: !mediaCover.visible
-            text: "\uE8D6"
-            font.family: "Segoe Fluent Icons"
-            font.pixelSize: 13
-            color: mediaPill.current || mediaArea.containsMouse ? island.text.accent : island.text.secondary
-        }
-        MouseArea {
-            id: mediaArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("media", mediaArea, mouse)
-                                                              : island.openExtra("Mídia")
-        }
-        IconTip {
-            text: Media.title !== "" ? Media.title : "Mídia"
-            hovered: mediaArea.containsMouse
-            tokens: island.tokens
-        }
     }
 
     // Bandeja numa bola só: até 4 ícones empilhados dentro (1 no meio, 2
     // lado a lado, 3 em triângulo, 4 em quadrado), cada um num disco da cor
     // da ilha que recorta o vizinho; clicar abre a bandeja completa (clique,
     // menu e reorganizar ficam lá).
-    Rectangle {
+    PanelButton {
         id: trayPill
         readonly property int maxIcons: 4
         readonly property int shownIcons: Math.min(maxIcons, Tray.count)
-        readonly property bool current: island.extraTab === "Bandeja"
-        visible: island.contentT > 0 && Tray.count > 0 && !island.isDocked("tray")
-        opacity: island.fade(island.anim.contentDelayMs)
-        z: 1
+        island: island
+        panel: "Bandeja"
+        dockId: "tray"
+        shown: Tray.count > 0
+        tip: Tray.count > maxIcons ? "Bandeja · " + Tray.count + " ícones" : "Bandeja"
         x: island.vertical ? island.railX(width) : island.width - island.insetRight - 18 - width
         y: island.vertical ? island.insetTop + 10 + island.tabsTop + tabBar.height + 8
                            : island.insetTop + 10
-        width: 30
-        height: 30
-        radius: 15
-        color: current ? Qt.alpha(island.text.accent, 0.18)
-             : trayArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
 
         // Lugar (centro, relativo ao meio da bola) e tamanho de cada ícone.
         function slot(i, n) {
@@ -991,20 +895,6 @@ Item {
                     mipmap: true
                 }
             }
-        }
-        MouseArea {
-            id: trayArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => mouse.button === Qt.RightButton ? island.requestSend("tray", trayArea, mouse)
-                                                              : island.openExtra("Bandeja")
-        }
-        IconTip {
-            text: Tray.count > trayPill.maxIcons ? "Bandeja · " + Tray.count + " ícones" : "Bandeja"
-            hovered: trayArea.containsMouse
-            tokens: island.tokens
         }
     }
 

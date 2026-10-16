@@ -1,4 +1,5 @@
 import QtQuick
+import Tamashi
 
 // Bolha ao lado da ilha recolhida (som, notificação...). O disco em si é
 // desenhado pelo shader da moldura (circle), que o une à ilha como gota;

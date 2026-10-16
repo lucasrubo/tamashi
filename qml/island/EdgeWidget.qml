@@ -57,8 +57,26 @@ Item {
     }
     Timer {
         interval: widget.t.island.collapseDelayMs
-        running: !widget.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen && !revealHold.running
+        running: !widget.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen && !revealHold.running && !widget.held
         onTriggered: widget.open = false
+    }
+    // Aberto por clique fora daqui (a bolha do som, a Tama vermelha): o
+    // mouse ainda está longe, então não fecha por "saiu" até ele passar pelo
+    // painel; se não vier, fecha sozinho depois de um tempo.
+    property bool held: false
+    onHoveredChanged: if (hovered) held = false
+    Timer { id: heldTimeout; interval: 8000; running: widget.held; onTriggered: widget.held = false }
+    // Clique numa bolha: abre (e segura) ou, já aberto, fecha.
+    function toggleFromOutside() {
+        if (!active)
+            return
+        if (open) {
+            open = false
+            held = false
+            return
+        }
+        open = true
+        held = true
     }
     // Acabou de chegar aqui: abre um pouco para mostrar onde ficou.
     function reveal() {
@@ -68,7 +86,7 @@ Item {
         revealHold.restart()
     }
     Timer { id: revealHold; interval: 2200 }
-    onActiveChanged: if (!active) open = false
+    onActiveChanged: if (!active) { open = false; held = false }
 
 
     // Tamanho que a forma quer: nada (recolhido) ou o painel.

@@ -1,4 +1,5 @@
 import QtQuick
+import Tamashi
 import QtQuick.Window
 
 // Dica com o nome de um botão só de ícone: aparece depois de um tempo com o
