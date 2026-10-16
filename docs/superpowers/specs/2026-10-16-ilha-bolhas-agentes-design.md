@@ -1,9 +1,23 @@
 # Ilha com bolhas, Claude Code, estilo flutuante e widgets nas bordas — plano
 
-Data: 2026-10-16 · Status: **rascunho para alinhar** (nada implementado ainda)
+Data: 2026-10-16 · Status: **alinhado em conversa** (decisões abaixo), nada implementado ainda
 
 Inspiração: [heyyczer/windows-dynamic-island](https://github.com/heyyczer/windows-dynamic-island)
 (prints colados na conversa: pílula "Waiting for you", painel AI Agents, estilos Dynamic/Windows Island).
+
+## Decisões (alinhamento de 2026-10-16)
+
+| Pergunta | Decisão |
+|---|---|
+| Várias bolhas do mesmo lado | **Empilham** para fora, a de maior prioridade colada na pílula |
+| Borda vermelha da notificação | **Some de vez** (sem opção `"border"`) |
+| Claude na pílula | **Só toma o lugar da hora quando chega aviso**; sessão rodando fica numa bolha |
+| Responder permissão pela ilha | **Depois** (Fase 4b) |
+| Bolha esquerda | **Quantas quiser** fixadas |
+| Estilo flutuante | A moldura **não some** |
+| Ordem | **0 → 2 → 1 → 3 → 7 → 4 → 5 → 6** |
+| Uso do Claude | **Claude Desktop** (ver Fase 4: o que funciona lá) |
+| Novo | **"Fixar no Tamashi" no botão direito do Explorer** (Fase 7) |
 
 ## Objetivo
 
@@ -40,8 +54,9 @@ Inspiração: [heyyczer/windows-dynamic-island](https://github.com/heyyczer/wind
   com `side: "left" | "right"`, `shown`, `content` (Component), `clicked()`. A janela calcula o
   retângulo de cada bolha a partir da caixa da pílula e manda para o shader e para o recorte.
   Entra e sai com a mesma mola da ilha.
-- **Várias bolhas do mesmo lado:** fila com prioridade (notificação > Claude > som > fixada); a de
-  maior prioridade fica colada, as outras empilham para fora ou esperam. Decidir no alinhamento.
+- **Várias bolhas do mesmo lado:** empilham para fora, cada uma grudada na anterior; ordem por
+  prioridade (notificação > Claude > som) à direita e pela ordem fixada à esquerda. Limite de
+  largura: o que não cabe até ~1/3 da tela vira uma bolha "+N" que abre a lista.
 - **Nas laterais (ilha vertical):** bolhas em cima/embaixo da pílula em vez de esquerda/direita.
 
 Config (`config/shell.json`), proposta:
@@ -52,7 +67,7 @@ Config (`config/shell.json`), proposta:
   "collapsed": "clock",
   "style": "notch",
   "bubbles": {
-    "left":  { "type": "app", "target": "C:\\...\\Spotify.exe" },
+    "left":  [{ "type": "app", "target": "C:\\...\\Spotify.exe" }, { "type": "widget", "target": "cpu" }],
     "right": ["notifications", "claude", "sound"]
   }
 }
@@ -75,9 +90,9 @@ Config (`config/shell.json`), proposta:
 - **Resumo em uma linha:** em `Notifications.arrived(app, title, body)` a pílula estica ao longo
   da borda (mesma mola) e mostra `ícone · App — título` por ~4 s, depois volta à hora. Chegando
   várias seguidas, fila curta (mostra a última e "+2").
-- **Borda vermelha:** `notifications.style` = `"bubble"` (padrão) | `"border"` (comportamento atual)
-  | `"both"`. Assim dá para testar as duas sem apagar código.
-- Config > Notificações ganha o seletor de estilo e "mostrar resumo".
+- **Borda vermelha sai de vez:** some `glow`/`glowSpread`/`explode()`/`pulse` de `IslandWindow.qml`
+  e o trecho do brilho em `frame.frag`. O "acender forte de novo a cada 25 s" passa para a bolha.
+- Config > Notificações ganha "mostrar resumo na ilha".
 
 ## Fase 3 — Bolha esquerda fixável
 
@@ -94,6 +109,27 @@ Tipos:
 - Config > Ilha: "Bolha da esquerda" com escolher app (lista da Pesquisa), comando, ou widget.
 
 ## Fase 4 — Claude Code na ilha
+
+### Claude Desktop: o que funciona
+
+O Claude Desktop tem dois mundos, e só um deles deixa rastro no PC:
+
+| No Desktop | Hooks (`~/.claude/settings.json`) | Transcripts (`~/.claude/projects`) | Statusline |
+|---|---|---|---|
+| Aba **Code** (Claude Code local) | Devem funcionar (é o mesmo motor do Claude Code) — **conferir na máquina** | Devem existir — **conferir** | Não roda (como nas extensões de IDE) |
+| **Chat** normal | Não existe | Não existe (conversa fica na nuvem) | — |
+
+Consequências:
+
+- Sessões, status ("Editing…", "Waiting for you"), avisos e tokens do dia: OK para o que roda na
+  aba Code, via hooks + transcripts.
+- **Limites 5 h / semana:** sem statusline no Desktop, a única fonte é o endpoint de uso da
+  Anthropic (o mesmo do `/usage`) com o token OAuth local. Precisa confirmar **onde** o Desktop guarda
+  esse token no Windows (`~/.claude/.credentials.json` ou cofre do sistema). Se não houver token
+  acessível, o card de limites fica oculto e mostramos só tokens.
+- Conversas de chat comum não aparecem; no máximo dá para saber se o app está aberto/em foco.
+- **Task 0 da Fase 4 (antes de codar):** no seu PC, rodar uma sessão na aba Code e conferir se o
+  hook dispara (um hook que grava num arquivo), se o `.jsonl` aparece e onde está a credencial.
 
 ### Como os dados chegam
 
@@ -120,9 +156,12 @@ Tipos:
 
 ### Na ilha
 
-- **Pílula recolhida com sessão ativa:** glifo do Claude (asterisco laranja) + status curto
-  ("Waiting for you", "Editing Island.tsx") + contador de sessões + tempo do turno — o print 1.
-  Notificação normal tem prioridade de 4 s e depois volta.
+- **Sessão ativa (sem aviso):** bolha à direita com o glifo do Claude (asterisco laranja girando
+  enquanto trabalha, ponto amarelo esperando, check verde pronto) e o número de sessões. A hora
+  continua na pílula.
+- **Chegou aviso (permissão, pergunta, terminou):** aí sim toma o lugar da hora: glifo + "Waiting
+  for you" / "Pronto: landing-page" + contador + tempo do turno — o print 1. Fica até o aviso ser
+  visto (clique ou foco no app) ou ~8 s para "terminou".
 - **Avisos do Claude = animação da ilha:** hook `Notification` / `Stop` → a pílula pulsa em laranja
   e mostra a linha; nada de toast do Windows. Desligar o canal de notificação do próprio Claude Code
   na instalação (`preferredNotifChannel` — conferir o valor certo na doc atual).
@@ -156,6 +195,28 @@ Tipos:
   cada widget é um item próprio, não uma janela.
 - Próximos candidatos: Claude, calendário, CPU, script.
 
+## Fase 7 — "Fixar no Tamashi" no botão direito do Explorer
+
+Como o "Abrir com Code": uma entrada no menu de contexto que fixa o item numa bolha da esquerda.
+
+- **Registro (por usuário, sem admin)**, criado pelo instalador (`[Registry]` em
+  `installer/tamashi.iss`, `uninsdeletekey`) e por um botão em Config (para quem não reinstalar):
+  - `HKCU\Software\Classes\*\shell\Tamashi` — arquivos (exe, lnk, ps1, bat, qualquer um)
+  - `HKCU\Software\Classes\Directory\shell\Tamashi` — pastas
+  - `HKCU\Software\Classes\Directory\Background\shell\Tamashi` — fundo da pasta aberta (fixa a pasta)
+  - `MUIVerb = "Fixar no Tamashi"`, `Icon = tamashi.exe,0`,
+    `command = "...\tamashi.exe" --pin "%1"` (`%V` no fundo da pasta).
+- **`--pin <caminho>` em `main.cpp`:** como o `--quit`, não sobe outra instância: acha a janela
+  `TamashiHotkeys` e manda o caminho por `WM_COPYDATA`; a instância aberta adiciona em
+  `island.bubbles.left`, salva a config e a ilha mostra a bolha nova com um "pop". Tamashi fechado:
+  grava na config e sai.
+- **Tipo pelo caminho:** `.exe`/`.lnk`/`.url` → `app`; `.ps1`/`.bat`/`.cmd`/`.py` → `script`; pasta →
+  abre no Explorer; outro arquivo → abre com o app padrão. Mandar de novo um caminho já fixado
+  desafixa (com aviso de uma linha na ilha).
+- **Windows 11:** entradas clássicas do registro aparecem em "Mostrar mais opções" (Shift+F10).
+  Ficar no menu novo exige `IExplorerCommand` + pacote esparso assinado (ou Modo Desenvolvedor) —
+  fica para depois; é assim que o "Abrir com Code" do VS Code aparece no menu novo.
+
 ## Ordem sugerida e tamanho
 
 | # | Fase | Depende de | Tamanho |
@@ -167,6 +228,10 @@ Tipos:
 | 4 | Claude Code: servidor, hooks, transcripts, pílula, aba Agentes | 0 (bolha), 2 (fila de avisos) | G |
 | 5 | Estilo flutuante com aro | 0 | M |
 | 6 | Widgets nas bordas (mídia primeiro) | 0 | M |
+| 7 | "Fixar no Tamashi" no Explorer | 3 | P |
+
+Ordem escolhida: **0 → 2 → 1 → 3 → 7 → 4 → 5 → 6** (a Fase 4 começa pela Task 0 de verificação
+no Claude Desktop).
 
 Cada fase vira seu par spec/plano em `docs/superpowers/` quando for implementada.
 
@@ -179,15 +244,7 @@ Cada fase vira seu par spec/plano em `docs/superpowers/` quando for implementada
 - Instalação dos hooks preserva o `settings.json` e a statusline existentes; desinstalar restaura.
 - Recorte de clique: área fora das formas continua clicando nos apps de baixo.
 
-## Para alinhar
+## Ainda em aberto
 
-1. **Várias bolhas à direita** (som + notificação + Claude): empilhar para fora, ou uma só que
-   troca por prioridade?
-2. **Borda vermelha:** sumir de vez depois do teste, ou manter como opção?
-3. **Limites 5 h / semana:** só pela statusline (só no CLI), ou também a consulta com o token OAuth?
-4. **Claude na pílula:** substitui a hora enquanto há sessão, ou divide (hora + bolha do Claude)?
-5. **Responder permissão pela ilha** entra na primeira entrega do Claude ou fica para depois?
-6. **Bolha esquerda:** um item só, ou vários fixados (como uma mini-barra)?
-7. **Estilo flutuante:** a moldura some junto, ou continua com a pílula solta?
-8. Por onde começar: proposta é **0 → 2 → 1** (bolhas + notificação, que é o que você quer testar
-   primeiro), depois 4.
+1. Fase 4 depende da verificação no Claude Desktop (hooks, transcripts e credencial).
+2. Fase 7 no menu novo do Windows 11 (`IExplorerCommand` + pacote esparso): vale o custo depois?
