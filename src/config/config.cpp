@@ -128,10 +128,11 @@ void Config::reload()
         m_shell = withValue(m_shell, {QStringLiteral("island"), QStringLiteral("position")},
                             userIsland.value(QStringLiteral("edge")));
 
-    // Claro ou escuro (Config > Aparência > Tema): "system" segue o modo de
-    // apps do Windows. Claro aplica o bloco "light" dos tokens por cima.
+    // Claro ou escuro (Config > Aparência > Tema): escuro por padrão; o claro
+    // (beta) aplica o bloco "light" dos tokens por cima, e "system" segue o
+    // modo de apps do Windows.
     const QString scheme = m_shell.value(QStringLiteral("appearance")).toMap()
-                               .value(QStringLiteral("theme"), QStringLiteral("system")).toString();
+                               .value(QStringLiteral("theme"), QStringLiteral("dark")).toString();
     const auto *hints = QGuiApplication::styleHints();
     const bool light = scheme == u"light"
         || (scheme != u"dark" && hints && hints->colorScheme() == Qt::ColorScheme::Light);

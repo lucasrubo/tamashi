@@ -13,11 +13,12 @@ ConfigSection {
     SettingRow {
         label: "Tema"
         section: "Aparência"
-        keywords: "claro escuro light dark branco preto modo sistema windows"
-        // Sistema: segue o modo de apps do Windows (claro ou escuro).
+        keywords: "claro escuro light dark branco preto modo sistema windows beta"
+        // Escuro por padrão. O claro ainda é beta; "Do Windows" segue o modo
+        // de apps do Windows (claro ou escuro).
         Segmented {
-            options: [{ label: "Do Windows", value: "system" }, { label: "Escuro", value: "dark" }, { label: "Claro", value: "light" }]
-            current: sec.value("appearance.theme", "system")
+            options: [{ label: "Escuro", value: "dark" }, { label: "Claro (beta)", value: "light" }, { label: "Do Windows (beta)", value: "system" }]
+            current: sec.value("appearance.theme", "dark")
             onPicked: value => sec.set("appearance.theme", value)
         }
     }
