@@ -5,8 +5,10 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QMutex>
+#include <QStringList>
 
 #include <shellapi.h>
+#include <winioctl.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <propsys.h>
@@ -107,6 +109,35 @@ QImage iconAt(const QString &location, int index, int size)
     return img;
 }
 
+#ifndef IO_REPARSE_TAG_APPEXECLINK
+#define IO_REPARSE_TAG_APPEXECLINK 0x8000001BL
+#endif
+
+// Apelido de execução de app da Store (o "Dia.exe" de 0 KB em
+// %LOCALAPPDATA%\Microsoft\WindowsApps): não tem ícone, mas guarda no
+// ponto de reparse o app que abre. Devolve o AUMID dele, ou "" se o
+// arquivo não é um apelido.
+QString aliasAumid(const QString &path)
+{
+    const HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), 0,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return {};
+    // Cabeçalho (tag, tamanho, reservado), a versão e strings separadas por
+    // \0: pacote, AUMID, exe de verdade...
+    alignas(8) BYTE buf[16 * 1024];
+    DWORD got = 0;
+    const bool ok = DeviceIoControl(h, FSCTL_GET_REPARSE_POINT, nullptr, 0, buf, sizeof(buf), &got, nullptr);
+    CloseHandle(h);
+    if (!ok || got < 12 || *reinterpret_cast<const ULONG *>(buf) != IO_REPARSE_TAG_APPEXECLINK)
+        return {};
+    const auto *text = reinterpret_cast<const wchar_t *>(buf + 12);
+    const qsizetype count = qsizetype(got - 12) / qsizetype(sizeof(wchar_t));
+    const QStringList parts = QString::fromWCharArray(text, count).split(QChar(0));
+    return parts.size() > 1 ? parts.at(1) : QString();
+}
+
 // Atalho (.lnk): o ícone que ele declara; sem ícone próprio, o do alvo
 // (exe, pasta ou app da Store, que vem como item do shell:AppsFolder).
 QImage linkIcon(const QString &path, int size)
@@ -122,6 +153,16 @@ QImage linkIcon(const QString &path, int size)
             int index = 0;
             if (SUCCEEDED(link->GetIconLocation(location, MAX_PATH * 2, &index)) && location[0])
                 img = iconAt(QString::fromWCharArray(location), index, size);
+            // Alvo é um apelido de app da Store: o ícone do app.
+            wchar_t target[MAX_PATH * 2] = {};
+            if (img.isNull() && SUCCEEDED(link->GetPath(target, MAX_PATH * 2, nullptr, SLGP_RAWPATH)) && target[0]) {
+                wchar_t expanded[MAX_PATH * 2];
+                if (ExpandEnvironmentStringsW(target, expanded, MAX_PATH * 2)) {
+                    const QString aumid = aliasAumid(QString::fromWCharArray(expanded));
+                    if (!aumid.isEmpty())
+                        img = appwin::appsFolderIcon(aumid, size);
+                }
+            }
             PIDLIST_ABSOLUTE pidl = nullptr;
             if (img.isNull() && SUCCEEDED(link->GetIDList(&pidl)) && pidl) {
                 IShellItem *item = nullptr;
@@ -296,7 +337,12 @@ QImage fileIcon(const QString &path, int size)
     // Atalhos: o ícone do que eles abrem. O do shell às vezes vem genérico
     // (app da Store, ícone em %SystemRoot%, .url da Steam).
     const QString suffix = QFileInfo(path).suffix().toLower();
-    if (suffix == u"lnk")
+    // Com o botão direito num atalho, o Explorer manda o alvo: para app da
+    // Store, é o apelido sem ícone.
+    const QString aumid = suffix == u"exe" ? aliasAumid(native) : QString();
+    if (!aumid.isEmpty())
+        img = appsFolderIcon(aumid, size);
+    else if (suffix == u"lnk")
         img = linkIcon(native, size);
     else if (suffix == u"url")
         img = urlIcon(native, size);
