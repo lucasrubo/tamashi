@@ -718,6 +718,16 @@ Window {
 
         // Aro da ilha solta (Config > Aparência).
         RimEffect { host: root }
+        // Solta, cada painel da borda aberto ganha o mesmo aro.
+        Repeater {
+            model: root.floating ? root.edgeItems : []
+            delegate: RimEffect {
+                required property var modelData
+                host: root
+                shape: modelData.box
+                withBubbles: false
+            }
+        }
     }
 
     SendMenu {

@@ -9,6 +9,12 @@ ShaderEffect {
     id: rim
 
     required property var host
+    // O que ganha o aro: a ilha (com as bolhas) ou um painel da borda.
+    property rect shape: host.islandRect
+    property bool withBubbles: true
+    function circle(i) {
+        return withBubbles ? host.bubbleCircle(i) : Qt.vector4d(0, 0, 0, 0)
+    }
     readonly property var cfg: rim.host.islandCfg.rim || {}
     readonly property var colors: {
         const c = cfg.color || "hairline"
@@ -21,9 +27,9 @@ ShaderEffect {
     }
     // Caixa da ilha e das bolhas visíveis, com folga para o brilho.
     readonly property rect box: {
-        const b = rim.host.islandRect
+        const b = rim.shape
         let x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height
-        for (const it of rim.host.bubbleItems) {
+        for (const it of (rim.withBubbles ? rim.host.bubbleItems : [])) {
             if (!it || !it.visible)
                 continue
             const c = it.circle
@@ -33,25 +39,25 @@ ShaderEffect {
         const pad = 18
         return Qt.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
     }
-    visible: rim.host.floating && rim.host.iw > 1 && rim.host.ih > 1
+    visible: rim.host.floating && shape.width > 1 && shape.height > 1 && (!withBubbles || (rim.host.iw > 1 && rim.host.ih > 1))
     x: box.x
     y: box.y
     width: box.width
     height: box.height
     property vector2d size: Qt.vector2d(width, height)
     property vector2d origin: Qt.vector2d(x, y)
-    property vector4d island: Qt.vector4d(rim.host.islandRect.x, rim.host.islandRect.y, rim.host.islandRect.width, rim.host.islandRect.height)
+    property vector4d island: Qt.vector4d(shape.x, shape.y, shape.width, shape.height)
     property real islandRadius: rim.host.t.island.radius
-    property vector4d bubble0: rim.host.bubbleCircle(0)
-    property vector4d bubble1: rim.host.bubbleCircle(1)
-    property vector4d bubble2: rim.host.bubbleCircle(2)
-    property vector4d bubble3: rim.host.bubbleCircle(3)
-    property vector4d bubble4: rim.host.bubbleCircle(4)
-    property vector4d bubble5: rim.host.bubbleCircle(5)
-    property vector4d bubble6: rim.host.bubbleCircle(6)
-    property vector4d bubble7: rim.host.bubbleCircle(7)
-    property vector4d bubble8: rim.host.bubbleCircle(8)
-    property vector4d bubble9: rim.host.bubbleCircle(9)
+    property vector4d bubble0: rim.circle(0)
+    property vector4d bubble1: rim.circle(1)
+    property vector4d bubble2: rim.circle(2)
+    property vector4d bubble3: rim.circle(3)
+    property vector4d bubble4: rim.circle(4)
+    property vector4d bubble5: rim.circle(5)
+    property vector4d bubble6: rim.circle(6)
+    property vector4d bubble7: rim.circle(7)
+    property vector4d bubble8: rim.circle(8)
+    property vector4d bubble9: rim.circle(9)
     property color color0: colors[0]
     property color color1: colors[Math.min(1, colors.length - 1)]
     property color color2: colors[Math.min(2, colors.length - 1)]

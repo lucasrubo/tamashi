@@ -34,8 +34,13 @@ Item {
     readonly property real frameT: t.frame.thickness
     // Faixa da moldura em cada eixo (só dos lados que toca, e se aquele lado
     // tem moldura: Config > Moldura).
-    readonly property real bandX: ax < 0 ? host.sideT("left") : ax > 0 ? host.sideT("right") : 0
-    readonly property real bandY: ay < 0 ? host.sideT("top") : ay > 0 ? host.sideT("bottom") : 0
+    readonly property real bandX: floating ? 0 : ax < 0 ? host.sideT("left") : ax > 0 ? host.sideT("right") : 0
+    readonly property real bandY: floating ? 0 : ay < 0 ? host.sideT("top") : ay > 0 ? host.sideT("bottom") : 0
+    // Ilha solta (Config > Aparência > Estilo): o painel também fica solto,
+    // no mesmo vão da moldura que a ilha, com os quatro cantos redondos e
+    // sem a curva de encaixe; presa, ele cresce de dentro da moldura.
+    readonly property bool floating: host.floating
+    readonly property real floatGap: host.floatGap
 
     // Aberto com o mouse no trecho da borda (mesmo atraso da ilha); fica
     // aberto enquanto o painel estiver ocupado (menu da bandeja aberto...).
@@ -123,12 +128,13 @@ Item {
     Behavior on sw { SpringAnimation { spring: widget.t.anim.spring.spring; damping: widget.t.anim.spring.damping; mass: widget.t.anim.spring.mass; epsilon: widget.t.anim.spring.epsilon } }
     Behavior on sh { SpringAnimation { spring: widget.t.anim.spring.spring; damping: widget.t.anim.spring.damping; mass: widget.t.anim.spring.mass; epsilon: widget.t.anim.spring.epsilon } }
 
-    function boxFor(w, h) {
-        return Qt.rect(ax < 0 ? 0 : ax > 0 ? host.width - w : (host.width - w) / 2,
-                       ay < 0 ? 0 : ay > 0 ? host.height - h : (host.height - h) / 2, w, h)
+    function boxFor(w, h, gap) {
+        const g = gap === undefined ? 0 : gap
+        return Qt.rect(ax < 0 ? g : ax > 0 ? host.width - w - g : (host.width - w) / 2,
+                       ay < 0 ? g : ay > 0 ? host.height - h - g : (host.height - h) / 2, w, h)
     }
     // Caixa do painel, na janela.
-    readonly property rect box: boxFor(sw, sh)
+    readonly property rect box: boxFor(sw, sh, floating ? floatGap : 0)
     // Trecho da borda que abre: no canto, um quadradinho; no meio de uma
     // lateral, um pedaço da faixa. Pouco além da faixa, para não roubar clique.
     readonly property real hotLong: 96
@@ -141,11 +147,13 @@ Item {
         if (sw < 1 || sh < 1)
             return Qt.vector4d(0, 0, 0, 0)
         const b = box, r = t.island.radius
+        if (floating)
+            return Qt.vector4d(b.x, b.y, b.width, b.height)
         return Qt.vector4d(b.x - (ax < 0 ? r : 0), b.y - (ay < 0 ? r : 0),
                            b.width + (ax !== 0 ? r : 0), b.height + (ay !== 0 ? r : 0))
     }
     // Curva de encaixe que encolhe junto (pequeno, não incha a moldura).
-    readonly property real smoothing: Math.min(t.frame.smoothing, Math.max(0, Math.min(sw, sh) - frameT))
+    readonly property real smoothing: floating ? 0 : Math.min(t.frame.smoothing, Math.max(0, Math.min(sw, sh) - frameT))
 
     function union(a, b) {
         if (b.width <= 0 || b.height <= 0)
@@ -157,7 +165,7 @@ Item {
     readonly property rect maskRect: {
         if (!active)
             return Qt.rect(0, 0, 0, 0)
-        const b = boxFor(Math.max(sw, targetW), Math.max(sh, targetH)), p = t.frame.smoothing
+        const b = boxFor(Math.max(sw, targetW), Math.max(sh, targetH), floating ? floatGap : 0), p = t.frame.smoothing
         return union(hot, b.width > 0 ? Qt.rect(b.x - p, b.y - p, b.width + 2 * p, b.height + 2 * p) : Qt.rect(0, 0, 0, 0))
     }
 
