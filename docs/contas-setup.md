@@ -30,31 +30,18 @@ Antes de abrir ao público, ative o CAPTCHA (Cloudflare Turnstile) em Authentica
 2. Em Redirects, adicione `https://jubhajgdwgkaogaoxoxf.supabase.co/auth/v1/callback`.
 3. Cole o Client ID e o Client Secret em Supabase › Authentication › Providers › Discord e ative.
 
-## 4. Modelo do e-mail do link mágico
+## 4. Modelos de e-mail
 
-O link precisa apontar para o callback do site com o hash do token. Assim ele funciona mesmo quando aberto em outro navegador ou aparelho.
+Os modelos prontos, com a cara do site (fundo escuro, a Tama-chan e o botão claro), estão em `supabase/templates/`. Em Authentication › Email Templates, abra cada um, cole o arquivo inteiro no corpo (aba Source) e use o assunto indicado:
 
-Em Authentication › Email Templates › **Magic Link**:
+| Modelo no Supabase | Arquivo | Assunto |
+|---|---|---|
+| **Magic Link** | `supabase/templates/magic-link.html` | `Seu link para entrar no Tamashi` |
+| **Confirm signup** | `supabase/templates/confirm-signup.html` | `Confirme seu cadastro no Tamashi` |
 
-- **Assunto:** `Seu link para entrar no Tamashi`
-- **Corpo:**
+O link aponta para o callback do site com o hash do token (`{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`, ou `type=signup` no cadastro). Assim ele funciona mesmo quando aberto em outro navegador ou aparelho. É `&` (e não `?`) porque `RedirectTo` já traz `?voltar=...`.
 
-```html
-<h2>Entrar no Tamashi</h2>
-<p>Clique no link abaixo para entrar. Ele vale por pouco tempo e só pode ser usado uma vez.</p>
-<p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Entrar no Tamashi</a></p>
-<p>Se você não pediu este e-mail, pode ignorá-lo.</p>
-```
-
-Use `&` (e não `?`) antes de `token_hash`, porque `RedirectTo` já traz `?voltar=...`.
-
-Faça o mesmo em **Confirm signup**, com `type=signup` no lugar de `type=email`:
-
-```html
-<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup">Confirmar e entrar</a>
-```
-
-(Assunto sugerido: `Confirme seu cadastro no Tamashi`.)
+A imagem da Tama vem de `{{ .SiteURL }}/icon.png`, então o `Site URL` do passo 1 precisa ser o domínio de produção.
 
 ## 5. SMTP próprio
 
