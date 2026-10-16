@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fatiasPizza, isGrao, janelaPadrao, juntarSeries, rotuloPeriodo } from './periodos';
+import { diasCompletos, fatiasPizza, isGrao, janelaPadrao, juntarSeries, rotuloPeriodo } from './periodos';
 
 const hoje = new Date('2026-10-16T12:00:00-03:00');
 
@@ -63,5 +63,17 @@ describe('isGrao', () => {
     expect(isGrao('mes')).toBe(true);
     expect(isGrao('hora')).toBe(false);
     expect(isGrao(undefined)).toBe(false);
+  });
+});
+
+describe('diasCompletos', () => {
+  it('preenche os dias sem dado com zero, atravessando o mês', () => {
+    const r = diasCompletos([{ periodo: '2026-03-01T00:00:00', valor: 4 }], '2026-03-02', 4);
+    expect(r).toEqual([
+      { periodo: '2026-02-27', valor: 0 },
+      { periodo: '2026-02-28', valor: 0 },
+      { periodo: '2026-03-01', valor: 4 },
+      { periodo: '2026-03-02', valor: 0 },
+    ]);
   });
 });

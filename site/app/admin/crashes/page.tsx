@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireAdmin, adminRpc } from '@/lib/admin/guard';
-import { janelaPadrao } from '@/lib/admin/periodos';
+import { diasCompletos, janelaPadrao } from '@/lib/admin/periodos';
 import { GraficoCrashes } from '@/components/admin/GraficoCrashes';
 
 type Serie = { periodo: string; valor: number | string }[];
@@ -12,20 +12,6 @@ type Grupo = {
 const ERRO = 'Não deu para carregar agora.';
 const dataBr = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-// Um ponto por dia da janela de 90 dias; dias sem crash entram com zero.
-function dias90(serie: Serie, ate: string): { periodo: string; valor: number }[] {
-  const valores = new Map(serie.map((r) => [r.periodo.slice(0, 10), Number(r.valor)]));
-  const fim = new Date(`${ate}T00:00:00Z`);
-  const pontos: { periodo: string; valor: number }[] = [];
-  for (let i = 89; i >= 0; i--) {
-    const d = new Date(fim);
-    d.setUTCDate(d.getUTCDate() - i);
-    const periodo = d.toISOString().slice(0, 10);
-    pontos.push({ periodo, valor: valores.get(periodo) ?? 0 });
-  }
-  return pontos;
-}
-
 function linkGrupo(g: Grupo): string {
   const q = new URLSearchParams({ location: g.location, exception: g.exception, versao: g.app_version });
   return `/admin/crashes/grupo?${q.toString()}`;
@@ -34,13 +20,13 @@ function linkGrupo(g: Grupo): string {
 export default async function CrashesPage() {
   const supabase = await requireAdmin();
   const { ate } = janelaPadrao('dia', new Date());
-  const de = dias90([], ate)[0].periodo;
+  const de = diasCompletos([], ate, 90)[0].periodo;
 
   let pontos: { periodo: string; valor: number }[] | null = null;
   let grupos: Grupo[] | null = null;
   try {
     const serie = await adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'crashes', p_grao: 'dia', p_de: de, p_ate: ate });
-    pontos = dias90(serie ?? [], ate);
+    pontos = diasCompletos((serie ?? []).map((r) => ({ periodo: r.periodo, valor: Number(r.valor) })), ate, 90);
   } catch { pontos = null; }
   try {
     grupos = (await adminRpc<Grupo[] | null>(supabase, 'admin_crash_grupos', { p_dias: 90 })) ?? [];

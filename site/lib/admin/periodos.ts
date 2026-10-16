@@ -90,3 +90,18 @@ export function fatiasPizza(
   }
   return fatias;
 }
+
+// Um ponto por dia, de `ate` - (n - 1) até `ate`; dias que faltam na série entram com zero.
+export function diasCompletos(
+  serie: { periodo: string; valor: number }[],
+  ate: string,
+  n: number,
+): { periodo: string; valor: number }[] {
+  const valores = new Map(serie.map((r) => [r.periodo.slice(0, 10), r.valor]));
+  const pontos: { periodo: string; valor: number }[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const periodo = somarDias(ate, -i);
+    pontos.push({ periodo, valor: valores.get(periodo) ?? 0 });
+  }
+  return pontos;
+}
