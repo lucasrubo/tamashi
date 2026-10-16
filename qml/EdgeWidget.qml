@@ -131,33 +131,78 @@ Item {
         }
     }
 
-    // Recolhido: um traço curto no meio da faixa da moldura. Nos cantos, na
-    // faixa de cima ou de baixo, logo depois da curva.
+    // Recolhido: um traço curto no meio da faixa da moldura. No meio de uma
+    // lateral, reto; nos cantos, um arco que segue a curva da moldura.
+    readonly property bool isCorner: corner.indexOf("-") > 0
+    readonly property color markColor: panel === "notifications" && Notifications.unread > 0 ? "#ff4730"
+        : panel === "media" && Media.playing ? host.soundColor
+        : Qt.alpha(text.primary, hovered ? 0.55 : 0.22)
+    readonly property real markThick: Math.max(2, Math.min(3, frameT * 0.3))
+    readonly property real markOpacity: active && sw < 2 ? 1 : 0
     Rectangle {
-        readonly property bool alert: widget.panel === "notifications" && Notifications.unread > 0
-        readonly property bool playing: widget.panel === "media" && Media.playing
+        visible: !widget.isCorner && opacity > 0
         readonly property bool alongX: widget.ay !== 0
         property real len: widget.hovered ? 30 : 18
         Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        readonly property real thick: Math.max(2, Math.min(3, widget.frameT * 0.3))
         // Centro do traço na janela.
-        readonly property real cx: widget.ax < 0 ? (alongX ? widget.t.frame.radius + 14 : widget.frameT / 2)
-                                 : widget.ax > 0 ? widget.host.width - (alongX ? widget.t.frame.radius + 14 : widget.frameT / 2)
-                                 : widget.host.width / 2
-        readonly property real cy: widget.ay < 0 ? widget.frameT / 2
-                                 : widget.ay > 0 ? widget.host.height - widget.frameT / 2
-                                 : widget.host.height / 2
+        readonly property real cx: widget.ax < 0 ? widget.frameT / 2 : widget.ax > 0 ? widget.host.width - widget.frameT / 2 : widget.host.width / 2
+        readonly property real cy: widget.ay < 0 ? widget.frameT / 2 : widget.ay > 0 ? widget.host.height - widget.frameT / 2 : widget.host.height / 2
         x: cx - width / 2 - widget.x
         y: cy - height / 2 - widget.y
-        width: alongX ? len : thick
-        height: alongX ? thick : len
-        radius: thick / 2
-        color: alert ? "#ff4730" : playing ? widget.host.soundColor
-             : Qt.alpha(widget.text.primary, widget.hovered ? 0.55 : 0.22)
-        opacity: widget.active && widget.sw < 2 ? 1 : 0
-        visible: opacity > 0
+        width: alongX ? len : widget.markThick
+        height: alongX ? widget.markThick : len
+        radius: widget.markThick / 2
+        color: widget.markColor
+        opacity: widget.markOpacity
         Behavior on opacity { NumberAnimation { duration: 140 } }
         Behavior on color { ColorAnimation { duration: 160 } }
+    }
+    Canvas {
+        id: arc
+        visible: widget.isCorner && opacity > 0
+        // Centro da curva da moldura naquele canto e raio no meio da faixa.
+        readonly property real cr: widget.t.frame.radius
+        readonly property real r: cr + widget.frameT / 2
+        property real ext: widget.hovered ? 12 : 2
+        Behavior on ext { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        readonly property real size: widget.frameT + cr + 16
+        readonly property real wx: widget.ax < 0 ? 0 : widget.host.width - size
+        readonly property real wy: widget.ay < 0 ? 0 : widget.host.height - size
+        x: wx - widget.x
+        y: wy - widget.y
+        width: size
+        height: size
+        opacity: widget.markOpacity
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        property color stroke: widget.markColor
+        Behavior on stroke { ColorAnimation { duration: 160 } }
+        onStrokeChanged: requestPaint()
+        onExtChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            // Centro da curva, em coordenadas do Canvas.
+            const cx = widget.ax < 0 ? widget.frameT + cr : size - widget.frameT - cr
+            const cy = widget.ay < 0 ? widget.frameT + cr : size - widget.frameT - cr
+            // Ângulos (y para baixo): o quarto de volta do canto.
+            const start = widget.ax < 0 ? (widget.ay < 0 ? Math.PI : Math.PI / 2) : (widget.ay < 0 ? Math.PI * 1.5 : 0)
+            const end = start + Math.PI / 2
+            const sx = widget.ax < 0 ? -1 : 1, sy = widget.ay < 0 ? -1 : 1
+            ctx.lineWidth = widget.markThick
+            ctx.lineCap = "round"
+            ctx.strokeStyle = stroke
+            ctx.beginPath()
+            // Um pouco de reta antes e depois da curva, ao longo das bordas.
+            const p0 = { x: cx + r * Math.cos(start), y: cy + r * Math.sin(start) }
+            const p1 = { x: cx + r * Math.cos(end), y: cy + r * Math.sin(end) }
+            const away0 = Math.abs(p0.x - cx) > Math.abs(p0.y - cy) ? { x: 0, y: -sy } : { x: -sx, y: 0 }
+            const away1 = Math.abs(p1.x - cx) > Math.abs(p1.y - cy) ? { x: 0, y: -sy } : { x: -sx, y: 0 }
+            ctx.moveTo(p0.x + away0.x * ext, p0.y + away0.y * ext)
+            ctx.lineTo(p0.x, p0.y)
+            ctx.arc(cx, cy, r, start, end, false)
+            ctx.lineTo(p1.x + away1.x * ext, p1.y + away1.y * ext)
+            ctx.stroke()
+        }
     }
 
     // Aberto: o painel, preso à borda de dentro. Só existe aberto.
