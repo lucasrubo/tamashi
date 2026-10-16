@@ -32,6 +32,13 @@ layout(std140, binding = 0) uniform buf {
     vec4 bubble8;
     vec4 bubble9;
     float bubbleSmoothing;
+    // Widgets nas bordas (mídia no canto...): retângulos arredondados presos
+    // à moldura como mini-ilhas, cada um com a sua curva de encaixe.
+    vec4 widget0;
+    vec4 widget1;
+    float widgetRadius;
+    float widgetSmoothing0;
+    float widgetSmoothing1;
 };
 
 float sdRoundBox(vec2 p, vec2 halfSize, float r)
@@ -68,6 +75,10 @@ void main()
     float isl = sdRoundBox(p - (island.xy + islandHalf), islandHalf, islandRadius);
 
     float d = smoothUnion(frame, isl, smoothing);
+    if (widget0.z > 0.5 && widget0.w > 0.5)
+        d = smoothUnion(d, sdRoundBox(p - (widget0.xy + widget0.zw * 0.5), widget0.zw * 0.5, widgetRadius), widgetSmoothing0);
+    if (widget1.z > 0.5 && widget1.w > 0.5)
+        d = smoothUnion(d, sdRoundBox(p - (widget1.xy + widget1.zw * 0.5), widget1.zw * 0.5, widgetRadius), widgetSmoothing1);
     // As bolhas somam entre si (b.w) e depois se ligam à moldura e à ilha
     // com bubbleSmoothing (0 = soltas, só encostam).
     float bub = 1e6;

@@ -160,6 +160,15 @@ Window {
     }).concat(bubbleItems.filter(b => b && b.tipShown).map(b => b.tipRect))
     onBubbleMaskChanged: applyMask(expanded)
 
+    // Widgets nos cantos da tela (Config > Bolhas): por enquanto a mídia.
+    // No mesmo canto da ilha não cabe; fica desligado.
+    readonly property string mediaCorner: {
+        const c = (Config.shell.widgets || {}).media || "off"
+        return ["top-left", "top-right", "bottom-left", "bottom-right"].indexOf(c) >= 0 && c !== position ? c : ""
+    }
+    readonly property rect edgeMask: mediaWidget.visible || mediaWidget.active ? mediaWidget.maskRect : Qt.rect(0, 0, 0, 0)
+    onEdgeMaskChanged: applyMask(expanded)
+
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
     readonly property real openW: vertical ? islandItem.preferredWidth - edgeGapW
@@ -259,7 +268,8 @@ Window {
         const b = boxFor(w, h)
         const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
         const r = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
-        Shell.setInputRegion(root, th, t.frame.radius, r, bubbleMask)
+        Shell.setInputRegion(root, th, t.frame.radius, r,
+                             edgeMask.width > 0 ? bubbleMask.concat([edgeMask]) : bubbleMask)
     }
 
     // Assentou: a área de clique volta ao tamanho exato da ilha (aberta ou
@@ -477,6 +487,12 @@ Window {
             property vector4d bubble9: root.bubbleCircle(9)
             // Bolhas soltas: só encostam na moldura e na ilha, sem ponte.
             property real bubbleSmoothing: 0
+            // Widgets dos cantos.
+            property vector4d widget0: mediaWidget.visible ? mediaWidget.shape : Qt.vector4d(0, 0, 0, 0)
+            property vector4d widget1: Qt.vector4d(0, 0, 0, 0)
+            property real widgetRadius: root.t.island.radius
+            property real widgetSmoothing0: mediaWidget.smoothing
+            property real widgetSmoothing1: 0
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.
@@ -598,6 +614,14 @@ Window {
                     font.weight: Font.Bold
                 }
             }
+        }
+
+        // Mídia num canto da tela.
+        EdgeWidget {
+            id: mediaWidget
+            host: root
+            anchor: root.mediaCorner || "bottom-right"
+            active: root.mediaCorner !== "" && Media.available && !root.fleeing
         }
 
         // Itens fixados à esquerda.

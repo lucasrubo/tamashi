@@ -760,6 +760,17 @@ Item {
             }
         }
         SettingRow {
+            label: "Mídia num canto da tela"
+            section: "Bolhas"
+            keywords: "widget mídia música canto borda controles player spotify"
+            Segmented {
+                options: [{ label: "Não", value: "off" }, { label: "↙", value: "bottom-left" }, { label: "↘", value: "bottom-right" },
+                          { label: "↖", value: "top-left" }, { label: "↗", value: "top-right" }]
+                current: tab.shellValue("widgets.media", "off")
+                onPicked: value => Config.setValue("shell", "widgets.media", value)
+            }
+        }
+        SettingRow {
             id: pinsRow
             readonly property var items: tab.shellValue("island.bubbles.left", [])
             label: "Fixados à esquerda"
