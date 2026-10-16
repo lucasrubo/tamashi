@@ -197,7 +197,17 @@ Window {
                 m[sp] = corners[sp]
         if (spot !== "")
             m[spot] = panel
+        console.info("enviar:", panel, "->", spot === "" ? "ilha" : spot, JSON.stringify(m))
         Config.setValue("shell", "widgets.corners", m)
+        // Mostra onde ficou: o painel abre lá por um instante, e a pílula diz.
+        const names = sendMenu.cornerNames
+        peek("", panelNames[panel] + (spot === "" ? " voltou para a ilha" : " → " + names[spot].toLowerCase()), "", "")
+        if (spot !== "")
+            Qt.callLater(() => {
+                for (const e of edgeItems)
+                    if (e.corner === spot)
+                        e.reveal()
+            })
     }
     function openSendMenu(panel, x, y) {
         sendMenu.openFor(panel, x, y)

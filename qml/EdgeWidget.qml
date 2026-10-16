@@ -42,9 +42,17 @@ Item {
     }
     Timer {
         interval: widget.t.island.collapseDelayMs
-        running: !widget.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen
+        running: !widget.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen && !revealHold.running
         onTriggered: widget.open = false
     }
+    // Acabou de chegar aqui: abre um pouco para mostrar onde ficou.
+    function reveal() {
+        if (!active)
+            return
+        open = true
+        revealHold.restart()
+    }
+    Timer { id: revealHold; interval: 2200 }
     onActiveChanged: if (!active) open = false
     onPanelChanged: open = false
 
