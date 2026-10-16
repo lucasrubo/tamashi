@@ -11,7 +11,9 @@ export const metadata: Metadata = { title: 'Entrar', robots: { index: false } };
 
 export default async function EntrarPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const voltar = safeNext(sp.voltar);
+  const seguro = safeNext(sp.voltar);
+  // Voltar para /entrar logado viraria um redirect para si mesmo.
+  const voltar = seguro.startsWith('/entrar') ? '/conta' : seguro;
   if (await getUser()) redirect(voltar);
   const convite = sp.convite && isInviteCode(sp.convite) ? sp.convite : undefined;
   const erro = loginErrorMessage(sp.erro);
