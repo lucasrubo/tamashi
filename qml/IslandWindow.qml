@@ -40,7 +40,7 @@ Window {
     // A linha vai na faixa da moldura; com moldura fina, a pílula aprofunda.
     readonly property bool lineShown: orbShown && soundStyle === "line"
     readonly property real pillLong: (clockSeconds ? 124 : 104) + (orbShown && !lineShown ? 16 : 0)
-    readonly property real pillDeep: t.frame.thickness + 24 + (lineShown && t.frame.thickness < 8 ? 10 : 0)
+    readonly property real pillDeep: t.frame.thickness + 24 + (lineShown && t.frame.thickness < 8 ? 8 : 0)
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
     readonly property real pillTall: (clockSeconds ? 80 : 62) + (orbShown ? 44 : 0)
 

@@ -12,7 +12,7 @@ ShaderEffect {
     readonly property vector2d size: Qt.vector2d(width, height)
 
     implicitWidth: 24
-    implicitHeight: 14
+    implicitHeight: 10
     width: implicitWidth
     height: implicitHeight
     fragmentShader: "qrc:/shaders/wave.frag.qsb"

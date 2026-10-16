@@ -18,7 +18,7 @@ layout(std140, binding = 0) uniform buf {
 // Soma de senos (duas frequências) e a derivada, em px.
 float wave(float x, out float slope)
 {
-    float amp = size.y * (0.04 + 0.40 * level);
+    float amp = size.y * (0.05 + 0.40 * level);
     float k1 = 6.2831 * 1.6 / size.x, k2 = 6.2831 * 2.7 / size.x;
     float a = x * k1 - time * 5.0, b = x * k2 + time * 3.3;
     // Envelope: zero nas pontas, cheio no meio.
@@ -36,10 +36,10 @@ void main()
     vec2 p = qt_TexCoord0 * size;
     float slope;
     float y = wave(p.x, slope);
-    // Distância até a curva (aprox. de 1ª ordem), traço de ~1.4 px.
+    // Distância até a curva (aprox. de 1ª ordem), traço de ~1 px.
     float d = abs(p.y - y) / sqrt(1.0 + slope * slope);
-    float line = 1.0 - smoothstep(0.7, 1.4, d);
-    float glow = exp(-d * 0.9) * (0.10 + 0.30 * level);
+    float line = 1.0 - smoothstep(0.35, 0.95, d);
+    float glow = exp(-d * 1.4) * (0.06 + 0.18 * level);
     float fade = smoothstep(0.0, 0.18, qt_TexCoord0.x) * smoothstep(1.0, 0.82, qt_TexCoord0.x);
     vec3 light = mix(accent.rgb, vec3(1.0), 0.25);
     float a = max(line, glow) * fade;

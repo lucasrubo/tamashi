@@ -334,12 +334,14 @@ Item {
         }
         AudioWave {
             readonly property bool inBand: island.frameT >= 8
-            width: island.vertical ? implicitWidth : parent.width + 10
-            height: island.vertical ? implicitHeight : inBand ? island.frameT : 10
+            // Mais curta que a hora.
+            width: island.vertical ? implicitWidth : Math.round(parent.width * 0.6)
+            height: island.vertical ? implicitHeight : 8
             x: (parent.width - width) / 2
+            // Na faixa: centrada nela.
             y: island.vertical ? parent.height + 6
-             : island.ay < 0 ? (inBand ? -pillClock.y : -height - 1)
-             : (inBand ? island.height - island.frameT - pillClock.y : parent.height + 1)
+             : island.ay < 0 ? (inBand ? (island.frameT - height) / 2 - pillClock.y : -height - 1)
+             : (inBand ? island.height - (island.frameT + height) / 2 - pillClock.y : parent.height + 1)
             accent: island.text.accent
             opacity: island.showOrb && island.soundStyle === "line" ? 1 : 0
             visible: opacity > 0
