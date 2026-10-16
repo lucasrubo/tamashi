@@ -30,8 +30,8 @@ Fora de escopo: ilha aberta, análise de frequências (FFT), configuração pró
   queda lenta (≈0.12 por tique). Curva perceptual (raiz) sobre o pico para que volume baixo
   ainda mexa a bolha.
 - Abre `IMMDeviceEnumerator::GetDefaultAudioEndpoint(eRender, eConsole)` →
-  `IAudioMeterInformation`. Registra `IMMNotificationClient` e, em `OnDefaultDeviceChanged`
-  (render/console), reabre o medidor na thread da GUI.
+  `IAudioMeterInformation`. A cada ~2 s confere o ID da saída padrão e reabre o medidor se
+  mudou (fone plugado) ou se a leitura falhou.
 - Sem dispositivo ou falha de COM: `level` fica 0, sem log repetido.
 
 ## 2. Bolha — `shaders/orb.frag` + QML
