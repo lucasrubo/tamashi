@@ -57,3 +57,10 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
   redirect('/');
 }
+
+export async function redeemInvite(codigo: string): Promise<void> {
+  if (!isInviteCode(codigo)) redirect('/conta?convite=invalido');
+  const supabase = await createClient();
+  const { data } = await supabase.rpc('resgatar_convite', { p_codigo: codigo });
+  redirect(`/conta?convite=${typeof data === 'string' ? data : 'invalido'}`);
+}
