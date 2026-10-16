@@ -130,6 +130,8 @@ Consequências:
 - Conversas de chat comum não aparecem; no máximo dá para saber se o app está aberto/em foco.
 - **Task 0 da Fase 4 (antes de codar):** no seu PC, rodar uma sessão na aba Code e conferir se o
   hook dispara (um hook que grava num arquivo), se o `.jsonl` aparece e onde está a credencial.
+  Script: `scripts/claude-check.ps1` (só lê; `-InstallTestHook` / `-RemoveTestHook` para o hook,
+  com backup do `settings.json` e sem mexer nos hooks que já existem).
 
 ### Como os dados chegam
 
