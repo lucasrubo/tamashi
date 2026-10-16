@@ -2,19 +2,20 @@ import QtQuick
 import Tamashi
 
 // Um lugar da borda da tela (os 4 cantos ou o meio de cada lateral) com um
-// painel da ilha desacoplado (Mídia, Claude,
-// Notificações, Bandeja, Calendário, Energia, Controles): uma mini-ilha que
-// sai da moldura. Recolhida, um dente com o ícone do painel; com o mouse em
-// cima (ou clique), cresce na mesma mola da ilha e mostra o painel. Botão
-// direito: mover para outro canto ou voltar para a ilha. A forma é desenhada
-// pelo shader da moldura (shape); este item põe o conteúdo e pega o mouse.
+// painel da ilha desacoplado (Mídia, Claude, Notificações, Bandeja,
+// Calendário, Energia, Controles). Recolhido não ocupa nada: só um traço
+// curto dentro da faixa da moldura, que acende com o mouse (vermelho com
+// notificação não vista, na cor do som com música). Mouse naquele trecho da
+// borda (ou clique) e o painel cresce de dentro da moldura, na mesma mola da
+// ilha. Botão direito: mover ou voltar para a ilha. A forma é desenhada pelo
+// shader da moldura (shape); este item põe o conteúdo e pega o mouse.
 Item {
     id: widget
 
     required property var host
     // Um canto ("top-left"...) ou o meio de uma lateral ("top", "left"...).
     required property string corner
-    // Painel neste canto ("" = nenhum).
+    // Painel neste lugar ("" = nenhum).
     property string panel: ""
     readonly property bool active: panel !== "" && host.visible && !host.fleeing
                                    && (panel !== "media" || Media.available)
@@ -24,78 +25,91 @@ Item {
     // Alinhamento em cada eixo: -1 início, 0 meio, 1 fim (como a ilha).
     readonly property int ax: corner.endsWith("left") ? -1 : corner.endsWith("right") ? 1 : 0
     readonly property int ay: corner.startsWith("top") ? -1 : corner.startsWith("bottom") ? 1 : 0
+    readonly property real frameT: t.frame.thickness
     // Faixa da moldura em cada eixo (só dos lados que toca).
     readonly property real bandX: ax !== 0 ? frameT : 0
     readonly property real bandY: ay !== 0 ? frameT : 0
-    readonly property real frameT: t.frame.thickness
 
-    // Aberto com o mouse em cima (mesmo atraso da ilha); fica aberto enquanto
-    // o painel estiver ocupado (menu da bandeja aberto...).
+    // Aberto com o mouse no trecho da borda (mesmo atraso da ilha); fica
+    // aberto enquanto o painel estiver ocupado (menu da bandeja aberto...).
     property bool open: false
+    readonly property bool hovered: hover.hovered
     readonly property bool busy: content.item !== null && content.item.busy === true
     Timer {
         interval: widget.t.island.hoverDelayMs
-        running: hover.hovered && !widget.open && widget.active
+        running: widget.hovered && !widget.open && widget.active
         onTriggered: widget.open = true
     }
     Timer {
         interval: widget.t.island.collapseDelayMs
-        running: !hover.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen
+        running: !widget.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen
         onTriggered: widget.open = false
     }
     onActiveChanged: if (!active) open = false
     onPanelChanged: open = false
 
-    // Tamanho que a forma quer: nada, o dente, ou o painel.
-    readonly property real nub: frameT + 36
+    // Tamanho que a forma quer: nada (recolhido) ou o painel.
     readonly property real pad: 14
     readonly property real layoutWidth: 440
     readonly property real contentW: content.item ? Math.max(200, content.item.implicitWidth > 0 ? content.item.implicitWidth : 300) : 300
     readonly property real contentH: content.item ? Math.max(60, content.item.implicitHeight) : 120
     readonly property real cardW: Math.min(host.width * 0.5, contentW + bandX + 2 * pad)
     readonly property real cardH: Math.min(host.height * 0.7, contentH + bandY + 2 * pad)
-    readonly property real targetW: !active ? 0 : open ? cardW : nub
-    readonly property real targetH: !active ? 0 : open ? cardH : nub
+    readonly property real targetW: active && open ? cardW : 0
+    readonly property real targetH: active && open ? cardH : 0
     property real sw: targetW
     property real sh: targetH
     Behavior on sw { SpringAnimation { spring: widget.t.anim.spring.spring; damping: widget.t.anim.spring.damping; mass: widget.t.anim.spring.mass; epsilon: widget.t.anim.spring.epsilon } }
     Behavior on sh { SpringAnimation { spring: widget.t.anim.spring.spring; damping: widget.t.anim.spring.damping; mass: widget.t.anim.spring.mass; epsilon: widget.t.anim.spring.epsilon } }
 
-    // Caixa no canto, na janela.
     function boxFor(w, h) {
         return Qt.rect(ax < 0 ? 0 : ax > 0 ? host.width - w : (host.width - w) / 2,
                        ay < 0 ? 0 : ay > 0 ? host.height - h : (host.height - h) / 2, w, h)
     }
+    // Caixa do painel, na janela.
     readonly property rect box: boxFor(sw, sh)
-    // Para o shader: passa das duas bordas que toca, escondendo os cantos.
+    // Trecho da borda que abre: no canto, um quadradinho; no meio de uma
+    // lateral, um pedaço da faixa. Pouco além da faixa, para não roubar clique.
+    readonly property real hotLong: 96
+    readonly property real hotDeep: frameT + 6
+    readonly property rect hot: corner.indexOf("-") > 0
+        ? boxFor(frameT + 26, frameT + 26)
+        : boxFor(ax !== 0 ? hotDeep : hotLong, ay !== 0 ? hotDeep : hotLong)
+    // Para o shader: passa só das bordas que toca, escondendo os cantos.
     readonly property vector4d shape: {
-        if (!visible)
+        if (sw < 1 || sh < 1)
             return Qt.vector4d(0, 0, 0, 0)
         const b = box, r = t.island.radius
-        // Passa só das bordas que toca, escondendo os cantos daquele lado.
         return Qt.vector4d(b.x - (ax < 0 ? r : 0), b.y - (ay < 0 ? r : 0),
                            b.width + (ax !== 0 ? r : 0), b.height + (ay !== 0 ? r : 0))
     }
     // Curva de encaixe que encolhe junto (pequeno, não incha a moldura).
     readonly property real smoothing: Math.min(t.frame.smoothing, Math.max(0, Math.min(sw, sh) - frameT))
-    // Área de clique: onde a forma vai parar, com folga para a curva.
+
+    function union(a, b) {
+        if (b.width <= 0 || b.height <= 0)
+            return a
+        const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y)
+        return Qt.rect(x0, y0, Math.max(a.x + a.width, b.x + b.width) - x0, Math.max(a.y + a.height, b.y + b.height) - y0)
+    }
+    // Área de clique: o trecho da borda e, aberto, onde o painel vai parar.
     readonly property rect maskRect: {
-        if (!active && !visible)
+        if (!active)
             return Qt.rect(0, 0, 0, 0)
-        const b = boxFor(Math.max(sw, targetW), Math.max(sh, targetH))
-        const p = t.frame.smoothing
-        return Qt.rect(b.x - p, b.y - p, b.width + 2 * p, b.height + 2 * p)
+        const b = boxFor(Math.max(sw, targetW), Math.max(sh, targetH)), p = t.frame.smoothing
+        return union(hot, b.width > 0 ? Qt.rect(b.x - p, b.y - p, b.width + 2 * p, b.height + 2 * p) : Qt.rect(0, 0, 0, 0))
     }
 
-    x: box.x
-    y: box.y
-    width: box.width
-    height: box.height
-    visible: sw > 1 && sh > 1
-    clip: true
+    // O item cobre o trecho da borda e o painel (o mouse passa de um ao outro).
+    readonly property rect area: union(hot, box)
+    x: area.x
+    y: area.y
+    width: area.width
+    height: area.height
+    visible: active || sw > 1
 
     HoverHandler { id: hover }
-    // Clique no dente abre; botão direito em qualquer lugar: mover / voltar.
+    // Clique na borda abre; botão direito: mover / voltar.
     TapHandler {
         acceptedButtons: Qt.LeftButton
         enabled: !widget.open
@@ -109,80 +123,68 @@ Item {
         }
     }
 
-    // Parte de dentro, fora da faixa da moldura.
+    // Recolhido: um traço curto no meio da faixa da moldura. Nos cantos, na
+    // faixa de cima ou de baixo, logo depois da curva.
+    Rectangle {
+        readonly property bool alert: widget.panel === "notifications" && Notifications.unread > 0
+        readonly property bool playing: widget.panel === "media" && Media.playing
+        readonly property bool alongX: widget.ay !== 0
+        readonly property real len: widget.hovered ? 30 : 18
+        Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        readonly property real thick: Math.max(2, Math.min(3, widget.frameT * 0.3))
+        // Centro do traço na janela.
+        readonly property real cx: widget.ax < 0 ? (alongX ? widget.t.frame.radius + 14 : widget.frameT / 2)
+                                 : widget.ax > 0 ? widget.host.width - (alongX ? widget.t.frame.radius + 14 : widget.frameT / 2)
+                                 : widget.host.width / 2
+        readonly property real cy: widget.ay < 0 ? widget.frameT / 2
+                                 : widget.ay > 0 ? widget.host.height - widget.frameT / 2
+                                 : widget.host.height / 2
+        x: cx - width / 2 - widget.x
+        y: cy - height / 2 - widget.y
+        width: alongX ? len : thick
+        height: alongX ? thick : len
+        radius: thick / 2
+        color: alert ? "#ff4730" : playing ? widget.host.soundColor
+             : Qt.alpha(widget.text.primary, widget.hovered ? 0.55 : 0.22)
+        opacity: widget.active && widget.sw < 2 ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on color { ColorAnimation { duration: 160 } }
+    }
+
+    // Aberto: o painel, preso à borda de dentro. Só existe aberto.
     Item {
-        id: inner
-        x: widget.ax < 0 ? widget.frameT : 0
-        y: widget.ay < 0 ? widget.frameT : 0
-        width: parent.width - widget.bandX
-        height: parent.height - widget.bandY
-
-        // Recolhido: o ícone do painel no meio do dente.
+        id: boxItem
+        x: widget.box.x - widget.x
+        y: widget.box.y - widget.y
+        width: widget.box.width
+        height: widget.box.height
+        clip: true
         Item {
-            anchors.centerIn: parent
-            width: 22
-            height: 22
-            opacity: widget.open ? 0 : 1
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 140 } }
-
-            // Mídia: a capa; sem capa, a nota.
-            Image {
-                anchors.fill: parent
-                visible: widget.panel === "media" && Media.cover !== ""
-                source: visible ? Media.cover : ""
-                fillMode: Image.PreserveAspectCrop
-                smooth: true
-                mipmap: true
+            id: inner
+            x: widget.ax < 0 ? widget.frameT : 0
+            y: widget.ay < 0 ? widget.frameT : 0
+            // Tamanho final (não o da mola): o painel não se rearruma crescendo.
+            width: widget.cardW - widget.bandX
+            height: widget.cardH - widget.bandY
+            Loader {
+                id: content
+                active: widget.open || widget.sw > 4
+                x: widget.ax < 0 ? widget.pad : widget.ax > 0 ? parent.width - width - widget.pad : (parent.width - width) / 2
+                y: widget.ay < 0 ? widget.pad : widget.ay > 0 ? parent.height - height - widget.pad : (parent.height - height) / 2
+                width: widget.contentW
+                height: widget.contentH
+                opacity: widget.open && widget.sw > widget.cardW * 0.85 ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                sourceComponent: widget.panel === "media" ? mediaPanel
+                               : widget.panel === "claude" ? claudePanel
+                               : widget.panel === "notifications" ? notificationsPanel
+                               : widget.panel === "tray" ? trayPanel
+                               : widget.panel === "calendar" ? calendarPanel
+                               : widget.panel === "power" ? powerPanel
+                               : widget.panel === "controls" ? controlsPanel : null
             }
-            // Calendário: o dia do mês.
-            Text {
-                anchors.centerIn: parent
-                visible: widget.panel === "calendar"
-                text: Qt.formatDate(new Date(), "d")
-                color: widget.text.primary
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: !(widget.panel === "media" && Media.cover !== "") && widget.panel !== "calendar"
-                text: widget.panel === "claude" ? "✻" : (widget.host.panelGlyphs[widget.panel] || "")
-                font.family: widget.panel === "claude" ? undefined : "Segoe Fluent Icons"
-                font.pixelSize: widget.panel === "claude" ? 15 : 14
-                color: widget.panel === "claude" ? "#d97757"
-                     : widget.panel === "media" ? widget.host.soundColor : widget.text.secondary
-            }
-            // Notificações não vistas: o ponto vermelho.
-            Rectangle {
-                visible: widget.panel === "notifications" && Notifications.unread > 0
-                x: parent.width - 6
-                y: -1
-                width: 7
-                height: 7
-                radius: 3.5
-                color: "#ff4730"
-            }
-        }
-
-        // Aberto: o painel, preso ao canto de dentro. Só existe aberto.
-        Loader {
-            id: content
-            active: widget.open || widget.sw > widget.nub + 4
-            x: widget.ax < 0 ? widget.pad : widget.ax > 0 ? parent.width - width - widget.pad : (parent.width - width) / 2
-            y: widget.ay < 0 ? widget.pad : widget.ay > 0 ? parent.height - height - widget.pad : (parent.height - height) / 2
-            width: widget.contentW
-            height: widget.contentH
-            opacity: widget.open && widget.sw > widget.cardW * 0.85 ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            sourceComponent: widget.panel === "media" ? mediaPanel
-                           : widget.panel === "claude" ? claudePanel
-                           : widget.panel === "notifications" ? notificationsPanel
-                           : widget.panel === "tray" ? trayPanel
-                           : widget.panel === "calendar" ? calendarPanel
-                           : widget.panel === "power" ? powerPanel
-                           : widget.panel === "controls" ? controlsPanel : null
         }
     }
 

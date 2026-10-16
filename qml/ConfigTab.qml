@@ -823,7 +823,8 @@ Item {
             width: column.width
             wrapMode: Text.WordWrap
             text: "Botão direito no sino, na bandeja, no Claude, na hora (Calendário), na energia, nos controles ou "
-                + "na bolha do som (Mídia): Enviar para um canto ou para o meio de uma lateral da tela."
+                + "na bolha do som (Mídia): Enviar para um canto ou para o meio de uma lateral da tela. Lá ele fica "
+                + "guardado na moldura (um traço) e abre com o mouse naquele trecho da borda."
             color: tab.text.secondary
             font.pixelSize: 11
             lineHeight: 1.2
