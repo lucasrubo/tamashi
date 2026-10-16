@@ -655,9 +655,10 @@ Item {
         }
     }
 
-    // Bolinha do Claude, à direita da hora: o anel é a sessão de 5 h (com os
-    // limites ligados); clicar abre o painel com os gráficos. Só aparece se o
-    // Claude já rodou neste PC (Config > Claude desliga).
+    // Bolinha do Claude, à direita da hora, no mesmo jeito dos outros botões
+    // (sino, bandeja), com o asterisco na cor do Claude; clicar abre o painel
+    // com os gráficos. Só aparece se o Claude já rodou neste PC (Config >
+    // Claude desliga).
     readonly property bool claudeOn: ClaudeUsage.available && (shell.claude || {}).button !== false
     Binding {
         target: ClaudeUsage
@@ -678,34 +679,11 @@ Item {
         radius: 15
         color: current ? Qt.alpha(claude, 0.18)
              : claudeArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
-        Canvas {
-            id: ring
-            anchors.fill: parent
-            readonly property real value: ClaudeUsage.hasLimits ? ClaudeUsage.session : 0
-            onValueChanged: requestPaint()
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.reset()
-                const r = width / 2 - 2
-                ctx.lineWidth = 2
-                ctx.lineCap = "round"
-                ctx.strokeStyle = Qt.alpha(island.text.primary, 0.1)
-                ctx.beginPath()
-                ctx.arc(width / 2, height / 2, r, 0, 2 * Math.PI)
-                ctx.stroke()
-                if (value > 0) {
-                    ctx.strokeStyle = claudeBall.claude
-                    ctx.beginPath()
-                    ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * value)
-                    ctx.stroke()
-                }
-            }
-        }
         Text {
             anchors.centerIn: parent
             text: "\u273B"
             color: claudeBall.claude
-            font.pixelSize: 14
+            font.pixelSize: 13
         }
         MouseArea {
             id: claudeArea

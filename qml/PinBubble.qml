@@ -41,8 +41,9 @@ IslandBubble {
     Image {
         anchors.centerIn: parent
         visible: pin.type !== "widget" && pin.isPath
-        width: 16
-        height: 16
+        // Respiro dentro do disco: o ícone não encosta na borda.
+        width: 13
+        height: 13
         sourceSize: Qt.size(32, 32)
         source: visible ? Pins.iconUrl(pin.target) : ""
         smooth: true
@@ -76,8 +77,8 @@ IslandBubble {
     Image {
         anchors.centerIn: parent
         visible: pin.type === "widget" && pin.target === "media" && Media.cover !== ""
-        width: 16
-        height: 16
+        width: 13
+        height: 13
         source: visible ? Media.cover : ""
         fillMode: Image.PreserveAspectCrop
         smooth: true
