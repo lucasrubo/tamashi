@@ -1,5 +1,7 @@
 #include "config.h"
 
+#include <QJSValue>
+
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -142,7 +144,12 @@ void Config::setValue(const QString &file, const QString &path, const QVariant &
 {
     const bool tokens = file == u"tokens";
     QVariantMap &user = tokens ? m_userTokens : m_userShell;
-    user = withValue(user, path.split(u'.'), value);
+    // Objeto ou lista vindos do JavaScript chegam como QJSValue; gravado
+    // assim no JSON vira null (os painéis nos cantos sumiam).
+    QVariant v = value;
+    if (v.metaType() == QMetaType::fromType<QJSValue>())
+        v = v.value<QJSValue>().toVariant(QJSValue::ConvertJSObjects);
+    user = withValue(user, path.split(u'.'), v);
 
     QSaveFile f(m_userDir + u'/' + (tokens ? QStringLiteral("tokens.json") : QStringLiteral("shell.json")));
     if (f.open(QIODevice::WriteOnly)) {
