@@ -22,7 +22,9 @@ async function rememberInvite(form: FormData) {
 
 async function callbackUrl(form: FormData): Promise<string> {
   const voltar = safeNext(String(form.get('voltar') ?? ''));
-  return `${await origin()}/auth/callback?voltar=${encodeURIComponent(voltar)}`;
+  const convite = String(form.get('convite') ?? '');
+  const extra = isInviteCode(convite) ? `&convite=${convite}` : '';
+  return `${await origin()}/auth/callback?voltar=${encodeURIComponent(voltar)}${extra}`;
 }
 
 export async function sendMagicLink(_prev: MagicState, form: FormData): Promise<MagicState> {

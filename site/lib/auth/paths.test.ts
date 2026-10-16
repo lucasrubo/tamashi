@@ -5,7 +5,7 @@ describe('safeNext', () => {
   it('aceita caminho interno', () => {
     expect(safeNext('/conta?bemvindo=1')).toBe('/conta?bemvindo=1');
   });
-  it.each([null, undefined, '', 'conta', '//evil.com', '/\\evil.com', 'https://evil.com', 'javascript:alert(1)'])(
+  it.each([null, undefined, '', 'conta', '//evil.com', '/\\evil.com', 'https://evil.com', 'javascript:alert(1)', '/\t/evil.com', '/\n/evil.com', '/\r//evil.com', '/\t\\evil.com'])(
     'recusa %j e usa o padrão', (raw) => expect(safeNext(raw)).toBe('/conta'),
   );
   it('usa o padrão informado', () => {
