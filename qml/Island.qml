@@ -121,7 +121,9 @@ Item {
         insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12)
     // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
     readonly property real cornerSize: 30
-    readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + layoutWidth + 18
+    // Vertical: a faixa mais o que a aba pede (só ícones dos apps é estreito),
+    // até layoutWidth; sem espaço sobrando do lado do conteúdo.
+    readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + Math.max(56, contentWidth) + 18
     readonly property var text: tokens.text
     property int currentTab: 0
     // Abas em ícone: janelas abertas (Apps), lupa (Pesquisa) e equalizador

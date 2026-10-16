@@ -73,7 +73,8 @@ FocusScope {
     }
     implicitHeight: rows * grid.cellHeight
     // Só a largura dos blocos (e dos pontinhos da rolagem).
-    implicitWidth: vertical ? layoutWidth
+    // Nas laterais: a lista usa a largura toda; só ícones, só a coluna.
+    implicitWidth: vertical ? (listMode ? layoutWidth : grid.cellWidth)
         : Math.max(1, Math.min(grid.count, columns)) * grid.cellWidth + (rolling && lastRow > 0 ? 24 : 0)
 
     // -1 = sem seleção de teclado (uso só com o mouse).
