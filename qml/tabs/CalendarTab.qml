@@ -162,7 +162,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: parent.day.getDate()
-                            color: parent.today ? "#101014" : (parent.inMonth ? tab.text.primary : Qt.alpha(tab.text.secondary, 0.5))
+                            color: parent.today ? tab.text.onAccent : (parent.inMonth ? tab.text.primary : Qt.alpha(tab.text.secondary, 0.5))
                             font.pixelSize: 12
                             font.weight: parent.today ? Font.DemiBold : Font.Normal
                         }

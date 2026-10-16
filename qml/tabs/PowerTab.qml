@@ -62,10 +62,10 @@ Item {
                     width: 78
                     height: 78
                     radius: 18
-                    color: armed ? Qt.alpha(danger ? "#ff6b6b" : tab.text.accent, 0.35)
+                    color: armed ? Qt.alpha(danger ? tab.text.danger : tab.text.accent, 0.35)
                          : Qt.alpha(tab.text.primary, tileArea.containsMouse ? 0.1 : 0.05)
                     border.width: 1
-                    border.color: armed ? Qt.alpha(danger ? "#ff6b6b" : tab.text.accent, 0.8)
+                    border.color: armed ? Qt.alpha(danger ? tab.text.danger : tab.text.accent, 0.8)
                                         : Qt.alpha(tab.text.primary, 0.08)
                     Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -75,7 +75,7 @@ Item {
                         text: tile.modelData.glyph
                         font.family: tab.iconFont
                         font.pixelSize: 22
-                        color: tile.armed && tile.danger ? "#ff8a8a" : tab.text.primary
+                        color: tile.armed && tile.danger ? tab.text.dangerText : tab.text.primary
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter

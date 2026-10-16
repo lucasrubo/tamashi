@@ -93,7 +93,7 @@ ConfigSection {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Feedback.state === "error"
                 text: "Não deu para enviar. Tente de novo."
-                color: "#ff8a8a"
+                color: sec.text.dangerText
                 font.pixelSize: 12
             }
         }

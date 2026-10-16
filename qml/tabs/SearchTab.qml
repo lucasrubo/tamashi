@@ -313,7 +313,7 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             radius: 12
-            color: Qt.darker(tab.tokens.frame.color, 0.85)
+            color: tab.tokens.scheme === "light" ? tab.tokens.surface : Qt.darker(tab.tokens.frame.color, 0.85)
             border.width: 1
             border.color: Qt.alpha(tab.text.primary, 0.1)
         }

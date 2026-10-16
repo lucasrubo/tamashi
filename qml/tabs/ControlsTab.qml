@@ -14,7 +14,7 @@ Item {
     readonly property var text: tokens.text
     readonly property string iconFont: "Segoe Fluent Icons"
     // Texto sobre a cor do tema (as cores dos temas são claras).
-    readonly property color onAccent: "#16161c"
+    readonly property color onAccent: text.onAccent
     readonly property color surface: Qt.alpha(text.primary, 0.06)
 
     implicitHeight: column.implicitHeight

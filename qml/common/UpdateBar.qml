@@ -15,7 +15,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 20
     implicitHeight: 22
     radius: height / 2
-    color: Qt.alpha(failed ? "#ff6b6b" : text.accent, area.containsMouse && !busy ? 0.24 : 0.14)
+    color: Qt.alpha(failed ? text.danger : text.accent, area.containsMouse && !busy ? 0.24 : 0.14)
     clip: true
     Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -49,7 +49,7 @@ Rectangle {
             text: chip.failed ? "" : ""
             font.family: chip.iconFont
             font.pixelSize: 10
-            color: chip.failed ? "#ff8a8a" : chip.text.accent
+            color: chip.failed ? chip.text.dangerText : chip.text.accent
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter

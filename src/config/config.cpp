@@ -6,6 +6,8 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -55,6 +57,9 @@ Config::Config(QObject *parent)
     m_debounce.setInterval(120);
     connect(&m_debounce, &QTimer::timeout, this, &Config::reload);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, &m_debounce, qOverload<>(&QTimer::start));
+    // Tema do Windows trocou (claro/escuro): no modo "sistema", a paleta segue.
+    if (auto *hints = QGuiApplication::styleHints())
+        connect(hints, &QStyleHints::colorSchemeChanged, &m_debounce, qOverload<>(&QTimer::start));
 
     reload();
 }
@@ -122,6 +127,17 @@ void Config::reload()
     if (userIsland.contains(QStringLiteral("edge")) && !userIsland.contains(QStringLiteral("position")))
         m_shell = withValue(m_shell, {QStringLiteral("island"), QStringLiteral("position")},
                             userIsland.value(QStringLiteral("edge")));
+
+    // Claro ou escuro (Config > Aparência > Tema): "system" segue o modo de
+    // apps do Windows. Claro aplica o bloco "light" dos tokens por cima.
+    const QString scheme = m_shell.value(QStringLiteral("appearance")).toMap()
+                               .value(QStringLiteral("theme"), QStringLiteral("system")).toString();
+    const auto *hints = QGuiApplication::styleHints();
+    const bool light = scheme == u"light"
+        || (scheme != u"dark" && hints && hints->colorScheme() == Qt::ColorScheme::Light);
+    if (light)
+        m_tokens = merged(m_tokens, m_tokens.value(QStringLiteral("light")).toMap());
+    m_tokens.insert(QStringLiteral("scheme"), light ? QStringLiteral("light") : QStringLiteral("dark"));
 
     // O tema (antes "tema da Tama-chan") define a cor de destaque de toda a interface.
     const QString theme = m_shell.value(QStringLiteral("mascot")).toMap()

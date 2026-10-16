@@ -101,9 +101,9 @@ Item {
             width: label.width + 16
             height: label.implicitHeight + 8
             radius: height / 2
-            color: tip.tokens ? Qt.lighter(tip.tokens.frame.color, 1.9) : "#24242c"
+            color: tip.tokens && tip.tokens.surface ? tip.tokens.surface : tip.tokens ? Qt.lighter(tip.tokens.frame.color, 1.9) : "#24242c"
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.08)
+            border.color: tip.tokens ? Qt.alpha(tip.tokens.text.primary, 0.1) : Qt.rgba(1, 1, 1, 0.08)
             opacity: tip.shown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 

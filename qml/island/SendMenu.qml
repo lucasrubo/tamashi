@@ -65,7 +65,7 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: 12
-        color: Qt.darker(menu.t.frame.color, 0.85)
+        color: menu.t.scheme === "light" ? menu.t.surface : Qt.darker(menu.t.frame.color, 0.85)
         border.width: 1
         border.color: Qt.alpha(menu.t.text.primary, 0.1)
 

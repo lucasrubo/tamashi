@@ -259,9 +259,9 @@ FocusScope {
                 anchors.margins: tab.listMode ? 2 : 4
                 radius: tab.listMode ? 12 : 14
                 visible: tile.flashing
-                color: Qt.alpha("#ff6b6b", 0.22)
+                color: Qt.alpha(tab.text.danger, 0.22)
                 border.width: 1
-                border.color: Qt.alpha("#ff6b6b", 0.8)
+                border.color: Qt.alpha(tab.text.danger, 0.8)
                 SequentialAnimation on opacity {
                     running: tile.flashing
                     loops: Animation.Infinite
@@ -377,7 +377,7 @@ FocusScope {
                 height: 18
                 radius: 9
                 visible: !tile.launcher && (area.containsMouse || closeArea.containsMouse)
-                color: closeArea.containsMouse ? Qt.alpha("#ff6b6b", 0.85) : Qt.alpha(tab.text.primary, 0.12)
+                color: closeArea.containsMouse ? Qt.alpha(tab.text.danger, 0.85) : Qt.alpha(tab.text.primary, 0.12)
 
                 Text {
                     anchors.centerIn: parent
@@ -569,7 +569,7 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             radius: 12
-            color: Qt.darker(tab.tokens.frame.color, 0.85)
+            color: tab.tokens.scheme === "light" ? tab.tokens.surface : Qt.darker(tab.tokens.frame.color, 0.85)
             border.width: 1
             border.color: Qt.alpha(tab.text.primary, 0.1)
         }
@@ -628,7 +628,7 @@ FocusScope {
                     height: 30
                     radius: 8
                     color: itemArea.containsMouse
-                           ? (modelData.what === "close" ? Qt.alpha("#ff6b6b", 0.25) : Qt.alpha(tab.text.accent, 0.16))
+                           ? (modelData.what === "close" ? Qt.alpha(tab.text.danger, 0.25) : Qt.alpha(tab.text.accent, 0.16))
                            : "transparent"
                     Text {
                         id: itemIcon

@@ -11,6 +11,17 @@ ConfigSection {
     }
 
     SettingRow {
+        label: "Tema"
+        section: "Aparência"
+        keywords: "claro escuro light dark branco preto modo sistema windows"
+        // Sistema: segue o modo de apps do Windows (claro ou escuro).
+        Segmented {
+            options: [{ label: "Do Windows", value: "system" }, { label: "Escuro", value: "dark" }, { label: "Claro", value: "light" }]
+            current: sec.value("appearance.theme", "system")
+            onPicked: value => sec.set("appearance.theme", value)
+        }
+    }
+    SettingRow {
         label: "Tama-chan"
         section: "Aparência"
         keywords: "mascote alma"

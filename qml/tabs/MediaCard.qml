@@ -49,7 +49,7 @@ Rectangle {
             text: button.glyph
             font.family: card.iconFont
             font.pixelSize: button.big ? 14 : 11
-            color: button.big ? "#16161c" : card.text.primary
+            color: button.big ? card.text.onAccent : card.text.primary
         }
         MouseArea {
             id: buttonArea
