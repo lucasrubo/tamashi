@@ -46,7 +46,7 @@ export default async function Home() {
               <WaitlistForm />
             </div>
           </div>
-          <Soul budget="tiny" interactive label="A alma do Tamashi" className="order-first h-28 w-14 shrink-0 md:order-none md:mr-8 md:h-56 md:w-28" />
+          <Soul budget="tiny" interactive label="A alma do Tamashi" className="order-first hidden h-28 w-14 shrink-0 sm:block md:order-none md:mr-8 md:h-56 md:w-28" />
         </div>
         <div className="mt-block">
           <DemoVideo
@@ -80,7 +80,7 @@ export default async function Home() {
             A alma do Tamashi ganha um papel novo: um passo a passo guiado para você conhecer cada canto da ilha, e um chat com IA para tirar dúvidas e fazer as coisas por você.
           </p>
         </div>
-        <Soul budget="lite" cycle={['calm', 'thinking', 'happy']} interactive label="A alma do Tamashi" className="h-72 w-36 md:h-96 md:w-48 md:justify-self-end" />
+        <Soul budget="lite" cycle={['calm', 'thinking', 'happy']} interactive label="A alma do Tamashi" className="h-72 w-36 justify-self-center md:h-96 md:w-48 md:justify-self-end" />
       </section>
 
       <section id="faq" aria-labelledby="faq-titulo" className="mt-section scroll-mt-24">
