@@ -57,8 +57,10 @@ Item {
     readonly property real insetLeft: ax < 0 ? edgeInset : 0
     readonly property real insetRight: ax > 0 ? edgeInset : 0
 
-    // Coluna das abas no modo vertical.
-    readonly property real tabColumnWidth: 120
+    // Nas laterais: uma faixa estreita do lado da borda só com ícones, na
+    // mesma ordem da ilha de cima, em pé: hora e Claude no topo, abas, bandeja
+    // e sino, e embaixo config, controles e energia.
+    readonly property real tabColumnWidth: 44
     // Na lateral direita o layout vertical é espelhado: a coluna das abas, a
     // hora e os botões ficam do lado da borda, como na esquerda.
     readonly property bool mirrored: vertical && ax > 0
@@ -68,6 +70,10 @@ Item {
     // x de um item de largura w posto a `x` do começo, já espelhado.
     function mx(x, w) {
         return mirrored ? width - x - w : x
+    }
+    // x de um item de largura w centrado na faixa (já espelhado).
+    function railX(w) {
+        return mx(startInset + 18 + (tabColumnWidth - w) / 2, w)
     }
     // Altura da Tama (Config > Tamanho da Tama-chan). Horizontal: fica na
     // coluna da esquerda, entre a hora (linha de 30 no topo) e a energia, a
@@ -79,7 +85,12 @@ Item {
     // A hora fica no canto de cima; clicar abre o Calendário.
     readonly property real clockHeight: 22
     // Vertical: onde começam as abas, abaixo da hora.
-    readonly property real tabsTop: clockHeight + 8
+    // Vertical: abaixo da hora (e da bolinha do Claude, que vem embaixo dela).
+    readonly property real tabsTop: 30 + 8 + (claudeOn ? 30 + 6 : 0)
+    // Altura da faixa toda (vertical), para a ilha não cortar os botões.
+    readonly property real railHeight: tabsTop + tabBar.implicitHeight + 8
+        + (trayPill.visible ? 36 : 0) + (notifyOn ? 36 : 0) + 12 + 3 * cornerSize + 2 * 6
+        + (mascotOn ? soulHeight + 6 : 0)
 
     // Margem dos dois lados (horizontal): a hora e o botão de energia.
     readonly property real sideWidth: 56
@@ -104,8 +115,7 @@ Item {
         : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - updateHeight
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
-            + (vertical ? Math.max(tabsTop + tabBar.implicitHeight + 8 + trayPill.height + cornerSize + 8,
-                                   updateHeight + contentHeight)
+            + (vertical ? Math.max(railHeight, updateHeight + contentHeight)
                         : 30 + 12 + updateHeight + contentHeight),
         // Numa ilha baixa ainda cabem a bandeja e os dois botões da direita.
         insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12)
@@ -410,7 +420,10 @@ Item {
             id: tabBar
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
-            x: island.vertical ? (island.mirrored ? parent.width - width : 0) : (parent.width - width) / 2
+            // Vertical: centrada na faixa.
+            x: island.vertical ? (island.mirrored ? parent.width - island.tabColumnWidth + (island.tabColumnWidth - width) / 2
+                                                  : (island.tabColumnWidth - width) / 2)
+                               : (parent.width - width) / 2
             y: island.vertical ? island.tabsTop : 0
 
             Repeater {
@@ -423,7 +436,7 @@ Item {
                     // Abas de ícone (Segoe Fluent Icons); nas laterais, ícone + nome.
                     readonly property string glyph: island.tabGlyphs[modelData] || ""
                     readonly property bool iconTab: glyph !== ""
-                    width: island.vertical ? island.tabColumnWidth : iconTab ? 34 : label.implicitWidth + 24
+                    width: iconTab ? 34 : label.implicitWidth + 24
                     height: 30
                     radius: height / 2
                     color: current ? Qt.alpha(island.text.accent, 0.18) : (tabHover.hovered ? Qt.alpha(island.text.primary, 0.06) : "transparent")
@@ -434,7 +447,7 @@ Item {
                         id: tabIcon
                         visible: parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
-                        x: island.vertical ? 14 : (parent.width - width) / 2
+                        x: (parent.width - width) / 2
                         text: parent.glyph
                         font.family: "Segoe Fluent Icons"
                         font.pixelSize: 15
@@ -442,9 +455,9 @@ Item {
                     }
                     Text {
                         id: label
-                        visible: !parent.iconTab || island.vertical
+                        visible: !parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
-                        x: island.vertical ? (parent.iconTab ? tabIcon.x + tabIcon.width + 10 : 14) : (parent.width - width) / 2
+                        x: (parent.width - width) / 2
                         text: modelData
                         color: current ? island.text.accent : island.text.secondary
                         font.pixelSize: 13
@@ -610,9 +623,9 @@ Item {
         id: soul
         height: island.soulHeight
         width: height * 5.6 / 11
-        x: island.vertical ? (island.mirrored ? configButton.x - 8 - width : configButton.x + configButton.width + 8)
+        x: island.vertical ? island.railX(width)
                            : powerButton.x + (powerButton.width - width) / 2
-        y: island.vertical ? powerButton.y + (powerButton.height - height) / 2
+        y: island.vertical ? configButton.y - 6 - height
                            : powerButton.y - 4 - height
         z: 1
         running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp
@@ -642,10 +655,11 @@ Item {
         id: almaClock
         visible: island.contentT > 0
         opacity: island.fade(0)
-        x: island.mx(island.startInset + 18, width)
+        x: island.vertical ? island.railX(width) : island.insetLeft + 18
         y: island.insetTop + 10 + (30 - height) / 2
         z: 1
-        text: Qt.formatTime(almaTick.now, island.clockFormat)
+        // Na faixa estreita das laterais, sem os segundos (não cabem).
+        text: Qt.formatTime(almaTick.now, island.vertical ? "HH:mm" : island.clockFormat)
         font.features: { "tnum": 1 }
         color: island.currentName === "Calendário" || clockArea.containsMouse ? island.text.accent : island.text.primary
         font.pixelSize: 14
@@ -686,8 +700,8 @@ Item {
         visible: island.contentT > 0 && island.claudeOn
         opacity: island.fade(0)
         z: 1
-        x: island.mirrored ? almaClock.x - 10 - width : almaClock.x + almaClock.width + 10
-        y: island.insetTop + 10
+        x: island.vertical ? island.railX(width) : almaClock.x + almaClock.width + 10
+        y: island.insetTop + 10 + (island.vertical ? 30 + 6 : 0)
         width: 30
         height: 30
         radius: 15
@@ -756,21 +770,21 @@ Item {
         id: powerButton
         glyph: "\uE7E8"
         panel: "Energia"
-        x: island.mx(island.startInset + 18, width)
+        x: island.vertical ? island.railX(width) : island.insetLeft + 18
         y: island.height - island.insetBottom - 12 - height
     }
     CornerButton {
         id: configButton
         glyph: "\uE713"
         panel: "Config"
-        x: island.vertical ? powerButton.x + island.dir * 2 * (width + 6) : island.width - island.insetRight - 18 - width
-        y: powerButton.y
+        x: island.vertical ? powerButton.x : island.width - island.insetRight - 18 - width
+        y: island.vertical ? powerButton.y - 2 * (height + 6) : powerButton.y
     }
     CornerButton {
         glyph: "\uE9E9"
         panel: "Controles"
-        x: island.vertical ? powerButton.x + island.dir * (width + 6) : configButton.x
-        y: island.vertical ? powerButton.y : configButton.y - height - 6
+        x: island.vertical ? powerButton.x : configButton.x
+        y: island.vertical ? powerButton.y - height - 6 : configButton.y - height - 6
     }
 
     // Sino das notificações, à esquerda da bandeja; com
@@ -782,10 +796,10 @@ Item {
         visible: island.contentT > 0 && island.notifyOn
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
-        x: island.vertical ? (anchorItem ? (island.mirrored ? anchorItem.x - 6 - width : anchorItem.x + anchorItem.width + 6)
-                                         : island.mx(island.startInset + 18, width))
+        x: island.vertical ? island.railX(width)
          : (anchorItem ? anchorItem.x - width - 6 : island.width - island.insetRight - 18 - width)
-        y: trayPill.y
+        // Vertical: embaixo da bandeja (ou no lugar dela).
+        y: island.vertical && anchorItem ? trayPill.y + trayPill.height + 6 : trayPill.y
         width: 30
         height: 30
         radius: 15
@@ -833,7 +847,7 @@ Item {
         visible: island.contentT > 0 && Tray.count > 0
         opacity: island.fade(island.anim.contentDelayMs)
         z: 1
-        x: island.vertical ? island.mx(island.startInset + 18, width) : island.width - island.insetRight - 18 - width
+        x: island.vertical ? island.railX(width) : island.width - island.insetRight - 18 - width
         y: island.vertical ? island.insetTop + 10 + island.tabsTop + tabBar.height + 8
                            : island.insetTop + 10
         width: 30
