@@ -99,26 +99,9 @@ Item {
     readonly property real layoutWidth: 440
     // Empilhados: a largura do mais largo, a altura de todos com o respiro.
     readonly property real gap: 16
-    readonly property real contentW: {
-        let w = 200
-        for (let i = 0; i < stack.count; ++i) {
-            const l = stack.itemAt(i)
-            if (l && l.item)
-                w = Math.max(w, l.item.implicitWidth > 0 ? l.item.implicitWidth : 300)
-        }
-        return w
-    }
-    readonly property real contentH: {
-        let h = 0, n = 0
-        for (let i = 0; i < stack.count; ++i) {
-            const l = stack.itemAt(i)
-            if (l && l.item) {
-                h += Math.max(40, l.item.implicitHeight)
-                ++n
-            }
-        }
-        return n > 0 ? h + (n - 1) * gap : 120
-    }
+    // Pelo tamanho da coluna dos painéis (cada um no tamanho que pede).
+    readonly property real contentW: Math.max(200, column.implicitWidth)
+    readonly property real contentH: column.implicitHeight > 0 ? column.implicitHeight : 120
     readonly property real cardW: Math.min(host.width * 0.5, contentW + bandX + 2 * pad)
     readonly property real cardH: Math.min(host.height * 0.7, contentH + bandY + 2 * pad)
     readonly property real targetW: active && open ? cardW : 0
@@ -287,7 +270,6 @@ Item {
                 id: column
                 x: widget.ax < 0 ? widget.pad : widget.ax > 0 ? parent.width - width - widget.pad : (parent.width - width) / 2
                 y: widget.ay < 0 ? widget.pad : widget.ay > 0 ? parent.height - height - widget.pad : (parent.height - height) / 2
-                width: widget.contentW
                 spacing: widget.gap
                 opacity: widget.open && widget.sw > widget.cardW * 0.85 ? 1 : 0
                 visible: opacity > 0
@@ -299,8 +281,9 @@ Item {
                         required property string modelData
                         required property int index
                         active: widget.open || widget.sw > 4
-                        width: widget.contentW
+                        width: item ? (item.implicitWidth > 0 ? item.implicitWidth : 300) : 0
                         height: item ? Math.max(40, item.implicitHeight) : 0
+                        onStatusChanged: if (status === Loader.Error) console.warn("painel da borda não carregou:", modelData)
                         sourceComponent: modelData === "media" ? mediaPanel
                                        : modelData === "claude" ? claudePanel
                                        : modelData === "notifications" ? notificationsPanel
@@ -320,7 +303,7 @@ Item {
                         Rectangle {
                             visible: parent.index > 0
                             y: -widget.gap / 2
-                            width: parent.width
+                            width: column.width
                             height: 1
                             color: Qt.alpha(widget.text.primary, 0.08)
                         }
