@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { FRAME, ISLAND, SPRING } from '@/lib/tokens';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
+import { useMe, type Me } from '@/lib/auth/useMe';
 import { NAV_ICONS } from './NavIcons';
 import { Soul } from './Soul';
 
@@ -69,6 +70,7 @@ export function SiteHeader() {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const pathname = usePathname();
   const reduced = useReducedMotionSafe();
+  const me = useMe();
 
   // Tamanho final da ilha, pelo conteúdo; é ele que reserva o espaço da página.
   useLayoutEffect(() => {
@@ -157,12 +159,22 @@ export function SiteHeader() {
               );
             })}
             <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(NAV.length + 1)}>
-              <Link href="/#lista" className="ml-1.5 block whitespace-nowrap rounded-full bg-accent px-3 py-1 font-medium text-bg">Entrar na lista</Link>
+              {me ? (
+                <Link href="/conta" aria-label="Minha conta" className="ml-1.5 block size-7 overflow-hidden rounded-full ring-1 ring-line">
+                  {me.avatar_url
+                    // Fotos vêm de domínios variados (Google, Discord, upload): <img> em vez de next/image.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={me.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+                    : <span className="flex size-full items-center justify-center bg-accent text-caption font-semibold text-bg">{me.username[0].toUpperCase()}</span>}
+                </Link>
+              ) : (
+                <Link href="/entrar" className="ml-1.5 block whitespace-nowrap rounded-full bg-accent px-3 py-1 font-medium text-bg">Entrar na lista</Link>
+              )}
             </motion.div>
           </nav>
         </div>
       </motion.header>
-      <MobileDock ref={dock} pathname={pathname} reduced={reduced} />
+      <MobileDock ref={dock} pathname={pathname} reduced={reduced} me={me} />
     </>
   );
 }
@@ -172,7 +184,7 @@ export function SiteHeader() {
 const DOCK_LEFT = NAV.slice(0, 2);
 const DOCK_RIGHT = NAV.slice(2);
 
-function MobileDock({ ref, pathname, reduced }: { ref: React.Ref<HTMLElement>; pathname: string; reduced: boolean }) {
+function MobileDock({ ref, pathname, reduced, me }: { ref: React.Ref<HTMLElement>; pathname: string; reduced: boolean; me: Me | null | undefined }) {
   const item = (n: (typeof NAV)[number]) => {
     const current = pathname.startsWith(n.href);
     return (
@@ -200,9 +212,9 @@ function MobileDock({ ref, pathname, reduced }: { ref: React.Ref<HTMLElement>; p
     >
       {DOCK_LEFT.map(item)}
       <Link
-        href="/#lista"
-        aria-label="Entrar na lista de espera"
-        title="Entrar na lista"
+        href={me ? '/conta' : '/entrar'}
+        aria-label={me ? 'Minha conta' : 'Entrar na lista de espera'}
+        title={me ? 'Minha conta' : 'Entrar na lista de espera'}
         className="relative mx-1 -mt-7 flex size-15 items-center justify-center overflow-hidden rounded-full bg-fg shadow-island ring-6 ring-frame transition-transform active:scale-95"
       >
         {/* A Tama é clara: invertida (e girada de volta no matiz) ela fica escura no círculo branco. */}
