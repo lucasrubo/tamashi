@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QtEndian>
 #include <QJSEngine>
 #include <QPointer>
 #include <QSet>
@@ -22,6 +23,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
+#include <mutex>
 #include <utility>
 
 namespace wun = winrt::Windows::UI::Notifications;
@@ -134,14 +137,57 @@ QVariantMap read(const wun::UserNotification &n)
 // O som da notificação (assets/sounds/notify.wav, ao lado do exe), lido uma
 // vez e tocado da memória pelo PlaySound: começa na hora. O MCI com mp3 abria
 // o DirectShow na primeira notificação, atrasava muito e às vezes nem tocava.
+// O WAV com as amostras multiplicadas pelo volume (PCM de 16 bits; outro
+// formato toca como está).
+QByteArray scaled(const QByteArray &wav, int volume)
+{
+    QByteArray out = wav;
+    if (volume >= 100 || out.size() < 12)
+        return out;
+    const qreal gain = volume / 100.0;
+    bool pcm16 = false;
+    qsizetype at = 12;
+    while (at + 8 <= out.size()) {
+        const QByteArray id = out.mid(at, 4);
+        const quint32 size = qFromLittleEndian<quint32>(out.constData() + at + 4);
+        const qsizetype body = at + 8;
+        if (id == "fmt " && body + 16 <= out.size())
+            pcm16 = qFromLittleEndian<quint16>(out.constData() + body) == 1
+                 && qFromLittleEndian<quint16>(out.constData() + body + 14) == 16;
+        if (id == "data" && pcm16) {
+            auto *s = reinterpret_cast<qint16 *>(out.data() + body);
+            const qsizetype n = qMin<qsizetype>(size, out.size() - body) / 2;
+            for (qsizetype i = 0; i < n; ++i)
+                s[i] = qint16(qBound(-32768.0, s[i] * gain, 32767.0));
+            break;
+        }
+        at = body + size + (size & 1);
+    }
+    return out;
+}
+
+// Volume em Config > Notificações (0 = mudo).
 void playSound()
 {
     static const QByteArray wav = [] {
         QFile f(QCoreApplication::applicationDirPath() + QStringLiteral("/assets/sounds/notify.wav"));
         return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
     }();
-    if (!wav.isEmpty())
-        PlaySoundW(reinterpret_cast<LPCWSTR>(wav.constData()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    if (wav.isEmpty())
+        return;
+    const int volume = qBound(0, Config::instance() ? Config::instance()->shell().value(QStringLiteral("notifications")).toMap()
+                                      .value(QStringLiteral("volume"), 100).toInt() : 100, 100);
+    if (volume == 0)
+        return;
+    // O PlaySound assíncrono lê da memória enquanto toca: cada volume fica
+    // guardado (no máximo 101 cópias pequenas).
+    static std::mutex lock;
+    static std::map<int, QByteArray> cache;
+    std::lock_guard guard(lock);
+    QByteArray &buf = cache[volume];
+    if (buf.isEmpty())
+        buf = scaled(wav, volume);
+    PlaySoundW(reinterpret_cast<LPCWSTR>(buf.constData()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 
 } // namespace
@@ -275,6 +321,11 @@ void NotificationService::apply(const QVariantList &polled, const QString &acces
         emit arrived(m.value(QStringLiteral("app")).toString(), m.value(QStringLiteral("title")).toString(),
                      m.value(QStringLiteral("body")).toString());
     }
+}
+
+void NotificationService::previewSound()
+{
+    playSound();
 }
 
 void NotificationService::markRead()

@@ -38,6 +38,8 @@ public:
     QString access() const { return m_access; }
 
     Q_INVOKABLE void markRead();
+    // Toca o som da notificação no volume da Config (para testar).
+    Q_INVOKABLE void previewSound();
     // Tira da Central de Notificações do Windows também.
     Q_INVOKABLE void dismiss(uint id);
     Q_INVOKABLE void clear();

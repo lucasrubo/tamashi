@@ -12,7 +12,9 @@ Item {
     readonly property var text: tokens.text
     readonly property real rowHeight: 38
 
-    readonly property var sections: ["Ilha", "Teclado", "Sistema", "Moldura", "Sobre"]
+    // Ilha: como ela abre e mostra as janelas. Bolhas: o que fica ao lado
+    // dela. Notificações: o que chega. Aparência: cor, Tama e moldura.
+    readonly property var sections: ["Ilha", "Bolhas", "Notificações", "Aparência", "Teclado", "Sistema", "Sobre"]
     property string section: "Ilha"
 
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
@@ -289,9 +291,17 @@ Item {
     }
 
     // Seções da Config, no mesmo estilo das abas da ilha.
-    Row {
+    Flow {
         id: sectionBar
         anchors.horizontalCenter: parent.horizontalCenter
+        // Do tamanho das seções, para ficar no centro; quebra em duas
+        // linhas quando a ilha é estreita (laterais).
+        width: Math.min(tab.layoutWidth, tab.sections.reduce((w, name) => w + sectionMetrics.advanceWidth(name) + 26, -4) + 2)
+        FontMetrics {
+            id: sectionMetrics
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+        }
         opacity: tab.filtering ? 0.5 : 1
         spacing: 4
         Repeater {
@@ -716,8 +726,8 @@ Item {
             }
         }
         SettingRow {
-            label: "Som tocando"
-            section: "Ilha"
+            label: "Estilo do som"
+            section: "Bolhas"
             keywords: "música visualizer bolha linha onda áudio"
             Segmented {
                 options: [{ label: "Formas", value: "orb" }, { label: "Linha", value: "line" }]
@@ -727,7 +737,7 @@ Item {
         }
         SettingRow {
             label: "Cor do som"
-            section: "Ilha"
+            section: "Bolhas"
             keywords: "música visualizer cor roxo tema"
             Segmented {
                 options: [{ label: "Roxa", value: "music" }, { label: "Do tema", value: "theme" }]
@@ -736,8 +746,8 @@ Item {
             }
         }
         SettingRow {
-            label: "Fixar widget à esquerda"
-            section: "Ilha"
+            label: "Adicionar widget à esquerda"
+            section: "Bolhas"
             keywords: "bolha fixar widget cpu memória ram bateria mídia esquerda"
             Segmented {
                 options: [{ label: "CPU", value: "cpu" }, { label: "Memória", value: "ram" },
@@ -750,7 +760,7 @@ Item {
             id: pinsRow
             readonly property var items: tab.shellValue("island.bubbles.left", [])
             label: "Fixados à esquerda"
-            section: "Ilha"
+            section: "Bolhas"
             keywords: "bolha fixar app script pasta esquerda remover"
             available: items.length > 0
             // Cada fixado vira um chip; o × tira.
@@ -799,7 +809,7 @@ Item {
         }
         SettingRow {
             label: "\"Fixar no Tamashi\" no Explorer"
-            section: "Ilha"
+            section: "Bolhas"
             keywords: "botão direito menu contexto explorer fixar arquivo pasta app script"
             Toggle {
                 checked: Pins.explorerMenu
@@ -816,19 +826,46 @@ Item {
         }
         SettingRow {
             label: "Notificações do Windows"
-            section: "Ilha"
+            section: "Notificações"
             Toggle {
                 checked: tab.shellValue("notifications.enabled", true)
                 onToggled: value => Config.setValue("shell", "notifications.enabled", value)
             }
         }
         SettingRow {
-            label: "Resumo da notificação na ilha"
-            section: "Ilha"
+            label: "Resumo numa linha na ilha"
+            section: "Notificações"
             keywords: "notificação resumo linha pílula aviso"
             Toggle {
                 checked: tab.shellValue("notifications.summary", true)
                 onToggled: value => Config.setValue("shell", "notifications.summary", value)
+            }
+        }
+        SettingRow {
+            label: "Volume do som"
+            section: "Notificações"
+            keywords: "som volume tama notificação mudo alto baixo"
+            Row {
+                spacing: 8
+                Stepper {
+                    anchors.verticalCenter: parent.verticalCenter
+                    value: tab.shellValue("notifications.volume", 100)
+                    step: 10
+                    from: 0
+                    to: 100
+                    unit: "%"
+                    zeroText: "Mudo"
+                    onChanged: value => {
+                        Config.setValue("shell", "notifications.volume", value)
+                        Notifications.previewSound()
+                    }
+                }
+                // Ouvir de novo sem mudar o volume.
+                StepButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    glyph: "\u25B6"
+                    onPressed: Notifications.previewSound()
+                }
             }
         }
         SettingRow {
@@ -882,7 +919,7 @@ Item {
         }
         SettingRow {
             label: "Tama-chan"
-            section: "Ilha"
+            section: "Aparência"
             keywords: "mascote alma"
             Toggle {
                 checked: tab.shellValue("mascot.enabled", false)
@@ -891,7 +928,7 @@ Item {
         }
         SettingRow {
             label: "Tamanho da Tama-chan"
-            section: "Ilha"
+            section: "Aparência"
             Stepper {
                 // Valores antigos (até 160) caem na faixa nova, como na ilha.
                 value: Math.max(28, Math.min(48, tab.shellValue("mascot.size", 36)))
@@ -903,7 +940,7 @@ Item {
         }
         SettingRow {
             label: "Cor de destaque"
-            section: "Ilha"
+            section: "Aparência"
             keywords: "tema cor acento branco vermelho azul roxo verde"
             Row {
                 spacing: 8
@@ -928,7 +965,7 @@ Item {
         }
         SettingRow {
             label: "Espessura da moldura"
-            section: "Moldura"
+            section: "Aparência"
             Stepper {
                 value: tab.tokens.frame.thickness
                 onChanged: value => Config.setValue("tokens", "frame.thickness", value)
@@ -936,7 +973,7 @@ Item {
         }
         SettingRow {
             label: "Transparência"
-            section: "Moldura"
+            section: "Aparência"
             keywords: "opacidade"
             Stepper {
                 value: Math.round((1 - (tab.tokens.frame.opacity === undefined ? 1 : tab.tokens.frame.opacity)) * 100)
@@ -948,7 +985,7 @@ Item {
         }
         SettingRow {
             label: "Raio dos cantos"
-            section: "Moldura"
+            section: "Aparência"
             keywords: "arredondado borda"
             Stepper {
                 value: tab.tokens.frame.radius
