@@ -1,4 +1,5 @@
 import { ATALHOS, GESTOS } from '@/content/atalhos';
+import { FAQ } from '@/content/faq';
 import { RECURSOS } from '@/content/recursos';
 import { PAGES, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 
@@ -29,6 +30,8 @@ export function buildLlmsTxt(): string {
   for (const a of ATALHOS) lines.push(`- **${a.keys.join(' + ')}** (${a.title}): ${a.text}`);
   lines.push('', '## Gestos com o mouse', '');
   for (const g of GESTOS) lines.push(`- **${g.title}**: ${g.text}`);
-  lines.push('', '## Optional', '', `- [Changelog](${url('/versoes')}): notas de cada versão publicada`, `- [Privacidade](${url('/privacidade')}): dados coletados e como desligar o envio de relatórios`, '');
+  lines.push('', '## Perguntas frequentes', '');
+  for (const f of FAQ) lines.push(`### ${f.q}`, '', f.a, '');
+  lines.push('## Optional', '', `- [Changelog](${url('/versoes')}): notas de cada versão publicada`, `- [Privacidade](${url('/privacidade')}): dados coletados e como desligar o envio de relatórios`, '');
   return lines.join('\n');
 }

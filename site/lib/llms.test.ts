@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildLlmsTxt } from './llms';
 import { RECURSOS } from '@/content/recursos';
 import { ATALHOS } from '@/content/atalhos';
+import { FAQ } from '@/content/faq';
 
 describe('buildLlmsTxt', () => {
   const txt = buildLlmsTxt();
@@ -13,5 +14,6 @@ describe('buildLlmsTxt', () => {
   it('traz todos os recursos e atalhos do site', () => {
     for (const r of RECURSOS) expect(txt).toContain(`### ${r.title}`);
     for (const a of ATALHOS) expect(txt).toContain(`**${a.keys.join(' + ')}**`);
+    for (const f of FAQ) expect(txt).toContain(`### ${f.q}`);
   });
 });

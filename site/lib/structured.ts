@@ -1,3 +1,4 @@
+import { FAQ } from '@/content/faq';
 import { RECURSOS } from '@/content/recursos';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 
@@ -26,6 +27,11 @@ export function homeStructuredData(latestVersion?: string) {
         screenshot: `${SITE_URL}/media/hero.jpg`,
         ...(latestVersion ? { softwareVersion: latestVersion } : {}),
         featureList: RECURSOS.map((r) => r.title),
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${SITE_URL}/#faq`,
+        mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
       },
     ],
   };

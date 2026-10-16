@@ -31,12 +31,12 @@ export function SiteScroll({ children }: { children: ReactNode }) {
         className="size-full [&>div]:block!"
         style={{ scrollPaddingTop: `calc(var(--island-bottom, 64px) + 1rem)` }}
       >
-        <div style={{ paddingTop: `calc(var(--island-bottom, 64px) - ${FRAME.thickness}px)` }}>{children}</div>
+        <div style={{ paddingTop: `calc(var(--island-bottom, 64px) - ${FRAME.thickness}px)`, paddingBottom: 'var(--dock-height, 0px)' }}>{children}</div>
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar
         orientation="vertical"
         className="z-50 flex w-2.5 touch-none select-none p-0.5 transition-opacity duration-300 data-[state=hidden]:opacity-0"
-        style={{ paddingTop: FRAME.radius, paddingBottom: FRAME.radius }}
+        style={{ paddingTop: FRAME.radius, paddingBottom: `calc(${FRAME.radius}px + var(--dock-height, 0px))` }}
       >
         <ScrollArea.Thumb className="relative flex-1 rounded-full bg-fg/20 transition-colors hover:bg-fg/40 before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-11 before:min-w-11 before:-translate-1/2" />
       </ScrollArea.Scrollbar>

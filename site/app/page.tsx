@@ -8,6 +8,7 @@ import { Soul } from '@/components/Soul';
 import { fetchReleases, formatDate } from '@/lib/releases';
 import { JsonLd } from '@/components/JsonLd';
 import { homeStructuredData } from '@/lib/structured';
+import { Faq } from '@/components/Faq';
 
 export const revalidate = 600;
 
@@ -57,7 +58,8 @@ export default async function Home() {
 
       <section aria-labelledby="recursos-titulo" className="mt-section">
         <h2 id="recursos-titulo" className="text-heading font-semibold tracking-tight">Tudo a um gesto de distância</h2>
-        <div className="mt-block grid gap-x-12 gap-y-16 md:grid-cols-2">
+        {/* Celular: carrossel com rolagem lateral e encaixe; a partir do md, grade de 2. */}
+        <div className="-mx-4 mt-block flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:scroll-px-6 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-x-12 md:gap-y-16 md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
           {FEATURES.map((f) => (
             <FeatureCard
               key={f.title} title={f.title} text={f.text} href={f.href}
@@ -79,6 +81,11 @@ export default async function Home() {
           </p>
         </div>
         <Soul budget="lite" cycle={['calm', 'thinking', 'happy']} interactive label="A alma do Tamashi" className="h-72 w-36 md:h-96 md:w-48 md:justify-self-end" />
+      </section>
+
+      <section id="faq" aria-labelledby="faq-titulo" className="mt-section scroll-mt-24">
+        <h2 id="faq-titulo" className="text-heading font-semibold tracking-tight">Perguntas frequentes</h2>
+        <Faq />
       </section>
 
       <section aria-labelledby="beta-titulo" className="mt-section border-t border-line pt-12">
