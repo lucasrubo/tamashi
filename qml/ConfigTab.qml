@@ -12,7 +12,7 @@ Item {
     readonly property var text: tokens.text
     readonly property real rowHeight: 38
 
-    readonly property var sections: ["Ilha", "Teclado", "Sistema", "Moldura"]
+    readonly property var sections: ["Ilha", "Teclado", "Sistema", "Moldura", "Sobre"]
     property string section: "Ilha"
 
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
@@ -179,7 +179,7 @@ Item {
         property bool available: true
         readonly property bool searchHit: available && tab.filtering
                                           && tab.matches(label + " " + section + " " + keywords)
-        // Com o feedback aberto, o Sistema mostra só ele: a lista inteira mais
+        // Com o feedback aberto, o Sobre mostra só ele: a lista inteira mais
         // o texto passava da altura da ilha e o botão Enviar era cortado.
         visible: tab.filtering ? searchHit
                : available && section === tab.section && !(tab.feedbackOpen && label !== "Enviar feedback")
@@ -500,7 +500,7 @@ Item {
         }
         SettingRow {
             label: "Enviar feedback"
-            section: "Sistema"
+            section: "Sobre"
             keywords: "bug ideia sugestão problema"
             Rectangle {
                 width: feedbackLabel.implicitWidth + 24
@@ -531,7 +531,7 @@ Item {
         }
         // Texto do feedback: tipo, mensagem e enviar.
         Column {
-            visible: tab.section === "Sistema" && tab.feedbackOpen && !tab.filtering
+            visible: tab.section === "Sobre" && tab.feedbackOpen && !tab.filtering
             width: column.width
             spacing: 8
 
@@ -631,7 +631,7 @@ Item {
         }
         SettingRow {
             label: "Reiniciar o Tamashi"
-            section: "Sistema"
+            section: "Sobre"
             Rectangle {
                 width: restartLabel.implicitWidth + 24
                 height: 28
@@ -655,7 +655,7 @@ Item {
         // Versão instalada e consulta manual de atualização.
         SettingRow {
             label: "Versão " + Updater.currentVersion
-            section: "Sistema"
+            section: "Sobre"
             keywords: "atualização atualizar update"
             Row {
                 spacing: 10
