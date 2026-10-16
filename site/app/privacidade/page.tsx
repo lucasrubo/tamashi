@@ -41,15 +41,14 @@ export default function PrivacidadePage() {
         <h2 className="text-title font-semibold">O que fica só no seu PC</h2>
         <p className="mt-4">
           Para funcionar, o Tamashi escuta o teclado (os atalhos, como a tecla Windows) e lê as notificações do Windows (para
-          mostrar na ilha). Nada disso sai do computador. O log e os relatórios de erro também ficam guardados no PC, em
-          %LOCALAPPDATA%\Tamashi.
+          mostrar na ilha). Nada disso sai do computador. O log e os relatórios de erro também ficam guardados no PC.
         </p>
       </section>
 
       <section className="max-w-text border-t border-line py-8">
         <h2 className="text-title font-semibold">Onde fica e por quanto tempo</h2>
         <p className="mt-4">
-          Os dados vão para um banco no Supabase. Logs e relatórios de erro são apagados depois de 90 dias. Um dispositivo que
+          Os dados ficam guardados num servidor na nuvem, com acesso restrito. Logs e relatórios de erro são apagados depois de 90 dias. Um dispositivo que
           não aparece há 180 dias também é apagado. Feedback, votos e e-mails da lista de espera ficam até você pedir para
           apagar.
         </p>
@@ -60,12 +59,12 @@ export default function PrivacidadePage() {
         <ul className="mt-4 list-disc space-y-1.5 pl-5 marker:text-muted">
           <li>
             Para parar de enviar, desligue <strong className="font-medium">Enviar relatórios de erro</strong> em Config ›
-            Sistema. Desligado, o app não manda ping, erros nem log.
+            Sistema. Desligado, o app para de enviar erros e log.
           </li>
           <li>
             Para ver ou apagar o que já foi enviado, escreva para{' '}
-            <a href={`mailto:${EMAIL}`} className="text-accent underline underline-offset-4">{EMAIL}</a>. Se puder, mande o ID
-            do dispositivo: ele aparece em %LOCALAPPDATA%\Tamashi\logs\tamashi.log, logo depois da palavra “dispositivo”.
+            <a href={`mailto:${EMAIL}`} className="text-accent underline underline-offset-4">{EMAIL}</a>. A gente te ajuda a achar o
+            que é seu.
           </li>
         </ul>
       </section>
