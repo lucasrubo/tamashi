@@ -6,6 +6,8 @@ import { resgateMessage, type Resgate } from '@/lib/auth/messages';
 import { signOut } from '@/app/auth/actions';
 import { SITE_URL } from '@/lib/site';
 import { ProfileForm } from '@/components/conta/ProfileForm';
+import { ConnectedAccounts } from '@/components/conta/ConnectedAccounts';
+import { vinculoMessage } from '@/lib/auth/identities';
 import { AvatarForm } from '@/components/conta/AvatarForm';
 import { Invites, type Convite } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
@@ -31,6 +33,9 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const { data: convites } = liberado ? await supabase.rpc('meus_convites') : { data: [] };
   const origin = (await headers()).get('origin') ?? SITE_URL;
   const resgate = RESGATES.find((r) => r === sp.convite);
+  const { data: ids } = await supabase.auth.getUserIdentities();
+  const identities = ids?.identities ?? [];
+  const vinculo = vinculoMessage(sp.vinculo);
 
   return (
     <div className="mx-auto box-content max-w-text px-4 pt-block sm:px-6">
@@ -42,6 +47,15 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
         <h2 className="text-title font-semibold">Perfil</h2>
         <AvatarForm url={perfil.avatar_url} username={perfil.username} />
         <ProfileForm username={perfil.username} email={auth.user.email ?? ''} />
+      </section>
+
+      <section className="mt-block border-t border-line pt-8">
+        <h2 className="text-title font-semibold">Contas conectadas</h2>
+        <p className="mt-2 mb-4 text-small text-muted">Entre com qualquer uma delas. O link no e-mail também continua valendo.</p>
+        {vinculo && (
+          <p role="status" className={`mb-4 rounded-tile border px-4 py-3 text-small ${vinculo.ok ? 'border-line' : 'border-danger/40 text-danger'}`}>{vinculo.message}</p>
+        )}
+        <ConnectedAccounts conectados={identities.map((i) => i.provider)} total={identities.length} />
       </section>
 
       <section className="mt-block border-t border-line pt-8">

@@ -1,10 +1,13 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/auth/server';
 import { createAdminClient } from '@/lib/auth/admin';
 import { normalizeUsername, usernameError } from '@/lib/auth/username';
 import { avatarError, avatarPath } from '@/lib/auth/avatar';
+import { canUnlink, isProvider, vinculoPath } from '@/lib/auth/identities';
+import { SITE_URL } from '@/lib/site';
 
 export type FieldState = { ok: boolean; message: string };
 
@@ -89,4 +92,37 @@ export async function deleteAccount(_prev: FieldState, form: FormData): Promise<
   }
   await supabase.auth.signOut();
   redirect('/');
+}
+
+// Liga Google ou Discord à conta logada: vai ao provedor e volta pelo callback.
+export async function linkProvider(form: FormData): Promise<void> {
+  const provider = String(form.get('provider'));
+  if (!isProvider(provider)) redirect('/conta');
+  const { supabase } = await session();
+  const origin = (await headers()).get('origin') ?? SITE_URL;
+  const redirectTo = `${origin}/auth/callback?voltar=${encodeURIComponent(vinculoPath(provider))}`;
+  const { data, error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo } });
+  if (error || !data.url) {
+    console.error('linkIdentity', error);
+    redirect(vinculoPath(error?.code ?? 'erro'));
+  }
+  redirect(data.url);
+}
+
+export async function unlinkProvider(form: FormData): Promise<void> {
+  const provider = String(form.get('provider'));
+  if (!isProvider(provider)) redirect('/conta');
+  const { supabase } = await session();
+  const { data } = await supabase.auth.getUserIdentities();
+  const identities = data?.identities ?? [];
+  const alvo = identities.find((i) => i.provider === provider);
+  if (!alvo) redirect('/conta');
+  if (!canUnlink(identities.length)) redirect(vinculoPath('ultimo'));
+  const { error } = await supabase.auth.unlinkIdentity(alvo);
+  if (error) {
+    console.error('unlinkIdentity', error);
+    redirect(vinculoPath(error.code ?? 'erro'));
+  }
+  revalidatePath('/conta');
+  redirect(vinculoPath(`removido_${provider}`));
 }
