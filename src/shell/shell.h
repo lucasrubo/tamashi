@@ -49,6 +49,9 @@ public:
     // Pesquisa precisa de teclado: a janela passa a aceitar foco e o pega.
     // Ao desligar, devolve o foco para a janela que estava ativa antes.
     Q_INVOKABLE void setInteractive(QQuickWindow *window, bool on);
+    // Abriu um app pela ilha: ao fechar, o foco fica para ele, sem voltar
+    // para a janela de antes (que jogaria o app recém-aberto para trás).
+    Q_INVOKABLE void handOffForeground();
     Q_INVOKABLE void quit();
     // Atalho da ilha (toque no Win ou tecla configurada), inclusive com um
     // app em tela cheia: aí a ilha aparece por cima até recolher.
@@ -159,5 +162,6 @@ public:
     void scheduleRecover();
     void scheduleRaise();
     void ensureTopmost();
+    void ensureFitted();
     void checkFullscreen();
 };

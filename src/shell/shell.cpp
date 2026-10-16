@@ -11,6 +11,7 @@
 #include <QRegion>
 #include <QProcess>
 #include <QScreen>
+#include <qscreen_platform.h>
 #include <QTimer>
 #include <QtMath>
 
@@ -64,7 +65,10 @@ LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 recover = true;
         }
     }
-    if (msg == WM_WTSSESSION_CHANGE && (wp == WTS_SESSION_UNLOCK || wp == WTS_CONSOLE_CONNECT))
+    // Acesso remoto conectando (ou voltando para o console): a resolução e
+    // a escala costumam mudar junto.
+    if (msg == WM_WTSSESSION_CHANGE && (wp == WTS_SESSION_UNLOCK || wp == WTS_CONSOLE_CONNECT
+                                        || wp == WTS_REMOTE_CONNECT || wp == WTS_REMOTE_DISCONNECT))
         recover = true;
     if (recover) {
         if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
@@ -588,6 +592,7 @@ void Shell::attach(QQuickWindow *window)
         checkFullscreen();
         // Nem toda perda do topmost vem com troca de foco.
         ensureTopmost();
+        ensureFitted();
     });
     m_fullscreenPoll.start();
 }
@@ -760,6 +765,39 @@ void Shell::fitToScreen(QQuickWindow *window)
         if (now != screen)
             scheduleRecover();
     });
+}
+
+// Rede de segurança da troca de resolução (acesso remoto, escala): o Qt
+// reposiciona a janela no WM_DPICHANGED depois do geometryChanged, e ela
+// ficava do tamanho velho, cortada para fora da tela. Confere pelo Windows
+// (retângulo do monitor contra o da janela) e reencaixa se não bater.
+void Shell::ensureFitted()
+{
+    for (QQuickWindow *w : std::as_const(m_windows)) {
+        if (!w || !w->isVisible())
+            continue;
+        QScreen *screen = targetScreenOf(w);
+        auto *native = screen ? screen->nativeInterface<QNativeInterface::QWindowsScreen>() : nullptr;
+        if (!native)
+            continue;
+        MONITORINFO info{sizeof(info)};
+        RECT rect{};
+        const HWND hwnd = hwndOf(w);
+        if (!GetMonitorInfoW(native->handle(), &info) || !GetWindowRect(hwnd, &rect))
+            continue;
+        if (EqualRect(&rect, &info.rcMonitor))
+            continue;
+        if (w->screen() != screen)
+            w->setScreen(screen);
+        w->setGeometry(screen->geometry());
+        // O Qt ainda com a geometria velha do monitor: vai direto pelo Windows.
+        if (GetWindowRect(hwnd, &rect) && !EqualRect(&rect, &info.rcMonitor)) {
+            const RECT &m = info.rcMonitor;
+            SetWindowPos(hwnd, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        applyTaskbar();
+    }
 }
 
 void Shell::scheduleRecover()
@@ -939,6 +977,14 @@ void Shell::setInteractive(QQuickWindow *window, bool on)
             SetForegroundWindow(m_previousForeground);
         m_previousForeground = nullptr;
     }
+}
+
+void Shell::handOffForeground()
+{
+    m_previousForeground = nullptr;
+    // Apps do shell:AppsFolder abrem por outro processo (explorer, broker):
+    // sem isso a janela nova pode nascer atrás, só piscando na barra.
+    AllowSetForegroundWindow(ASFW_ANY);
 }
 
 bool Shell::autostart()

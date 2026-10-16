@@ -46,6 +46,10 @@ FocusScope {
     }
 
     function run(i) {
+        // A conta só copia: aí o foco volta para onde a pessoa vai colar.
+        const item = list.itemAtIndex(i)
+        if (item && item.kind !== "calc")
+            Shell.handOffForeground()
         if (Search.launch(i))
             tab.done()
     }
@@ -127,6 +131,9 @@ FocusScope {
             required property string detail
             required property bool recent
             readonly property bool hovered: rowArea.containsMouse || forgetArea.containsMouse
+            // Recentes mais apagados, para separar dos resultados; a linha
+            // escolhida volta inteira.
+            readonly property real contentOpacity: recent && index !== tab.selected ? 0.55 : 1
 
             width: list.width
             height: tab.rowHeight
@@ -135,6 +142,7 @@ FocusScope {
 
             Image {
                 id: appIcon
+                opacity: row.contentOpacity
                 anchors.verticalCenter: parent.verticalCenter
                 x: 14
                 width: 22
@@ -148,6 +156,7 @@ FocusScope {
             }
             Text {
                 anchors.centerIn: appIcon
+                opacity: row.contentOpacity
                 visible: !appIcon.visible
                 text: row.kind === "calc" ? "=" : row.kind === "setting" ? "\uE713" : "↗"
                 font.family: row.kind === "setting" ? "Segoe Fluent Icons" : Qt.application.font.family
@@ -160,6 +169,7 @@ FocusScope {
                 x: 48
                 width: parent.width - x - detailText.implicitWidth - (forgetButton.visible ? forgetButton.width + 6 : 0) - 28
                 text: row.name
+                opacity: row.contentOpacity
                 color: tab.text.primary
                 font.pixelSize: 14
                 font.weight: row.kind === "calc" ? Font.DemiBold : Font.Normal
@@ -167,6 +177,7 @@ FocusScope {
             }
             Text {
                 id: detailText
+                opacity: row.contentOpacity
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: forgetButton.visible ? forgetButton.left : parent.right
                 anchors.rightMargin: forgetButton.visible ? 6 : 14
@@ -275,6 +286,8 @@ FocusScope {
         }
         function run(what) {
             visible = false
+            if (what !== "copyPath")
+                Shell.handOffForeground()
             if (Search.runAction(row, what) && what !== "copyPath")
                 tab.done()
         }
