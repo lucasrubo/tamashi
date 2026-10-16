@@ -192,6 +192,23 @@ Window {
                                          calendar: "Calendário", power: "Energia", controls: "Controles" })
     readonly property var panelGlyphs: ({ media: "\uE8D6", notifications: "\uEA8F", tray: "\uE712",
                                           calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9" })
+    // Lista de nomes vinda da config: lista, texto ou (gravado com o bug de
+    // antes) listas dentro de listas. Listas do C++ não passam no
+    // Array.isArray, por isso o length.
+    function nameList(v) {
+        const out = []
+        const walk = x => {
+            if (typeof x === "string") {
+                if (x !== "" && out.indexOf(x) < 0)
+                    out.push(x)
+            } else if (x && typeof x === "object" && typeof x.length === "number") {
+                for (let i = 0; i < x.length; ++i)
+                    walk(x[i])
+            }
+        }
+        walk(v)
+        return out
+    }
     readonly property var corners: {
         const w = Config.shell.widgets || {}
         const m = Object.assign({}, w.corners || {})
@@ -199,9 +216,12 @@ Window {
         if (!w.corners && w.media && w.media !== "off")
             m[w.media] = "media"
         const out = {}
+        // Um painel mora num lugar só (o primeiro, se a config repetir).
+        const seen = []
         for (const sp of spots) {
             // Versão anterior: um painel por lugar (texto, não lista).
-            const list = (Array.isArray(m[sp]) ? m[sp] : m[sp] ? [m[sp]] : []).filter(p => panelNames[p])
+            const list = nameList(m[sp]).filter(p => panelNames[p] && seen.indexOf(p) < 0)
+            seen.push(...list)
             if (sp !== position && list.length > 0)
                 out[sp] = list
         }

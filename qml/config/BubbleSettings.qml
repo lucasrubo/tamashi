@@ -6,6 +6,24 @@ import Tamashi
 ConfigSection {
     id: sec
 
+    // Lista de nomes vinda da config: lista, texto ou (gravado com o bug de
+    // antes) listas dentro de listas. Listas do C++ não passam no
+    // Array.isArray, por isso o length.
+    function nameList(v) {
+        const out = []
+        const walk = x => {
+            if (typeof x === "string") {
+                if (x !== "" && out.indexOf(x) < 0)
+                    out.push(x)
+            } else if (x && typeof x === "object" && typeof x.length === "number") {
+                for (let i = 0; i < x.length; ++i)
+                    walk(x[i])
+            }
+        }
+        walk(v)
+        return out
+    }
+
     SettingRow {
         label: "Estilo do som"
         section: "Bolhas"
@@ -43,7 +61,7 @@ ConfigSection {
         readonly property var corners: sec.value("widgets.corners", {})
         // Um chip por painel fora (lugar + painel), também os empilhados.
         readonly property var entries: Object.keys(corners).reduce((all, k) => {
-            const list = Array.isArray(corners[k]) ? corners[k] : corners[k] ? [corners[k]] : []
+            const list = sec.nameList(corners[k])
             return all.concat(list.map(p => ({ spot: k, panel: p })))
         }, [])
         readonly property var names: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
@@ -54,8 +72,7 @@ ConfigSection {
         function undock(spot, panel) {
             const m = {}
             for (const k in corners) {
-                const list = (Array.isArray(corners[k]) ? corners[k] : [corners[k]])
-                    .filter(p => p && !(k === spot && p === panel))
+                const list = sec.nameList(corners[k]).filter(p => !(k === spot && p === panel))
                 if (list.length > 0)
                     m[k] = list
             }

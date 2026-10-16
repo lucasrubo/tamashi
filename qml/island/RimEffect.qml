@@ -18,8 +18,9 @@ ShaderEffect {
     readonly property var cfg: rim.host.islandCfg.rim || {}
     readonly property var colors: {
         const c = cfg.color || "hairline"
-        if (Array.isArray(c) && c.length > 0)
-            return c.slice(0, 4)
+        // Lista do C++ não passa no Array.isArray: vai pelo length.
+        if (typeof c === "object" && c && c.length > 0)
+            return Array.from(c).slice(0, 4)
         if (c === "gray")
             return ["#6b6b78"]
         const preset = (rim.host.t.rimPresets || {})[c]
