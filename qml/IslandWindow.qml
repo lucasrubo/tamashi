@@ -74,10 +74,9 @@ Window {
     // cantos todas vão para o lado aberto. Ordem à direita: notificação, som.
     readonly property bool bubblesOn: !expanded && !fleeing
     readonly property real bubbleD: 24
-    // Soltas da moldura e da pílula (a 5 px da borda, a 12 px da pílula);
-    // entre si encostam e somam numa gota só.
+    // Na linha da pílula, a 12 px dela, soltas (sem ponte com a moldura nem
+    // com a pílula); entre si encostam e somam numa gota só.
     readonly property real bubbleGap: 12
-    readonly property real bubbleFrameGap: 5
     readonly property real bubbleStep: bubbleD
     // Quanto cada bolha gruda na vizinha (smooth union do shader).
     function bubbleJoin(n) {
@@ -92,8 +91,8 @@ Window {
         // Nos cantos com o ponto a ilha não tem tamanho: começa depois da curva.
         const start = corner && w < 1 ? t.frame.radius : 0
         const off = start + bubbleGap + bubbleD / 2 + n * bubbleStep
-        // Logo depois da faixa da moldura, sem encostar nela.
-        const dc = t.frame.thickness + bubbleFrameGap + bubbleD / 2
+        // No meio da parte da pílula fora da moldura (a mesma linha da hora).
+        const dc = t.frame.thickness + bubbleD / 2
         if (vertical)
             return Qt.point(ax < 0 ? dc : width - dc, s < 0 ? b.y - off : b.y + b.height + off)
         return Qt.point(s < 0 ? b.x - off : b.x + b.width + off, ay < 0 ? dc : height - dc)
