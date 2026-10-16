@@ -19,6 +19,9 @@ Copie `.env.example` para `.env.local`. As duas só são lidas no servidor:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SECRET_KEY` (só no servidor; usada para excluir conta)
+
+Contas: veja `docs/contas-setup.md`.
 
 Sem elas, a lista de espera responde com erro e `/versoes` mostra o aviso de falha.
 
