@@ -41,8 +41,14 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto box-content max-w-text px-4 pt-block sm:px-6">
-      <h1 className="text-headline font-semibold tracking-tight">Minha conta</h1>
-      {ehAdmin === true && <Link href="/admin" className="mt-4 inline-block text-small font-medium text-accent hover:underline">Painel admin</Link>}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-headline font-semibold tracking-tight">Minha conta</h1>
+        {ehAdmin === true && (
+          <Link href="/admin" className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-small font-medium transition-colors hover:border-accent hover:text-accent">
+            Painel admin →
+          </Link>
+        )}
+      </div>
       {sp.bemvindo && <p className="mt-6 rounded-tile border border-accent/40 px-4 py-3 text-small">Bem-vindo! Confira seu username e sua foto; dá para trocar quando quiser.</p>}
       {resgate && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{resgateMessage(resgate)}</p>}
 
