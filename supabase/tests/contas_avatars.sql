@@ -1,6 +1,6 @@
 begin;
-insert into auth.users (id, email, raw_user_meta_data, aud, role) values
-  ('00000000-0000-0000-0000-0000000000d1', 'foto@teste.dev', '{}', 'authenticated', 'authenticated');
+insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000d1', 'foto@teste.dev', '{}', 'authenticated', 'authenticated', now());
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);

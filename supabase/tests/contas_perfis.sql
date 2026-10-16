@@ -13,9 +13,9 @@ end $$;
 -- 2) quem já estava na lista mantém o lugar
 insert into public.waitlist (email, source, created_at) values ('antigo@teste.dev', 'site', now() - interval '10 days');
 
-insert into auth.users (id, email, raw_user_meta_data, aud, role)
-values ('00000000-0000-0000-0000-0000000000a1', 'antigo@teste.dev', '{"full_name":"Lucas Rubo","avatar_url":"https://x/a.png"}', 'authenticated', 'authenticated'),
-       ('00000000-0000-0000-0000-0000000000b2', 'novo@teste.dev', '{"name":"Lucas Rubo"}', 'authenticated', 'authenticated');
+insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at)
+values ('00000000-0000-0000-0000-0000000000a1', 'antigo@teste.dev', '{"full_name":"Lucas Rubo","avatar_url":"https://x/a.png"}', 'authenticated', 'authenticated', now()),
+       ('00000000-0000-0000-0000-0000000000b2', 'novo@teste.dev', '{"name":"Lucas Rubo"}', 'authenticated', 'authenticated', now());
 
 do $$
 declare p public.profiles; w public.waitlist;
@@ -27,6 +27,37 @@ begin
   if w.user_id is distinct from p.id or w.created_at > now() - interval '9 days' then raise exception 'waitlist antigo: %', row_to_json(w); end if;
   if not exists (select 1 from public.waitlist where email = 'novo@teste.dev' and source = 'conta') then raise exception 'waitlist novo'; end if;
 end $$;
+
+-- 2a) pedir o link mágico (e-mail ainda não confirmado) não cria perfil nem lugar na fila
+insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at)
+values ('00000000-0000-0000-0000-0000000000e1', 'pendente@teste.dev', '{"name":"pendente"}', 'authenticated', 'authenticated', null);
+do $$ begin
+  if exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000e1') then raise exception 'perfil antes de confirmar'; end if;
+  if exists (select 1 from public.waitlist where email = 'pendente@teste.dev') then raise exception 'fila antes de confirmar'; end if;
+end $$;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000e1';
+do $$ begin
+  if (select username from public.profiles where id = '00000000-0000-0000-0000-0000000000e1') is distinct from 'pendente' then raise exception 'perfil depois de confirmar'; end if;
+  if (select user_id from public.waitlist where email = 'pendente@teste.dev') is distinct from '00000000-0000-0000-0000-0000000000e1'::uuid then raise exception 'fila depois de confirmar'; end if;
+end $$;
+
+-- 2a') outra conta com o mesmo e-mail não toma a linha da fila já ligada
+insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at)
+values ('00000000-0000-0000-0000-0000000000e2', 'Antigo@Teste.dev', '{"name":"copia"}', 'authenticated', 'authenticated', now());
+do $$ begin
+  if (select user_id from public.waitlist where email = 'antigo@teste.dev') is distinct from '00000000-0000-0000-0000-0000000000a1'::uuid then raise exception 'roubou a linha da fila'; end if;
+  if not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000e2') then raise exception 'perfil e2'; end if;
+end $$;
+
+-- 2a'') foto só com https
+do $$ begin
+  begin
+    update public.profiles set avatar_url = 'javascript:alert(1)' where id = '00000000-0000-0000-0000-0000000000e2';
+    raise exception 'aceitou avatar sem https';
+  exception when check_violation then null;
+  end;
+end $$;
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e2');
 
 -- 2b) anon só grava e-mail e origem na waitlist (nada de created_at ou user_id)
 set local role anon;

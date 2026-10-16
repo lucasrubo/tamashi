@@ -1,9 +1,9 @@
 begin;
 
-insert into auth.users (id, email, raw_user_meta_data, aud, role) values
-  ('00000000-0000-0000-0000-0000000000c1', 'dono@teste.dev', '{"name":"dono"}', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000c2', 'amigo@teste.dev', '{"name":"amigo"}', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000c3', 'outro@teste.dev', '{"name":"outro"}', 'authenticated', 'authenticated');
+insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000c1', 'dono@teste.dev', '{"name":"dono"}', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-0000000000c2', 'amigo@teste.dev', '{"name":"amigo"}', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-0000000000c3', 'outro@teste.dev', '{"name":"outro"}', 'authenticated', 'authenticated', now());
 update public.profiles set beta = 'liberado' where id = '00000000-0000-0000-0000-0000000000c1';
 
 create temp table t (codigo text) on commit drop;
