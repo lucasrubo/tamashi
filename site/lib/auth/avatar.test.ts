@@ -8,6 +8,7 @@ describe('foto', () => {
   });
   it('recusa outro tipo, vazio ou grande', () => {
     expect(avatarError({ type: 'image/gif', size: 10 })).toBe('Use PNG, JPG ou WebP.');
+    expect(avatarError({ type: 'constructor', size: 10 })).toBe('Use PNG, JPG ou WebP.');
     expect(avatarError({ type: 'image/png', size: 0 })).toBe('Escolha uma imagem.');
     expect(avatarError({ type: 'image/png', size: 2097153 })).toBe('A foto pode ter até 2 MB.');
   });

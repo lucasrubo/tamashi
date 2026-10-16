@@ -1,0 +1,73 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/auth/server';
+import { createAdminClient } from '@/lib/auth/admin';
+import { normalizeUsername, usernameError } from '@/lib/auth/username';
+import { avatarError, avatarPath } from '@/lib/auth/avatar';
+
+export type FieldState = { ok: boolean; message: string };
+
+async function session() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect('/entrar?voltar=/conta');
+  return { supabase, user: data.user };
+}
+
+export async function updateUsername(_prev: FieldState, form: FormData): Promise<FieldState> {
+  const { supabase, user } = await session();
+  const username = normalizeUsername(String(form.get('username') ?? ''));
+  const erro = usernameError(username);
+  if (erro) return { ok: false, message: erro };
+  const { error } = await supabase.from('profiles').update({ username }).eq('id', user.id);
+  if (error?.code === '23505') return { ok: false, message: 'Esse username já está em uso.' };
+  if (error) return { ok: false, message: 'Não deu para salvar agora.' };
+  revalidatePath('/conta');
+  return { ok: true, message: 'Salvo.' };
+}
+
+export async function uploadAvatar(_prev: FieldState, form: FormData): Promise<FieldState> {
+  const { supabase, user } = await session();
+  const file = form.get('foto');
+  if (!(file instanceof File)) return { ok: false, message: 'Escolha uma imagem.' };
+  const erro = avatarError(file);
+  if (erro) return { ok: false, message: erro };
+
+  const path = avatarPath(user.id, file.type, Date.now());
+  const bucket = supabase.storage.from('avatars');
+  const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
+  if (error) return { ok: false, message: 'Não deu para enviar a foto.' };
+
+  // Apaga as fotos anteriores da pasta.
+  const { data: antigas } = await bucket.list(user.id);
+  const sobras = (antigas ?? []).map((o) => `${user.id}/${o.name}`).filter((p) => p !== path);
+  if (sobras.length) await bucket.remove(sobras);
+
+  const { data: pub } = bucket.getPublicUrl(path);
+  await supabase.from('profiles').update({ avatar_url: pub.publicUrl }).eq('id', user.id);
+  revalidatePath('/conta');
+  return { ok: true, message: 'Foto trocada.' };
+}
+
+export async function createInvite(): Promise<void> {
+  const { supabase } = await session();
+  await supabase.rpc('criar_convite');
+  revalidatePath('/conta');
+}
+
+export async function deleteAccount(_prev: FieldState, form: FormData): Promise<FieldState> {
+  const { supabase, user } = await session();
+  const { data: perfil } = await supabase.from('profiles').select('username').eq('id', user.id).single();
+  if (normalizeUsername(String(form.get('confirmar') ?? '')) !== perfil?.username) {
+    return { ok: false, message: 'Digite seu username para confirmar.' };
+  }
+  const admin = createAdminClient();
+  const { data: fotos } = await admin.storage.from('avatars').list(user.id);
+  if (fotos?.length) await admin.storage.from('avatars').remove(fotos.map((o) => `${user.id}/${o.name}`));
+  // Em cascata: perfil, linha da waitlist e convites do usuário.
+  const { error } = await admin.auth.admin.deleteUser(user.id);
+  if (error) return { ok: false, message: 'Não deu para excluir agora. Tenta de novo?' };
+  await supabase.auth.signOut();
+  redirect('/');
+}
