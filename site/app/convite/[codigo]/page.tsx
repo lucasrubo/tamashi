@@ -27,7 +27,7 @@ export default async function ConvitePage({ params }: { params: Promise<{ codigo
         <>
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- fotos vêm de domínios variados (Google, Discord, Supabase) */}
-            {info!.dono_avatar && <img src={info!.dono_avatar} alt="" className="size-12 rounded-full object-cover" />}
+            {info!.dono_avatar && <img src={info!.dono_avatar} alt="" referrerPolicy="no-referrer" className="size-12 rounded-full object-cover" />}
             <p className="text-muted">@{info!.dono_username} te convidou</p>
           </div>
           <h1 className="mt-4 text-headline font-semibold tracking-tight">Seu lugar no beta do Tamashi</h1>
