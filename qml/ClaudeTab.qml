@@ -19,7 +19,7 @@ Item {
     implicitWidth: panelWidth
     implicitHeight: cards.height + 14 + history.height
 
-    function short(n) {
+    function abbrev(n) {
         if (n >= 1e9) return (n / 1e9).toFixed(1) + "B"
         // 39M, não 39.0M; 4.8M com a casa.
         if (n >= 1e7) return Math.round(n / 1e6) + "M"
@@ -211,7 +211,7 @@ Item {
                 spacing: 2
                 Text { text: "TOKENS HOJE"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
                 Text {
-                    text: tab.short(ClaudeUsage.tokensToday)
+                    text: tab.abbrev(ClaudeUsage.tokensToday)
                     color: tab.text.primary
                     font.pixelSize: 30
                     font.weight: Font.Bold
@@ -233,7 +233,7 @@ Item {
                         Text { text: modelData[0]; color: tab.text.secondary; font.pixelSize: 11 }
                         Text {
                             anchors.right: parent.right
-                            text: tab.short(modelData[1])
+                            text: tab.abbrev(modelData[1])
                             color: tab.text.primary
                             font.pixelSize: 11
                             font.features: { "tnum": 1 }
@@ -258,12 +258,12 @@ Item {
             spacing: 22
             Column {
                 Text { text: "7 DIAS"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
-                Text { text: tab.short(ClaudeUsage.tokens7d); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
+                Text { text: tab.abbrev(ClaudeUsage.tokens7d); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
                 Text { text: ClaudeUsage.responses7d + " respostas"; color: tab.text.secondary; font.pixelSize: 10 }
             }
             Column {
                 Text { text: "ÚLTIMAS 5H"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
-                Text { text: tab.short(ClaudeUsage.tokens5h); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
+                Text { text: tab.abbrev(ClaudeUsage.tokens5h); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
             }
         }
 
@@ -294,7 +294,7 @@ Item {
                         color: parent.today ? tab.claude : Qt.alpha(tab.claude, 0.55)
                         Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                         MouseArea { id: barArea; anchors.fill: parent; hoverEnabled: true }
-                        IconTip { text: tab.short(modelData.tokens) + " tokens"; hovered: barArea.containsMouse; tokens: tab.tokens }
+                        IconTip { text: tab.abbrev(modelData.tokens) + " tokens"; hovered: barArea.containsMouse; tokens: tab.tokens }
                     }
                     Text {
                         id: dayLabel
