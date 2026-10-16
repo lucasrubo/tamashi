@@ -10,6 +10,7 @@
 #include <QMutex>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSysInfo>
 #include <QUuid>
@@ -201,6 +202,32 @@ QString readTail(const QString &path, int chars)
 }
 
 QString osVersion() { return QSysInfo::prettyProductName().left(64); }
+
+// Tira do texto que sai do PC a pasta do usuário (com / ou \) e o nome dele
+// no Windows. O arquivo local fica como está.
+QString scrub(QString text)
+{
+    // (padrão, troca), na ordem: a pasta antes, que contém o nome.
+    static const QList<QPair<QRegularExpression, QString>> rules = [] {
+        QList<QPair<QRegularExpression, QString>> out;
+        const auto ci = QRegularExpression::CaseInsensitiveOption;
+        const QString profile = qEnvironmentVariable("USERPROFILE");
+        if (!profile.isEmpty()) {
+            for (const QString &path : {QDir::toNativeSeparators(profile), QDir::fromNativeSeparators(profile)})
+                out.append({QRegularExpression(QRegularExpression::escape(path), ci), QStringLiteral("%USERPROFILE%")});
+        }
+        const QString user = qEnvironmentVariable("USERNAME");
+        if (!user.isEmpty()) {
+            // Palavra inteira: "ana" não mexe em "banana".
+            out.append({QRegularExpression(QStringLiteral("\\b%1\\b").arg(QRegularExpression::escape(user)), ci),
+                        QStringLiteral("<usuario>")});
+        }
+        return out;
+    }();
+    for (const auto &[pattern, replacement] : rules)
+        text.replace(pattern, replacement);
+    return text;
+}
 
 // diagnostics.enabled do shell.json: o do usuário por cima do padrão ao lado
 // do exe, como no Config. Lido direto do disco porque o vigia não tem Config.
@@ -397,8 +424,13 @@ void Uploader::sendCrashes(QStringList files, std::function<void()> next)
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return sendCrashes(files, next);
-    const QByteArray body = file.readAll();
+    // O relatório fica em disco como foi montado; só o que sobe vai limpo.
+    QJsonObject report = QJsonDocument::fromJson(file.readAll()).object();
     file.close();
+    if (report.isEmpty())
+        return sendCrashes(files, next); // estragado: fica onde está
+    report[QStringLiteral("log_tail")] = scrub(report.value(QStringLiteral("log_tail")).toString());
+    const QByteArray body = QJsonDocument(report).toJson(QJsonDocument::Compact);
     post(QStringLiteral("/rest/v1/crashes"), body, [this, files, next, path](bool ok) {
         if (!ok)
             return next();
@@ -454,7 +486,7 @@ void Uploader::sendLogChunks(QList<QPair<QByteArray, qint64>> chunks, QByteArray
     const QJsonObject row{
         {QStringLiteral("device_id"), deviceId()},
         {QStringLiteral("app_version"), QStringLiteral(TAMASHI_VERSION)},
-        {QStringLiteral("content"), QString::fromUtf8(bytes)},
+        {QStringLiteral("content"), scrub(QString::fromUtf8(bytes))},
     };
     post(QStringLiteral("/rest/v1/device_logs"), QJsonDocument(row).toJson(QJsonDocument::Compact),
          [this, chunks, first, next, end](bool ok) {
