@@ -8,6 +8,7 @@ update public.profiles set beta = 'liberado' where id = '00000000-0000-0000-0000
 
 create temp table t (codigo text) on commit drop;
 grant all on t to authenticated;
+grant select on t to anon;
 
 -- dono cria um convite
 set local role authenticated;
