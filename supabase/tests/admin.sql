@@ -212,5 +212,158 @@ do $$ begin
 end $$;
 reset role;
 
+-- 5) usuários, liberar e últimas ações. c4 fica na fila para ser liberado;
+-- c5 e c6 têm usernames que só diferem onde a busca teria um curinga.
+insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at)
+values ('00000000-0000-0000-0000-0000000000c4', 'liberar@teste.dev', '{"user_name":"tst.liberar"}', 'authenticated', 'authenticated', now()),
+       ('00000000-0000-0000-0000-0000000000c5', 'busca1@teste.dev', '{"user_name":"tst.axb"}', 'authenticated', 'authenticated', now()),
+       ('00000000-0000-0000-0000-0000000000c6', 'busca2@teste.dev', '{"user_name":"tst.a_b"}', 'authenticated', 'authenticated', now());
+update public.profiles set username = 'tst.axb' where id = '00000000-0000-0000-0000-0000000000c5';
+update public.profiles set username = 'tst.a_b' where id = '00000000-0000-0000-0000-0000000000c6';
+do $$ begin
+  if (select beta from public.profiles where id = '00000000-0000-0000-0000-0000000000c4') is distinct from 'fila' then
+    raise exception 'perfil novo não nasceu na fila';
+  end if;
+end $$;
+select set_config('teste.admin_username', (select username from public.profiles where id = '00000000-0000-0000-0000-0000000000c1'), true);
+select set_config('teste.alvo_username', (select username from public.profiles where id = '00000000-0000-0000-0000-0000000000c4'), true);
+select set_config('teste.log_antes', (select count(*) from public.admin_log)::text, true);
+
+-- como admin: primeira liberação
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('teste.liberar1', public.admin_liberar('00000000-0000-0000-0000-0000000000c4'), true);
+reset role;
+
+do $$ begin
+  if current_setting('teste.liberar1') is distinct from 'ok' then
+    raise exception 'admin_liberar não devolveu ok: %', current_setting('teste.liberar1');
+  end if;
+  if (select beta from public.profiles where id = '00000000-0000-0000-0000-0000000000c4') is distinct from 'liberado' then
+    raise exception 'admin_liberar não liberou';
+  end if;
+  if (select convites from public.profiles where id = '00000000-0000-0000-0000-0000000000c4') is distinct from public.convites_ao_liberar() then
+    raise exception 'admin_liberar não deu os convites';
+  end if;
+  if (select liberado_em from public.profiles where id = '00000000-0000-0000-0000-0000000000c4') is null then
+    raise exception 'admin_liberar não marcou liberado_em';
+  end if;
+  if (select count(*) from public.admin_log) is distinct from current_setting('teste.log_antes')::bigint + 1 then
+    raise exception 'admin_liberar não gravou uma linha em admin_log';
+  end if;
+  if not exists (select 1 from public.admin_log
+                 where acao = 'liberar'
+                   and admin = '00000000-0000-0000-0000-0000000000c1'
+                   and alvo = '00000000-0000-0000-0000-0000000000c4') then
+    raise exception 'admin_log sem a linha liberar certa';
+  end if;
+end $$;
+
+-- como admin: segunda liberação, uuid que não existe, busca, filtro e log
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('teste.liberar2', public.admin_liberar('00000000-0000-0000-0000-0000000000c4'), true);
+do $$ begin
+  if public.admin_liberar(gen_random_uuid()) is distinct from 'inexistente' then
+    raise exception 'admin_liberar com uuid novo não devolveu inexistente';
+  end if;
+
+  -- _ e % no termo valem como texto
+  if not exists (select 1 from public.admin_usuarios('a_b', 'todos', 50, 0) u
+                 where u.id = '00000000-0000-0000-0000-0000000000c6') then
+    raise exception 'admin_usuarios não achou tst.a_b';
+  end if;
+  if exists (select 1 from public.admin_usuarios('a_b', 'todos', 50, 0) u
+             where u.id = '00000000-0000-0000-0000-0000000000c5') then
+    raise exception 'admin_usuarios tratou _ como curinga';
+  end if;
+  if exists (select 1 from public.admin_usuarios('a%b', 'todos', 50, 0) u
+             where u.id in ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000c6')) then
+    raise exception 'admin_usuarios tratou %% como curinga';
+  end if;
+
+  -- busca pelo e-mail traz e-mail e provedores; total bate com as linhas
+  if (select u.email from public.admin_usuarios('busca1@teste', 'todos', 50, 0) u
+      where u.id = '00000000-0000-0000-0000-0000000000c5') is distinct from 'busca1@teste.dev' then
+    raise exception 'admin_usuarios não achou pelo e-mail';
+  end if;
+  if (select u.provedores from public.admin_usuarios('busca1@teste', 'todos', 50, 0) u
+      where u.id = '00000000-0000-0000-0000-0000000000c5') is distinct from '{}'::text[] then
+    raise exception 'admin_usuarios: provedores de quem não tem identidade não é vazio';
+  end if;
+  if (select max(u.total) from public.admin_usuarios('tst.a', 'todos', 50, 0) u)
+     is distinct from (select count(*) from public.admin_usuarios('tst.a', 'todos', 50, 0)) then
+    raise exception 'admin_usuarios: total não bate com as linhas';
+  end if;
+
+  -- limite e offset fora da faixa viram 100 e 0; só a fila aparece
+  if (select count(*) from public.admin_usuarios(null, 'fila', 999, -5)) > 100 then
+    raise exception 'admin_usuarios passou de 100 linhas';
+  end if;
+  if exists (select 1 from public.admin_usuarios(null, 'fila', 999, -5) u where u.beta is distinct from 'fila') then
+    raise exception 'admin_usuarios fila trouxe quem não está na fila';
+  end if;
+  if not exists (select 1 from public.admin_usuarios(null, 'fila', 999, -5) u
+                 where u.id = '00000000-0000-0000-0000-0000000000c6') then
+    raise exception 'admin_usuarios fila com offset -5 não começou do início';
+  end if;
+  if exists (select 1 from public.admin_usuarios(null, 'fila', 999, -5) u
+             where u.id = '00000000-0000-0000-0000-0000000000c4') then
+    raise exception 'admin_usuarios fila trouxe o perfil liberado';
+  end if;
+
+  begin
+    perform public.admin_usuarios(null, 'x', 50, 0);
+    raise exception 'admin_usuarios aceitou filtro x';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- últimas ações: a liberação com o username do admin e do alvo
+  if not exists (select 1 from public.admin_log_recente(10) l
+                 where l.acao = 'liberar'
+                   and l.admin_username = current_setting('teste.admin_username')
+                   and l.alvo_username = current_setting('teste.alvo_username')) then
+    raise exception 'admin_log_recente sem os usernames da liberação';
+  end if;
+  if (select count(*) from public.admin_log_recente(999)) > 50 then
+    raise exception 'admin_log_recente passou de 50 linhas';
+  end if;
+end $$;
+reset role;
+
+do $$ begin
+  if current_setting('teste.liberar2') is distinct from 'ja_liberado' then
+    raise exception 'segunda liberação não devolveu ja_liberado: %', current_setting('teste.liberar2');
+  end if;
+  if (select convites from public.profiles where id = '00000000-0000-0000-0000-0000000000c4') is distinct from public.convites_ao_liberar() then
+    raise exception 'segunda liberação mudou os convites';
+  end if;
+  if (select count(*) from public.admin_log) is distinct from current_setting('teste.log_antes')::bigint + 1 then
+    raise exception 'segunda liberação gravou em admin_log';
+  end if;
+end $$;
+
+-- usuário comum: as três recusam com 42501
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
+do $$ begin
+  begin
+    perform public.admin_usuarios(null, 'todos', 10, 0);
+    raise exception 'admin_usuarios deixou usuário comum passar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_liberar('00000000-0000-0000-0000-0000000000c5');
+    raise exception 'admin_liberar deixou usuário comum passar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_log_recente(10);
+    raise exception 'admin_log_recente deixou usuário comum passar';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'admin ok' as resultado;
 rollback;
