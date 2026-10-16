@@ -78,7 +78,7 @@ Item {
             id: card
             required property var modelData
             width: ListView.view.width
-            height: Math.max(52, body.y + body.height + 10)
+            height: Math.max(52, body.y + (body.visible ? body.implicitHeight : 0) + 10)
             radius: 14
             color: Qt.alpha(tab.text.primary, cardArea.containsMouse ? 0.09 : 0.05)
 
@@ -136,7 +136,8 @@ Item {
                 y: title.y + title.height + 1
                 width: card.width - x - 12
                 visible: text !== ""
-                height: visible ? implicitHeight : 0
+                // Sem altura própria: com elide, a altura fixada voltava no
+                // tamanho pedido (loop). O cartão usa a pedida, ou 0 sem corpo.
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideRight

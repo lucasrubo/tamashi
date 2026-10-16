@@ -129,7 +129,7 @@ Item {
         readonly property bool alert: widget.panel === "notifications" && Notifications.unread > 0
         readonly property bool playing: widget.panel === "media" && Media.playing
         readonly property bool alongX: widget.ay !== 0
-        readonly property real len: widget.hovered ? 30 : 18
+        property real len: widget.hovered ? 30 : 18
         Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         readonly property real thick: Math.max(2, Math.min(3, widget.frameT * 0.3))
         // Centro do traço na janela.
