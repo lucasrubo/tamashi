@@ -164,7 +164,7 @@ Run {
                 Info "$($what -join ' · ')   [$(Split-Path -Leaf $o.cwd)]"
             } catch { Info ($line.Substring(0, [Math]::Min(120, $line.Length))) }
         }
-    } elseif ((Read-Settings | Out-String).Contains($marker)) {
+    } elseif ((Test-Path $settings) -and (Get-Content $settings -Raw -Encoding UTF8).Contains($marker)) {
         No 'hook instalado, mas nada recebido ainda (o Claude foi reaberto? usou a aba Code?)'
     } else {
         Info 'não instalado (rode com -InstallTestHook para testar)'
