@@ -716,6 +716,16 @@ Item {
             }
         }
         SettingRow {
+            label: "Som na pílula"
+            section: "Ilha"
+            keywords: "música visualizer bolha linha onda áudio"
+            Segmented {
+                options: [{ label: "Bolha", value: "orb" }, { label: "Linha", value: "line" }]
+                current: tab.shellValue("clock.sound", "orb")
+                onPicked: value => Config.setValue("shell", "clock.sound", value)
+            }
+        }
+        SettingRow {
             label: "Segundos no relógio"
             section: "Ilha"
             Toggle {

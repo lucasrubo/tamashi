@@ -36,8 +36,11 @@ Window {
     // lado da hora. A pílula cresce dos dois lados para a hora seguir no meio.
     readonly property bool orbShown: clockPill && Media.playing
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
-    readonly property real pillLong: (clockSeconds ? 124 : 104) + (orbShown ? 16 : 0)
-    readonly property real pillDeep: t.frame.thickness + 24
+    readonly property string soundStyle: (Config.shell.clock || {}).sound === "line" ? "line" : "orb"
+    // A linha vai na faixa da moldura; com moldura fina, a pílula aprofunda.
+    readonly property bool lineShown: orbShown && soundStyle === "line"
+    readonly property real pillLong: (clockSeconds ? 124 : 104) + (orbShown && !lineShown ? 16 : 0)
+    readonly property real pillDeep: t.frame.thickness + 24 + (lineShown && t.frame.thickness < 8 ? 10 : 0)
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
     readonly property real pillTall: (clockSeconds ? 80 : 62) + (orbShown ? 44 : 0)
 
@@ -378,6 +381,7 @@ Window {
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
             showOrb: root.orbShown
+            soundStyle: root.soundStyle
             notifyOn: root.notifyOn
         }
     }

@@ -3,7 +3,7 @@ import Tamashi
 
 // Bolha da pílula que reage ao som (AudioLevel): formas girando dentro de
 // um disco na cor de destaque, mais rápidas e acesas quanto mais alto.
-// Enquanto aparece, mantém o medidor ligado.
+// Quem liga o medidor é a ilha.
 ShaderEffect {
     id: orb
 
@@ -21,10 +21,5 @@ ShaderEffect {
     FrameAnimation {
         running: orb.visible
         onTriggered: orb.time += frameTime
-    }
-    Binding {
-        target: AudioLevel
-        property: "active"
-        value: orb.visible
     }
 }

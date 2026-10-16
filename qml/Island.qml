@@ -27,6 +27,8 @@ Item {
     property bool clockSeconds: false
     // Música tocando: bolha que reage ao som ao lado da hora na pílula.
     property bool showOrb: false
+    // Como o som aparece: "orb" (bolha) ou "line" (linha ondulando).
+    property string soundStyle: "orb"
     property bool notifyOn: true
     readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
 
@@ -303,8 +305,10 @@ Item {
 
     // Recolhida no modo hora: só o relógio, no meio da parte da pílula fora
     // da moldura. Nas laterais, em pé: uma parte da hora por linha. Com
-    // música, a bolha que reage ao som vem à direita (embaixo, nas
-    // laterais), sem tirar a hora do centro.
+    // música, o som aparece sem tirar a hora do centro: a bolha à direita;
+    // a linha na faixa da moldura, entre a hora e a borda da tela (moldura
+    // fina: logo acima da hora, e a pílula fica mais funda). Nas laterais,
+    // as duas vêm embaixo da hora.
     Text {
         id: pillClock
         horizontalAlignment: Text.AlignHCenter
@@ -324,9 +328,28 @@ Item {
             x: island.vertical ? (parent.width - width) / 2 : parent.width + 6
             y: island.vertical ? parent.height + 6 : (parent.height - height) / 2
             accent: island.text.accent
-            opacity: island.showOrb ? 1 : 0
+            opacity: island.showOrb && island.soundStyle !== "line" ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        }
+        AudioWave {
+            readonly property bool inBand: island.frameT >= 8
+            width: island.vertical ? implicitWidth : parent.width + 10
+            height: island.vertical ? implicitHeight : inBand ? island.frameT : 10
+            x: (parent.width - width) / 2
+            y: island.vertical ? parent.height + 6
+             : island.ay < 0 ? (inBand ? -pillClock.y : -height - 1)
+             : (inBand ? island.height - island.frameT - pillClock.y : parent.height + 1)
+            accent: island.text.accent
+            opacity: island.showOrb && island.soundStyle === "line" ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        }
+        // O medidor de som só roda enquanto a bolha (ou a linha) aparece.
+        Binding {
+            target: AudioLevel
+            property: "active"
+            value: pillClock.visible && island.showOrb
         }
 
         QtObject { id: clockTick; property date now: new Date() }

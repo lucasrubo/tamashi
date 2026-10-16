@@ -46,6 +46,7 @@ qt_add_qml_module(tamashi
         qml/NotificationsTab.qml
         qml/IconTip.qml
         qml/AudioOrb.qml
+        qml/AudioWave.qml
     SOURCES
         src/config.cpp src/config.h
         src/shell.cpp src/shell.h
@@ -66,7 +67,7 @@ qt_add_qml_module(tamashi
 
 qt_add_shaders(tamashi "shaders"
     PREFIX "/"
-    FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag
+    FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag
 )
 
 target_include_directories(tamashi PRIVATE src src/soul) # src/soul: o registro QML inclui <soulitem.h>
