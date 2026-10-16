@@ -5,5 +5,6 @@
 // de tarefas escondida, AppBars e bordas de janela alteradas.
 int runWatchdog(int argc, char *argv[]);
 
-// Inicia o watchdog vigiando o processo atual.
-void spawnWatchdog();
+// Inicia o watchdog vigiando o processo atual. restore=false: só o relatório
+// de crash, sem devolver barra e bordas (teste de crash).
+void spawnWatchdog(bool restore = true);

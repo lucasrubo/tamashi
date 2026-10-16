@@ -12,6 +12,7 @@ qt_add_executable(tamashi WIN32
     src/main.cpp
     src/taskbar.cpp src/taskbar.h
     src/watchdog.cpp src/watchdog.h
+    src/diag.cpp src/diag.h
     src/borders.cpp src/borders.h
     src/appwindows.cpp src/appwindows.h
     src/appiconprovider.cpp src/appiconprovider.h

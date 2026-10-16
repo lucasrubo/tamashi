@@ -1,6 +1,7 @@
 #include "appiconprovider.h"
 #include "autostart.h"
 #include "config.h"
+#include "diag.h"
 #include "shell.h"
 #include "mediaservice.h"
 #include "notifications.h"
@@ -10,6 +11,7 @@
 #include "soul/soulitem.h"
 #include "watchdog.h"
 
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QImage>
 #include <QQmlApplicationEngine>
@@ -131,6 +133,30 @@ int main(int argc, char *argv[])
     if (argc >= 2 && qstrcmp(argv[1], "--grab") == 0)
         return soulGrab(argc, argv);
 
+    // --crash-test: cai de propósito (acesso a ponteiro nulo) para testar o
+    // relatório de crash de ponta a ponta, sem mexer no Tamashi aberto.
+    if (argc >= 2 && qstrcmp(argv[1], "--crash-test") == 0) {
+        QCoreApplication app(argc, argv);
+        diag::installLog();
+        diag::installCrashHandler();
+        spawnWatchdog(false);
+        qWarning("crash-test: caindo de propósito");
+        Sleep(1000); // o vigia já está esperando
+        *static_cast<volatile int *>(nullptr) = 1;
+        return 0;
+    }
+
+    // --send-diag: uma rodada de envio (ping, crashes pendentes e log) e sai,
+    // sem esperar o minuto do app nem mexer no Tamashi aberto.
+    if (argc >= 2 && qstrcmp(argv[1], "--send-diag") == 0) {
+        QCoreApplication app(argc, argv);
+        diag::installLog();
+        diag::Uploader uploader;
+        uploader.runOnce(true, [] { QCoreApplication::quit(); });
+        QTimer::singleShot(60000, &app, [] { QCoreApplication::quit(); });
+        return app.exec();
+    }
+
     // Comandos do instalador.
     // --quit: fecha a cópia aberta pelo mesmo caminho do atalho de pânico
     // (devolve barra e bordas), antes de atualizar ou desinstalar.
@@ -175,6 +201,14 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Tamashi"));
     QCoreApplication::setApplicationName(QStringLiteral("Tamashi"));
+
+    // Log em arquivo e crash anotado em disco (vale offline); o vigia monta o
+    // relatório. Sobrou um crash sem relatório (vigia morto junto): monta aqui.
+    diag::installLog();
+    diag::installCrashHandler();
+    diag::collectCrash(0, 0, QDateTime::currentMSecsSinceEpoch());
+    diag::Uploader uploader;
+    uploader.start();
 
     Config config(nullptr);
     Shell shell(nullptr);

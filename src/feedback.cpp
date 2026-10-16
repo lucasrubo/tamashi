@@ -1,4 +1,5 @@
 #include "feedback.h"
+#include "diag.h"
 #include "supabase.h"
 
 #include <QJsonDocument>
@@ -36,6 +37,7 @@ void Feedback::send(const QString &kind, const QString &message)
         {QStringLiteral("message"), text},
         {QStringLiteral("app_version"), QStringLiteral(TAMASHI_VERSION)},
         {QStringLiteral("os_version"), QSysInfo::prettyProductName().left(64)},
+        {QStringLiteral("device_id"), diag::deviceId()},
     };
     QNetworkRequest req(QUrl(QString::fromLatin1(supabase::kUrl) + QStringLiteral("/rest/v1/feedback")));
     req.setRawHeader("apikey", supabase::kPublishableKey);
