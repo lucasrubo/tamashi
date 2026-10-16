@@ -1,0 +1,56 @@
+import QtQuick
+
+// Bolha ao lado da ilha recolhida (som, notificação...). O disco em si é
+// desenhado pelo shader da moldura (circle), que o une à ilha como gota;
+// este item só põe o conteúdo por cima e pega o clique.
+Item {
+    id: bubble
+
+    // A janela da ilha (IslandWindow): diz onde fica cada vaga.
+    required property var host
+    // Lado da pílula: -1 antes (esquerda/cima), 1 depois (direita/baixo).
+    property int side: 1
+    // Vaga na fila do lado (0 = colada na pílula); -1 = escondida.
+    property int slot: -1
+    readonly property bool shown: slot >= 0 && host.bubblesOn
+
+    signal clicked()
+    readonly property bool hovered: area.containsMouse
+
+    // Ao sair, fica na última vaga enquanto encolhe; ao trocar de vaga, desliza.
+    property int lastSlot: 0
+    onSlotChanged: if (slot >= 0) lastSlot = slot
+    property real n: lastSlot
+    Behavior on n { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+    // Diâmetro desenhado: cresce com a mola da ilha ao entrar, some ao sair.
+    property real d: shown ? host.bubbleD : 0
+    Behavior on d { SpringAnimation { spring: bubble.host.t.anim.spring.spring; damping: bubble.host.t.anim.spring.damping; mass: bubble.host.t.anim.spring.mass; epsilon: 0.05 } }
+
+    readonly property point c: host.bubbleCenter(side, n, host.iw, host.ih)
+    // Para o shader: centro e raio.
+    readonly property vector4d circle: Qt.vector4d(c.x, c.y, d / 2, 0)
+
+    x: c.x - width / 2
+    y: c.y - height / 2
+    width: host.bubbleD
+    height: width
+    visible: d > 0.5
+
+    default property alias content: inner.data
+    Item {
+        id: inner
+        anchors.fill: parent
+        scale: Math.max(0, bubble.d / bubble.host.bubbleD)
+        opacity: Math.max(0, Math.min(1, (bubble.d / bubble.host.bubbleD - 0.4) / 0.5))
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        enabled: bubble.shown
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: bubble.clicked()
+    }
+}

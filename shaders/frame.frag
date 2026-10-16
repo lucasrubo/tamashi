@@ -3,7 +3,8 @@
 // Moldura + ilha como um único campo de distância (SDF).
 // Moldura = tela menos um retângulo interno arredondado; a ilha é um
 // retângulo arredondado preso ao topo. O smooth union entre os dois cria
-// as curvas côncavas de encaixe.
+// as curvas côncavas de encaixe. As bolhas ao lado da ilha são discos
+// unidos do mesmo jeito: encostadas, grudam como gotas.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -18,11 +19,14 @@ layout(std140, binding = 0) uniform buf {
     vec4 island;        // x, y, w, h
     float islandRadius;
     vec4 color;
-    // Borda da notificação: um traço vermelho no contorno perto da ilha.
-    vec4 glowColor;
-    float glow;         // intensidade (0 = apagada)
-    float glowSpread;   // 0..1: o traço cresce do centro da ilha para os lados
-    float glowReach;    // quanto passa da ilha, ao longo da moldura (px)
+    // Bolhas: centro x, y e raio (raio 0 = não desenha).
+    vec4 bubble0;
+    vec4 bubble1;
+    vec4 bubble2;
+    vec4 bubble3;
+    vec4 bubble4;
+    vec4 bubble5;
+    float bubbleSmoothing;
 };
 
 float sdRoundBox(vec2 p, vec2 halfSize, float r)
@@ -40,6 +44,14 @@ float smoothUnion(float a, float b, float k)
     return min(a, b) - h * h * k * 0.25;
 }
 
+// Bolha pequena (entrando ou saindo) gruda menos, para não inchar a moldura.
+float addBubble(float d, vec2 p, vec4 b)
+{
+    if (b.z < 0.5)
+        return d;
+    return smoothUnion(d, length(p - b.xy) - b.z, bubbleSmoothing * min(1.0, b.z / 12.0));
+}
+
 void main()
 {
     vec2 p = qt_TexCoord0 * size;
@@ -51,22 +63,14 @@ void main()
     float isl = sdRoundBox(p - (island.xy + islandHalf), islandHalf, islandRadius);
 
     float d = smoothUnion(frame, isl, smoothing);
+    d = addBubble(d, p, bubble0);
+    d = addBubble(d, p, bubble1);
+    d = addBubble(d, p, bubble2);
+    d = addBubble(d, p, bubble3);
+    d = addBubble(d, p, bubble4);
+    d = addBubble(d, p, bubble5);
     float aa = max(fwidth(d), 1e-4);
     float a = clamp(0.5 - d / aa, 0.0, 1.0);
 
-    vec4 base = color * a;
-    if (glow > 0.0) {
-        // Só o contorno perto da ilha: até glowReach além da caixa dela,
-        // e dentro de um raio que cresce com glowSpread (a explosão abre).
-        vec2 c = island.xy + islandHalf;
-        float near = 1.0 - smoothstep(glowReach * 0.5, glowReach, max(isl, 0.0));
-        float r = glowSpread * (max(islandHalf.x, islandHalf.y) + glowReach + 16.0);
-        float open = 1.0 - smoothstep(r - 16.0, r, length(p - c));
-        // Traço fino logo dentro da borda e um halo curto para fora.
-        float line = exp(-pow((d + 1.0) / 1.1, 2.0));
-        float halo = d > 0.0 ? exp(-d / 4.0) * 0.55 : 0.0;
-        float g = clamp((line + halo) * near * open * glow, 0.0, 1.0);
-        base = mix(base, vec4(glowColor.rgb, 1.0), g);
-    }
-    fragColor = base * qt_Opacity;
+    fragColor = color * a * qt_Opacity;
 }

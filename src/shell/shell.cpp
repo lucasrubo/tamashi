@@ -935,7 +935,8 @@ bool Shell::isTargetWindow(QQuickWindow *window) const
     return MonitorFromWindow(hwndOf(window), MONITOR_DEFAULTTONEAREST) == mon;
 }
 
-void Shell::setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island)
+void Shell::setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island,
+                           const QVariantList &bubbles)
 {
     if (!window)
         return;
@@ -947,7 +948,10 @@ void Shell::setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, 
     // O buraco evita os quadrados dos cantos internos, que o shader preenche
     // com a curva da moldura.
     const QRegion hole = QRegion(inner.adjusted(r, 0, -r, 0)) + QRegion(inner.adjusted(0, r, 0, -r));
-    window->setMask(QRegion(outer) - hole + QRegion(island.toAlignedRect()));
+    QRegion mask = QRegion(outer) - hole + QRegion(island.toAlignedRect());
+    for (const QVariant &b : bubbles)
+        mask += QRegion(b.toRectF().toAlignedRect(), QRegion::Ellipse);
+    window->setMask(mask);
 }
 
 void Shell::setInteractive(QQuickWindow *window, bool on)

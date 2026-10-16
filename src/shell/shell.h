@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QSet>
 #include <QTimer>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 #include <thread>
@@ -40,8 +41,10 @@ public:
     // Cobre o monitor principal, mostra a janela e assume a barra de tarefas.
     Q_INVOKABLE void attach(QQuickWindow *window);
 
-    // Só a moldura e a ilha recebem clique; o resto passa para os apps.
-    Q_INVOKABLE void setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island);
+    // Só a moldura, a ilha e as bolhas ao lado dela (caixas dos discos, em
+    // `bubbles`) recebem clique; o resto passa para os apps.
+    Q_INVOKABLE void setInputRegion(QQuickWindow *window, qreal thickness, qreal radius, const QRectF &island,
+                                    const QVariantList &bubbles = {});
 
     // Devolve a barra e as bordas das janelas ao estado original.
     Q_INVOKABLE void restoreSystem();

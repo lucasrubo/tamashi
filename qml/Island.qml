@@ -25,11 +25,25 @@ Item {
     // janela (IslandWindow).
     property bool clockPill: false
     property bool clockSeconds: false
-    // Música tocando: bolha que reage ao som ao lado da hora na pílula.
+    // Música tocando com o som em linha: ondula na faixa da moldura. A bolha
+    // fica ao lado da ilha (IslandWindow).
     property bool showOrb: false
     // Como o som aparece: "orb" (bolha) ou "line" (linha ondulando).
     property string soundStyle: "orb"
     property bool notifyOn: true
+    // Resumo da notificação nova numa linha, no lugar da hora; peekMore conta
+    // as que chegaram por cima.
+    property string peekText: ""
+    property string peekIcon: ""
+    property int peekMore: 0
+    readonly property bool peeking: peekText !== ""
+    // O último resumo continua escrito enquanto some.
+    property string peekShown: ""
+    onPeekTextChanged: if (peekText !== "") peekShown = peekText
+    property real peekT: peeking ? 1 : 0
+    Behavior on peekT { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    // Largura que a pílula pede para o resumo (a janela usa na mola).
+    readonly property real peekWidth: insetLeft + insetRight + 32 + peekRow.implicitWidth
     readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
 
     readonly property var anim: tokens.anim
@@ -282,6 +296,43 @@ Item {
         }
     }
 
+    // Notificação nova: ícone do app e "App · título" numa linha, no meio da
+    // parte da pílula fora da moldura, por cima da hora (que some).
+    Row {
+        id: peekRow
+        spacing: 7
+        x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
+        y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
+        opacity: island.peekT * (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale)))
+        visible: opacity > 0
+        Image {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: island.peekIcon !== ""
+            width: 14
+            height: 14
+            sourceSize: Qt.size(28, 28)
+            source: island.peekIcon
+            smooth: true
+            mipmap: true
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, 300)
+            elide: Text.ElideRight
+            text: island.peekShown
+            color: island.text.primary
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: island.peekMore > 0
+            text: "+" + island.peekMore
+            color: island.text.secondary
+            font.pixelSize: 11
+        }
+    }
+
     // Recolhida: só um ponto na cor do tema, no meio da faixa da moldura.
     Rectangle {
         id: dot
@@ -296,7 +347,7 @@ Item {
         height: size
         radius: size / 2
         color: island.text.accent
-        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85)
+        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT)
         visible: opacity > 0 && !island.clockPill
         // Maior também com versão nova esperando: chama a abrir a ilha.
         scale: (hover.hovered && !island.expanded) || Updater.state === "available" ? 1.35 : 1
@@ -315,7 +366,7 @@ Item {
         lineHeight: 0.92
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
-        opacity: 1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))
+        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (1 - island.peekT)
         visible: island.clockPill && opacity > 0
         color: island.text.primary
         font.pixelSize: 13
@@ -324,14 +375,6 @@ Item {
         text: island.vertical ? island.clockFormat.split(":").map(f => Qt.formatTime(clockTick.now, f)).join("\n")
                               : Qt.formatTime(clockTick.now, island.clockFormat)
 
-        AudioOrb {
-            x: island.vertical ? (parent.width - width) / 2 : parent.width + 6
-            y: island.vertical ? parent.height + 6 : (parent.height - height) / 2
-            accent: island.text.accent
-            opacity: island.showOrb && island.soundStyle !== "line" ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        }
         AudioWave {
             readonly property bool inBand: island.frameT >= 8
             // Mais curta que a hora.
@@ -343,15 +386,9 @@ Item {
              : island.ay < 0 ? (inBand ? (island.frameT - height) / 2 - pillClock.y : -height - 1)
              : (inBand ? island.height - (island.frameT + height) / 2 - pillClock.y : parent.height + 1)
             accent: island.text.accent
-            opacity: island.showOrb && island.soundStyle === "line" ? 1 : 0
+            opacity: island.showOrb ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        }
-        // O medidor de som só roda enquanto a bolha (ou a linha) aparece.
-        Binding {
-            target: AudioLevel
-            property: "active"
-            value: pillClock.visible && island.showOrb
         }
 
         QtObject { id: clockTick; property date now: new Date() }

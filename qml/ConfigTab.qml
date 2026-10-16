@@ -716,7 +716,7 @@ Item {
             }
         }
         SettingRow {
-            label: "Som na pílula"
+            label: "Som tocando"
             section: "Ilha"
             keywords: "música visualizer bolha linha onda áudio"
             Segmented {
@@ -739,6 +739,15 @@ Item {
             Toggle {
                 checked: tab.shellValue("notifications.enabled", true)
                 onToggled: value => Config.setValue("shell", "notifications.enabled", value)
+            }
+        }
+        SettingRow {
+            label: "Resumo da notificação na ilha"
+            section: "Ilha"
+            keywords: "notificação resumo linha pílula aviso"
+            Toggle {
+                checked: tab.shellValue("notifications.summary", true)
+                onToggled: value => Config.setValue("shell", "notifications.summary", value)
             }
         }
         SettingRow {

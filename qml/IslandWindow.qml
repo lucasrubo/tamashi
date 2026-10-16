@@ -26,23 +26,79 @@ Window {
     readonly property bool clockPill: (Config.shell.island || {}).collapsed === "clock"
     // Segundos no relógio (Config > Ilha).
     readonly property bool clockSeconds: (Config.shell.clock || {}).seconds === true
-    // Notificação nova: a borda da ilha acende em vermelho (o traço abre do
-    // centro para os lados), toca o som e fica pulsando até a lista ser
-    // vista; de tempos em tempos acende forte de novo.
+    // Notificação nova: a bolha da Tama aparece ao lado da ilha, pulsando em
+    // vermelho até a lista ser vista (de tempos em tempos pulsa forte de
+    // novo), e a pílula mostra o resumo numa linha por uns segundos.
     readonly property bool notifyOn: (Config.shell.notifications || {}).enabled !== false
     // Também com app pedindo atenção (piscando na barra), até ele ganhar o foco.
     readonly property bool alerting: notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) && !expanded
-    // Música tocando com a pílula da hora: a bolha que reage ao som vem ao
-    // lado da hora. A pílula cresce dos dois lados para a hora seguir no meio.
-    readonly property bool orbShown: clockPill && Media.playing
-    // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
+    // Como o som aparece: "orb" (bolha ao lado da ilha) ou "line" (linha na
+    // faixa da moldura, só na pílula da hora).
     readonly property string soundStyle: (Config.shell.clock || {}).sound === "line" ? "line" : "orb"
+    readonly property bool soundBubbleOn: Media.playing && soundStyle === "orb"
     // A linha vai na faixa da moldura; com moldura fina, a pílula aprofunda.
-    readonly property bool lineShown: orbShown && soundStyle === "line"
-    readonly property real pillLong: (clockSeconds ? 124 : 104) + (orbShown && !lineShown ? 16 : 0)
+    readonly property bool lineShown: clockPill && Media.playing && soundStyle === "line"
+    // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
+    readonly property real pillLong: clockSeconds ? 124 : 104
     readonly property real pillDeep: t.frame.thickness + 24 + (lineShown && t.frame.thickness < 8 ? 8 : 0)
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
-    readonly property real pillTall: (clockSeconds ? 80 : 62) + (orbShown ? 44 : 0)
+    readonly property real pillTall: (clockSeconds ? 80 : 62) + (lineShown ? 44 : 0)
+
+    // Resumo da notificação nova numa linha: a pílula estica ao longo da
+    // borda por uns segundos e volta à hora. Nas laterais não cabe: só a bolha.
+    property string peekText: ""
+    property string peekIcon: ""
+    property int peekMore: 0
+    readonly property bool peekOn: (Config.shell.notifications || {}).summary !== false
+    readonly property bool peeking: peekText !== "" && !expanded && !fleeing && !vertical
+    readonly property real peekLong: Math.max(pillLong, islandItem.peekWidth)
+    function peek(app, title, body, icon) {
+        const what = title !== "" ? title : body
+        const text = app !== "" && what !== "" && app !== what ? app + " · " + what : (what !== "" ? what : app)
+        if (text === "")
+            return
+        peekMore = peeking ? peekMore + 1 : 0
+        peekText = text.replace(/\s+/g, " ")
+        peekIcon = icon
+        peekTimer.restart()
+    }
+    Timer {
+        id: peekTimer
+        interval: 4500
+        onTriggered: { root.peekText = ""; root.peekMore = 0 }
+    }
+
+    // Bolhas ao lado da ilha recolhida: discos colados na pílula (ao longo
+    // da borda; nas laterais, em cima e embaixo), empilhando para fora. Nos
+    // cantos todas vão para o lado aberto. Ordem à direita: notificação, som.
+    readonly property bool bubblesOn: !expanded && !fleeing
+    readonly property real bubbleD: 24
+    readonly property real bubbleGap: 5
+    readonly property var rightBubbles: [alerting ? "alert" : "", soundBubbleOn ? "sound" : ""].filter(k => k !== "")
+    // Centro da bolha na vaga n (pode ser fracionária, deslizando) do lado
+    // side, com a ilha do tamanho w × h.
+    function bubbleCenter(side, n, w, h) {
+        const b = boxFor(w, h)
+        const s = corner ? -ax : side
+        // Nos cantos com o ponto a ilha não tem tamanho: começa depois da curva.
+        const start = corner && w < 1 ? t.frame.radius : 0
+        const off = start + bubbleGap + bubbleD / 2 + n * (bubbleD + bubbleGap)
+        // Logo depois da faixa da moldura, encostada nela.
+        const dc = t.frame.thickness + bubbleD / 2
+        if (vertical)
+            return Qt.point(ax < 0 ? dc : width - dc, s < 0 ? b.y - off : b.y + b.height + off)
+        return Qt.point(s < 0 ? b.x - off : b.x + b.width + off, ay < 0 ? dc : height - dc)
+    }
+    readonly property var bubbleItems: [alertBubble, soundBubble]
+    function bubbleCircle(i) {
+        return i < bubbleItems.length && bubbleItems[i] ? bubbleItems[i].circle : Qt.vector4d(0, 0, 0, 0)
+    }
+    // Área de clique das bolhas, já no lugar final (a mola não refaz a máscara).
+    readonly property var bubbleMask: bubbleItems.filter(b => b && b.shown).map(b => {
+        const c = bubbleCenter(b.side, b.slot, targetW, targetH)
+        return Qt.rect(c.x - bubbleD / 2 - 2, c.y - bubbleD / 2 - 2, bubbleD + 4, bubbleD + 4)
+    })
+    onBubbleMaskChanged: applyMask(expanded)
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
@@ -52,9 +108,11 @@ Window {
     readonly property real span: t.island.collapsed.width
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
     readonly property real targetW: fleeing ? 0 : expanded ? openW
+                                  : peeking ? peekLong
                                   : clockPill ? (vertical ? pillDeep : pillLong)
                                   : (vertical || corner ? 0 : span)
     readonly property real targetH: fleeing ? 0 : expanded ? openH
+                                  : peeking ? pillDeep
                                   : clockPill ? (vertical ? pillTall : pillDeep)
                                   : (vertical ? span : 0)
     property real iw: targetW
@@ -99,6 +157,12 @@ Window {
     title: "Tamashi"
 
     onExpandedChanged: {
+        // Abriu: o resumo da notificação já está na lista.
+        if (expanded) {
+            peekTimer.stop()
+            peekText = ""
+            peekMore = 0
+        }
         if (!expanded) {
             openedByKeyboard = false
             Shell.islandCollapsed()
@@ -129,7 +193,7 @@ Window {
         const b = boxFor(w, h)
         const pad = t.frame.smoothing + 0.05 * Math.max(w, h)
         const r = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
-        Shell.setInputRegion(root, th, t.frame.radius, r)
+        Shell.setInputRegion(root, th, t.frame.radius, r, bubbleMask)
     }
 
     // Assentou: a área de clique volta ao tamanho exato da ilha (aberta ou
@@ -255,70 +319,42 @@ Window {
     Connections {
         target: Windows
         property int last: 0
-        // App novo pedindo atenção: a borda acende como numa notificação.
+        // App novo pedindo atenção: a bolha pulsa como numa notificação.
         function onFlashingChanged() {
             const grew = Windows.flashingCount > last
             last = Windows.flashingCount
             if (grew && root.notifyOn && root.visible && !root.expanded && !root.fleeing)
-                root.explode()
+                alertBubble.burst()
         }
     }
     Connections {
         target: Notifications
-        // Recolhida e na tela: a borda acende (o som o NotificationService
-        // toca uma vez só, não por monitor). Aberta, só conta como não lida.
-        function onArrived() {
-            if (!root.notifyOn)
+        // Recolhida e na tela: a bolha pulsa e a pílula mostra o resumo (o
+        // som o NotificationService toca uma vez só, não por monitor).
+        // Aberta, só conta como não lida.
+        function onArrived(app, title, body) {
+            if (!root.notifyOn || !root.visible || root.expanded || root.fleeing)
                 return
-            if (root.visible && !root.expanded && !root.fleeing)
-                root.explode()
+            alertBubble.burst()
+            if (root.peekOn) {
+                const item = Notifications.items.find(n => n.app === app && n.title === title)
+                root.peek(app, title, body, item ? item.icon : "")
+            }
         }
     }
 
-    // Brilho da borda: glow é a intensidade, glowSpread o quanto do
-    // contorno já acendeu (a explosão abre do centro para os lados).
-    property real glow: 0
-    property real glowSpread: 0
-    function explode() {
-        pulse.stop()
-        fade.stop()
-        explosion.restart()
-    }
-    SequentialAnimation {
-        id: explosion
-        ParallelAnimation {
-            NumberAnimation { target: root; property: "glowSpread"; from: 0; to: 1; duration: 380; easing.type: Easing.OutCubic }
-            NumberAnimation { target: root; property: "glow"; from: 0; to: 1.6; duration: 160; easing.type: Easing.OutQuad }
-        }
-        NumberAnimation { target: root; property: "glow"; to: 0.55; duration: 700; easing.type: Easing.InOutSine }
-        ScriptAction { script: if (root.alerting) pulse.start(); else fade.restart() }
-    }
-    // Pulsando enquanto houver notificação não vista.
-    SequentialAnimation {
-        id: pulse
-        loops: Animation.Infinite
-        NumberAnimation { target: root; property: "glow"; to: 1.0; duration: 900; easing.type: Easing.InOutSine }
-        NumberAnimation { target: root; property: "glow"; to: 0.35; duration: 900; easing.type: Easing.InOutSine }
-    }
-    NumberAnimation { id: fade; target: root; property: "glow"; to: 0; duration: 260; easing.type: Easing.OutCubic }
-    onAlertingChanged: {
-        if (alerting) {
-            // Voltou a ficar recolhida com notificação esperando: pulsa.
-            if (!explosion.running) {
-                glowSpread = 1
-                pulse.start()
-            }
-        } else if (!explosion.running) {
-            pulse.stop()
-            fade.restart()
-        }
-    }
-    // De tempos em tempos a borda pulsante acende forte de novo.
+    // De tempos em tempos a bolha da notificação pulsa forte de novo.
     Timer {
         interval: 25000
         repeat: true
         running: root.alerting && root.visible && !Shell.fullscreenApp
-        onTriggered: if (!root.fleeing) root.explode()
+        onTriggered: if (!root.fleeing) alertBubble.burst()
+    }
+    // O medidor de som só roda enquanto a bolha (ou a linha) aparece.
+    Binding {
+        target: AudioLevel
+        property: "active"
+        value: root.visible && (soundBubble.shown || (root.lineShown && !root.expanded && !root.fleeing))
     }
     // Escondida por um app em tela cheia neste monitor: volta recolhida.
     onVisibleChanged: {
@@ -344,11 +380,14 @@ Window {
             property real islandRadius: root.t.island.radius
             // Transparência da moldura e da ilha (Config > Moldura).
             property color color: Qt.alpha(root.t.frame.color, root.t.frame.opacity === undefined ? 1 : root.t.frame.opacity)
-            // Borda vermelha da notificação (acende e pulsa).
-            property color glowColor: "#ff4730"
-            property real glow: root.glow
-            property real glowSpread: root.glowSpread
-            property real glowReach: 26
+            // Bolhas ao lado da ilha (centro e raio).
+            property vector4d bubble0: root.bubbleCircle(0)
+            property vector4d bubble1: root.bubbleCircle(1)
+            property vector4d bubble2: root.bubbleCircle(2)
+            property vector4d bubble3: root.bubbleCircle(3)
+            property vector4d bubble4: root.bubbleCircle(4)
+            property vector4d bubble5: root.bubbleCircle(5)
+            property real bubbleSmoothing: 10
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.
@@ -380,9 +419,104 @@ Window {
             onCollapseRequested: root.expanded = false
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
-            showOrb: root.orbShown
+            showOrb: root.lineShown
             soundStyle: root.soundStyle
             notifyOn: root.notifyOn
+            peekText: root.peeking ? root.peekText : ""
+            peekIcon: root.peekIcon
+            peekMore: root.peekMore
+        }
+
+        // Notificação não vista (ou app pedindo atenção): a Tama vermelha
+        // numa bolha, com um anel pulsando e a contagem.
+        IslandBubble {
+            id: alertBubble
+            host: root
+            side: 1
+            slot: root.rightBubbles.indexOf("alert")
+            onClicked: root.expanded = true
+
+            function burst() {
+                burstRing.restart()
+                tama.flare()
+            }
+
+            Rectangle {
+                id: ring
+                anchors.centerIn: parent
+                width: parent.width + 4
+                height: width
+                radius: width / 2
+                color: Qt.alpha("#ff4730", 0.18 * opacity)
+                border.color: "#ff4730"
+                border.width: 1.5
+                opacity: 0.3
+                SequentialAnimation on opacity {
+                    running: alertBubble.shown
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.9; duration: 900; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
+                }
+            }
+            // Chegou agora: um anel abre para fora e some.
+            Rectangle {
+                id: burstShape
+                anchors.centerIn: parent
+                width: parent.width
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.color: "#ff4730"
+                border.width: 2
+                opacity: 0
+                ParallelAnimation {
+                    id: burstRing
+                    NumberAnimation { target: burstShape; property: "scale"; from: 1; to: 2.1; duration: 700; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: burstShape; property: "opacity"; from: 1; to: 0; duration: 700; easing.type: Easing.OutQuad }
+                }
+            }
+            SoulItem {
+                id: tama
+                anchors.centerIn: parent
+                height: 20
+                width: height * 5.6 / 11
+                state: "alert"
+                quality: "tiny"
+                running: alertBubble.visible && !Shell.fullscreenApp
+            }
+            Rectangle {
+                visible: Notifications.unread > 0
+                x: parent.width - width / 2 - 3
+                y: -3
+                width: Math.max(height, count.implicitWidth + 6)
+                height: 13
+                radius: height / 2
+                color: "#ff4730"
+                Text {
+                    id: count
+                    anchors.centerIn: parent
+                    text: Notifications.unread > 99 ? "99+" : Notifications.unread
+                    color: "white"
+                    font.pixelSize: 8
+                    font.weight: Font.Bold
+                }
+            }
+        }
+
+        // Música tocando: a bolha que reage ao som. Clicar abre os Controles.
+        IslandBubble {
+            id: soundBubble
+            host: root
+            side: 1
+            slot: root.rightBubbles.indexOf("sound")
+            onClicked: {
+                root.expanded = true
+                islandItem.extraTab = "Controles"
+            }
+            AudioOrb {
+                anchors.centerIn: parent
+                accent: root.t.text.accent
+            }
         }
     }
 }

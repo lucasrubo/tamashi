@@ -1,6 +1,6 @@
 # Ilha com bolhas, Claude Code, estilo flutuante e widgets nas bordas — plano
 
-Data: 2026-10-16 · Status: **alinhado em conversa** (decisões abaixo), nada implementado ainda
+Data: 2026-10-16 · Status: alinhado · **Fases 0, 1 e 2 implementadas** (aguardando teste no Windows) · demais por fazer
 
 Inspiração: [heyyczer/windows-dynamic-island](https://github.com/heyyczer/windows-dynamic-island)
 (prints colados na conversa: pílula "Waiting for you", painel AI Agents, estilos Dynamic/Windows Island).
