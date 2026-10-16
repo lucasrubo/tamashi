@@ -97,8 +97,12 @@ LRESULT CALLBACK hotkeyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (msg == WM_COPYDATA) {
         const auto *data = reinterpret_cast<const COPYDATASTRUCT *>(lp);
         if (data && data->dwData == kPinMessage && data->lpData) {
-            const QString path = QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),
-                                                         qsizetype(data->cbData / sizeof(wchar_t)));
+            // O tamanho conta o \0 do fim: sem cortar, ele entrava no caminho
+            // (ícone não achado, um quadradinho depois do nome).
+            QString path = QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),
+                                                   qsizetype(data->cbData / sizeof(wchar_t)));
+            while (path.endsWith(QChar(0)))
+                path.chop(1);
             // Fora do SendMessage: quem mandou não fica esperando a config gravar.
             QMetaObject::invokeMethod(qApp, [path] { Pins::received(path); }, Qt::QueuedConnection);
             return TRUE;

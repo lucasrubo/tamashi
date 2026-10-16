@@ -28,9 +28,15 @@ constexpr MenuKey kMenuKeys[] = {
     {L"Software\\Classes\\Directory\\Background\\shell\\Tamashi", L"%V"},
 };
 
+QString withoutNul(QString text)
+{
+    text.remove(QChar(0));
+    return text;
+}
+
 QString normalized(const QString &path)
 {
-    return QDir::toNativeSeparators(QDir::cleanPath(QFileInfo(path).absoluteFilePath()));
+    return QDir::toNativeSeparators(QDir::cleanPath(QFileInfo(withoutNul(path)).absoluteFilePath()));
 }
 
 bool isScript(const QString &suffix)
@@ -84,6 +90,24 @@ Pins::Pins(QObject *parent)
     : QObject(parent)
 {
     s_instance = this;
+    // Fixados por versões que deixavam o \0 do --pin no caminho: conserta.
+    QVariantList items = list();
+    bool fixed = false;
+    for (QVariant &v : items) {
+        QVariantMap m = v.toMap();
+        const QString target = m.value(QStringLiteral("target")).toString();
+        if (!target.contains(QChar(0)))
+            continue;
+        // O \0 também escondia a extensão (o exe virava arquivo comum):
+        // refaz o item pelo caminho limpo, mantendo o intervalo do script.
+        QVariantMap fresh = entryFor(withoutNul(target));
+        if (m.contains(QStringLiteral("interval")))
+            fresh.insert(QStringLiteral("interval"), m.value(QStringLiteral("interval")));
+        v = fresh;
+        fixed = true;
+    }
+    if (fixed)
+        save(items);
 }
 
 Pins::~Pins()
