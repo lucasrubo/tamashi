@@ -14,6 +14,21 @@ FocusScope {
     readonly property real rowHeight: 36
     property int selected: 0
 
+    // Digitando ou nas setas, a lista muda embaixo do mouse parado e o hover
+    // roubava a seleção. Só o mouse se mexendo de verdade (posição na tela
+    // diferente da última) escolhe a linha.
+    property point lastMouse: Qt.point(-1, -1)
+    property bool mouseIdle: true
+    function keyboardNav() { mouseIdle = true }
+    function hoverSelect(i, p) {
+        const moved = p.x !== lastMouse.x || p.y !== lastMouse.y
+        const first = mouseIdle
+        lastMouse = p
+        mouseIdle = false
+        if (moved && !first)
+            selected = i
+    }
+
     // Menu do clique direito aberto: a ilha não fecha sozinha.
     readonly property bool busy: contextMenu.visible
     function closeMenu() { contextMenu.visible = false }
@@ -25,6 +40,7 @@ FocusScope {
     function focusInput() {
         input.text = ""
         tab.selected = 0
+        tab.keyboardNav()
         Search.refreshIndex()
         input.forceActiveFocus()
     }
@@ -87,9 +103,10 @@ FocusScope {
             onTextChanged: {
                 Search.query = text
                 tab.selected = 0
+                tab.keyboardNav()
             }
-            Keys.onDownPressed: tab.selected = Math.min(tab.selected + 1, list.count - 1)
-            Keys.onUpPressed: tab.selected = Math.max(tab.selected - 1, 0)
+            Keys.onDownPressed: { tab.keyboardNav(); tab.selected = Math.min(tab.selected + 1, list.count - 1) }
+            Keys.onUpPressed: { tab.keyboardNav(); tab.selected = Math.max(tab.selected - 1, 0) }
             Keys.onReturnPressed: tab.run(tab.selected)
             Keys.onEnterPressed: tab.run(tab.selected)
             Keys.onEscapePressed: tab.done()
@@ -192,7 +209,7 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onEntered: tab.selected = row.index
+                onPositionChanged: mouse => tab.hoverSelect(row.index, rowArea.mapToGlobal(mouse.x, mouse.y))
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton) {
                         const p = rowArea.mapToGlobal(mouse.x, mouse.y)
