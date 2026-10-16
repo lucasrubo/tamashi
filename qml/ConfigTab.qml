@@ -13,8 +13,9 @@ Item {
     readonly property real rowHeight: 38
 
     // Ilha: como ela abre e mostra as janelas. Bolhas: o que fica ao lado
-    // dela. Notificações: o que chega. Aparência: cor, Tama e moldura.
-    readonly property var sections: ["Ilha", "Bolhas", "Notificações", "Aparência", "Teclado", "Sistema", "Sobre"]
+    // dela. Notificações: o que chega. Claude: a bolinha e os gráficos de
+    // uso. Aparência: cor, Tama e moldura.
+    readonly property var sections: ["Ilha", "Bolhas", "Notificações", "Claude", "Aparência", "Teclado", "Sistema", "Sobre"]
     property string section: "Ilha"
 
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
@@ -840,6 +841,40 @@ Item {
                 checked: tab.shellValue("notifications.summary", true)
                 onToggled: value => Config.setValue("shell", "notifications.summary", value)
             }
+        }
+        SettingRow {
+            label: "Bolinha do Claude ao lado da hora"
+            section: "Claude"
+            keywords: "claude uso tokens gráfico bolinha anthropic"
+            Toggle {
+                checked: tab.shellValue("claude.button", true)
+                onToggled: value => Config.setValue("shell", "claude.button", value)
+            }
+        }
+        SettingRow {
+            label: "Limites de 5 h e da semana"
+            section: "Claude"
+            keywords: "claude limite plano sessão semana login anthropic api"
+            Toggle {
+                checked: tab.shellValue("claude.limits", false)
+                onToggled: value => {
+                    Config.setValue("shell", "claude.limits", value)
+                    ClaudeUsage.refresh()
+                }
+            }
+        }
+        // O que ligar os limites faz com o login.
+        Text {
+            visible: !tab.filtering && tab.section === "Claude"
+            width: column.width
+            wrapMode: Text.WordWrap
+            text: "Os tokens vêm do histórico que o Claude grava neste PC. Os limites usam o login do Claude "
+                + "(~/.claude/.credentials.json) numa consulta só para api.anthropic.com, a mesma do /usage, "
+                + "no máximo uma vez por minuto com a ilha aberta. O Tamashi não guarda nem renova o login."
+            color: tab.text.secondary
+            font.pixelSize: 11
+            lineHeight: 1.2
+            bottomPadding: 6
         }
         SettingRow {
             label: "Volume do som"

@@ -49,11 +49,13 @@ qt_add_qml_module(tamashi
         qml/AudioWave.qml
         qml/IslandBubble.qml
         qml/PinBubble.qml
+        qml/ClaudeTab.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h
         src/shell/pins.cpp src/shell/pins.h
         src/system/stats.cpp src/system/stats.h
+        src/claude/claudeusage.cpp src/claude/claudeusage.h
         src/windows/windowlist.cpp src/windows/windowlist.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
@@ -74,7 +76,7 @@ qt_add_shaders(tamashi "shaders"
     FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag
 )
 
-target_include_directories(tamashi PRIVATE src src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
+target_include_directories(tamashi PRIVATE src src/claude src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE
     # Versão vem só do project() acima: o exe, o .rc e o instalador leem daqui.
     TAMASHI_VERSION="${PROJECT_VERSION}"

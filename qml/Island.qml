@@ -476,7 +476,8 @@ Item {
                            : island.currentName === "Bandeja" ? trayTab
                            : island.currentName === "Controles" ? controlsTab
                            : island.currentName === "Energia" ? powerTab
-                           : island.currentName === "Notificações" ? notificationsTab : placeholder
+                           : island.currentName === "Notificações" ? notificationsTab
+                           : island.currentName === "Claude" ? claudeTab : placeholder
         }
     }
 
@@ -551,6 +552,15 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             maxHeight: island.maxContentHeight
+            onDone: island.closeFromContent()
+        }
+    }
+
+    Component {
+        id: claudeTab
+        ClaudeTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
             onDone: island.closeFromContent()
         }
     }
@@ -642,6 +652,72 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: island.openExtra("Calendário")
+        }
+    }
+
+    // Bolinha do Claude, à direita da hora: o anel é a sessão de 5 h (com os
+    // limites ligados); clicar abre o painel com os gráficos. Só aparece se o
+    // Claude já rodou neste PC (Config > Claude desliga).
+    readonly property bool claudeOn: ClaudeUsage.available && (shell.claude || {}).button !== false
+    Binding {
+        target: ClaudeUsage
+        property: "active"
+        value: island.expanded && island.claudeOn && !Shell.fullscreenApp
+    }
+    Rectangle {
+        id: claudeBall
+        readonly property bool current: island.extraTab === "Claude"
+        readonly property color claude: "#d97757"
+        visible: island.contentT > 0 && island.claudeOn
+        opacity: island.fade(0)
+        z: 1
+        x: almaClock.x + almaClock.width + 10
+        y: island.insetTop + 10
+        width: 30
+        height: 30
+        radius: 15
+        color: current ? Qt.alpha(claude, 0.18)
+             : claudeArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
+        Canvas {
+            id: ring
+            anchors.fill: parent
+            readonly property real value: ClaudeUsage.hasLimits ? ClaudeUsage.session : 0
+            onValueChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                const r = width / 2 - 2
+                ctx.lineWidth = 2
+                ctx.lineCap = "round"
+                ctx.strokeStyle = Qt.alpha(island.text.primary, 0.1)
+                ctx.beginPath()
+                ctx.arc(width / 2, height / 2, r, 0, 2 * Math.PI)
+                ctx.stroke()
+                if (value > 0) {
+                    ctx.strokeStyle = claudeBall.claude
+                    ctx.beginPath()
+                    ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * value)
+                    ctx.stroke()
+                }
+            }
+        }
+        Text {
+            anchors.centerIn: parent
+            text: "\u273B"
+            color: claudeBall.claude
+            font.pixelSize: 14
+        }
+        MouseArea {
+            id: claudeArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: island.openExtra("Claude")
+        }
+        IconTip {
+            text: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "%" : "Claude"
+            hovered: claudeArea.containsMouse
+            tokens: island.tokens
         }
     }
 
@@ -752,11 +828,14 @@ Item {
         }
     }
 
-    // Bandeja agrupada: ícones pequenos num grupo; clicar abre a bandeja
-    // completa (clique, menu e reorganizar ficam lá).
+    // Bandeja numa bola só: até 4 ícones empilhados dentro (1 no meio, 2
+    // lado a lado, 3 em triângulo, 4 em quadrado), cada um num disco da cor
+    // da ilha que recorta o vizinho; clicar abre a bandeja completa (clique,
+    // menu e reorganizar ficam lá).
     Rectangle {
         id: trayPill
-        readonly property int maxIcons: 3
+        readonly property int maxIcons: 4
+        readonly property int shownIcons: Math.min(maxIcons, Tray.count)
         readonly property bool current: island.extraTab === "Bandeja"
         visible: island.contentT > 0 && Tray.count > 0
         opacity: island.fade(island.anim.contentDelayMs)
@@ -764,48 +843,42 @@ Item {
         x: island.vertical ? island.insetLeft + 18 : island.width - island.insetRight - 18 - width
         y: island.vertical ? island.insetTop + 10 + island.tabsTop + tabBar.height + 8
                            : island.insetTop + 10
-        width: trayRow.width + 14
+        width: 30
         height: 30
-        radius: height / 2
+        radius: 15
         color: current ? Qt.alpha(island.text.accent, 0.18)
              : trayArea.containsMouse ? Qt.alpha(island.text.primary, 0.1) : Qt.alpha(island.text.primary, 0.05)
 
-        // Até 3 ícones empilhados, um por cima do outro (cada um num disco
-        // da cor da ilha, que recorta o vizinho), e "+N" com o resto.
-        Row {
-            id: trayRow
-            anchors.centerIn: parent
-            spacing: -6
-            Repeater {
-                model: Tray
-                delegate: Rectangle {
-                    required property int index
-                    required property string icon
-                    required property bool hidden
-                    visible: !hidden && index < trayPill.maxIcons
-                    z: trayPill.maxIcons - index
-                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    width: 20
-                    height: 20
-                    radius: 10
-                    color: island.tokens.frame.color
-                    Image {
-                        anchors.centerIn: parent
-                        width: 13
-                        height: 13
-                        source: parent.icon
-                        smooth: true
-                        mipmap: true
-                    }
+        // Lugar (centro, relativo ao meio da bola) e tamanho de cada ícone.
+        function slot(i, n) {
+            if (n <= 1) return { x: 0, y: 0, d: 18 }
+            if (n === 2) return { x: i === 0 ? -5 : 5, y: 0, d: 15 }
+            if (n === 3) return [{ x: -5, y: -4, d: 13 }, { x: 5, y: -4, d: 13 }, { x: 0, y: 5, d: 13 }][i]
+            return { x: i % 2 === 0 ? -5 : 5, y: i < 2 ? -5 : 5, d: 12 }
+        }
+        Repeater {
+            model: Tray
+            delegate: Rectangle {
+                required property int index
+                required property string icon
+                required property bool hidden
+                readonly property var place: trayPill.slot(index, trayPill.shownIcons)
+                visible: !hidden && index < trayPill.maxIcons
+                z: trayPill.maxIcons - index
+                x: trayPill.width / 2 + (place ? place.x : 0) - width / 2
+                y: trayPill.height / 2 + (place ? place.y : 0) - height / 2
+                width: place ? place.d + 2 : 0
+                height: width
+                radius: width / 2
+                color: island.tokens.frame.color
+                Image {
+                    anchors.centerIn: parent
+                    width: parent.width - 3
+                    height: width
+                    source: parent.icon
+                    smooth: true
+                    mipmap: true
                 }
-            }
-            Text {
-                visible: Tray.count > trayPill.maxIcons
-                anchors.verticalCenter: parent.verticalCenter
-                leftPadding: 10
-                text: "+" + (Tray.count - trayPill.maxIcons)
-                color: island.text.secondary
-                font.pixelSize: 10
             }
         }
         MouseArea {
@@ -816,7 +889,7 @@ Item {
             onClicked: island.openExtra("Bandeja")
         }
         IconTip {
-            text: "Bandeja"
+            text: Tray.count > trayPill.maxIcons ? "Bandeja · " + Tray.count + " ícones" : "Bandeja"
             hovered: trayArea.containsMouse
             tokens: island.tokens
         }
