@@ -1,23 +1,62 @@
+import Link from 'next/link';
 import { requireAdmin, adminRpc } from '@/lib/admin/guard';
 import { fatiasPizza } from '@/lib/admin/periodos';
+import { isStatusFeedback, NOME_STATUS, STATUS_FEEDBACK } from '@/lib/admin/feedback';
 import { Pizza } from '@/components/admin/Pizza';
+import { FeedbackStatus } from '@/components/admin/FeedbackStatus';
 
 type Linha = { dimensao: string; valor: string; total: number | string };
+type Feedback = {
+  id: number | string; created_at: string; kind: string; message: string; app_version: string | null;
+  os_version: string | null; status: string; fixed_in: string; public: boolean; total: number | string;
+};
+type Params = { status?: string | string[]; pagina?: string | string[] };
 
+const POR_PAGINA = 30;
 const ERRO = 'Não deu para carregar agora.';
+const FILTROS: { valor: string; nome: string }[] = [
+  { valor: 'abertos', nome: 'Abertos' },
+  { valor: 'todos', nome: 'Todos' },
+  ...STATUS_FEEDBACK.map((s) => ({ valor: s, nome: NOME_STATUS[s] })),
+];
+const um = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
+const diaBr = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
-export default async function FeedbackPage() {
+function linkPagina(filtro: string, pagina: number): string {
+  const q = new URLSearchParams();
+  if (filtro !== 'abertos') q.set('status', filtro);
+  if (pagina > 1) q.set('pagina', String(pagina));
+  const s = q.toString();
+  return s ? `/admin/feedback?${s}` : '/admin/feedback';
+}
+
+export default async function FeedbackPage({ searchParams }: { searchParams: Promise<Params> }) {
   const supabase = await requireAdmin();
+  const sp = await searchParams;
+  const f = um(sp.status);
+  const filtro = FILTROS.some((x) => x.valor === f) ? f : 'abertos';
+  const pagina = Math.min(Math.max(Math.floor(Number(um(sp.pagina))) || 1, 1), 10000);
 
   let linhas: { dimensao: string; valor: string; total: number }[] | null = null;
-  try {
-    const rows = (await adminRpc<Linha[] | null>(supabase, 'admin_feedback_resumo')) ?? [];
-    linhas = rows.map((l) => ({ dimensao: l.dimensao, valor: l.valor, total: Number(l.total) }));
-  } catch { linhas = null; }
+  let lista: Feedback[] | null = null;
+  let versoes: string[] = [];
+  const [resumo, itens, rels] = await Promise.allSettled([
+    adminRpc<Linha[] | null>(supabase, 'admin_feedback_resumo'),
+    adminRpc<Feedback[] | null>(supabase, 'admin_feedback_lista', {
+      p_status: filtro, p_limite: POR_PAGINA, p_offset: (pagina - 1) * POR_PAGINA,
+    }),
+    adminRpc<{ version: string }[] | null>(supabase, 'admin_feedback_versoes'),
+  ]);
+  if (resumo.status === 'fulfilled')
+    linhas = (resumo.value ?? []).map((l) => ({ dimensao: l.dimensao, valor: l.valor, total: Number(l.total) }));
+  if (itens.status === 'fulfilled') lista = itens.value ?? [];
+  if (rels.status === 'fulfilled') versoes = (rels.value ?? []).map((r) => r.version);
 
   const tipo = linhas ? fatiasPizza(linhas, 'tipo') : [];
   const status = linhas ? fatiasPizza(linhas, 'status') : [];
-  const total = tipo.reduce((s, f) => s + f.valor, 0);
+  const total = tipo.reduce((s, x) => s + x.valor, 0);
+  const totalLista = lista && lista.length > 0 ? Number(lista[0].total) : 0;
+  const temProxima = pagina * POR_PAGINA < totalLista;
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,6 +77,55 @@ export default async function FeedbackPage() {
           <Pizza titulo="Por tipo" fatias={tipo} />
           <Pizza titulo="Por status" fatias={status} />
         </div>
+      )}
+
+      <nav aria-label="Filtro por status" className="flex flex-wrap gap-2">
+        {FILTROS.map((x) => (
+          <Link key={x.valor} href={linkPagina(x.valor, 1)} aria-current={x.valor === filtro ? 'page' : undefined}
+            className={`rounded-full border px-3 py-1 text-small ${x.valor === filtro ? 'border-accent bg-accent text-bg' : 'border-line hover:border-accent'}`}>
+            {x.nome}
+          </Link>
+        ))}
+      </nav>
+
+      {lista === null ? (
+        <p role="alert" className="text-danger">{ERRO}</p>
+      ) : lista.length === 0 ? (
+        <p className="text-muted">{filtro === 'todos' ? 'Nenhum feedback ainda.' : 'Nada com esse status.'}</p>
+      ) : (
+        <>
+          <p className="text-small text-muted">{totalLista.toLocaleString('pt-BR')} {totalLista === 1 ? 'feedback' : 'feedbacks'}</p>
+          <ul className="divide-y divide-line">
+            {lista.map((x) => (
+              <li key={x.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
+                    <span className={`rounded-full px-2 py-0.5 font-medium ${x.kind === 'bug' ? 'bg-danger/15 text-danger' : 'bg-accent/15 text-accent'}`}>
+                      {x.kind === 'bug' ? 'Bug' : 'Ideia'}
+                    </span>
+                    <span className="whitespace-nowrap">{diaBr(x.created_at)}</span>
+                    {x.app_version && <span>app v{x.app_version}</span>}
+                    {x.os_version && <span>{x.os_version}</span>}
+                    {x.public && <span>no mural</span>}
+                  </p>
+                  <p className="mt-2 whitespace-pre-wrap break-words">{x.message}</p>
+                </div>
+                <div className="shrink-0">
+                  {isStatusFeedback(x.status) && (
+                    <FeedbackStatus id={Number(x.id)} status={x.status} versao={x.fixed_in ?? ''} versoes={versoes} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {(pagina > 1 || temProxima) && (
+            <nav aria-label="Páginas" className="flex items-center justify-between text-small">
+              {pagina > 1 ? <Link href={linkPagina(filtro, pagina - 1)} className="text-accent underline">← Anterior</Link> : <span />}
+              <span className="text-muted">Página {pagina}</span>
+              {temProxima ? <Link href={linkPagina(filtro, pagina + 1)} className="text-accent underline">Próxima →</Link> : <span />}
+            </nav>
+          )}
+        </>
       )}
     </div>
   );

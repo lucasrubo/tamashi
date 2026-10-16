@@ -42,7 +42,9 @@ function Bloco({ titulo, href, nota, children }: { titulo: string; href: string;
 function descreve(a: Acao): string {
   const admin = `@${a.admin_username ?? 'admin'}`;
   const alvo = a.alvo_username ? ` @${a.alvo_username}` : '';
-  return a.acao === 'liberar' ? `${admin} liberou${alvo}` : `${admin} ${a.acao}${alvo}`;
+  if (a.acao === 'liberar') return `${admin} liberou${alvo}`;
+  if (a.acao === 'feedback') return `${admin} atualizou um feedback`;
+  return `${admin} ${a.acao}${alvo}`;
 }
 
 export default async function AdminPage() {

@@ -4,7 +4,7 @@ const { requireAdmin, adminRpc } = vi.hoisted(() => ({ requireAdmin: vi.fn(), ad
 vi.mock('@/lib/admin/guard', () => ({ requireAdmin, adminRpc }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-const { liberarUsuario } = await import('./actions');
+const { liberarUsuario, atualizarFeedback } = await import('./actions');
 const ID = '0b6f2c1e-6a1b-4f7e-9c1d-2a3b4c5d6e7f';
 
 describe('liberarUsuario', () => {
@@ -33,5 +33,44 @@ describe('liberarUsuario', () => {
     expect((await liberarUsuario(ID)).message).toBe('Usuário não encontrado.');
     expect((await liberarUsuario(ID)).message).toBe('Não deu para liberar agora.');
     expect(adminRpc).toHaveBeenCalledWith({}, 'admin_liberar', { p_user: ID });
+  });
+});
+
+describe('atualizarFeedback', () => {
+  beforeEach(() => {
+    requireAdmin.mockReset();
+    adminRpc.mockReset();
+  });
+
+  it('quem não é admin não chega a chamar admin_feedback_status', async () => {
+    requireAdmin.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;404'));
+    await expect(atualizarFeedback(1, 'resolvido', '0.1.18')).rejects.toThrow();
+    expect(adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('id ou status inválidos não vão ao banco', async () => {
+    requireAdmin.mockResolvedValue({});
+    expect((await atualizarFeedback(-1, 'lido', '')).message).toBe('Feedback não encontrado.');
+    expect((await atualizarFeedback(1.5, 'lido', '')).message).toBe('Feedback não encontrado.');
+    expect((await atualizarFeedback(1, 'apagado', '')).message).toBe('Status inválido.');
+    expect((await atualizarFeedback(1, 'resolvido', 'x'.repeat(33))).message).toBe('Essa versão não foi publicada.');
+    expect(adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('a versão só vai junto com resolvido', async () => {
+    requireAdmin.mockResolvedValue({});
+    adminRpc.mockResolvedValue('ok');
+    expect(await atualizarFeedback(7, 'resolvido', ' 0.1.18 ')).toEqual({ ok: true, message: 'Salvo.' });
+    expect(adminRpc).toHaveBeenLastCalledWith({}, 'admin_feedback_status', { p_id: 7, p_status: 'resolvido', p_versao: '0.1.18' });
+    await atualizarFeedback(7, 'lido', '0.1.18');
+    expect(adminRpc).toHaveBeenLastCalledWith({}, 'admin_feedback_status', { p_id: 7, p_status: 'lido', p_versao: '' });
+  });
+
+  it('traduz as respostas do banco', async () => {
+    requireAdmin.mockResolvedValue({});
+    adminRpc.mockResolvedValueOnce('versao_invalida').mockResolvedValueOnce('inexistente').mockRejectedValueOnce(new Error('x'));
+    expect((await atualizarFeedback(1, 'resolvido', '9.9.9')).message).toBe('Essa versão não foi publicada.');
+    expect((await atualizarFeedback(1, 'lido', '')).message).toBe('Feedback não encontrado.');
+    expect((await atualizarFeedback(1, 'lido', '')).message).toBe('Não deu para salvar agora.');
   });
 });

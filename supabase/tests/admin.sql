@@ -343,7 +343,77 @@ do $$ begin
   end if;
 end $$;
 
--- usuário comum: as três recusam com 42501
+-- feedback: lista por status, versões e trocar status com a versão
+insert into public.releases (version, url, sha256, published_at)
+values ('9.0.1', 'https://x/1.exe', repeat('a', 64), now() - interval '1 day'),
+       ('9.0.2', 'https://x/2.exe', repeat('b', 64), now());
+insert into public.feedback (kind, message, app_version, os_version, status)
+values ('bug', 'teste feedback aberto', '9.0.1', 'Windows 11', 'novo'),
+       ('ideia', 'teste feedback rejeitado', '9.0.1', 'Windows 11', 'rejeitado');
+select set_config('teste.fb', (select id::text from public.feedback where message = 'teste feedback aberto'), true);
+select set_config('teste.log_fb', (select count(*)::text from public.admin_log), true);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+do $$
+declare
+  v_id bigint := current_setting('teste.fb')::bigint;
+begin
+  if not exists (select 1 from public.admin_feedback_lista('abertos', 100, 0) where id = v_id) then
+    raise exception 'abertos não trouxe o feedback novo';
+  end if;
+  if exists (select 1 from public.admin_feedback_lista('abertos', 100, 0) where message = 'teste feedback rejeitado') then
+    raise exception 'abertos trouxe um rejeitado';
+  end if;
+  if not exists (select 1 from public.admin_feedback_lista('rejeitado', 100, 0) where message = 'teste feedback rejeitado') then
+    raise exception 'filtro rejeitado não trouxe o rejeitado';
+  end if;
+  begin
+    perform public.admin_feedback_lista('apagado', 10, 0);
+    raise exception 'admin_feedback_lista aceitou filtro inválido';
+  exception when invalid_parameter_value then null;
+  end;
+  if (select array_agg(version order by published_at desc) from public.admin_feedback_versoes() where version like '9.0.%') is distinct from array['9.0.2', '9.0.1'] then
+    raise exception 'admin_feedback_versoes fora de ordem';
+  end if;
+
+  if public.admin_feedback_status(v_id, 'resolvido', '1.2.3') <> 'versao_invalida' then raise exception 'aceitou versão não publicada'; end if;
+  if public.admin_feedback_status(v_id, 'apagado', '') <> 'status_invalido' then raise exception 'aceitou status inválido'; end if;
+  if public.admin_feedback_status(-1, 'lido', '') <> 'inexistente' then raise exception 'id inexistente não devolveu inexistente'; end if;
+  if public.admin_feedback_status(v_id, 'resolvido', ' 9.0.2 ') <> 'ok' then raise exception 'não resolveu'; end if;
+end $$;
+reset role;
+
+do $$
+declare
+  v_id bigint := current_setting('teste.fb')::bigint;
+begin
+  if (select status || '/' || fixed_in from public.feedback where id = v_id) is distinct from 'resolvido/9.0.2' then
+    raise exception 'resolvido não gravou status e versão';
+  end if;
+  if (select count(*) from public.admin_log) is distinct from current_setting('teste.log_fb')::bigint + 1 then
+    raise exception 'só o ok devia gravar em admin_log';
+  end if;
+  if not exists (select 1 from public.admin_log where acao = 'feedback' and admin = '00000000-0000-0000-0000-0000000000c1'
+                 and detalhes = jsonb_build_object('id', v_id, 'de', 'novo', 'para', 'resolvido', 'versao', '9.0.2')) then
+    raise exception 'admin_log sem o feedback resolvido';
+  end if;
+end $$;
+
+-- voltar de resolvido limpa a versão
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+do $$ begin
+  if public.admin_feedback_status(current_setting('teste.fb')::bigint, 'em andamento', '9.0.2') <> 'ok' then raise exception 'não reabriu'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select fixed_in from public.feedback where id = current_setting('teste.fb')::bigint) <> '' then
+    raise exception 'reabrir manteve a versão';
+  end if;
+end $$;
+
+-- usuário comum: as funções admin recusam com 42501
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
 do $$ begin
@@ -360,6 +430,21 @@ do $$ begin
   begin
     perform public.admin_log_recente(10);
     raise exception 'admin_log_recente deixou usuário comum passar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_feedback_lista('todos', 10, 0);
+    raise exception 'admin_feedback_lista deixou usuário comum passar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_feedback_versoes();
+    raise exception 'admin_feedback_versoes deixou usuário comum passar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_feedback_status(1, 'lido', '');
+    raise exception 'admin_feedback_status deixou usuário comum passar';
   exception when insufficient_privilege then null;
   end;
 end $$;
