@@ -73,7 +73,7 @@ qt_add_qml_module(tamashi
 
 qt_add_shaders(tamashi "shaders"
     PREFIX "/"
-    FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag
+    FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag shaders/rim.frag
 )
 
 target_include_directories(tamashi PRIVATE src src/claude src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)

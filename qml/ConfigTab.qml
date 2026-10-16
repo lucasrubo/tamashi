@@ -720,6 +720,8 @@ Item {
             label: "Ilha recolhida"
             section: "Ilha"
             keywords: "fechada ponto hora relógio"
+            // Solta, ela sempre mostra a hora.
+            available: tab.shellValue("island.style", "notch") !== "floating"
             Segmented {
                 options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }]
                 current: tab.shellValue("island.collapsed", "dot")
@@ -971,6 +973,100 @@ Item {
                 from: 28
                 to: 48
                 onChanged: value => Config.setValue("shell", "mascot.size", value)
+            }
+        }
+        SettingRow {
+            label: "Estilo da ilha"
+            section: "Aparência"
+            keywords: "notch flutuante pílula solta windows island aro"
+            Segmented {
+                options: [{ label: "Presa à moldura", value: "notch" }, { label: "Flutuante", value: "floating" }]
+                current: tab.shellValue("island.style", "notch")
+                onPicked: value => Config.setValue("shell", "island.style", value)
+            }
+        }
+        SettingRow {
+            id: rimRow
+            readonly property bool floating: tab.shellValue("island.style", "notch") === "floating"
+            // Um traço, cinza, os degradês prontos (tokens.rimPresets) ou duas
+            // cores próprias (island.rim.color: ["#..", "#.."] no shell.json).
+            readonly property var choices: ["hairline", "gray"].concat(Object.keys(tab.tokens.rimPresets || {}))
+            readonly property var names: ({ hairline: "Traço", gray: "Cinza", apple: "Apple Intelligence", aurora: "Aurora",
+                                            sunset: "Sunset", ocean: "Ocean", claude: "Claude", neon: "Neon", mono: "Mono" })
+            readonly property var current: tab.shellValue("island.rim.color", "hairline")
+            label: "Aro"
+            section: "Aparência"
+            keywords: "aro borda degradê gradiente cor apple aurora sunset ocean claude neon mono"
+            available: floating
+            Row {
+                spacing: 6
+                Repeater {
+                    model: rimRow.choices
+                    delegate: Rectangle {
+                        required property string modelData
+                        readonly property var colors: modelData === "hairline" ? [Qt.alpha(tab.text.primary, 0.35)]
+                                                    : modelData === "gray" ? ["#6b6b78"]
+                                                    : tab.tokens.rimPresets[modelData]
+                        readonly property bool on: rimRow.current === modelData
+                        width: 22
+                        height: 22
+                        radius: 11
+                        color: "transparent"
+                        border.width: on ? 2 : 0
+                        border.color: tab.text.primary
+                        // O disco mostra as cores do aro em degradê.
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: parent.on ? 4 : 2
+                            radius: width / 2
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: colors[0] }
+                                GradientStop { position: 0.5; color: colors[Math.min(1, colors.length - 1)] }
+                                GradientStop { position: 1; color: colors[colors.length - 1] }
+                            }
+                        }
+                        MouseArea {
+                            id: rimArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Config.setValue("shell", "island.rim.color", parent.modelData)
+                        }
+                        IconTip { text: rimRow.names[modelData] || modelData; hovered: rimArea.containsMouse; tokens: tab.tokens }
+                    }
+                }
+            }
+        }
+        SettingRow {
+            label: "Espessura do aro"
+            section: "Aparência"
+            keywords: "aro borda fino médio grosso"
+            available: tab.shellValue("island.style", "notch") === "floating"
+            Segmented {
+                options: [{ label: "Fino", value: "thin" }, { label: "Médio", value: "medium" }, { label: "Grosso", value: "thick" }]
+                current: tab.shellValue("island.rim.width", "thin")
+                onPicked: value => Config.setValue("shell", "island.rim.width", value)
+            }
+        }
+        SettingRow {
+            label: "Degradê girando"
+            section: "Aparência"
+            keywords: "aro animação girar movimento"
+            available: tab.shellValue("island.style", "notch") === "floating"
+            Toggle {
+                checked: tab.shellValue("island.rim.animated", true)
+                onToggled: value => Config.setValue("shell", "island.rim.animated", value)
+            }
+        }
+        SettingRow {
+            label: "Brilho do aro"
+            section: "Aparência"
+            keywords: "aro glow brilho halo"
+            available: tab.shellValue("island.style", "notch") === "floating"
+            Toggle {
+                checked: tab.shellValue("island.rim.glow", false)
+                onToggled: value => Config.setValue("shell", "island.rim.glow", value)
             }
         }
         SettingRow {

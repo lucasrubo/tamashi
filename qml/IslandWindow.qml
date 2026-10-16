@@ -22,8 +22,19 @@ Window {
     readonly property int ax: position.endsWith("left") ? -1 : position.endsWith("right") ? 1 : 0
     readonly property int ay: position.startsWith("top") ? -1 : position.startsWith("bottom") ? 1 : 0
 
+    // Estilo: "notch" (presa à moldura, como um entalhe) ou "floating" (pílula
+    // solta, a 8 px da moldura, com aro). Solta, ela não gruda na moldura e
+    // tudo que encosta na borda (caixa, bolhas) anda floatGap para dentro.
+    readonly property var islandCfg: Config.shell.island || {}
+    readonly property bool floating: islandCfg.style === "floating"
+    readonly property real floatGap: floating ? t.frame.thickness + 8 : 0
+    // Quanto do item da ilha é vão até a borda (em cada eixo); o tamanho
+    // pedido pelo conteúdo desconta isso.
+    readonly property real edgeGapW: ax !== 0 ? floatGap : 0
+    readonly property real edgeGapH: ay !== 0 ? floatGap : 0
     // Recolhida: "dot" (só o ponto na moldura) ou "clock" (pílula com a hora).
-    readonly property bool clockPill: (Config.shell.island || {}).collapsed === "clock"
+    // Solta, sempre a hora: o ponto mora na moldura.
+    readonly property bool clockPill: floating || islandCfg.collapsed === "clock"
     // Segundos no relógio (Config > Ilha).
     readonly property bool clockSeconds: (Config.shell.clock || {}).seconds === true
     // Notificação nova: a bolha da Tama aparece ao lado da ilha, pulsando em
@@ -41,7 +52,8 @@ Window {
                                         ? t.text.accent : t.music.accent
     // Pílula da hora: largura ao longo da borda e profundidade (com a moldura).
     readonly property real pillLong: clockSeconds ? 124 : 104
-    readonly property real pillDeep: t.frame.thickness + 24
+    // Presa, parte da pílula fica sob a faixa da moldura; solta, é toda dela.
+    readonly property real pillDeep: floating ? 30 : t.frame.thickness + 24
     // Nas laterais a hora vem em pé (hora, minutos e segundos empilhados).
     readonly property real pillTall: clockSeconds ? 80 : 62
 
@@ -52,7 +64,7 @@ Window {
     property int peekMore: 0
     readonly property bool peekOn: (Config.shell.notifications || {}).summary !== false
     readonly property bool peeking: peekText !== "" && !expanded && !fleeing && !vertical
-    readonly property real peekLong: Math.max(pillLong, islandItem.peekWidth)
+    readonly property real peekLong: Math.max(pillLong, islandItem.peekWidth - edgeGapW)
     function peek(app, title, body, icon) {
         const what = title !== "" ? title : body
         const text = app !== "" && what !== "" && app !== what ? app + " · " + what : (what !== "" ? what : app)
@@ -93,7 +105,7 @@ Window {
         const start = corner && w < 1 ? t.frame.radius : 0
         const off = start + bubbleGap + bubbleD / 2 + n * bubbleStep
         // No meio da parte da pílula fora da moldura (a mesma linha da hora).
-        const dc = t.frame.thickness + bubbleD / 2
+        const dc = floating ? floatGap + pillDeep / 2 : t.frame.thickness + bubbleD / 2
         if (vertical)
             return Qt.point(ax < 0 ? dc : width - dc, s < 0 ? b.y - off : b.y + b.height + off)
         return Qt.point(s < 0 ? b.x - off : b.x + b.width + off, ay < 0 ? dc : height - dc)
@@ -149,9 +161,9 @@ Window {
 
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
-    readonly property real openW: vertical ? islandItem.preferredWidth
-                                           : Math.min(t.island.expanded.width, islandItem.preferredWidthH)
-    readonly property real openH: Math.min(islandItem.preferredHeight, vertical ? height - 120 : t.island.expanded.height)
+    readonly property real openW: vertical ? islandItem.preferredWidth - edgeGapW
+                                           : Math.min(t.island.expanded.width, islandItem.preferredWidthH - edgeGapW)
+    readonly property real openH: Math.min(islandItem.preferredHeight - edgeGapH, vertical ? height - 120 : t.island.expanded.height)
     readonly property real span: t.island.collapsed.width
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
     readonly property real targetW: fleeing ? 0 : expanded ? openW
@@ -174,8 +186,8 @@ Window {
 
     // Caixa na tela, presa à borda ou ao canto.
     function boxFor(w, h) {
-        const x = ax < 0 ? 0 : ax > 0 ? width - w : (width - w) / 2
-        const y = ay < 0 ? 0 : ay > 0 ? height - h : (height - h) / 2
+        const x = ax < 0 ? floatGap : ax > 0 ? width - w - floatGap : (width - w) / 2
+        const y = ay < 0 ? floatGap : ay > 0 ? height - h - floatGap : (height - h) / 2
         return Qt.rect(x, y, w, h)
     }
 
@@ -188,6 +200,9 @@ Window {
     // daquele lado.
     readonly property rect islandRect: {
         const b = boxFor(iw, ih), r = t.island.radius
+        // Solta: a caixa como é, com os quatro cantos redondos.
+        if (floating)
+            return b
         const left = ax < 0 ? r : 0, right = ax > 0 ? r : 0
         const up = ay < 0 ? r : 0, down = ay > 0 ? r : 0
         return Qt.rect(b.x - left, b.y - up, b.width + left + right, b.height + up + down)
@@ -442,7 +457,8 @@ Window {
             property real thickness: root.t.frame.thickness
             property real radius: root.t.frame.radius
             // Encolhe junto com a ilha: recolhida não sobra relevo na moldura.
-            property real smoothing: Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
+            // Solta: sem curva de encaixe (ela nem encosta na moldura).
+            property real smoothing: root.floating ? 0 : Math.min(root.t.frame.smoothing, Math.max(0, root.depth))
             property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
             property real islandRadius: root.t.island.radius
             // Transparência da moldura e da ilha (Config > Moldura).
@@ -472,8 +488,12 @@ Window {
             opacity: root.fleeing ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             // Recolhida (profundidade 0) ainda precisa de uma faixa para o hover.
-            readonly property rect box: root.boxFor(root.vertical || root.corner ? Math.max(root.iw, root.hoverMin) : root.iw,
-                                                    root.vertical && !root.corner ? root.ih : Math.max(root.ih, root.hoverMin))
+            readonly property rect pill: root.boxFor(root.vertical || root.corner ? Math.max(root.iw, root.hoverMin) : root.iw,
+                                                     root.vertical && !root.corner ? root.ih : Math.max(root.ih, root.hoverMin))
+            // Solta: o item vai até a borda (o vão fica com a ilha, para o hover).
+            readonly property rect box: Qt.rect(root.ax < 0 ? pill.x - root.edgeGapW : pill.x,
+                                                root.ay < 0 ? pill.y - root.edgeGapH : pill.y,
+                                                pill.width + root.edgeGapW, pill.height + root.edgeGapH)
             x: box.x
             y: box.y
             width: box.width
@@ -492,6 +512,7 @@ Window {
             clockPill: root.clockPill
             clockSeconds: root.clockSeconds
             notifyOn: root.notifyOn
+            edgeInset: root.floating ? root.floatGap : root.t.frame.thickness
             // Mouse numa bolha ao lado da ilha aberta: não conta como saída.
             bubbleHovered: root.bubbleItems.some(b => b && b.hovered)
             peekText: root.peeking ? root.peekText : ""
@@ -610,6 +631,73 @@ Window {
                 anchors.centerIn: parent
                 visible: root.soundStyle === "line"
                 accent: root.soundColor
+            }
+        }
+
+        // Aro da ilha solta (Config > Aparência): uma faixa por dentro da
+        // borda da ilha e das bolhas, numa cor, num degradê pronto ou em duas
+        // cores próprias, que pode girar e brilhar para fora. Desenha numa
+        // caixa só em volta da ilha: girando, não recalcula a tela inteira.
+        ShaderEffect {
+            id: rim
+            readonly property var cfg: root.islandCfg.rim || {}
+            readonly property var colors: {
+                const c = cfg.color || "hairline"
+                if (Array.isArray(c) && c.length > 0)
+                    return c.slice(0, 4)
+                if (c === "gray")
+                    return ["#6b6b78"]
+                const preset = (root.t.rimPresets || {})[c]
+                return preset ? preset.slice(0, 4) : [Qt.alpha(root.t.text.primary, 0.16)]
+            }
+            // Caixa da ilha e das bolhas visíveis, com folga para o brilho.
+            readonly property rect box: {
+                const b = root.islandRect
+                let x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height
+                for (const it of root.bubbleItems) {
+                    if (!it || !it.visible)
+                        continue
+                    const c = it.circle
+                    x0 = Math.min(x0, c.x - c.z); y0 = Math.min(y0, c.y - c.z)
+                    x1 = Math.max(x1, c.x + c.z); y1 = Math.max(y1, c.y + c.z)
+                }
+                const pad = 18
+                return Qt.rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
+            }
+            visible: root.floating && root.iw > 1 && root.ih > 1
+            x: box.x
+            y: box.y
+            width: box.width
+            height: box.height
+            property vector2d size: Qt.vector2d(width, height)
+            property vector2d origin: Qt.vector2d(x, y)
+            property vector4d island: Qt.vector4d(root.islandRect.x, root.islandRect.y, root.islandRect.width, root.islandRect.height)
+            property real islandRadius: root.t.island.radius
+            property vector4d bubble0: root.bubbleCircle(0)
+            property vector4d bubble1: root.bubbleCircle(1)
+            property vector4d bubble2: root.bubbleCircle(2)
+            property vector4d bubble3: root.bubbleCircle(3)
+            property vector4d bubble4: root.bubbleCircle(4)
+            property vector4d bubble5: root.bubbleCircle(5)
+            property vector4d bubble6: root.bubbleCircle(6)
+            property vector4d bubble7: root.bubbleCircle(7)
+            property vector4d bubble8: root.bubbleCircle(8)
+            property vector4d bubble9: root.bubbleCircle(9)
+            property color color0: colors[0]
+            property color color1: colors[Math.min(1, colors.length - 1)]
+            property color color2: colors[Math.min(2, colors.length - 1)]
+            property color color3: colors[Math.min(3, colors.length - 1)]
+            property real stops: colors.length
+            property real rimWidth: cfg.width === "thick" ? 3 : cfg.width === "medium" ? 2 : 1
+            property real glow: cfg.glow === true ? 1 : 0
+            property real time: 0
+            // Uma volta a cada ~12 s; com uma cor só, não há o que girar.
+            readonly property bool spinning: cfg.animated !== false && colors.length > 1
+            property real spin: spinning ? 0.08 : 0
+            fragmentShader: "qrc:/shaders/rim.frag.qsb"
+            FrameAnimation {
+                running: rim.visible && rim.spinning && root.visible && !Shell.fullscreenApp
+                onTriggered: rim.time = (rim.time + frameTime) % 1000
             }
         }
     }

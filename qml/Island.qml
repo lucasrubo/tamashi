@@ -48,10 +48,14 @@ Item {
     readonly property var anim: tokens.anim
 
     readonly property real frameT: tokens.frame.thickness
-    readonly property real insetTop: ay < 0 ? frameT : 0
-    readonly property real insetBottom: ay > 0 ? frameT : 0
-    readonly property real insetLeft: ax < 0 ? frameT : 0
-    readonly property real insetRight: ax > 0 ? frameT : 0
+    // Do lado da borda, o conteúdo começa depois da faixa da moldura; solta
+    // (estilo flutuante), depois do vão até a borda, que ainda é da ilha
+    // para o hover (encostar o mouse na borda abre, como presa).
+    property real edgeInset: frameT
+    readonly property real insetTop: ay < 0 ? edgeInset : 0
+    readonly property real insetBottom: ay > 0 ? edgeInset : 0
+    readonly property real insetLeft: ax < 0 ? edgeInset : 0
+    readonly property real insetRight: ax > 0 ? edgeInset : 0
 
     // Coluna das abas no modo vertical.
     readonly property real tabColumnWidth: 120
