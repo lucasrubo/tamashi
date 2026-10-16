@@ -5,6 +5,7 @@
 #include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.Storage.Streams.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -26,11 +27,17 @@ winrt::event_token g_sessionChanged{}, g_propsChanged{}, g_playbackChanged{}, g_
 std::mutex g_coverLock;
 std::wstring g_coverKey;
 std::uint64_t g_coverRevision = 0;
+std::vector<std::uint8_t> g_coverBytes;
 
 std::thread g_thread;
 std::mutex g_waitLock;
 std::condition_variable g_wake;
 bool g_stop = false;
+// Releituras da capa depois de trocar de faixa (protegidas por g_waitLock):
+// navegadores (Chromium) avisam a faixa nova antes de baixar a arte, e no
+// primeiro aviso a miniatura ainda é o ícone do app ou a capa anterior;
+// nem sempre chega outro aviso quando a certa fica pronta.
+std::vector<std::chrono::steady_clock::time_point> g_rechecks;
 
 std::int64_t toMs(winrt::Windows::Foundation::TimeSpan span)
 {
@@ -86,13 +93,31 @@ void publish(bool readProperties)
             s.title = props.Title();
             s.artist = props.Artist();
             const std::wstring key = s.app + L"|" + s.title + L"|" + s.artist;
-            std::lock_guard coverLock(g_coverLock);
-            if (readProperties || key != g_coverKey) {
-                s.cover = readCover(props.Thumbnail());
-                g_coverKey = key;
-                ++g_coverRevision;
+            bool newTrack = false;
+            {
+                std::lock_guard coverLock(g_coverLock);
+                newTrack = key != g_coverKey;
+                if (readProperties || newTrack) {
+                    auto bytes = readCover(props.Thumbnail());
+                    // Só conta como capa nova se a imagem mudou de fato.
+                    if (newTrack || bytes != g_coverBytes) {
+                        g_coverBytes = bytes;
+                        s.cover = std::move(bytes);
+                        ++g_coverRevision;
+                    }
+                    g_coverKey = key;
+                }
+                s.coverRevision = g_coverRevision;
             }
-            s.coverRevision = g_coverRevision;
+            if (newTrack) {
+                const auto now = std::chrono::steady_clock::now();
+                {
+                    std::lock_guard wait(g_waitLock);
+                    g_rechecks = { now + std::chrono::milliseconds(1500), now + std::chrono::seconds(4),
+                                   now + std::chrono::seconds(9) };
+                }
+                g_wake.notify_all();
+            }
         }
     } catch (...) {
         // Sessão sumiu no meio da leitura: o próximo evento corrige.
@@ -142,8 +167,25 @@ void start(std::function<void(const State &)> onChange)
         } catch (...) {
         }
 
+        // Espera o fim, relendo a capa nas horas marcadas.
         std::unique_lock wait(g_waitLock);
-        g_wake.wait(wait, [] { return g_stop; });
+        while (!g_stop) {
+            if (g_rechecks.empty()) {
+                g_wake.wait(wait);
+                continue;
+            }
+            const auto next = *std::min_element(g_rechecks.begin(), g_rechecks.end());
+            if (std::chrono::steady_clock::now() < next) {
+                g_wake.wait_until(wait, next);
+                continue;
+            }
+            g_rechecks.erase(std::remove_if(g_rechecks.begin(), g_rechecks.end(),
+                                            [next](auto t) { return t <= next; }),
+                             g_rechecks.end());
+            wait.unlock();
+            publish(true);
+            wait.lock();
+        }
 
         std::lock_guard lock(g_lock);
         g_onChange = nullptr;
