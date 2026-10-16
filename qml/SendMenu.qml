@@ -26,7 +26,8 @@ Window {
         const out = []
         for (const c of menu.host.spots) {
             if (c !== host.position)
-                out.push({ corner: c, label: cornerNames[c], glyph: cornerGlyphs[c], occupant: host.corners[c] || "" })
+                out.push({ corner: c, label: cornerNames[c], glyph: cornerGlyphs[c],
+                           occupant: (host.corners[c] || []).filter(p => p !== menu.panel).map(p => host.panelNames[p]).join(", ") })
         }
         if (current !== "")
             out.push({ corner: "", label: "Voltar para a ilha", glyph: "⌂", occupant: "" })
@@ -104,12 +105,12 @@ Window {
                         color: parent.here ? menu.t.text.accent : menu.t.text.primary
                         font.pixelSize: 12
                     }
-                    // Quem já está naquele canto (volta para a ilha ao trocar).
+                    // Quem já está naquele lugar (o painel entra junto, empilhado).
                     Text {
                         anchors.right: parent.right
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        text: parent.here ? "aqui" : parent.modelData.occupant ? menu.host.panelNames[parent.modelData.occupant] : ""
+                        text: parent.here ? "aqui" : parent.modelData.occupant ? "+ " + parent.modelData.occupant : ""
                         color: menu.t.text.secondary
                         font.pixelSize: 10
                     }

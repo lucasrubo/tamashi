@@ -763,7 +763,11 @@ Item {
             id: dockRow
             // Lugar -> painel (IslandWindow.corners); a Config não tem a janela.
             readonly property var corners: tab.shellValue("widgets.corners", {})
-            readonly property var spots: Object.keys(corners).filter(k => corners[k])
+            // Um chip por painel fora (lugar + painel), também os empilhados.
+            readonly property var entries: Object.keys(corners).reduce((all, k) => {
+                const list = Array.isArray(corners[k]) ? corners[k] : corners[k] ? [corners[k]] : []
+                return all.concat(list.map(p => ({ spot: k, panel: p })))
+            }, [])
             readonly property var names: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
                                             calendar: "Calendário", power: "Energia", controls: "Controles" })
             readonly property var glyphs: ({ "top-left": "↖", "top": "↑", "top-right": "↗", "left": "←", "right": "→",
@@ -771,16 +775,16 @@ Item {
             label: "Fora da ilha"
             section: "Bolhas"
             keywords: "widget canto lateral borda desacoplar enviar mídia claude notificações bandeja calendário energia controles"
-            available: spots.length > 0
+            available: entries.length > 0
             // Cada painel fora vira um chip com o lugar; o × traz de volta.
             Flow {
                 width: Math.min(360, tab.layoutWidth - (tab.compact ? 0 : 160))
                 spacing: 4
                 layoutDirection: tab.compact ? Qt.LeftToRight : Qt.RightToLeft
                 Repeater {
-                    model: dockRow.spots
+                    model: dockRow.entries
                     delegate: Rectangle {
-                        required property string modelData
+                        required property var modelData
                         width: dockText.implicitWidth + 32
                         height: 26
                         radius: 13
@@ -789,7 +793,7 @@ Item {
                             id: dockText
                             x: 10
                             anchors.verticalCenter: parent.verticalCenter
-                            text: (dockRow.glyphs[modelData] || "") + "  " + (dockRow.names[dockRow.corners[modelData]] || dockRow.corners[modelData])
+                            text: (dockRow.glyphs[modelData.spot] || "") + "  " + (dockRow.names[modelData.panel] || modelData.panel)
                             color: tab.text.primary
                             font.pixelSize: 12
                         }
@@ -808,8 +812,13 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                const m = Object.assign({}, dockRow.corners)
-                                delete m[parent.modelData]
+                                const m = {}
+                                for (const k in dockRow.corners) {
+                                    const list = (Array.isArray(dockRow.corners[k]) ? dockRow.corners[k] : [dockRow.corners[k]])
+                                        .filter(p => p && !(k === parent.modelData.spot && p === parent.modelData.panel))
+                                    if (list.length > 0)
+                                        m[k] = list
+                                }
                                 Config.setValue("shell", "widgets.corners", m)
                             }
                         }

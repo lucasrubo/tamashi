@@ -1020,6 +1020,9 @@ Item {
         if (!expanded) {
             holdOpen = false
             pendingSearch = ""
+            // Recolheu: na próxima vez abre na aba inicial (sem painel extra).
+            extraTab = ""
+            currentTab = 0
             taskView = false
             if (tabLoader.item && tabLoader.item.selected !== undefined)
                 tabLoader.item.selected = -1

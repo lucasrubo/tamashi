@@ -16,9 +16,15 @@ Item {
     // Um canto ("top-left"...) ou o meio de uma lateral ("top", "left"...).
     required property string corner
     // Painel neste lugar ("" = nenhum).
-    property string panel: ""
-    readonly property bool active: panel !== "" && host.visible && !host.fleeing
-                                   && (panel !== "media" || Media.available)
+    // Painéis neste lugar, empilhados (um embaixo do outro ao abrir).
+    property var panels: []
+    // Os que aparecem agora (a mídia só com algo tocando ou pausado).
+    readonly property var shown: panels.filter(p => p !== "media" || Media.available)
+    readonly property string panel: shown.length > 0 ? shown[0] : ""
+    function has(p) {
+        return shown.indexOf(p) >= 0
+    }
+    readonly property bool active: shown.length > 0 && host.visible && !host.fleeing
 
     readonly property var t: host.t
     readonly property var text: t.text
@@ -35,7 +41,15 @@ Item {
     // aberto enquanto o painel estiver ocupado (menu da bandeja aberto...).
     property bool open: false
     readonly property bool hovered: hover.hovered
-    readonly property bool busy: content.item !== null && content.item.busy === true
+    // Algum painel ocupado (menu da bandeja aberto...): não recolhe.
+    readonly property bool busy: {
+        for (let i = 0; i < stack.count; ++i) {
+            const l = stack.itemAt(i)
+            if (l && l.item && l.item.busy === true)
+                return true
+        }
+        return false
+    }
     Timer {
         interval: widget.t.island.hoverDelayMs
         running: widget.hovered && !widget.open && widget.active
@@ -55,13 +69,33 @@ Item {
     }
     Timer { id: revealHold; interval: 2200 }
     onActiveChanged: if (!active) open = false
-    onPanelChanged: open = false
+
 
     // Tamanho que a forma quer: nada (recolhido) ou o painel.
     readonly property real pad: 14
     readonly property real layoutWidth: 440
-    readonly property real contentW: content.item ? Math.max(200, content.item.implicitWidth > 0 ? content.item.implicitWidth : 300) : 300
-    readonly property real contentH: content.item ? Math.max(60, content.item.implicitHeight) : 120
+    // Empilhados: a largura do mais largo, a altura de todos com o respiro.
+    readonly property real gap: 16
+    readonly property real contentW: {
+        let w = 200
+        for (let i = 0; i < stack.count; ++i) {
+            const l = stack.itemAt(i)
+            if (l && l.item)
+                w = Math.max(w, l.item.implicitWidth > 0 ? l.item.implicitWidth : 300)
+        }
+        return w
+    }
+    readonly property real contentH: {
+        let h = 0, n = 0
+        for (let i = 0; i < stack.count; ++i) {
+            const l = stack.itemAt(i)
+            if (l && l.item) {
+                h += Math.max(40, l.item.implicitHeight)
+                ++n
+            }
+        }
+        return n > 0 ? h + (n - 1) * gap : 120
+    }
     readonly property real cardW: Math.min(host.width * 0.5, contentW + bandX + 2 * pad)
     readonly property real cardH: Math.min(host.height * 0.7, contentH + bandY + 2 * pad)
     readonly property real targetW: active && open ? cardW : 0
@@ -124,8 +158,10 @@ Item {
         enabled: !widget.open
         onTapped: widget.open = true
     }
+    // Fechado: o menu do primeiro painel; aberto, cada painel tem o seu.
     TapHandler {
         acceptedButtons: Qt.RightButton
+        enabled: !widget.open
         onTapped: (point) => {
             const g = widget.mapToGlobal(point.position.x, point.position.y)
             widget.host.openSendMenu(widget.panel, g.x, g.y)
@@ -135,8 +171,8 @@ Item {
     // Recolhido: um traço curto no meio da faixa da moldura. No meio de uma
     // lateral, reto; nos cantos, um arco que segue a curva da moldura.
     readonly property bool isCorner: corner.indexOf("-") > 0
-    readonly property color markColor: panel === "notifications" && Notifications.unread > 0 ? "#ff4730"
-        : panel === "media" && Media.playing ? host.soundColor
+    readonly property color markColor: has("notifications") && Notifications.unread > 0 ? "#ff4730"
+        : has("media") && Media.playing ? host.soundColor
         : Qt.alpha(text.primary, hovered ? 0.55 : 0.22)
     readonly property real markThick: Math.max(2, Math.min(3, frameT * 0.3))
     readonly property real markOpacity: active && sw < 2 ? 1 : 0
@@ -221,23 +257,49 @@ Item {
             // Tamanho final (não o da mola): o painel não se rearruma crescendo.
             width: widget.cardW - widget.bandX
             height: widget.cardH - widget.bandY
-            Loader {
-                id: content
-                active: widget.open || widget.sw > 4
+            Column {
+                id: column
                 x: widget.ax < 0 ? widget.pad : widget.ax > 0 ? parent.width - width - widget.pad : (parent.width - width) / 2
                 y: widget.ay < 0 ? widget.pad : widget.ay > 0 ? parent.height - height - widget.pad : (parent.height - height) / 2
                 width: widget.contentW
-                height: widget.contentH
+                spacing: widget.gap
                 opacity: widget.open && widget.sw > widget.cardW * 0.85 ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                sourceComponent: widget.panel === "media" ? mediaPanel
-                               : widget.panel === "claude" ? claudePanel
-                               : widget.panel === "notifications" ? notificationsPanel
-                               : widget.panel === "tray" ? trayPanel
-                               : widget.panel === "calendar" ? calendarPanel
-                               : widget.panel === "power" ? powerPanel
-                               : widget.panel === "controls" ? controlsPanel : null
+                Repeater {
+                    id: stack
+                    model: widget.shown
+                    delegate: Loader {
+                        required property string modelData
+                        required property int index
+                        active: widget.open || widget.sw > 4
+                        width: widget.contentW
+                        height: item ? Math.max(40, item.implicitHeight) : 0
+                        sourceComponent: modelData === "media" ? mediaPanel
+                                       : modelData === "claude" ? claudePanel
+                                       : modelData === "notifications" ? notificationsPanel
+                                       : modelData === "tray" ? trayPanel
+                                       : modelData === "calendar" ? calendarPanel
+                                       : modelData === "power" ? powerPanel
+                                       : modelData === "controls" ? controlsPanel : null
+                        // Botão direito num painel da pilha: o menu dele.
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => {
+                                const g = parent.mapToGlobal(point.position.x, point.position.y)
+                                widget.host.openSendMenu(parent.modelData, g.x, g.y)
+                            }
+                        }
+                        // Entre um painel e o próximo, uma linha fina.
+                        Rectangle {
+                            visible: parent.index > 0
+                            y: -widget.gap / 2
+                            width: parent.width
+                            height: 1
+                            color: Qt.alpha(widget.text.primary, 0.08)
+                        }
+                    }
+                }
             }
         }
     }

@@ -36,6 +36,8 @@ Item {
         // Com lista (saídas, aparelhos): a setinha à direita abre e fecha.
         property bool expandable: false
         property bool expanded: false
+        // Dica com o mouse em cima (vazio = nenhuma).
+        property string tip: ""
         signal clicked()
         signal expandClicked()
         height: 54
@@ -88,6 +90,11 @@ Item {
             anchors.rightMargin: tile.expandable ? chevron.width : 0
             hoverEnabled: true
             onClicked: tile.clicked()
+        }
+        IconTip {
+            text: tile.tip
+            hovered: tileArea.containsMouse
+            tokens: tab.tokens
         }
         Item {
             id: chevron
@@ -307,15 +314,17 @@ Item {
                 onClicked: Controls.muted = !Controls.muted
                 onExpandClicked: tab.togglePanel("audio")
             }
-            // Idioma/layout do teclado (POR · BR): clicar passa para o
-            // próximo, como Win+Espaço. Só com mais de um layout instalado.
+            // Idioma e layout do teclado (POR · ABNT2, ENG · Internacional):
+            // clicar passa para o próximo, como Win+Espaço. Só com mais de um
+            // layout instalado. O nome inteiro do layout vai na dica.
             Tile {
                 visible: KeyboardLang.canSwitch
                 width: tiles.tileWidth
                 glyph: ""
                 label: "Teclado"
-                detail: KeyboardLang.region !== "" ? KeyboardLang.language + " · " + KeyboardLang.region
-                                                   : KeyboardLang.language
+                detail: KeyboardLang.layoutShort !== "" ? KeyboardLang.language + " · " + KeyboardLang.layoutShort
+                                                        : KeyboardLang.language
+                tip: KeyboardLang.layoutName
                 on: false
                 onClicked: KeyboardLang.next()
             }

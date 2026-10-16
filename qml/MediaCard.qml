@@ -98,7 +98,7 @@ Rectangle {
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - cover.width - buttons.width - 2 * parent.spacing
+                width: parent.width - cover.width - tama.width - buttons.width - 3 * parent.spacing
                 spacing: 2
                 Text {
                     width: parent.width
@@ -116,6 +116,20 @@ Rectangle {
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
+            }
+
+            // A Tama-chan como visualizer: roxa (a cor da música), dançando com
+            // o volume do que toca; pausado, fica calma e devagar.
+            SoulItem {
+                id: tama
+                anchors.verticalCenter: parent.verticalCenter
+                height: 40
+                width: height * 5.6 / 11
+                quality: "tiny"
+                running: card.visible && !Shell.fullscreenApp
+                state: Media.playing ? "thinking" : "calm"
+                level: Media.playing ? AudioLevel.level : 0
+                pace: Media.playing ? 0.9 + 0.4 * AudioLevel.level : 0.6
             }
 
             // Glifos: E892 anterior, E768 tocar, E769 pausar, E893 próxima.

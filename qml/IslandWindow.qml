@@ -185,7 +185,8 @@ Window {
 
     // Painéis desacoplados da ilha, presos a um lugar da borda da tela: os
     // 4 cantos e o meio de cada lateral (o lugar da própria ilha não).
-    // Config: widgets.corners = { "bottom-right": "media", "top-left": "claude" }.
+    // Config: widgets.corners = { "right": ["claude", "notifications"], "bottom-right": ["media"] }:
+    // num mesmo lugar os painéis se empilham.
     readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
     readonly property var panelNames: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
                                          calendar: "Calendário", power: "Energia", controls: "Controles" })
@@ -199,27 +200,31 @@ Window {
             m[w.media] = "media"
         const out = {}
         for (const sp of spots) {
-            if (sp !== position && m[sp] && panelNames[m[sp]])
-                out[sp] = m[sp]
+            // Versão anterior: um painel por lugar (texto, não lista).
+            const list = (Array.isArray(m[sp]) ? m[sp] : m[sp] ? [m[sp]] : []).filter(p => panelNames[p])
+            if (sp !== position && list.length > 0)
+                out[sp] = list
         }
         return out
     }
-    readonly property var dockedPanels: Object.keys(corners).map(k => corners[k])
+    readonly property var dockedPanels: Object.keys(corners).reduce((all, k) => all.concat(corners[k]), [])
     function cornerOf(panel) {
         for (const sp in corners)
-            if (corners[sp] === panel)
+            if (corners[sp].indexOf(panel) >= 0)
                 return sp
         return ""
     }
-    // Manda o painel para um lugar ("" = de volta para a ilha). Quem estava
-    // naquele lugar volta para a ilha.
+    // Manda o painel para um lugar ("" = de volta para a ilha). Se já há
+    // painéis lá, ele entra embaixo deles (empilha).
     function dock(panel, spot) {
         const m = {}
-        for (const sp in corners)
-            if (corners[sp] !== panel && sp !== spot)
-                m[sp] = corners[sp]
+        for (const sp in corners) {
+            const list = corners[sp].filter(p => p !== panel)
+            if (list.length > 0)
+                m[sp] = list
+        }
         if (spot !== "")
-            m[spot] = panel
+            m[spot] = (m[spot] || []).concat([panel])
         console.info("enviar:", panel, "->", spot === "" ? "ilha" : spot, JSON.stringify(m))
         Config.setValue("shell", "widgets.corners", m)
         // Mostra onde ficou: o painel abre lá por um instante, e a pílula diz.
@@ -239,7 +244,7 @@ Window {
     // Abre o painel no lugar dele, se estiver fora da ilha.
     function openDocked(panel) {
         for (const e of edgeItems)
-            if (e.panel === panel) {
+            if (e.has(panel)) {
                 e.open = true
                 return true
             }
@@ -535,11 +540,15 @@ Window {
                 root.peek("", (added ? "Fixado: " : "Desafixado: ") + name, "", "")
         }
     }
-    // O medidor de som só roda enquanto a bolha do som aparece.
+    // Cartão de mídia na tela (na ilha ou num lugar da borda): a Tama dele
+    // dança com o som.
+    readonly property bool mediaShown: Media.playing && ((expanded && islandItem.currentName === "Mídia")
+                                                         || edgeItems.some(e => e.open && e.has("media")))
+    // O medidor de som só roda enquanto a bolha do som (ou o cartão) aparece.
     Binding {
         target: AudioLevel
         property: "active"
-        value: root.visible && soundBubble.shown
+        value: root.visible && (soundBubble.shown || root.mediaShown)
     }
     // Escondida por um app em tela cheia neste monitor: volta recolhida.
     onVisibleChanged: {
@@ -727,7 +736,7 @@ Window {
                 required property string modelData
                 host: root
                 corner: modelData
-                panel: root.corners[modelData] || ""
+                panels: root.corners[modelData] || []
             }
             onItemAdded: Qt.callLater(root.collectEdges)
             onItemRemoved: Qt.callLater(root.collectEdges)
