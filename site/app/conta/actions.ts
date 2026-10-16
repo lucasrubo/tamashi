@@ -72,12 +72,21 @@ export async function deleteAccount(_prev: FieldState, form: FormData): Promise<
   if (normalizeUsername(String(form.get('confirmar') ?? '')) !== perfil?.username) {
     return { ok: false, message: 'Digite seu username para confirmar.' };
   }
-  const admin = createAdminClient();
-  const { data: fotos } = await admin.storage.from('avatars').list(user.id);
-  if (fotos?.length) await admin.storage.from('avatars').remove(fotos.map((o) => `${user.id}/${o.name}`));
-  // Em cascata: perfil, linha da waitlist e convites do usuário.
-  const { error } = await admin.auth.admin.deleteUser(user.id);
-  if (error) return { ok: false, message: 'Não deu para excluir agora. Tenta de novo?' };
+  const falha = { ok: false, message: 'Não deu para excluir agora. Tenta de novo?' };
+  try {
+    const admin = createAdminClient();
+    const { data: fotos } = await admin.storage.from('avatars').list(user.id);
+    if (fotos?.length) await admin.storage.from('avatars').remove(fotos.map((o) => `${user.id}/${o.name}`));
+    // Em cascata: perfil, linha da waitlist e convites do usuário.
+    const { error } = await admin.auth.admin.deleteUser(user.id);
+    if (error) {
+      console.error('deleteAccount: deleteUser', error);
+      return falha;
+    }
+  } catch (err) {
+    console.error('deleteAccount', err);
+    return falha;
+  }
   await supabase.auth.signOut();
   redirect('/');
 }
