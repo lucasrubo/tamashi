@@ -74,9 +74,14 @@ Window {
     // cantos todas vão para o lado aberto. Ordem à direita: notificação, som.
     readonly property bool bubblesOn: !expanded && !fleeing
     readonly property real bubbleD: 24
-    // Negativo: vizinhas se sobrepõem um pouco e somam numa gota só, sem
-    // vão entre elas.
-    readonly property real bubbleGap: -2
+    // A primeira fica um pouco afastada da pílula e se liga a ela por uma
+    // ponte fina; as seguintes encostam na anterior e somam mais.
+    readonly property real bubbleGap: 8
+    readonly property real bubbleStep: bubbleD
+    // Quanto cada bolha gruda (smooth union do shader), pela vaga.
+    function bubbleJoin(n) {
+        return n < 0.5 ? 6 : 12
+    }
     readonly property var rightBubbles: [alerting ? "alert" : "", soundBubbleOn ? "sound" : ""].filter(k => k !== "")
     // Centro da bolha na vaga n (pode ser fracionária, deslizando) do lado
     // side, com a ilha do tamanho w × h.
@@ -85,7 +90,7 @@ Window {
         const s = corner ? -ax : side
         // Nos cantos com o ponto a ilha não tem tamanho: começa depois da curva.
         const start = corner && w < 1 ? t.frame.radius : 0
-        const off = start + bubbleGap + bubbleD / 2 + n * (bubbleD + bubbleGap)
+        const off = start + bubbleGap + bubbleD / 2 + n * bubbleStep
         // Logo depois da faixa da moldura, encostada nela.
         const dc = t.frame.thickness + bubbleD / 2
         if (vertical)
@@ -452,7 +457,7 @@ Window {
             property vector4d bubble7: root.bubbleCircle(7)
             property vector4d bubble8: root.bubbleCircle(8)
             property vector4d bubble9: root.bubbleCircle(9)
-            property real bubbleSmoothing: 14
+            property real bubbleSmoothing: 12
             fragmentShader: "qrc:/shaders/frame.frag.qsb"
             // Guarda o resultado numa textura: com a Alma animando, cada quadro
             // só recompõe a textura em vez de recalcular o SDF na tela inteira.

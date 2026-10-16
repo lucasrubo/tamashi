@@ -19,7 +19,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 island;        // x, y, w, h
     float islandRadius;
     vec4 color;
-    // Bolhas: centro x, y e raio (raio 0 = não desenha).
+    // Bolhas: centro x, y, raio (0 = não desenha) e o quanto gruda (0 =
+    // bubbleSmoothing).
     vec4 bubble0;
     vec4 bubble1;
     vec4 bubble2;
@@ -53,7 +54,8 @@ float addBubble(float d, vec2 p, vec4 b)
 {
     if (b.z < 0.5)
         return d;
-    return smoothUnion(d, length(p - b.xy) - b.z, bubbleSmoothing * min(1.0, b.z / 12.0));
+    float k = b.w > 0.0 ? b.w : bubbleSmoothing;
+    return smoothUnion(d, length(p - b.xy) - b.z, k * min(1.0, b.z / 12.0));
 }
 
 void main()

@@ -42,7 +42,7 @@ Item {
 
     readonly property point c: host.bubbleCenter(side, n, host.iw, host.ih)
     // Para o shader: centro e raio.
-    readonly property vector4d circle: Qt.vector4d(c.x, c.y, d / 2, 0)
+    readonly property vector4d circle: Qt.vector4d(c.x, c.y, d / 2, host.bubbleJoin(n))
 
     x: c.x - width / 2
     y: c.y - height / 2
