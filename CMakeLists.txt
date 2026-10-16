@@ -10,17 +10,17 @@ qt_standard_project_setup(REQUIRES 6.8)
 qt_add_executable(tamashi WIN32
     tamashi.rc
     src/main.cpp
-    src/taskbar.cpp src/taskbar.h
-    src/watchdog.cpp src/watchdog.h
-    src/diag.cpp src/diag.h
-    src/borders.cpp src/borders.h
-    src/appwindows.cpp src/appwindows.h
-    src/appiconprovider.cpp src/appiconprovider.h
-    src/filesearch.cpp src/filesearch.h
-    src/autostart.cpp src/autostart.h
-    src/hardware.cpp src/hardware.h
-    src/media.cpp src/media.h
-    src/jumplist.cpp src/jumplist.h
+    src/shell/taskbar.cpp src/shell/taskbar.h
+    src/shell/watchdog.cpp src/shell/watchdog.h
+    src/diag/diag.cpp src/diag/diag.h
+    src/shell/borders.cpp src/shell/borders.h
+    src/windows/appwindows.cpp src/windows/appwindows.h
+    src/windows/appiconprovider.cpp src/windows/appiconprovider.h
+    src/search/filesearch.cpp src/search/filesearch.h
+    src/shell/autostart.cpp src/shell/autostart.h
+    src/system/hardware.cpp src/system/hardware.h
+    src/media/media.cpp src/media/media.h
+    src/windows/jumplist.cpp src/windows/jumplist.h
     src/soul/soul_swarm.cpp src/soul/soul_swarm.h
     src/soul/soul_tint.cpp src/soul/soul_tint.h
     src/soul/soul_touch.cpp src/soul/soul_touch.h
@@ -48,20 +48,20 @@ qt_add_qml_module(tamashi
         qml/AudioOrb.qml
         qml/AudioWave.qml
     SOURCES
-        src/config.cpp src/config.h
-        src/shell.cpp src/shell.h
-        src/windowlist.cpp src/windowlist.h
-        src/appsearch.cpp src/appsearch.h
-        src/trayhost.cpp src/trayhost.h
-        src/controls.cpp src/controls.h
-        src/mediaservice.cpp src/mediaservice.h
-        src/audiolevel.cpp src/audiolevel.h
-        src/notifications.cpp src/notifications.h
-        src/power.cpp src/power.h
-        src/updater.cpp src/updater.h
-        src/feedback.cpp src/feedback.h
-        src/keyboardlang.cpp src/keyboardlang.h
-        src/supabase.h
+        src/config/config.cpp src/config/config.h
+        src/shell/shell.cpp src/shell/shell.h
+        src/windows/windowlist.cpp src/windows/windowlist.h
+        src/search/appsearch.cpp src/search/appsearch.h
+        src/system/trayhost.cpp src/system/trayhost.h
+        src/system/controls.cpp src/system/controls.h
+        src/media/mediaservice.cpp src/media/mediaservice.h
+        src/media/audiolevel.cpp src/media/audiolevel.h
+        src/notifications/notifications.cpp src/notifications/notifications.h
+        src/system/power.cpp src/system/power.h
+        src/updater/updater.cpp src/updater/updater.h
+        src/updater/feedback.cpp src/updater/feedback.h
+        src/system/keyboardlang.cpp src/system/keyboardlang.h
+        src/updater/supabase.h
         src/soul/soulitem.cpp src/soul/soulitem.h
 )
 
@@ -70,7 +70,7 @@ qt_add_shaders(tamashi "shaders"
     FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag
 )
 
-target_include_directories(tamashi PRIVATE src src/soul) # src/soul: o registro QML inclui <soulitem.h>
+target_include_directories(tamashi PRIVATE src src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE
     # Versão vem só do project() acima: o exe, o .rc e o instalador leem daqui.
     TAMASHI_VERSION="${PROJECT_VERSION}"

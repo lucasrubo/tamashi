@@ -1,5 +1,5 @@
 #include "notifications.h"
-#include "config.h"
+#include "config/config.h"
 
 #include <QCoreApplication>
 #include <QFile>

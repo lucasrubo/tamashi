@@ -1,6 +1,6 @@
 #include "appsearch.h"
 #include "filesearch.h"
-#include "windowlist.h"
+#include "windows/windowlist.h"
 
 #include <QClipboard>
 #include <QCoreApplication>

@@ -1,7 +1,7 @@
 #include "shell.h"
 #include "autostart.h"
-#include "config.h"
-#include "windowlist.h"
+#include "config/config.h"
+#include "windows/windowlist.h"
 
 #include <QCoreApplication>
 #include <QDebug>

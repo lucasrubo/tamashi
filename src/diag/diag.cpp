@@ -1,5 +1,5 @@
 #include "diag.h"
-#include "supabase.h"
+#include "updater/supabase.h"
 
 #include <QDateTime>
 #include <QDir>

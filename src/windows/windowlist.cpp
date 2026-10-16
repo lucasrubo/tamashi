@@ -1,6 +1,6 @@
 #include "windowlist.h"
 #include "appwindows.h"
-#include "config.h"
+#include "config/config.h"
 
 #include <QDir>
 

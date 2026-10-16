@@ -1,7 +1,7 @@
 #include "trayhost.h"
-#include "appwindows.h"
-#include "config.h"
-#include "taskbar.h"
+#include "windows/appwindows.h"
+#include "config/config.h"
+#include "shell/taskbar.h"
 
 #include <QDebug>
 #include <QFileInfo>

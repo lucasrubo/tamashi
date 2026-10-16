@@ -1,5 +1,5 @@
 #include "feedback.h"
-#include "diag.h"
+#include "diag/diag.h"
 #include "supabase.h"
 
 #include <QJsonDocument>

@@ -1,7 +1,7 @@
 #include "appiconprovider.h"
 #include "appwindows.h"
-#include "mediaservice.h"
-#include "trayhost.h"
+#include "media/mediaservice.h"
+#include "system/trayhost.h"
 
 #include <objbase.h>
 

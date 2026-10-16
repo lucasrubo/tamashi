@@ -1,6 +1,6 @@
 #include "watchdog.h"
 #include "borders.h"
-#include "diag.h"
+#include "diag/diag.h"
 #include "taskbar.h"
 
 #include <QCoreApplication>
