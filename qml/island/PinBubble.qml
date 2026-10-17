@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Tamashi
 
 // Bolha da esquerda com um item fixado (Pins): app, pasta, arquivo ou
@@ -50,12 +51,13 @@ IslandBubble {
         anchors.centerIn: parent
         visible: pin.type !== "widget" && pin.isPath
         // Respiro dentro do disco: o ícone não encosta na borda.
-        width: 13
-        height: 13
-        sourceSize: Qt.size(32, 32)
+        width: 11
+        height: 11
+        // No tamanho dos pixels da tela: o Windows escolhe a versão certa do
+        // ícone (reduzir um de 32 com mipmap borrava).
+        sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
         source: visible ? Pins.iconUrl(pin.target) : ""
         smooth: true
-        mipmap: true
     }
     // Comando sem arquivo: o prompt.
     Text {
@@ -63,7 +65,7 @@ IslandBubble {
         visible: pin.type === "script" && !pin.isPath
         text: ""
         font.family: "Segoe Fluent Icons"
-        font.pixelSize: 12
+        font.pixelSize: 11
         color: pin.accent
     }
     // CPU, memória e bateria: o número, na cor de destaque (bateria baixa em
@@ -85,8 +87,8 @@ IslandBubble {
     Image {
         anchors.centerIn: parent
         visible: pin.type === "widget" && pin.target === "media" && Media.cover !== ""
-        width: 13
-        height: 13
+        width: 11
+        height: 11
         source: visible ? Media.cover : ""
         fillMode: Image.PreserveAspectCrop
         smooth: true
@@ -97,7 +99,7 @@ IslandBubble {
         visible: pin.type === "widget" && pin.target === "media" && Media.cover === ""
         text: ""
         font.family: "Segoe Fluent Icons"
-        font.pixelSize: 11
+        font.pixelSize: 10
         color: pin.accent
     }
 }
