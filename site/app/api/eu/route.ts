@@ -9,9 +9,9 @@ export async function GET() {
     const supabase = await createClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return new NextResponse(null, { status: 204, headers });
-    const { data } = await supabase.from('profiles').select('username, avatar_url').eq('id', auth.user.id).single();
+    const { data } = await supabase.from('profiles').select('username, avatar_url, beta').eq('id', auth.user.id).single();
     if (!data) return new NextResponse(null, { status: 204, headers });
-    return NextResponse.json(data, { headers });
+    return NextResponse.json({ username: data.username, avatar_url: data.avatar_url, liberado: data.beta === 'liberado' }, { headers });
   } catch {
     return new NextResponse(null, { status: 204, headers });
   }

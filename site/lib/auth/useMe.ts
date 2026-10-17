@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 
-export type Me = { username: string; avatar_url: string | null };
+export type Me = { username: string; avatar_url: string | null; liberado?: boolean };
 
 // O último "quem sou eu" fica no navegador. Na hidratação o React troca o valor
 // do servidor (nada) por este antes de pintar, então o menu não pisca "Entrar"

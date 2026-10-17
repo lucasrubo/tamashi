@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { pageMeta } from '@/lib/site';
 import { fetchReleases, formatDate } from '@/lib/releases';
+import { BaixarVersao } from '@/components/BaixarVersao';
 
 export const revalidate = 600;
 export const metadata: Metadata = pageMeta('/versoes');
@@ -26,6 +27,7 @@ export default async function VersoesPage() {
                   <h2 className="text-title font-semibold">v{r.version}</h2>
                   <time className="text-small text-muted" dateTime={r.publishedAt.toISOString()}>{formatDate(r.publishedAt)}</time>
                   {i === 0 && <span className="text-small font-medium text-accent">mais recente</span>}
+                  <span className="ml-auto"><BaixarVersao version={r.version} /></span>
                 </header>
                 <ul className="mt-4 list-disc space-y-1.5 pl-5 marker:text-muted">
                   {r.notes.map((n) => <li key={n}>{n}</li>)}

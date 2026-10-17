@@ -14,6 +14,6 @@ describe('safeNext', () => {
 });
 
 describe('needsLogin', () => {
-  it.each(['/conta', '/conta/', '/conta/algo', '/app/conectar'])('%s exige login', (p) => expect(needsLogin(p)).toBe(true));
+  it.each(['/conta', '/conta/', '/conta/algo', '/app/conectar', '/baixar'])('%s exige login', (p) => expect(needsLogin(p)).toBe(true));
   it.each(['/', '/contato', '/entrar', '/convite/abc'])('%s é público', (p) => expect(needsLogin(p)).toBe(false));
 });
