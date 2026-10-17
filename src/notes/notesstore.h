@@ -65,7 +65,7 @@ public:
     // Metadados (.tamashi.json).
     QStringList pinned() const;
     void setPinned(const QString &path, bool on);
-    // Quem editou por último: by ("claude", "voce"...), quando e por quê.
+    // Quem editou por último: by ("voce" ou o nome da IA, ex.: "Claude", "Cursor"), quando e por quê.
     void recordEdit(const QString &path, const QString &by, const QString &why);
     QJsonObject lastEdit(const QString &path) const;
 

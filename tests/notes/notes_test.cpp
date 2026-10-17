@@ -90,7 +90,13 @@ int main(int argc, char *argv[])
 
     // MCP
     McpServer mcp(root, "0.0.0");
-    const QJsonObject init = rpc(mcp, 1, "initialize", {{"protocolVersion", "2025-06-18"}}).value("result").toObject();
+    CHECK(McpServer::aiName({{"name", "claude-ai"}, {"version", "1"}}) == "Claude");
+    CHECK(McpServer::aiName({{"name", "cursor-vscode"}}) == "Cursor");
+    CHECK(McpServer::aiName({{"name", "Visual Studio Code"}}) == "Copilot");
+    CHECK(McpServer::aiName({{"name", "minha-ia"}, {"title", "Minha IA"}}) == "Minha IA");
+    CHECK(McpServer::aiName({}) == "IA");
+    const QJsonObject init = rpc(mcp, 1, "initialize", {{"protocolVersion", "2025-06-18"},
+                                                       {"clientInfo", QJsonObject{{"name", "gemini-cli-mcp-client"}}}}).value("result").toObject();
     CHECK(init.value("serverInfo").toObject().value("name").toString() == "tamashi");
     CHECK(init.value("capabilities").toObject().contains("tools"));
     CHECK(mcp.handle(R"({"jsonrpc":"2.0","method":"notifications/initialized"})").isEmpty());
@@ -100,6 +106,7 @@ int main(int argc, char *argv[])
     CHECK(callText(mcp, "nota_criar", {{"caminho", "Serviço/Deploy"}, {"conteudo", "- [ ] cache"}, {"motivo", "anotar deploy"}}, &err).startsWith("Criada") && !err);
     CHECK(callText(mcp, "nota_editar", {{"caminho", "Serviço/Deploy"}, {"procurar", "- [ ] cache"}, {"trocar", "- [x] cache"}}, &err).startsWith("Atualizada") && !err);
     CHECK(callText(mcp, "nota_ler", {{"caminho", "Serviço/Deploy"}}) == "- [x] cache");
+    CHECK(store.lastEdit("Serviço/Deploy").value("by").toString() == "Gemini");
     CHECK(callText(mcp, "notas_listar", {{"pasta", "Serviço"}}).contains("Serviço/Deploy.md"));
     CHECK(callText(mcp, "notas_buscar", {{"texto", "cache"}}).contains("Serviço/Deploy.md"));
     callText(mcp, "nota_ler", {{"caminho", "../../segredo"}}, &err);

@@ -38,12 +38,42 @@ QJsonObject failure(const QJsonValue &id, int code, const QString &message)
             {QStringLiteral("error"), QJsonObject{{QStringLiteral("code"), code}, {QStringLiteral("message"), message}}}};
 }
 
+// Pedaço do nome que o cliente manda -> marca.
+const QList<QPair<QLatin1String, QLatin1String>> kKnownAis{
+    {QLatin1String("claude"), QLatin1String("Claude")},
+    {QLatin1String("cursor"), QLatin1String("Cursor")},
+    {QLatin1String("windsurf"), QLatin1String("Windsurf")},
+    {QLatin1String("gemini"), QLatin1String("Gemini")},
+    {QLatin1String("codex"), QLatin1String("Codex")},
+    {QLatin1String("chatgpt"), QLatin1String("ChatGPT")},
+    {QLatin1String("openai"), QLatin1String("ChatGPT")},
+    {QLatin1String("copilot"), QLatin1String("Copilot")},
+    {QLatin1String("visual studio code"), QLatin1String("Copilot")},
+    {QLatin1String("lm studio"), QLatin1String("LM Studio")},
+    {QLatin1String("lmstudio"), QLatin1String("LM Studio")},
+    {QLatin1String("zed"), QLatin1String("Zed")},
+    {QLatin1String("cline"), QLatin1String("Cline")},
+    {QLatin1String("continue"), QLatin1String("Continue")},
+};
+
 QString when(const QDateTime &t)
 {
     return t.toString(QStringLiteral("yyyy-MM-dd HH:mm"));
 }
 
 } // namespace
+
+QString McpServer::aiName(const QJsonObject &clientInfo)
+{
+    const QString title = clientInfo.value(QStringLiteral("title")).toString().trimmed();
+    const QString name = clientInfo.value(QStringLiteral("name")).toString().trimmed();
+    const QString both = (title + u' ' + name).toLower();
+    for (const auto &[key, brand] : kKnownAis)
+        if (both.contains(key))
+            return brand;
+    const QString raw = !title.isEmpty() ? title : name;
+    return raw.isEmpty() ? QStringLiteral("IA") : raw.left(40);
+}
 
 McpServer::McpServer(const QString &root, const QString &version)
     : m_store(root)
@@ -69,6 +99,7 @@ QByteArray McpServer::handle(const QByteArray &line)
     QJsonObject out;
     if (method == QLatin1String("initialize")) {
         const QString asked = params.value(QStringLiteral("protocolVersion")).toString();
+        m_client = aiName(params.value(QStringLiteral("clientInfo")).toObject());
         out = reply(id, {
             {QStringLiteral("protocolVersion"), asked.isEmpty() ? QString::fromLatin1(kProtocol) : asked},
             {QStringLiteral("capabilities"), QJsonObject{{QStringLiteral("tools"), QJsonObject{}}}},
@@ -146,7 +177,7 @@ QJsonObject McpServer::call(const QString &name, const QJsonObject &a)
 {
     const auto arg = [&](const char *key) { return a.value(QLatin1String(key)).toString(); };
     const QString why = arg("motivo");
-    const auto edited = [&](const QString &path) { m_store.recordEdit(path, QStringLiteral("claude"), why); };
+    const auto edited = [&](const QString &path) { m_store.recordEdit(path, m_client, why); };
 
     if (name == QLatin1String("notas_listar")) {
         const QString folder = m_store.folderPath(arg("pasta"));

@@ -48,6 +48,47 @@ QString previewOf(const QString &abs)
     return {};
 }
 
+// Quem editou, para a nota: vazio se foi você. "claude" é das notas antigas.
+QString editor(const QJsonObject &edit)
+{
+    const QString by = edit.value(QStringLiteral("by")).toString();
+    if (by.isEmpty() || by == QLatin1String("voce"))
+        return {};
+    return by == QLatin1String("claude") ? QStringLiteral("Claude") : by;
+}
+
+QString exePath()
+{
+    return QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+}
+
+// Põe o Tamashi em servers[key] de um config JSON, sem mexer no resto. JSON
+// quebrado (ou com comentários) fica como está.
+bool addServer(const QString &path, const QString &key, const QJsonObject &server)
+{
+    QJsonObject cfg;
+    QFile in(path);
+    if (in.open(QIODevice::ReadOnly)) {
+        const QByteArray raw = in.readAll();
+        in.close();
+        if (!raw.trimmed().isEmpty()) {
+            QJsonParseError err{};
+            const QJsonDocument doc = QJsonDocument::fromJson(raw, &err);
+            if (err.error != QJsonParseError::NoError || !doc.isObject())
+                return false;
+            cfg = doc.object();
+        }
+    }
+    QJsonObject servers = cfg.value(key).toObject();
+    servers.insert(QStringLiteral("tamashi"), server);
+    cfg.insert(key, servers);
+    QSaveFile out(path);
+    if (!out.open(QIODevice::WriteOnly))
+        return false;
+    out.write(QJsonDocument(cfg).toJson(QJsonDocument::Indented));
+    return out.commit();
+}
+
 } // namespace
 
 Notes::Notes(QObject *parent)
@@ -117,8 +158,19 @@ void Notes::rewatch()
 
 QString Notes::claudeCodeCommand() const
 {
-    return QStringLiteral("claude mcp add tamashi -- \"%1\" --mcp")
-        .arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+    return QStringLiteral("claude mcp add tamashi -- %1").arg(mcpCommand());
+}
+
+QString Notes::mcpCommand() const
+{
+    return QStringLiteral("\"%1\" --mcp").arg(exePath());
+}
+
+QString Notes::mcpConfig() const
+{
+    const QJsonObject cfg{{QStringLiteral("mcpServers"), QJsonObject{{QStringLiteral("tamashi"), QJsonObject{
+        {QStringLiteral("command"), exePath()}, {QStringLiteral("args"), QJsonArray{QStringLiteral("--mcp")}}}}}}};
+    return QString::fromUtf8(QJsonDocument(cfg).toJson(QJsonDocument::Indented));
 }
 
 QVariantMap Notes::entryMap(const NotesStore::Entry &e) const
@@ -128,8 +180,7 @@ QVariantMap Notes::entryMap(const NotesStore::Entry &e) const
             {QStringLiteral("folder"), e.folder},
             {QStringLiteral("modified"), e.modified},
             {QStringLiteral("preview"), e.folder ? QString() : previewOf(m_store->absolute(e.path))},
-            {QStringLiteral("claude"), !e.folder && m_store->lastEdit(e.path).value(QStringLiteral("by")).toString()
-                                                      == QLatin1String("claude")}};
+            {QStringLiteral("ai"), e.folder ? QString() : editor(m_store->lastEdit(e.path))}};
 }
 
 QVariantList Notes::folders() const
@@ -280,7 +331,13 @@ void Notes::setPinned(const QString &path, bool on)
 
 QVariantMap Notes::lastEdit(const QString &path) const
 {
-    return m_store ? m_store->lastEdit(path).toVariantMap() : QVariantMap();
+    if (!m_store)
+        return {};
+    const QJsonObject edit = m_store->lastEdit(path);
+    QVariantMap out = edit.toVariantMap();
+    if (!edit.isEmpty())
+        out.insert(QStringLiteral("ai"), editor(edit));
+    return out;
 }
 
 QString Notes::pasteImage(const QString &notePath)
@@ -318,54 +375,56 @@ void Notes::openFolder() const
         QDesktopServices::openUrl(QUrl::fromLocalFile(m_store->root()));
 }
 
-QString Notes::connectClaudeDesktop() const
+QString Notes::connectAis() const
 {
-    // Instalador: %APPDATA%\Claude. Store: o mesmo dentro do pacote.
-    QStringList dirs;
+    const QString home = QDir::homePath();
     const QString appData = qEnvironmentVariable("APPDATA");
-    if (!appData.isEmpty() && QFileInfo(appData + QStringLiteral("/Claude")).isDir())
-        dirs << appData + QStringLiteral("/Claude");
+    const QJsonObject server{{QStringLiteral("command"), exePath()}, {QStringLiteral("args"), QJsonArray{QStringLiteral("--mcp")}}};
+    QJsonObject vscode = server;
+    vscode.insert(QStringLiteral("type"), QStringLiteral("stdio"));
+
+    // {nome, pasta que prova que está instalado, arquivo, chave, servidor}.
+    struct Target { QString name, dir, file, key; QJsonObject server; };
+    QList<Target> targets;
+    // Claude Desktop: instalador em %APPDATA%\Claude; Store, o mesmo dentro do pacote.
+    QStringList claudeDirs;
+    if (!appData.isEmpty())
+        claudeDirs << appData + QStringLiteral("/Claude");
     const QString local = qEnvironmentVariable("LOCALAPPDATA");
     if (!local.isEmpty()) {
         const QFileInfoList packages = QDir(local + QStringLiteral("/Packages"))
             .entryInfoList({QStringLiteral("Claude_*")}, QDir::Dirs | QDir::NoDotAndDotDot);
-        for (const QFileInfo &p : packages) {
-            const QString d = p.absoluteFilePath() + QStringLiteral("/LocalCache/Roaming/Claude");
-            if (QFileInfo(d).isDir())
-                dirs << d;
-        }
+        for (const QFileInfo &p : packages)
+            claudeDirs << p.absoluteFilePath() + QStringLiteral("/LocalCache/Roaming/Claude");
     }
-    if (dirs.isEmpty())
-        return tr("Não achei o Claude Desktop neste PC. No Claude Code, use o comando abaixo.");
+    for (const QString &d : claudeDirs)
+        targets << Target{QStringLiteral("Claude Desktop"), d, d + QStringLiteral("/claude_desktop_config.json"), QStringLiteral("mcpServers"), server};
+    targets << Target{QStringLiteral("Cursor"), home + QStringLiteral("/.cursor"), home + QStringLiteral("/.cursor/mcp.json"), QStringLiteral("mcpServers"), server}
+            << Target{QStringLiteral("Windsurf"), home + QStringLiteral("/.codeium/windsurf"), home + QStringLiteral("/.codeium/windsurf/mcp_config.json"), QStringLiteral("mcpServers"), server}
+            << Target{QStringLiteral("Gemini CLI"), home + QStringLiteral("/.gemini"), home + QStringLiteral("/.gemini/settings.json"), QStringLiteral("mcpServers"), server}
+            << Target{QStringLiteral("LM Studio"), home + QStringLiteral("/.lmstudio"), home + QStringLiteral("/.lmstudio/mcp.json"), QStringLiteral("mcpServers"), server};
+    if (!appData.isEmpty())
+        targets << Target{QStringLiteral("VS Code"), appData + QStringLiteral("/Code/User"), appData + QStringLiteral("/Code/User/mcp.json"), QStringLiteral("servers"), vscode};
 
-    int done = 0;
-    for (const QString &dir : dirs) {
-        const QString path = dir + QStringLiteral("/claude_desktop_config.json");
-        QJsonObject cfg;
-        QFile in(path);
-        if (in.open(QIODevice::ReadOnly)) {
-            QJsonParseError err{};
-            const QJsonDocument doc = QJsonDocument::fromJson(in.readAll(), &err);
-            in.close();
-            // JSON quebrado: não sobrescreve o que a pessoa escreveu.
-            if (err.error != QJsonParseError::NoError)
-                continue;
-            cfg = doc.object();
-        }
-        QJsonObject servers = cfg.value(QStringLiteral("mcpServers")).toObject();
-        servers.insert(QStringLiteral("tamashi"), QJsonObject{
-            {QStringLiteral("command"), QDir::toNativeSeparators(QCoreApplication::applicationFilePath())},
-            {QStringLiteral("args"), QJsonArray{QStringLiteral("--mcp")}}});
-        cfg.insert(QStringLiteral("mcpServers"), servers);
-        QSaveFile out(path);
-        if (out.open(QIODevice::WriteOnly)) {
-            out.write(QJsonDocument(cfg).toJson(QJsonDocument::Indented));
-            if (out.commit())
-                ++done;
-        }
+    QStringList done, failed;
+    for (const Target &t : targets) {
+        if (!QFileInfo(t.dir).isDir())
+            continue;
+        QStringList &list = addServer(t.file, t.key, t.server) ? done : failed;
+        if (!list.contains(t.name))
+            list << t.name;
     }
-    return done > 0 ? tr("Pronto! Feche e abra o Claude Desktop: as notas aparecem nas ferramentas dele.")
-                    : tr("Não deu para gravar a configuração do Claude Desktop.");
+    for (const QString &n : std::as_const(done))
+        failed.removeAll(n);
+
+    if (done.isEmpty() && failed.isEmpty())
+        return tr("Não achei nenhuma IA com MCP neste PC. Copie a configuração abaixo e cole na sua IA.");
+    QString msg = done.isEmpty() ? QString()
+                                 : tr("Pronto: %1. Feche e abra esses apps; as notas aparecem nas ferramentas deles.").arg(done.join(QStringLiteral(", ")));
+    if (!failed.isEmpty())
+        msg += (msg.isEmpty() ? QString() : QStringLiteral(" "))
+             + tr("Não deu para gravar em %1 (o arquivo de configuração tem algo que não reconheço).").arg(failed.join(QStringLiteral(", ")));
+    return msg;
 }
 
 void Notes::copyText(const QString &text) const

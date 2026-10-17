@@ -5,7 +5,7 @@ import Tamashi
 // Larga, as três colunas lado a lado; estreita (laterais, widget na borda),
 // uma por vez com voltar. A nota abre lida (checkboxes clicáveis, imagens);
 // um clique no texto edita o Markdown, que salva sozinho. O que muda por
-// fora (o Claude pelo MCP, outro editor) aparece na hora.
+// fora (uma IA pelo MCP, outro editor) aparece na hora.
 Item {
     id: tab
 
@@ -576,7 +576,7 @@ Item {
                         height: noteTitle.implicitHeight
                         Text {
                             id: noteTitle
-                            width: parent.width - noteWhen.implicitWidth - (claudeMark.visible ? 16 : 0) - 8
+                            width: parent.width - noteWhen.implicitWidth - (aiMark.visible ? 16 : 0) - 8
                             text: modelData.title
                             elide: Text.ElideRight
                             color: tab.text.primary
@@ -584,12 +584,12 @@ Item {
                             font.weight: Font.DemiBold
                         }
                         Text {
-                            id: claudeMark
-                            visible: modelData.claude === true
+                            id: aiMark
+                            visible: !!modelData.ai
                             anchors.right: noteWhen.left
                             anchors.rightMargin: 6
                             text: "✻"
-                            color: "#d97757"
+                            color: tab.text.accent
                             font.pixelSize: 11
                         }
                         Text {
@@ -998,18 +998,18 @@ Item {
                 }
             }
 
-            // Quem mudou por último, se foi o Claude.
+            // Quem mudou por último, se foi uma IA.
             Row {
                 id: editFooter
-                visible: tab.edit.by === "claude"
+                visible: !!tab.edit.ai
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 18
                 spacing: 6
-                Text { text: "✻"; color: "#d97757"; font.pixelSize: 11 }
+                Text { text: "✻"; color: tab.text.accent; font.pixelSize: 11 }
                 Text {
                     width: parent.width - 20
-                    text: "Atualizada pelo Claude " + (tab.edit.at ? tab.ago(tab.edit.at) : "") + (tab.edit.why ? " · \"" + tab.edit.why + "\"" : "")
+                    text: "Atualizada por " + tab.edit.ai + " " + (tab.edit.at ? tab.ago(tab.edit.at) : "") + (tab.edit.why ? " · \"" + tab.edit.why + "\"" : "")
                     elide: Text.ElideRight
                     color: tab.text.secondary
                     font.pixelSize: 11

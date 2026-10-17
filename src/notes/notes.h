@@ -28,6 +28,10 @@ class Notes : public QObject
     Q_PROPERTY(int revision READ revision NOTIFY changed)
     // Comando para o Claude Code (claude mcp add ...).
     Q_PROPERTY(QString claudeCodeCommand READ claudeCodeCommand CONSTANT)
+    // Para qualquer IA com MCP: o comando ("...tamashi.exe" --mcp) e o JSON
+    // {"mcpServers": {"tamashi": ...}} que a maioria aceita.
+    Q_PROPERTY(QString mcpCommand READ mcpCommand CONSTANT)
+    Q_PROPERTY(QString mcpConfig READ mcpConfig CONSTANT)
 
 public:
     explicit Notes(QObject *parent);
@@ -40,10 +44,12 @@ public:
     QString defaultRoot() const { return NotesStore::defaultRoot(); }
     int revision() const { return m_revision; }
     QString claudeCodeCommand() const;
+    QString mcpCommand() const;
+    QString mcpConfig() const;
 
     // [{path, name, depth, count}], a raiz primeiro ("" = Tudo).
     Q_INVOKABLE QVariantList folders() const;
-    // [{path, title, folder, modified, preview, claude}]
+    // [{path, title, folder, modified, preview, ai}]; ai = nome da IA que editou por último, ou vazio.
     Q_INVOKABLE QVariantList list(const QString &folder) const;
     Q_INVOKABLE QVariantList recent(int limit) const;
     Q_INVOKABLE QVariantList pinned() const;
@@ -59,7 +65,7 @@ public:
     Q_INVOKABLE bool remove(const QString &path);
     Q_INVOKABLE bool isPinned(const QString &path) const;
     Q_INVOKABLE void setPinned(const QString &path, bool on);
-    // {by, at, why} da última edição, ou vazio.
+    // {by, at, why, ai} da última edição, ou vazio; ai como em list().
     Q_INVOKABLE QVariantMap lastEdit(const QString &path) const;
     // Imagem da área de transferência vira anexos/<nota>-<data>.png; devolve
     // o Markdown para pôr no texto ("" sem imagem).
@@ -68,9 +74,9 @@ public:
     Q_INVOKABLE QString folderUrl(const QString &notePath) const;
     Q_INVOKABLE QString lastError() const { return m_store ? m_store->error() : QString(); }
     Q_INVOKABLE void openFolder() const;
-    // Grava o Tamashi no claude_desktop_config.json (do instalador e da
-    // Store). Devolve a mensagem para mostrar.
-    Q_INVOKABLE QString connectClaudeDesktop() const;
+    // Grava o Tamashi no config de MCP de cada IA instalada (Claude Desktop,
+    // Cursor, Windsurf, Gemini CLI, LM Studio, VS Code). Devolve a mensagem.
+    Q_INVOKABLE QString connectAis() const;
     Q_INVOKABLE void copyText(const QString &text) const;
 
 signals:

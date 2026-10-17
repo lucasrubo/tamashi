@@ -17,6 +17,10 @@ public:
     // Uma linha recebida; devolve a resposta (vazio para notificações).
     QByteArray handle(const QByteArray &line);
 
+    // Nome da IA para "Atualizada por ..." a partir do clientInfo do
+    // initialize: os conhecidos com o nome da marca, os outros como vierem.
+    static QString aiName(const QJsonObject &clientInfo);
+
 private:
     QJsonObject tools() const;
     QJsonObject call(const QString &name, const QJsonObject &args);
@@ -24,4 +28,5 @@ private:
 
     NotesStore m_store;
     QString m_version;
+    QString m_client = QStringLiteral("IA");
 };

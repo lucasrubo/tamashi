@@ -4,8 +4,15 @@ import Tamashi
 // Config > Notas: a pasta das notas e ligar o Tamashi às IAs (MCP).
 ConfigSection {
     id: sec
-    property string claudeMessage: ""
-    property bool copied: false
+    property string connectMessage: ""
+    property string copied: ""
+
+    function copy(what, text) {
+        Notes.copyText(text)
+        copied = what
+        copiedTimer.restart()
+    }
+    Timer { id: copiedTimer; interval: 2000; onTriggered: sec.copied = "" }
 
     SettingRow {
         label: "Pasta das notas"
@@ -64,40 +71,52 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Conectar ao Claude Desktop"
+        label: "Conectar às IAs deste PC"
         section: "Notas"
-        keywords: "mcp claude ia inteligência artificial notas desktop conectar"
+        keywords: "mcp ia inteligência artificial notas conectar claude desktop cursor windsurf gemini lm studio vs code copilot"
         PillButton {
             label: "Conectar"
             accent: true
-            onClicked: sec.claudeMessage = Notes.connectClaudeDesktop()
+            onClicked: sec.connectMessage = Notes.connectAis()
         }
     }
     SettingNote {
         section: "Notas"
-        visible: sec.claudeMessage !== "" && !sec.tab.filtering && sec.tab.section === "Notas"
-        text: sec.claudeMessage
+        visible: sec.connectMessage !== "" && !sec.tab.filtering && sec.tab.section === "Notas"
+        text: sec.connectMessage
         color: sec.text.accent
+    }
+    SettingRow {
+        label: "Outra IA (MCP)"
+        section: "Notas"
+        keywords: "mcp ia json configuração comando chatgpt codex cline zed outra"
+        Row {
+            spacing: 6
+            PillButton {
+                label: sec.copied === "json" ? "Copiado" : "Copiar JSON"
+                onClicked: sec.copy("json", Notes.mcpConfig)
+            }
+            PillButton {
+                label: sec.copied === "cmd" ? "Copiado" : "Copiar comando"
+                onClicked: sec.copy("cmd", Notes.mcpCommand)
+            }
+        }
     }
     SettingRow {
         label: "Claude Code"
         section: "Notas"
         keywords: "mcp claude code terminal comando notas"
         PillButton {
-            label: sec.copied ? "Copiado" : "Copiar o comando"
-            onClicked: {
-                Notes.copyText(Notes.claudeCodeCommand)
-                sec.copied = true
-                copiedTimer.restart()
-            }
-            Timer { id: copiedTimer; interval: 2000; onTriggered: sec.copied = false }
+            label: sec.copied === "claude" ? "Copiado" : "Copiar o comando"
+            onClicked: sec.copy("claude", Notes.claudeCodeCommand)
         }
     }
     SettingNote {
         section: "Notas"
         text: "As notas são arquivos .md nessa pasta (abrem no Obsidian também) e ficam só no seu PC. "
-            + "Conectado, o Claude lê, busca, cria e organiza as notas pelo Tamashi (MCP), sem sair da pasta; "
-            + "o que ele apaga vai para a lixeira das notas. Outras IAs com MCP usam o mesmo comando: "
-            + "tamashi.exe --mcp."
+            + "Conectada, a IA lê, busca, cria e organiza as notas pelo Tamashi (MCP), sem sair da pasta; "
+            + "o que ela apaga vai para a lixeira das notas. O botão Conectar acha Claude Desktop, Cursor, Windsurf, "
+            + "Gemini CLI, LM Studio e VS Code. Para outra IA, cole o JSON na configuração de MCP dela "
+            + "ou use o comando como servidor stdio."
     }
 }
