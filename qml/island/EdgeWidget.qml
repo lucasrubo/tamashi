@@ -54,6 +54,10 @@ Item {
     // aberto enquanto o painel estiver ocupado (menu da bandeja aberto...).
     property bool open: false
     readonly property bool hovered: hover.hovered
+    readonly property bool contentHovered: contentHover.hovered
+    property bool contentHoverArmed: false
+    property bool hoverOpenSuppressed: false
+    property bool trayMenuClosePending: false
     // Arrumação (IslandWindow.arrange): os botões redondos e, o resto, em
     // linhas; na mesma linha, um ao lado do outro.
     readonly property var buttonPanels: shown.filter(p => host.buttonList.indexOf(p) >= 0)
@@ -71,7 +75,8 @@ Item {
     }
     // Painel aberto pelo botão (um de cada vez, embaixo dos botões).
     property string openButton: ""
-    onOpenChanged: if (!open) openButton = ""
+    onOpenChanged: if (!open) { openButton = ""; contentHoverArmed = false; trayMenuClosePending = false }
+    onContentHoveredChanged: if (contentHovered) contentHoverArmed = true
 
     // Os painéis carregados agora (PanelSlot se registra).
     property var slots: []
@@ -169,6 +174,7 @@ Item {
     function show() {
         if (!active)
             return
+        hoverOpenSuppressed = false
         open = true
         held = true
     }
@@ -179,19 +185,42 @@ Item {
     // coisa (a barra de rolagem, um botão no canto) não abre.
     Timer {
         interval: Math.max(widget.t.island.hoverDelayMs, 220)
-        running: widget.openOnHover && widget.hovered && !widget.open && widget.active
+        running: widget.openOnHover && widget.hovered && !widget.open && !widget.hoverOpenSuppressed && widget.active
         onTriggered: widget.open = true
     }
     Timer {
         interval: widget.t.island.collapseDelayMs
-        running: !widget.hovered && widget.open && !widget.busy && !widget.host.sendMenuOpen && !revealHold.running && !widget.held
-        onTriggered: widget.open = false
+        running: widget.open && (!widget.hovered || (widget.contentHoverArmed && !widget.contentHovered))
+                 && !widget.busy && !widget.host.sendMenuOpen && !revealHold.running && !widget.held
+        onTriggered: {
+            widget.hoverOpenSuppressed = widget.hovered
+            widget.open = false
+        }
+    }
+    Connections {
+        target: Tray
+        function onMenuOpenChanged() {
+            if (Tray.menuOpen) {
+                if (widget.open && widget.has("tray"))
+                    widget.trayMenuClosePending = true
+            } else if (widget.trayMenuClosePending) {
+                widget.trayMenuClosePending = false
+                widget.held = false
+                widget.hoverOpenSuppressed = widget.hovered
+                widget.open = false
+            }
+        }
     }
     // Aberto por clique fora daqui (a bolha do som, a Tama vermelha): o
     // mouse ainda está longe, então não fecha por "saiu" até ele passar pelo
     // painel; se não vier, fecha sozinho depois de um tempo.
     property bool held: false
-    onHoveredChanged: if (hovered) held = false
+    onHoveredChanged: {
+        if (hovered)
+            held = false
+        else
+            hoverOpenSuppressed = false
+    }
     Timer { id: heldTimeout; interval: 8000; running: widget.held; onTriggered: widget.held = false }
     // Clique numa bolha: abre (e segura) ou, já aberto, fecha.
     function toggleFromOutside() {
@@ -202,6 +231,7 @@ Item {
             held = false
             return
         }
+        hoverOpenSuppressed = false
         open = true
         held = true
     }
@@ -209,6 +239,7 @@ Item {
     function reveal() {
         if (!active)
             return
+        hoverOpenSuppressed = false
         open = true
         revealHold.restart()
     }
@@ -288,7 +319,10 @@ Item {
     TapHandler {
         acceptedButtons: Qt.LeftButton
         enabled: !widget.open
-        onTapped: widget.open = true
+        onTapped: {
+            widget.hoverOpenSuppressed = false
+            widget.open = true
+        }
     }
     // Fechado: o menu do primeiro painel; aberto, cada painel tem o seu.
     TapHandler {
@@ -382,6 +416,7 @@ Item {
         width: widget.box.width
         height: widget.box.height
         clip: true
+        HoverHandler { id: contentHover }
         Item {
             id: inner
             x: widget.ax < 0 ? widget.bandX : 0

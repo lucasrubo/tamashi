@@ -124,6 +124,20 @@ TrayHost::TrayHost(QObject *parent)
         pruneDeadOwners();
     });
     m_maintenance.start();
+
+    m_menuWatch.setInterval(120);
+    connect(&m_menuWatch, &QTimer::timeout, this, [this] {
+        const HWND menu = FindWindowW(L"#32768", nullptr);
+        const bool visible = menu && IsWindowVisible(menu);
+        m_menuSeen = m_menuSeen || visible;
+        ++m_menuWatchTicks;
+        // Fechou, ou nunca abriu em ~2 s (app sem menu).
+        if ((m_menuSeen && !visible) || (!m_menuSeen && m_menuWatchTicks > 16)) {
+            m_menuWatch.stop();
+            m_menuOpen = false;
+            emit menuOpenChanged();
+        }
+    });
 }
 
 TrayHost::~TrayHost()
@@ -419,22 +433,8 @@ void TrayHost::watchMenu()
         m_menuOpen = true; // já segura a ilha enquanto o menu aparece
         emit menuOpenChanged();
     }
-    if (!m_menuWatch.isActive()) {
-        m_menuWatch.setInterval(120);
-        connect(&m_menuWatch, &QTimer::timeout, this, [this] {
-            const HWND menu = FindWindowW(L"#32768", nullptr);
-            const bool visible = menu && IsWindowVisible(menu);
-            m_menuSeen = m_menuSeen || visible;
-            ++m_menuWatchTicks;
-            // Fechou, ou nunca abriu em ~2 s (app sem menu).
-            if ((m_menuSeen && !visible) || (!m_menuSeen && m_menuWatchTicks > 16)) {
-                m_menuWatch.stop();
-                m_menuOpen = false;
-                emit menuOpenChanged();
-            }
-        }, Qt::UniqueConnection);
+    if (!m_menuWatch.isActive())
         m_menuWatch.start();
-    }
 }
 
 namespace {
