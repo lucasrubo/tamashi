@@ -5,6 +5,8 @@
 #include "shell/shell.h"
 #include "shell/pins.h"
 #include "account/account.h"
+#include "notes/mcpserver.h"
+#include "notes/notes.h"
 #include "media/mediaservice.h"
 #include "notifications/notifications.h"
 #include "system/trayhost.h"
@@ -46,6 +48,43 @@ static void attachStdout()
     } else if (AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
     }
+}
+
+// --mcp: servidor MCP das notas para as IAs (Claude Desktop, Claude Code...).
+// Uma mensagem JSON por linha no stdin, resposta no stdout. Lê e escreve
+// direto nos handles (o exe é WIN32: o stdio do C não vem ligado). Não
+// depende do Tamashi aberto; a ilha vê as mudanças pelo vigia da pasta.
+static int runMcp(int argc, char *argv[])
+{
+    QCoreApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("Tamashi"));
+    QCoreApplication::setApplicationName(QStringLiteral("Tamashi"));
+    McpServer server(NotesStore::configuredRoot(), QStringLiteral(TAMASHI_VERSION));
+    const HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    QByteArray pending;
+    char buf[65536];
+    DWORD got = 0;
+    while (ReadFile(in, buf, sizeof(buf), &got, nullptr) && got > 0) {
+        pending.append(buf, int(got));
+        qsizetype nl;
+        while ((nl = pending.indexOf('\n')) >= 0) {
+            QByteArray line = pending.left(nl).trimmed();
+            pending.remove(0, nl + 1);
+            if (line.isEmpty())
+                continue;
+            QByteArray reply = server.handle(line);
+            if (reply.isEmpty())
+                continue;
+            reply.append('\n');
+            DWORD wrote = 0;
+            for (qsizetype at = 0; at < reply.size(); at += wrote) {
+                if (!WriteFile(out, reply.constData() + at, DWORD(reply.size() - at), &wrote, nullptr) || wrote == 0)
+                    return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 // --soul-dump <full|lite|tiny> <n>: os 12 floats das n primeiras partículas.
@@ -149,6 +188,9 @@ int main(int argc, char *argv[])
         *static_cast<volatile int *>(nullptr) = 1;
         return 0;
     }
+
+    if (argc >= 2 && qstrcmp(argv[1], "--mcp") == 0)
+        return runMcp(argc, argv);
 
     // --send-diag: uma rodada de envio (ping, crashes pendentes e log) e sai,
     // sem esperar o minuto do app nem mexer no Tamashi aberto.
@@ -264,6 +306,7 @@ int main(int argc, char *argv[])
     NotificationService notifications(nullptr);
     Pins pins(nullptr);
     Account account(nullptr);
+    Notes notes(nullptr);
     if (!loginUrl.isEmpty())
         QMetaObject::invokeMethod(&account, [&account, loginUrl] { account.handleUrl(loginUrl); }, Qt::QueuedConnection);
     spawnWatchdog();

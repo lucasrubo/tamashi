@@ -16,7 +16,7 @@ Item {
     // Ilha: como ela abre e mostra as janelas. Bolhas: o que fica ao lado
     // dela. Notificações: o que chega. Claude: a bolinha e os gráficos de
     // uso. Aparência: cor, Tama e moldura.
-    readonly property var sections: ["Ilha", "Bolhas", "Notificações", "Claude", "Aparência", "Teclado", "Sistema", "Sobre"]
+    readonly property var sections: ["Ilha", "Bolhas", "Notificações", "Claude", "Notas", "Aparência", "Teclado", "Sistema", "Sobre"]
     property string section: "Ilha"
 
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
@@ -43,14 +43,19 @@ Item {
     property bool searchOpen: false
     property string query: ""
     readonly property bool filtering: query.trim() !== ""
-    readonly property bool wantsKeyboard: searchOpen || (feedbackOpen && Feedback.state !== "sent")
+    // Campo de texto de uma seção (pasta das notas) pedindo o teclado.
+    property bool editingField: false
+    property Item fieldItem: null
+    readonly property bool wantsKeyboard: searchOpen || editingField || (feedbackOpen && Feedback.state !== "sent")
     function focusInput() {
-        if (searchOpen)
+        if (editingField && fieldItem)
+            fieldItem.forceActiveFocus()
+        else if (searchOpen)
             searchInput.forceActiveFocus()
         else
             aboutSection.focusFeedback()
     }
-    onSectionChanged: feedbackOpen = false
+    onSectionChanged: { feedbackOpen = false; editingField = false }
     onQueryChanged: {
         feedbackOpen = false
         flick.contentY = 0
@@ -239,6 +244,7 @@ Item {
         BubbleSettings { tab: tab }
         NotificationSettings { tab: tab }
         ClaudeSettings { tab: tab }
+        NotesSettings { tab: tab }
         AppearanceSettings { tab: tab }
         KeyboardSettings { tab: tab }
         SystemSettings { tab: tab }

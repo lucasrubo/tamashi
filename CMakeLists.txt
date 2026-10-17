@@ -68,6 +68,7 @@ qt_add_qml_module(tamashi
         qml/config/ConfigTab.qml
         qml/config/IslandSettings.qml
         qml/config/KeyboardSettings.qml
+        qml/config/NotesSettings.qml
         qml/config/NotificationSettings.qml
         qml/config/PillButton.qml
         qml/config/RemovableChip.qml
@@ -85,6 +86,9 @@ qt_add_qml_module(tamashi
         src/shell/shell.cpp src/shell/shell.h
         src/shell/pins.cpp src/shell/pins.h
         src/account/account.cpp src/account/account.h
+        src/notes/notes.cpp src/notes/notes.h
+        src/notes/notesstore.cpp src/notes/notesstore.h
+        src/notes/mcpserver.cpp src/notes/mcpserver.h
         src/system/stats.cpp src/system/stats.h
         src/claude/claudeusage.cpp src/claude/claudeusage.h
         src/windows/windowlist.cpp src/windows/windowlist.h
@@ -107,7 +111,7 @@ qt_add_shaders(tamashi "shaders"
     FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag shaders/rim.frag
 )
 
-target_include_directories(tamashi PRIVATE src src/account src/claude src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
+target_include_directories(tamashi PRIVATE src src/account src/claude src/notes src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE
     # Versão vem só do project() acima: o exe, o .rc e o instalador leem daqui.
     TAMASHI_VERSION="${PROJECT_VERSION}"
