@@ -7,7 +7,8 @@ import { LiberarButton } from '@/components/admin/LiberarButton';
 type Usuario = {
   id: string; username: string | null; email: string | null; avatar_url: string | null;
   beta: string; liberado_em: string | null; convites: number | null; created_at: string;
-  provedores: string[] | null; total: number | string;
+  provedores: string[] | null; dispositivos: number | null; ultimo_uso: string | null; versao: string | null;
+  total: number | string;
 };
 type Filtro = 'todos' | 'fila' | 'liberado';
 type Params = { busca?: string | string[]; filtro?: string | string[]; pagina?: string | string[] };
@@ -20,6 +21,16 @@ const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: 'liberado', nome: 'Liberados' },
 ];
 const um = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
+// "agora", "há 5 min", "há 3 h", "há 2 dias" ou a data.
+function quando(s: string): string {
+  const min = Math.max(0, Math.round((Date.now() - new Date(s).getTime()) / 60000));
+  if (min < 2) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return d < 30 ? `há ${d} ${d === 1 ? 'dia' : 'dias'}` : diaBr(s);
+}
 const diaBr = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
 function linkPagina(busca: string, filtro: Filtro, pagina: number): string {
@@ -112,7 +123,18 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                         {u.beta === 'liberado' ? (u.liberado_em ? `Liberado em ${diaBr(u.liberado_em)}` : 'Liberado') : 'Na fila'}
                       </td>
                       <td className="py-3 pr-4 text-right tabular-nums">{u.convites ?? 0}</td>
-                      <td className="py-3 pr-4 text-right text-muted" title="Disponível quando o app tiver login (parte 4)">—</td>
+                      <td className="py-3 pr-4 text-right">
+                        {u.dispositivos ? (
+                          <span className="flex flex-col items-end whitespace-nowrap">
+                            <span className="tabular-nums">{u.dispositivos}</span>
+                            <span className="text-caption text-muted">
+                              {[u.versao ? `v${u.versao}` : '', u.ultimo_uso ? `usou ${quando(u.ultimo_uso)}` : ''].filter(Boolean).join(' · ')}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-muted" title="Ainda não entrou no app">—</span>
+                        )}
+                      </td>
                       <td className="py-3 text-right">{u.beta === 'fila' && <LiberarButton userId={u.id} />}</td>
                     </tr>
                   ))}
