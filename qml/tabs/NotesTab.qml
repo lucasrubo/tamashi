@@ -36,6 +36,10 @@ Item {
     // Estreita: qual coluna aparece.
     property string pane: "list"
     property bool editing: false
+    // Ver o código: o Markdown cru fica à mostra (e editável) em vez da
+    // nota renderizada, até desligar.
+    property bool sourceMode: false
+    readonly property bool showSource: editing || sourceMode
     property string body: ""
     property bool dirty: false
     property bool confirmDelete: false
@@ -503,6 +507,18 @@ Item {
                     id: actions
                     anchors.right: parent.right
                     spacing: 2
+                    // Ver o código do Markdown (liga e desliga).
+                    RoundButton {
+                        glyph: "\uE943"
+                        tip: tab.sourceMode ? "Ver a nota" : "Ver o código (Markdown)"
+                        on: tab.sourceMode
+                        onClicked: {
+                            tab.flush()
+                            tab.sourceMode = !tab.sourceMode
+                            if (!tab.sourceMode)
+                                tab.editing = false
+                        }
+                    }
                     RoundButton {
                         glyph: ""
                         tip: tab.pinnedNow ? "Desafixar" : "Fixar"
@@ -580,12 +596,12 @@ Item {
                 width: parent.width
                 height: parent.height - y - (editFooter.visible ? editFooter.height + 8 : 0)
                 clip: true
-                contentHeight: tab.editing ? editor.contentHeight + 20 : readView.height + 20
+                contentHeight: tab.showSource ? editor.contentHeight + 20 : readView.height + 20
                 boundsBehavior: Flickable.StopAtBounds
 
                 // Leitura: um clique fora das checkboxes começa a editar.
                 MouseArea {
-                    visible: !tab.editing
+                    visible: !tab.showSource
                     width: bodyFlick.width
                     height: Math.max(bodyFlick.height, readView.height + 20)
                     cursorShape: Qt.IBeamCursor
@@ -593,7 +609,7 @@ Item {
                 }
                 Column {
                     id: readView
-                    visible: !tab.editing
+                    visible: !tab.showSource
                     width: bodyFlick.width
                     spacing: 4
                     Text {
@@ -603,7 +619,7 @@ Item {
                         font.pixelSize: 12
                     }
                     Repeater {
-                        model: tab.editing ? [] : tab.blocks(tab.body)
+                        model: tab.showSource ? [] : tab.blocks(tab.body)
                         delegate: Item {
                             id: blockItem
                             required property var modelData
@@ -678,7 +694,7 @@ Item {
                 }
                 TextEdit {
                     id: editor
-                    visible: tab.editing
+                    visible: tab.showSource
                     width: bodyFlick.width
                     text: tab.body
                     wrapMode: TextEdit.Wrap
@@ -687,7 +703,7 @@ Item {
                     font.pixelSize: 13
                     selectByMouse: true
                     textFormat: TextEdit.PlainText
-                    onTextChanged: if (tab.editing && text !== tab.body) tab.setBody(text)
+                    onTextChanged: if (tab.showSource && text !== tab.body) tab.setBody(text)
                     onCursorRectangleChanged: {
                         if (cursorRectangle.y + cursorRectangle.height > bodyFlick.contentY + bodyFlick.height)
                             bodyFlick.contentY = cursorRectangle.y + cursorRectangle.height - bodyFlick.height
@@ -705,7 +721,16 @@ Item {
                         }
                     }
                     Keys.onEscapePressed: { tab.flush(); tab.editing = false; focus = false }
-                    onActiveFocusChanged: if (!activeFocus && tab.editing && !titleInput.activeFocus) { tab.flush(); tab.editing = false }
+                    // No modo código, clicar no texto já é editar (pede o teclado).
+                    onActiveFocusChanged: {
+                        if (activeFocus)
+                            tab.editing = true
+                        else if (tab.editing && !titleInput.activeFocus) {
+                            tab.flush()
+                            tab.editing = false
+                        }
+                    }
+                    font.family: tab.sourceMode ? "Consolas" : ""
                 }
             }
 
