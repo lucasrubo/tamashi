@@ -83,7 +83,7 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
               <a href="/baixar" className="rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg">
                 Baixar o Tamashi{ultima ? ` v${ultima.version}` : ''}
               </a>
-              <Link href="/versoes" className="text-small text-muted hover:text-accent">Outras versões</Link>
+              <Link href="/versoes" className="text-small text-muted hover:text-accent">O que mudou</Link>
             </div>
             <div className="mt-6">
               <h3 className="mb-3 font-medium">Convites</h3>
