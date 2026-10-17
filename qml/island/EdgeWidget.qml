@@ -172,11 +172,14 @@ Item {
         open = true
         held = true
     }
+    // Abrir com clique (Config > Ilha > Abrir com), como a ilha: o mouse
+    // na borda só acende o traço; o clique abre.
+    readonly property bool openOnHover: (Config.shell.island || {}).mode !== "click"
     // Um pouco mais demorado que a ilha: passar pela borda a caminho de outra
     // coisa (a barra de rolagem, um botão no canto) não abre.
     Timer {
         interval: Math.max(widget.t.island.hoverDelayMs, 220)
-        running: widget.hovered && !widget.open && widget.active
+        running: widget.openOnHover && widget.hovered && !widget.open && widget.active
         onTriggered: widget.open = true
     }
     Timer {

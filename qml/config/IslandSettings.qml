@@ -55,7 +55,7 @@ ConfigSection {
     SettingRow {
         label: "Abrir com"
         section: "Ilha"
-        keywords: "hover clique mouse passar"
+        keywords: "hover clique mouse passar widgets borda painéis"
         Segmented {
             options: [{ label: "Hover", value: "hover" }, { label: "Clique", value: "click" }]
             current: sec.value("island.mode", "hover")
