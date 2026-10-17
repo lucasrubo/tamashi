@@ -24,7 +24,7 @@ Item {
     function has(p) {
         return shown.indexOf(p) >= 0
     }
-    readonly property bool active: shown.length > 0 && host.visible && !host.fleeing
+    readonly property bool active: shown.length > 0 && host.visible && !host.fleeing && !Account.locked
 
     readonly property var t: host.t
     readonly property var text: t.text

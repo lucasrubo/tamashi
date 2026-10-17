@@ -11,7 +11,7 @@ export function safeNext(raw: string | null | undefined, fallback = '/conta'): s
   return raw;
 }
 
-const PROTECTED = ['/conta'];
+const PROTECTED = ['/conta', '/app/conectar'];
 
 export function needsLogin(pathname: string): boolean {
   return PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -31,7 +31,7 @@ Rectangle {
     height: width
     radius: width / 2
     z: 1
-    visible: island.contentT > 0 && shown && !(dockId !== "" && island.isDocked(dockId))
+    visible: island.contentT > 0 && shown && !island.locked && !(dockId !== "" && island.isDocked(dockId))
     opacity: island.fade(island.anim.contentDelayMs)
     color: current ? Qt.alpha(currentColor, 0.18)
          : hovered ? Qt.alpha(island.text.primary, flat ? 0.08 : 0.1)

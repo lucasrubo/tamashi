@@ -46,6 +46,7 @@ qt_add_qml_module(tamashi
         qml/island/Island.qml
         qml/island/IslandBubble.qml
         qml/island/IslandWindow.qml
+        qml/island/LoginPanel.qml
         qml/island/PanelButton.qml
         qml/island/PinBubble.qml
         qml/island/RimEffect.qml
@@ -83,6 +84,7 @@ qt_add_qml_module(tamashi
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h
         src/shell/pins.cpp src/shell/pins.h
+        src/account/account.cpp src/account/account.h
         src/system/stats.cpp src/system/stats.h
         src/claude/claudeusage.cpp src/claude/claudeusage.h
         src/windows/windowlist.cpp src/windows/windowlist.h
@@ -105,14 +107,14 @@ qt_add_shaders(tamashi "shaders"
     FILES shaders/frame.frag shaders/soul.vert shaders/soul.frag shaders/orb.frag shaders/wave.frag shaders/rim.frag
 )
 
-target_include_directories(tamashi PRIVATE src src/claude src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
+target_include_directories(tamashi PRIVATE src src/account src/claude src/config src/diag src/media src/notifications src/search src/shell src/soul src/system src/updater src/windows) # fatias: o registro QML inclui os headers pelo nome (<soulitem.h>)
 target_compile_definitions(tamashi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE
     # Versão vem só do project() acima: o exe, o .rc e o instalador leem daqui.
     TAMASHI_VERSION="${PROJECT_VERSION}"
     TAMASHI_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
     TAMASHI_VERSION_MINOR=${PROJECT_VERSION_MINOR}
     TAMASHI_VERSION_PATCH=${PROJECT_VERSION_PATCH})
-target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 advapi32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi winmm wtsapi32 winsqlite3)
+target_link_libraries(tamashi PRIVATE Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network user32 shell32 advapi32 crypt32 dwmapi ole32 propsys version dxva2 windowsapp powrprof setupapi cfgmgr32 iphlpapi shlwapi winmm wtsapi32 winsqlite3)
 
 # config/*.json ficam ao lado do exe e recarregam sem reiniciar
 add_custom_command(TARGET tamashi POST_BUILD

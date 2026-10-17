@@ -4,6 +4,7 @@
 #include "diag/diag.h"
 #include "shell/shell.h"
 #include "shell/pins.h"
+#include "account/account.h"
 #include "media/mediaservice.h"
 #include "notifications/notifications.h"
 #include "system/trayhost.h"
@@ -214,6 +215,26 @@ int main(int argc, char *argv[])
         }
     }
 
+    // tamashi://entrar?codigo=...: o navegador devolvendo o login do site.
+    // Com o Tamashi aberto, entrega para ele; fechado, sobe e entra.
+    QString loginUrl;
+    {
+        int wargc = 0;
+        LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+        if (wargv && wargc >= 2 && QString::fromWCharArray(wargv[1]).startsWith(QLatin1String("tamashi://"), Qt::CaseInsensitive))
+            loginUrl = QString::fromWCharArray(wargv[1]);
+        LocalFree(wargv);
+    }
+    if (!loginUrl.isEmpty()) {
+        if (const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr)) {
+            const std::wstring w = loginUrl.toStdWString();
+            COPYDATASTRUCT data{kLoginMessage, DWORD((w.size() + 1) * sizeof(wchar_t)), const_cast<wchar_t *>(w.c_str())};
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(hotkeys, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 3000, &result);
+            return 0;
+        }
+    }
+
     // Duas instâncias brigariam pela barra e pelas AppBars.
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
@@ -242,6 +263,9 @@ int main(int argc, char *argv[])
     MediaService media(nullptr);
     NotificationService notifications(nullptr);
     Pins pins(nullptr);
+    Account account(nullptr);
+    if (!loginUrl.isEmpty())
+        QMetaObject::invokeMethod(&account, [&account, loginUrl] { account.handleUrl(loginUrl); }, Qt::QueuedConnection);
     spawnWatchdog();
 
     QQmlApplicationEngine engine;

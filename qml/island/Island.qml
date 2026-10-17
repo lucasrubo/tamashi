@@ -156,6 +156,9 @@ Item {
     // Painel aberto fora das abas: Calendário (hora no canto), Energia,
     // Controles e Config (cantos de baixo) e Bandeja (ícones no canto de cima).
     property string extraTab: ""
+    // Sem conta (ou na fila do beta): a ilha aberta só mostra o painel de
+    // entrar; abas, botões e atalhos ficam travados.
+    readonly property bool locked: Account.locked
     readonly property string currentName: extraTab !== "" ? extraTab : (tabs[currentTab] ?? "")
     onCurrentTabChanged: extraTab = ""
 
@@ -187,6 +190,10 @@ Item {
     // Win e sair digitando: abre a Pesquisa com o que foi digitado.
     property string pendingSearch: ""
     function typeToSearch(text) {
+        if (locked) {
+            expandRequested()
+            return
+        }
         if (searchActive && interactive && tabLoader.item && tabLoader.item.appendText) {
             tabLoader.item.appendText(text)
             return
@@ -203,6 +210,10 @@ Item {
     // aba Apps com a próxima janela selecionada, os seguintes avançam (Shift
     // volta) e soltar o Win abre a selecionada.
     function taskViewStep(delta) {
+        if (locked) {
+            expandRequested()
+            return
+        }
         if (expanded && taskView && tabLoader.item && tabLoader.item.move) {
             tabLoader.item.move(delta)
             return
@@ -235,6 +246,10 @@ Item {
 
     // Win+K: abre direto na Pesquisa; de novo, fecha.
     function toggleSearch() {
+        if (locked) {
+            expanded ? collapseRequested() : expandRequested()
+            return
+        }
         const i = tabs.indexOf("Pesquisa")
         if (i < 0)
             return
@@ -444,6 +459,7 @@ Item {
         // esquerda, abaixo da hora.
         Grid {
             id: tabBar
+            visible: !island.locked
             columns: island.vertical ? 1 : island.tabs.length
             spacing: island.vertical ? 2 : 6
             // Vertical: centrada na faixa.
@@ -522,7 +538,8 @@ Item {
             width: parent.width - (island.vertical ? island.tabColumnWidth + 16 : 0)
             height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
-            sourceComponent: island.currentName === "Apps" ? appsTab
+            sourceComponent: island.locked ? loginTab
+                           : island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
                            : island.currentName === "Config" ? configTab
                            : island.currentName === "Calendário" ? calendarTab
@@ -532,6 +549,14 @@ Item {
                            : island.currentName === "Notificações" ? notificationsTab
                            : island.currentName === "Claude" ? claudeTab
                            : island.currentName === "Mídia" ? mediaTab : placeholder
+        }
+    }
+
+    Component {
+        id: loginTab
+        LoginPanel {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
         }
     }
 

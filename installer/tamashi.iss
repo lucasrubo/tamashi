@@ -54,6 +54,11 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; "Fixar no Tamashi" no botão direito do Explorer (arquivos, pastas e o fundo
 ; da pasta aberta). Sai junto na desinstalação. Config > Ilha liga e desliga.
 [Registry]
+; tamashi://entrar?codigo=...: o site devolve o login para o app.
+Root: HKCU; Subkey: "Software\Classes\tamashi"; ValueType: string; ValueName: ""; ValueData: "URL:Tamashi"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\tamashi"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\tamashi\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
+Root: HKCU; Subkey: "Software\Classes\tamashi\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Fixar no Tamashi"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"
 Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" --pin ""%1"""

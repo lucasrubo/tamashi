@@ -63,6 +63,8 @@ export async function GET(request: NextRequest) {
   const params = new URLSearchParams();
   if (novo) params.set('bemvindo', '1');
   if (resgate) params.set('convite', resgate);
-  const destino = novo || resgate ? `/conta?${params}` : voltar;
+  // Entrando pelo app: volta direto para devolver o login a ele.
+  const doApp = voltar.startsWith('/app/conectar');
+  const destino = (novo || resgate) && !doApp ? `/conta?${params}` : voltar;
   return to(destino);
 }

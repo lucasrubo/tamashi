@@ -108,7 +108,8 @@ Window {
     // Escondida (Config > Ilha recolhida): recolhida, nada aparece (nem as
     // bolhas); a borda ainda abre com o mouse e o resumo da notificação vem.
     readonly property bool hiddenIsland: !floating && islandCfg.collapsed === "hidden"
-    readonly property bool bubblesOn: !fleeing && !(hiddenIsland && !expanded)
+    // Sem conta (ou na fila), nada além da ilha: nem bolhas nem painéis na borda.
+    readonly property bool bubblesOn: !fleeing && !(hiddenIsland && !expanded) && !Account.locked
     readonly property real bubbleD: 24
     // Na linha da pílula, a 12 px dela, soltas (sem ponte com a moldura nem
     // com a pílula); entre si encostam e somam numa gota só.
@@ -748,6 +749,12 @@ Window {
                 withBubbles: false
             }
         }
+    }
+
+    // Acabou de entrar pelo site: a ilha abre para mostrar.
+    Connections {
+        target: Account
+        function onSignedIn() { if (Shell.isTargetWindow(root)) root.expanded = true }
     }
 
     SendMenu {

@@ -39,8 +39,101 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 10
 
+        // Quem está logado: foto, @username e e-mail; a conta no site e sair.
+        Rectangle {
+            id: accountCard
+            visible: Account.state === "ready"
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(grid.width, accountRow.implicitWidth + 24)
+            height: 56
+            radius: 14
+            color: Qt.alpha(tab.text.primary, 0.05)
+            // Sair da conta pede um segundo clique, como as outras ações.
+            readonly property bool armed: tab.armed === "account"
+            Row {
+                id: accountRow
+                x: 12
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
+                Item {
+                    width: 34
+                    height: 34
+                    anchors.verticalCenter: parent.verticalCenter
+                    Image {
+                        anchors.fill: parent
+                        visible: Account.avatar !== ""
+                        source: Account.avatar
+                        sourceSize: Qt.size(68, 68)
+                        smooth: true
+                        mipmap: true
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: Account.avatar === ""
+                        radius: width / 2
+                        color: Qt.alpha(tab.text.accent, 0.2)
+                        Text {
+                            anchors.centerIn: parent
+                            text: (Account.username || "?").charAt(0).toUpperCase()
+                            color: tab.text.accent
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(80, accountCard.width - 24 - 34 - 10 - accountButtons.width - 20)
+                    Text {
+                        width: parent.width
+                        text: "@" + Account.username
+                        elide: Text.ElideRight
+                        color: tab.text.primary
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        width: parent.width
+                        visible: Account.email !== ""
+                        text: Account.email
+                        elide: Text.ElideMiddle
+                        color: tab.text.secondary
+                        font.pixelSize: 11
+                    }
+                }
+            }
+            Row {
+                id: accountButtons
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                PillButton {
+                    label: "Minha conta"
+                    onClicked: {
+                        tab.done()
+                        Account.openAccountPage()
+                    }
+                }
+                PillButton {
+                    label: accountCard.armed ? "Confirmar" : "Sair da conta"
+                    accent: accountCard.armed
+                    onClicked: {
+                        if (!accountCard.armed) {
+                            tab.armed = "account"
+                            disarm.restart()
+                            return
+                        }
+                        tab.armed = ""
+                        Account.signOut()
+                    }
+                }
+            }
+        }
+
         // Em linha; na ilha estreita (laterais), quebra em fileiras.
         Grid {
+            id: grid
             anchors.horizontalCenter: parent.horizontalCenter
             columns: Math.max(1, Math.min(5, Math.floor((tab.layoutWidth + 8) / 86)))
             spacing: 8
