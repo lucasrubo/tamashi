@@ -23,6 +23,45 @@ ConfigSection {
         }
     }
     SettingRow {
+        id: baseRow
+        // Fundo da ilha, um por modo (claro e escuro guardam cada um o seu).
+        // O primeiro tom é o padrão: escolher ele limpa a opção.
+        readonly property string scheme: sec.tab.tokens.scheme === "light" ? "light" : "dark"
+        readonly property var choices: Object.keys((sec.tab.tokens.bases || {})[scheme] || {})
+        readonly property var names: ({ grafite: "Grafite", preto: "Preto", azulado: "Azulado", ameixa: "Ameixa", musgo: "Musgo",
+                                        branco: "Branco", creme: "Creme", rosa: "Rosa", menta: "Menta", lavanda: "Lavanda" })
+        readonly property string current: sec.value("appearance.base." + scheme, "") || choices[0] || ""
+        label: "Cor da ilha"
+        section: "Aparência"
+        keywords: "fundo preto escuro grafite creme rosa branco menta lavanda azulado cor ilha base"
+        Row {
+            spacing: 8
+            Repeater {
+                model: baseRow.choices
+                delegate: Rectangle {
+                    required property string modelData
+                    required property int index
+                    readonly property bool on: baseRow.current === modelData
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: sec.tab.tokens.bases[baseRow.scheme][modelData].frame.color
+                    // Contorno fino para o tom não sumir no fundo igual.
+                    border.width: on ? 2 : 1
+                    border.color: on ? sec.text.primary : Qt.alpha(sec.text.primary, 0.25)
+                    MouseArea {
+                        id: baseArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sec.set("appearance.base." + baseRow.scheme, parent.index === 0 ? "" : parent.modelData)
+                    }
+                    IconTip { text: baseRow.names[modelData] || modelData; hovered: baseArea.containsMouse; tokens: sec.tab.tokens }
+                }
+            }
+        }
+    }
+    SettingRow {
         label: "Tama"
         section: "Aparência"
         keywords: "mascote alma"

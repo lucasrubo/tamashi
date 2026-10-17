@@ -2,6 +2,7 @@
 
 #include <QJSValue>
 
+#include <QColor>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -138,7 +139,23 @@ void Config::reload()
         || (scheme != u"dark" && hints && hints->colorScheme() == Qt::ColorScheme::Light);
     if (light)
         m_tokens = merged(m_tokens, m_tokens.value(QStringLiteral("light")).toMap());
-    m_tokens.insert(QStringLiteral("scheme"), light ? QStringLiteral("light") : QStringLiteral("dark"));
+    const QString schemeName = light ? QStringLiteral("light") : QStringLiteral("dark");
+    m_tokens.insert(QStringLiteral("scheme"), schemeName);
+
+    // Cor de fundo da ilha (Config > Aparência), uma por modo: um dos tons
+    // de tokens.bases ou uma cor "#rrggbb" escrita no shell.json. Sem
+    // escolha, vale o que os tokens já dizem.
+    const QString base = m_shell.value(QStringLiteral("appearance")).toMap().value(QStringLiteral("base")).toMap()
+                             .value(schemeName).toString();
+    const QVariantMap preset = m_tokens.value(QStringLiteral("bases")).toMap().value(schemeName).toMap()
+                                   .value(base).toMap();
+    if (!preset.isEmpty()) {
+        m_tokens = merged(m_tokens, preset);
+    } else if (base.startsWith(u'#') && QColor::isValidColorName(base)) {
+        const QColor c = QColor::fromString(base);
+        m_tokens = withValue(m_tokens, {QStringLiteral("frame"), QStringLiteral("color")}, c.name());
+        m_tokens.insert(QStringLiteral("surface"), (light ? c.lighter(104) : c.lighter(c.value() < 20 ? 300 : 160)).name());
+    }
 
     // O tema (antes "tema da Tama") define a cor de destaque de toda a interface.
     const QString theme = m_shell.value(QStringLiteral("mascot")).toMap()
