@@ -33,7 +33,8 @@ Account *Account::s_instance = nullptr;
 
 namespace {
 
-constexpr auto kSiteUrl = "https://tamashi.app";
+// Site do Tamashi (o mesmo SITE_URL da Vercel).
+constexpr auto kSiteUrl = "https://tamashi.rubo.tec.br";
 // O segredo do desafio vale enquanto o código do site vale (5 min), com folga.
 constexpr qint64 kVerifierTtlMs = 15 * 60 * 1000;
 

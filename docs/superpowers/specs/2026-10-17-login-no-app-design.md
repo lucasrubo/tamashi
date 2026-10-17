@@ -15,7 +15,7 @@
 
 ## Fluxo
 
-1. Entrar (ilha): o app gera o segredo, guarda (vale 15 min, sobrevive a fechar o app) e abre `https://tamashi.app/app/conectar?desafio=<base64url(sha256(segredo))>`.
+1. Entrar (ilha): o app gera o segredo, guarda (vale 15 min, sobrevive a fechar o app) e abre `https://tamashi.rubo.tec.br/app/conectar?desafio=<base64url(sha256(segredo))>`.
 2. `/app/conectar` exige login (proxy → `/entrar?voltar=...`; o callback volta para lá mesmo no primeiro acesso). Logado, chama `app_login_criar(desafio)` e abre `tamashi://entrar?codigo=...` sozinho, com botão para abrir de novo.
 3. `tamashi://` está registrado em HKCU (instalador e o próprio app a cada subida). Com o Tamashi aberto, a cópia nova entrega a URL por `WM_COPYDATA` (`kLoginMessage`) e sai; fechado, ele sobe e entra.
 4. O app chama `app_login_trocar(codigo, segredo, dispositivo)` e recebe o token; depois `app_eu`.
