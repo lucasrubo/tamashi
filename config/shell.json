@@ -23,5 +23,5 @@
   "diagnostics": {
     "enabled": true
   },
-  "tabs": ["Apps", "Pesquisa"]
+  "tabs": ["Apps", "Pesquisa", "Notas"]
 }

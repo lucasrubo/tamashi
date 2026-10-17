@@ -38,6 +38,8 @@ Item {
     signal sendRequested(string panel, real x, real y)
     // Clique num atalho de painel que está fora (a bolha da notificação...).
     signal dockedOpenRequested(string panel)
+    // Notas em tela cheia: a janela própria abre nesta nota.
+    signal notesPopOut(string path)
     function requestSend(panel, area, mouse) {
         const g = area.mapToGlobal(mouse.x, mouse.y)
         sendRequested(panel, g.x, g.y)
@@ -115,8 +117,13 @@ Item {
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
     // Horizontal: o máximo que cabe entre as margens. Vertical: a coluna de
     // conteúdo ao lado das abas.
+    // Tamanho máximo aberta (horizontal): a aba Notas pede mais espaço que
+    // as outras, para as três colunas (pastas, lista e a nota).
+    readonly property bool wideTab: currentName === "Notas"
+    readonly property real maxWidthH: wideTab ? Math.max(tokens.island.expanded.width, 920) : tokens.island.expanded.width
+    readonly property real maxHeightH: wideTab ? Math.max(tokens.island.expanded.height, 540) : tokens.island.expanded.height
     readonly property real layoutWidth: vertical ? 300
-        : tokens.island.expanded.width - 36 - 2 * sideWidth
+        : maxWidthH - 36 - 2 * sideWidth
     // Horizontal: a ilha encolhe até a largura que a aba pede (implicitWidth),
     // sem passar do máximo; aba sem largura própria usa o máximo.
     readonly property real contentWidth: tabLoader.item && tabLoader.item.implicitWidth > 0
@@ -133,7 +140,7 @@ Item {
     // abas com lista comprida (Config) usam para rolar em vez de cortar.
     readonly property real maxContentHeight: vertical
         ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight
-        : tokens.island.expanded.height - insetTop - insetBottom - 10 - 18 - 30 - 12 - clockRow - updateHeight
+        : maxHeightH - insetTop - insetBottom - 10 - 18 - 30 - 12 - clockRow - updateHeight
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
             + (vertical ? Math.max(railHeight, updateHeight + contentHeight)
@@ -152,6 +159,7 @@ Item {
     readonly property var tabGlyphs: ({
         "Apps": "\uE7C4",
         "Pesquisa": "",
+        "Notas": "\uE70B",
         "Controles": ""
     })
     // Painel aberto fora das abas: Calendário (hora no canto), Energia,
@@ -542,6 +550,7 @@ Item {
             sourceComponent: island.locked ? loginTab
                            : island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
+                           : island.currentName === "Notas" ? notesTab
                            : island.currentName === "Config" ? configTab
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
@@ -558,6 +567,16 @@ Item {
         LoginPanel {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
+        }
+    }
+
+    Component {
+        id: notesTab
+        NotesTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            maxHeight: island.maxContentHeight
+            onPopOut: path => island.notesPopOut(path)
         }
     }
 

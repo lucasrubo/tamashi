@@ -56,6 +56,7 @@ qt_add_qml_module(tamashi
         qml/tabs/ClaudeTab.qml
         qml/tabs/ControlsTab.qml
         qml/tabs/MediaCard.qml
+        qml/tabs/NotesTab.qml
         qml/tabs/NotificationsTab.qml
         qml/tabs/PowerTab.qml
         qml/tabs/SearchTab.qml

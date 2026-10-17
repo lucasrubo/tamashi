@@ -295,8 +295,8 @@ Window {
     // Caixa aberta: tamanho pelo conteúdo. Recolhida com o ponto: nas bordas,
     // uma faixa ao longo da borda sem profundidade; nos cantos, nada.
     readonly property real openW: vertical ? islandItem.preferredWidth - edgeGapW
-                                           : Math.min(t.island.expanded.width, islandItem.preferredWidthH - edgeGapW)
-    readonly property real openH: Math.min(islandItem.preferredHeight - edgeGapH, vertical ? height - 120 : t.island.expanded.height)
+                                           : Math.min(islandItem.maxWidthH, islandItem.preferredWidthH - edgeGapW)
+    readonly property real openH: Math.min(islandItem.preferredHeight - edgeGapH, vertical ? height - 120 : islandItem.maxHeightH)
     readonly property real span: t.island.collapsed.width
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
     readonly property real targetW: fleeing ? 0 : expanded ? openW
