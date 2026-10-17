@@ -47,6 +47,7 @@ qt_add_qml_module(tamashi
         qml/island/IslandBubble.qml
         qml/island/IslandWindow.qml
         qml/island/LoginPanel.qml
+        qml/island/NotesWindow.qml
         qml/island/PanelButton.qml
         qml/island/PinBubble.qml
         qml/island/RimEffect.qml

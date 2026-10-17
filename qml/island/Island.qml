@@ -182,8 +182,9 @@ Item {
     // Teclado: a Pesquisa, ou uma aba que esteja pedindo (texto do feedback).
     readonly property bool interactive: searchActive
         || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
+    // O teclado da janela (Shell.setInteractive) fica com a IslandWindow,
+    // que soma a ilha e os painéis da borda (Notas na borda digita).
     onInteractiveChanged: {
-        Shell.setInteractive(Window.window, interactive)
         if (interactive)
             Qt.callLater(() => {
                 if (tabLoader.item && tabLoader.item.focusInput)
@@ -524,6 +525,15 @@ Item {
                         onTapped: {
                             island.extraTab = ""
                             island.currentTab = index
+                        }
+                    }
+                    // Notas: botão direito manda a aba para um lugar da borda.
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        enabled: modelData === "Notas"
+                        onTapped: point => {
+                            const g = parent.mapToGlobal(point.position.x, point.position.y)
+                            island.sendRequested("notes", g.x, g.y)
                         }
                     }
                 }

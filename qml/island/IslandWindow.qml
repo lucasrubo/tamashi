@@ -190,9 +190,9 @@ Window {
     // num mesmo lugar os painéis se empilham.
     readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
     readonly property var panelNames: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
-                                         calendar: "Calendário", power: "Energia", controls: "Controles" })
+                                         calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas" })
     readonly property var panelGlyphs: ({ media: "\uE8D6", notifications: "\uEA8F", tray: "\uE712",
-                                          calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9" })
+                                          calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9", notes: "\uE70B" })
     // Lista de nomes vinda da config: lista, texto ou (gravado com o bug de
     // antes) listas dentro de listas. Listas do C++ não passam no
     // Array.isArray, por isso o length.
@@ -416,6 +416,37 @@ Window {
         // Cria a Pesquisa já: ela monta a lista de apps em segundo plano.
         Search.count
     }
+    // Teclado da janela: a ilha (Pesquisa, Config...) ou um painel da borda
+    // digitando (Notas). Ganhou: o campo de quem pediu pega o foco.
+    readonly property bool edgeKeyboard: edgeItems.some(e => e && e.wantsKeyboard)
+    readonly property bool keyboard: islandItem.interactive || edgeKeyboard
+    onKeyboardChanged: {
+        Shell.setInteractive(root, keyboard)
+        if (keyboard && edgeKeyboard)
+            Qt.callLater(() => { for (const e of edgeItems) if (e.wantsKeyboard) e.focusInput() })
+    }
+
+    // Notas em tela cheia: uma janela própria; minimizar devolve para onde
+    // estava (o lugar da borda, ou a ilha).
+    function openNotesWindow(path, from) {
+        if (from === "")
+            expanded = false
+        notesWindow.openAt(path, from)
+    }
+    NotesWindow {
+        id: notesWindow
+        host: root
+    }
+    // Abre a ilha na aba Notas (a janela de tela cheia minimizou de volta).
+    function showNotesTab() {
+        expanded = true
+        const i = islandItem.tabs.indexOf("Notas")
+        if (i >= 0) {
+            islandItem.extraTab = ""
+            islandItem.currentTab = i
+        }
+    }
+
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
     onActiveChanged: {
         if (!active && islandItem.interactive) expanded = false
@@ -652,7 +683,10 @@ Window {
             tokens: root.t
             // Mídia virou parte dos Controles; Controles, Bandeja, Config e
             // Energia abrem pelos botões da ilha. Configs antigas ainda as listam.
-            tabs: Config.shell.tabs.filter(t => ["Mídia", "Controles", "Bandeja", "Config", "Energia"].indexOf(t) < 0)
+            // Notas na borda: a aba sai da ilha.
+            tabs: Config.shell.tabs.filter(t => ["Mídia", "Controles", "Bandeja", "Config", "Energia"].indexOf(t) < 0
+                                               && !(t === "Notas" && root.dockedPanels.indexOf("notes") >= 0))
+            onNotesPopOut: path => root.openNotesWindow(path, "")
             shell: Config.shell
             expanded: root.expanded
             contentT: root.contentT

@@ -55,6 +55,29 @@ Item {
         }
         return false
     }
+    // Algum painel digitando (Notas): a janela precisa do teclado.
+    readonly property bool wantsKeyboard: {
+        for (let i = 0; i < stack.count; ++i) {
+            const l = stack.itemAt(i)
+            if (l && l.item && l.item.wantsKeyboard === true)
+                return true
+        }
+        return false
+    }
+    function focusInput() {
+        for (let i = 0; i < stack.count; ++i) {
+            const l = stack.itemAt(i)
+            if (l && l.item && l.item.wantsKeyboard === true && l.item.focusInput)
+                l.item.focusInput()
+        }
+    }
+    // Mostra o painel (a janela de tela cheia minimizou de volta para cá).
+    function show() {
+        if (!active)
+            return
+        open = true
+        held = true
+    }
     Timer {
         interval: widget.t.island.hoverDelayMs
         running: widget.hovered && !widget.open && widget.active
@@ -290,7 +313,8 @@ Item {
                                        : modelData === "tray" ? trayPanel
                                        : modelData === "calendar" ? calendarPanel
                                        : modelData === "power" ? powerPanel
-                                       : modelData === "controls" ? controlsPanel : null
+                                       : modelData === "controls" ? controlsPanel
+                                       : modelData === "notes" ? notesPanel : null
                         // Botão direito num painel da pilha: o menu dele.
                         TapHandler {
                             acceptedButtons: Qt.RightButton
@@ -322,5 +346,18 @@ Item {
     Component { id: trayPanel; TrayTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
     Component { id: calendarPanel; CalendarTab { tokens: widget.t; layoutWidth: widget.layoutWidth } }
     Component { id: powerPanel; PowerTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
+    Component {
+        id: notesPanel
+        NotesTab {
+            tokens: widget.t
+            layoutWidth: 400
+            mode: "widget"
+            maxHeight: widget.host.height * 0.6
+            onPopOut: path => {
+                widget.open = false
+                widget.host.openNotesWindow(path, widget.corner)
+            }
+        }
+    }
     Component { id: controlsPanel; ControlsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
 }
