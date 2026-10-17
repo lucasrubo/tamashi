@@ -172,8 +172,10 @@ Item {
         open = true
         held = true
     }
+    // Um pouco mais demorado que a ilha: passar pela borda a caminho de outra
+    // coisa (a barra de rolagem, um botão no canto) não abre.
     Timer {
-        interval: widget.t.island.hoverDelayMs
+        interval: Math.max(widget.t.island.hoverDelayMs, 220)
         running: widget.hovered && !widget.open && widget.active
         onTriggered: widget.open = true
     }
@@ -235,12 +237,13 @@ Item {
     }
     // Caixa do painel, na janela.
     readonly property rect box: boxFor(sw, sh, floating ? floatGap : 0)
-    // Trecho da borda que abre: no canto, um quadradinho; no meio de uma
-    // lateral, um pedaço da faixa. Pouco além da faixa, para não roubar clique.
+    // Trecho da borda que abre: no canto, um quadradinho que cobre o traço
+    // da curva; no meio de uma lateral, um pedaço da faixa. Quase só a
+    // faixa: antes ia bem para dentro da tela e abria sem o mouse chegar.
     readonly property real hotLong: 96
-    readonly property real hotDeep: frameT + 6
+    readonly property real hotDeep: frameT + 2
     readonly property rect hot: corner.indexOf("-") > 0
-        ? boxFor(frameT + 26, frameT + 26)
+        ? boxFor(frameT + 12, frameT + 12)
         : boxFor(ax !== 0 ? hotDeep : hotLong, ay !== 0 ? hotDeep : hotLong)
     // Para o shader: passa só das bordas que toca, escondendo os cantos.
     readonly property vector4d shape: {
