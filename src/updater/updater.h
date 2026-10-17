@@ -73,5 +73,8 @@ private:
     QString m_error;
     bool m_checking = false;
     bool m_manual = false;
+    // Primeira consulta depois de abrir: versão nova instala sozinha.
+    bool m_forced = false;
+    int m_startupTries = 0;
     bool m_upToDate = false;
 };

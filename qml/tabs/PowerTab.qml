@@ -50,6 +50,26 @@ Item {
             color: Qt.alpha(tab.text.primary, 0.05)
             // Sair da conta pede um segundo clique, como as outras ações.
             readonly property bool armed: tab.armed === "account"
+            // Foto e nome abrem a conta no site.
+            Rectangle {
+                x: 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: accountRow.width + 12
+                height: 48
+                radius: 12
+                color: profileArea.containsMouse ? Qt.alpha(tab.text.primary, 0.06) : "transparent"
+                MouseArea {
+                    id: profileArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        tab.done()
+                        Account.openAccountPage()
+                    }
+                }
+                IconTip { text: "Abrir minha conta no site"; hovered: profileArea.containsMouse; tokens: tab.tokens }
+            }
             Row {
                 id: accountRow
                 x: 12
@@ -83,8 +103,9 @@ Item {
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(80, accountCard.width - 24 - 34 - 10 - accountButtons.width - 20)
+                    width: Math.max(80, Math.min(Math.max(nameText.implicitWidth, mailText.implicitWidth), accountCard.width - 24 - 34 - 10 - accountButtons.width - 20))
                     Text {
+                        id: nameText
                         width: parent.width
                         text: "@" + Account.username
                         elide: Text.ElideRight
@@ -93,6 +114,7 @@ Item {
                         font.weight: Font.DemiBold
                     }
                     Text {
+                        id: mailText
                         width: parent.width
                         visible: Account.email !== ""
                         text: Account.email
@@ -108,25 +130,46 @@ Item {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
-                PillButton {
-                    label: "Minha conta"
-                    onClicked: {
-                        tab.done()
-                        Account.openAccountPage()
+                // Sair da conta: ícone de sair; o segundo clique confirma.
+                Rectangle {
+                    width: accountCard.armed ? confirmLabel.implicitWidth + 24 : 30
+                    height: 30
+                    radius: 15
+                    color: accountCard.armed ? Qt.alpha(tab.text.danger, 0.3)
+                         : signOutArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, 0.05)
+                    Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    Text {
+                        visible: !accountCard.armed
+                        anchors.centerIn: parent
+                        text: "\uE748"
+                        font.family: tab.iconFont
+                        font.pixelSize: 13
+                        color: signOutArea.containsMouse ? tab.text.dangerText : tab.text.secondary
                     }
-                }
-                PillButton {
-                    label: accountCard.armed ? "Confirmar" : "Sair da conta"
-                    accent: accountCard.armed
-                    onClicked: {
-                        if (!accountCard.armed) {
-                            tab.armed = "account"
-                            disarm.restart()
-                            return
+                    Text {
+                        id: confirmLabel
+                        visible: accountCard.armed
+                        anchors.centerIn: parent
+                        text: "Sair da conta?"
+                        color: tab.text.dangerText
+                        font.pixelSize: 12
+                    }
+                    MouseArea {
+                        id: signOutArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (!accountCard.armed) {
+                                tab.armed = "account"
+                                disarm.restart()
+                                return
+                            }
+                            tab.armed = ""
+                            Account.signOut()
                         }
-                        tab.armed = ""
-                        Account.signOut()
                     }
+                    IconTip { text: accountCard.armed ? "" : "Sair da conta"; hovered: signOutArea.containsMouse; tokens: tab.tokens }
                 }
             }
         }

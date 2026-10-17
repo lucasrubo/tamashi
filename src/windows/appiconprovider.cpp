@@ -13,6 +13,9 @@ AppIconProvider::AppIconProvider()
 QImage AppIconProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
     const int px = requestedSize.isValid() ? qMax(requestedSize.width(), requestedSize.height()) : 64;
+    // Bem pequeno, o Windows devolve a versão de bloco do app (com fundo
+    // quadrado): pede pelo menos 32 e reduz aqui, com filtro de qualidade.
+    const int fetch = qMax(px, 32);
 
     // Chamado numa thread de carregamento do Qt, que não inicializou COM.
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -22,13 +25,15 @@ QImage AppIconProvider::requestImage(const QString &id, QSize *size, const QSize
         return QString::fromUtf8(QByteArray::fromBase64(id.mid(from).toLatin1(), QByteArray::Base64UrlEncoding));
     };
     if (id.startsWith(QLatin1StringView("app/")))
-        img = appwin::appsFolderIcon(decoded(4), px);
+        img = appwin::appsFolderIcon(decoded(4), fetch);
     else if (id.startsWith(QLatin1StringView("file/")))
-        img = appwin::fileIcon(decoded(5), px);
+        img = appwin::fileIcon(decoded(5), fetch);
     else
-        img = appwin::icon(reinterpret_cast<HWND>(id.toULongLong()), px);
+        img = appwin::icon(reinterpret_cast<HWND>(id.toULongLong()), fetch);
     if (SUCCEEDED(com))
         CoUninitialize();
+    if (!img.isNull() && px < fetch && qMax(img.width(), img.height()) > px)
+        img = img.scaled(px, px, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 
     if (size)
         *size = img.size();

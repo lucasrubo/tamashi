@@ -263,11 +263,13 @@ Window {
     }
     readonly property bool sendMenuOpen: sendMenu.visible
     // Abre o painel no lugar dele, se estiver fora da ilha.
-    function openDocked(panel) {
+    // De uma bolha (collapse): a ilha pode ter aberto no caminho, fecha.
+    // De dentro da ilha aberta (a hora, um atalho), ela fica como está.
+    function openDocked(panel, collapse) {
         for (const e of edgeItems)
             if (e.has(panel)) {
-                // A ilha pode ter aberto no caminho até a bolha: fecha.
-                expanded = false
+                if (collapse !== false)
+                    expanded = false
                 e.toggleFromOutside()
                 return true
             }
@@ -663,7 +665,7 @@ Window {
             edgeInset: root.floating ? root.floatGap : root.islandSideT
             docked: root.dockedPanels
             onSendRequested: (panel, x, y) => root.openSendMenu(panel, x, y)
-            onDockedOpenRequested: panel => root.openDocked(panel)
+            onDockedOpenRequested: panel => root.openDocked(panel, false)
             // Notificações fora da ilha: o resumo não abre a ilha no hover
             // (o clique nele abre o painel da borda).
             peekOpensDocked: root.dockedPanels.indexOf("notifications") >= 0

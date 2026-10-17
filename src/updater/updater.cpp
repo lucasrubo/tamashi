@@ -20,9 +20,12 @@ namespace {
 constexpr auto kSupabaseUrl = supabase::kUrl;
 constexpr auto kSupabaseKey = supabase::kPublishableKey;
 
-// Primeira consulta um pouco depois de subir (não disputa com a moldura),
-// depois a cada 6 horas.
-constexpr int kFirstCheckMs = 60 * 1000;
+// Ao abrir: consulta logo e, com versão nova, baixa e instala sozinho
+// (atualização obrigatória). Sem internet ainda (logon), tenta de novo
+// algumas vezes. Depois, a cada 6 horas, só avisa na ilha.
+constexpr int kFirstCheckMs = 4 * 1000;
+constexpr int kStartupRetryMs = 60 * 1000;
+constexpr int kStartupTries = 5;
 constexpr int kCheckEveryMs = 6 * 60 * 60 * 1000;
 
 } // namespace
@@ -33,9 +36,10 @@ Updater::Updater(QObject *parent)
 {
     m_dismissed = QSettings().value(QStringLiteral("update/dismissed")).toString();
     m_timer.setSingleShot(true);
+    m_forced = true;
     connect(&m_timer, &QTimer::timeout, this, [this] {
         check();
-        m_timer.start(kCheckEveryMs);
+        m_timer.start(m_forced ? kStartupRetryMs : kCheckEveryMs);
     });
     m_timer.start(kFirstCheckMs);
 }
@@ -79,12 +83,16 @@ void Updater::onCheckFinished(QNetworkReply *reply)
     if (reply->error() != QNetworkReply::NoError) {
         // Sem internet não é erro para o usuário: tenta de novo na próxima.
         qWarning() << "updater: consulta falhou" << reply->errorString();
+        if (m_forced && ++m_startupTries >= kStartupTries)
+            m_forced = false;
         emit changed();
         return;
     }
     const QJsonArray rows = QJsonDocument::fromJson(reply->readAll()).array();
     const QJsonObject r = rows.isEmpty() ? QJsonObject() : rows.first().toObject();
     const QString version = r.value(QStringLiteral("version")).toString();
+    // Consultou ao abrir: daqui em diante, só as consultas de 6 em 6 horas.
+    const bool forced = std::exchange(m_forced, false);
     if (rows.isEmpty() || QVersionNumber::fromString(version) <= QVersionNumber::fromString(currentVersion())) {
         m_upToDate = true;
         if (m_state == QLatin1String("available") || m_state == QLatin1String("error"))
@@ -93,8 +101,9 @@ void Updater::onCheckFinished(QNetworkReply *reply)
             emit changed();
         return;
     }
-    // Procurar de novo na Config mostra até a versão que o × escondeu.
-    if (version == m_dismissed && !manual) {
+    // Procurar de novo na Config mostra até a versão que o × escondeu (e ao
+    // abrir ela é instalada de qualquer jeito).
+    if (version == m_dismissed && !manual && !forced) {
         emit changed();
         return;
     }
@@ -103,6 +112,10 @@ void Updater::onCheckFinished(QNetworkReply *reply)
     m_url = r.value(QStringLiteral("url")).toString();
     m_sha256 = r.value(QStringLiteral("sha256")).toString().toLower();
     setState(QStringLiteral("available"));
+    if (forced) {
+        qInfo().noquote() << "updater: versão" << version << "ao abrir; instalando";
+        install();
+    }
 }
 
 void Updater::checkNow()
