@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QSet>
+#include <QStringList>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
@@ -69,7 +70,9 @@ private:
     std::mutex m_lock;
     std::condition_variable m_wake;
     bool m_stop = false;
-    // Pedidos do QML para a thread do WinRT: remover ids, ou tudo.
-    std::vector<uint> m_remove;
+    // Pedidos do QML para a thread do WinRT: remover {id, app}, ou tudo
+    // (com os apps que estavam na lista).
+    std::vector<std::pair<uint, QString>> m_remove;
     bool m_removeAll = false;
+    QStringList m_clearApps;
 };

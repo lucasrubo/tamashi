@@ -235,9 +235,34 @@ Window {
                 return sp
         return ""
     }
+    // Arrumação dentro de um lugar (arrastando no painel da borda):
+    // widgets.beside = os que ficam ao lado do anterior, na mesma linha;
+    // widgets.buttons = os que viram botão redondo, como na ilha.
+    readonly property var besideList: nameList((Config.shell.widgets || {}).beside)
+    readonly property var buttonList: nameList((Config.shell.widgets || {}).buttons)
+    // rows: [["controls"], ["claude", "power"]]; buttons: ["notifications"].
+    // Os que não vieram (a mídia escondida) ficam onde estavam, no fim.
+    function arrange(spot, rows, buttons) {
+        const all = rows.reduce((a, r) => a.concat(r), []).concat(buttons)
+        const m = Object.assign({}, corners)
+        m[spot] = all.concat((corners[spot] || []).filter(p => all.indexOf(p) < 0))
+        const beside = besideList.filter(p => all.indexOf(p) < 0)
+        for (const r of rows)
+            beside.push(...r.slice(1))
+        Config.setValue("shell", "widgets.beside", beside)
+        Config.setValue("shell", "widgets.buttons", buttonList.filter(p => all.indexOf(p) < 0).concat(buttons))
+        Config.setValue("shell", "widgets.corners", m)
+    }
+    // Painel da borda como botão (ou de volta a painel), pelo menu.
+    function setButton(panel, on) {
+        Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
+        Config.setValue("shell", "widgets.buttons", buttonList.filter(p => p !== panel).concat(on ? [panel] : []))
+    }
     // Manda o painel para um lugar ("" = de volta para a ilha). Se já há
     // painéis lá, ele entra embaixo deles (empilha).
     function dock(panel, spot) {
+        if (besideList.indexOf(panel) >= 0)
+            Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
         const m = {}
         for (const sp in corners) {
             const list = corners[sp].filter(p => p !== panel)
@@ -515,12 +540,27 @@ Window {
             const a = root.fleeArea
             const inArea = x >= a.x && x <= a.x + a.width && y >= a.y && y <= a.y + a.height
             root.fleeing = inside || (root.fleeing && inArea)
+            // Os painéis da borda abertos fogem do mesmo jeito, cada um por si.
+            for (const e of root.edgeItems) {
+                if (!e)
+                    continue
+                const eb = e.box
+                const onIt = e.sw > 1 && x >= eb.x - pad && x <= eb.x + eb.width + pad && y >= eb.y - pad && y <= eb.y + eb.height + pad
+                if (onIt && !e.fleeing)
+                    e.fleeArea = Qt.rect(eb.x - pad, eb.y - pad, eb.width + 2 * pad, eb.height + 2 * pad)
+                const fa = e.fleeArea
+                e.fleeing = onIt || (e.fleeing && x >= fa.x && x <= fa.x + fa.width && y >= fa.y && y <= fa.y + fa.height)
+            }
         }
     }
     property rect fleeArea
     onAltHeldChanged: {
-        if (!altHeld)
+        if (!altHeld) {
             fleeing = false
+            for (const e of edgeItems)
+                if (e)
+                    e.fleeing = false
+        }
     }
     Connections {
         target: Shell

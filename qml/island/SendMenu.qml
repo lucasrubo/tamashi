@@ -13,6 +13,7 @@ Window {
     property string panel: ""
     readonly property var t: host.t
     readonly property string current: host.cornerOf(panel)
+    readonly property bool isButton: host.buttonList.indexOf(panel) >= 0
 
     readonly property var cornerNames: ({
         "top-left": "Canto superior esquerdo", "top": "Em cima, no meio", "top-right": "Canto superior direito",
@@ -29,8 +30,10 @@ Window {
                 out.push({ corner: c, label: cornerNames[c], glyph: cornerGlyphs[c],
                            occupant: (host.corners[c] || []).filter(p => p !== menu.panel).map(p => host.panelNames[p]).join(", ") })
         }
-        if (current !== "")
+        if (current !== "") {
+            out.push({ corner: "#button", label: isButton ? "Virar painel" : "Virar botão", glyph: isButton ? "▭" : "◉", occupant: "" })
             out.push({ corner: "", label: "Voltar para a ilha", glyph: "⌂", occupant: "" })
+        }
         return out
     }
 
@@ -121,7 +124,10 @@ Window {
                         enabled: !parent.here
                         onClicked: {
                             menu.visible = false
-                            menu.host.dock(menu.panel, parent.modelData.corner)
+                            if (parent.modelData.corner === "#button")
+                                menu.host.setButton(menu.panel, !menu.isButton)
+                            else
+                                menu.host.dock(menu.panel, parent.modelData.corner)
                         }
                     }
                 }

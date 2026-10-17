@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QtEndian>
 #include <QJSEngine>
+#include <QPair>
 #include <QPointer>
 #include <QSet>
 #include <QUrl>
@@ -100,6 +101,35 @@ QString toastLaunch(uint id, const QString &aumid, qint64 timeMs)
         return launch;
     }
     return {};
+}
+
+// Tag e grupo de uma notificação (o histórico do Windows remove por eles),
+// lidos do banco da Central pela id. Vazios se não achar.
+QPair<QString, QString> toastTagGroup(uint id)
+{
+    const QString path = QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"))
+        + QStringLiteral("/Microsoft/Windows/Notifications/wpndatabase.db");
+    sqlite3 *db = nullptr;
+    if (sqlite3_open_v2(path.toUtf8().constData(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) {
+        sqlite3_close(db);
+        return {};
+    }
+    sqlite3_busy_timeout(db, 200);
+    QPair<QString, QString> out;
+    sqlite3_stmt *stmt = nullptr;
+    if (sqlite3_prepare_v2(db, "SELECT Tag, \"Group\" FROM Notification WHERE Id = ?1", -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int64(stmt, 1, id);
+        if (sqlite3_step(stmt) == SQLITE_ROW) {
+            const auto text = [&](int col) {
+                const auto *p = sqlite3_column_text(stmt, col);
+                return p ? QString::fromUtf8(reinterpret_cast<const char *>(p)) : QString();
+            };
+            out = {text(0), text(1)};
+        }
+    }
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return out;
 }
 
 QVariantMap read(const wun::UserNotification &n)
@@ -233,8 +263,9 @@ void NotificationService::run()
     QPointer<NotificationService> self(this);
     std::unique_lock lock(m_lock);
     while (!m_stop) {
-        const std::vector<uint> remove = std::exchange(m_remove, {});
+        const auto remove = std::exchange(m_remove, {});
         const bool removeAll = std::exchange(m_removeAll, false);
+        const QStringList clearApps = std::exchange(m_clearApps, {});
         lock.unlock();
 
         QVariantList items;
@@ -243,8 +274,30 @@ void NotificationService::run()
             try {
                 if (removeAll)
                     listener.ClearNotifications();
-                for (uint id : remove)
+                for (const auto &[id, app] : remove)
                     listener.RemoveNotification(id);
+            } catch (...) {
+            }
+            // O listener, num app fora da Store, aceita o pedido e não tira
+            // nada da Central. O histórico de cada app tira de verdade.
+            // Um app que falha não segura os outros.
+            for (const QString &app : clearApps) {
+                try {
+                    wun::ToastNotificationManager::History().Clear(winrt::hstring(app.toStdWString()));
+                } catch (...) {
+                }
+            }
+            for (const auto &[id, app] : remove) {
+                const auto [tag, group] = toastTagGroup(id);
+                if (app.isEmpty() || tag.isEmpty())
+                    continue;
+                try {
+                    wun::ToastNotificationManager::History().Remove(winrt::hstring(tag.toStdWString()),
+                        winrt::hstring(group.toStdWString()), winrt::hstring(app.toStdWString()));
+                } catch (...) {
+                }
+            }
+            try {
                 const auto status = listener.GetAccessStatus();
                 access = accessName(status);
                 if (status == wunm::UserNotificationListenerAccessStatus::Allowed) {
@@ -339,30 +392,41 @@ void NotificationService::markRead()
 void NotificationService::dismiss(uint id)
 {
     QVariantList items;
+    QString app;
     for (const QVariant &v : std::as_const(m_items)) {
-        if (v.toMap().value(QStringLiteral("id")).toUInt() != id)
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("id")).toUInt() != id)
             items << v;
+        else
+            app = m.value(QStringLiteral("aumid")).toString();
     }
     m_items = items;
     m_dismissed.insert(id);
     emit itemsChanged();
     {
         std::lock_guard lock(m_lock);
-        m_remove.push_back(id);
+        m_remove.emplace_back(id, app);
     }
     m_wake.notify_all();
 }
 
 void NotificationService::clear()
 {
-    for (const QVariant &v : std::as_const(m_items))
-        m_dismissed.insert(v.toMap().value(QStringLiteral("id")).toUInt());
+    QStringList apps;
+    for (const QVariant &v : std::as_const(m_items)) {
+        const QVariantMap m = v.toMap();
+        m_dismissed.insert(m.value(QStringLiteral("id")).toUInt());
+        const QString app = m.value(QStringLiteral("aumid")).toString();
+        if (!app.isEmpty() && !apps.contains(app))
+            apps << app;
+    }
     m_items.clear();
     emit itemsChanged();
     markRead();
     {
         std::lock_guard lock(m_lock);
         m_removeAll = true;
+        m_clearApps << apps;
     }
     m_wake.notify_all();
 }
