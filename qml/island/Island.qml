@@ -128,25 +128,40 @@ Item {
     // sem passar do máximo; aba sem largura própria usa o máximo.
     readonly property real contentWidth: tabLoader.item && tabLoader.item.implicitWidth > 0
         ? Math.min(layoutWidth, tabLoader.item.implicitWidth) : layoutWidth
-    readonly property real preferredWidthH: insetLeft + insetRight + 36 + 2 * sideWidth + Math.max(320, contentWidth)
+    // Pouco conteúdo (um app aberto): a ilha estreita até onde a linha de
+    // cima cabe: as abas no meio e, sem encostar nelas, a bolinha do Claude
+    // à esquerda e mídia, sino e bandeja à direita.
+    readonly property real topRightWidth: {
+        const n = (Tray.count > 0 && !isDocked("tray") ? 1 : 0) + (notifyOn && !isDocked("notifications") ? 1 : 0)
+                + (Media.available && !isDocked("media") ? 1 : 0)
+        return n > 0 ? n * 36 - 6 : 0
+    }
+    readonly property real minContentWidth: Math.max(120,
+        tabBar.implicitWidth + 2 * Math.max(topRightWidth, claudeOn ? 30 : 0) + 16 - 2 * sideWidth)
+    readonly property real preferredWidthH: insetLeft + insetRight + 36 + 2 * sideWidth + Math.max(minContentWidth, contentWidth)
     readonly property real contentHeight: tabLoader.item ? tabLoader.item.implicitHeight : 0
     // Aviso de versão nova acima do conteúdo (mais o respiro até ele).
     readonly property bool updateShown: Updater.state !== "idle"
     readonly property real updateHeight: updateShown ? updateBar.implicitHeight + 8 : 0
-    // Horizontal: a hora vem centralizada numa linha embaixo do conteúdo da
-    // aba, na altura dos botões dos cantos de baixo.
-    readonly property real clockRow: vertical ? 0 : 22
+    // Horizontal: a hora fica no canto de baixo à esquerda, ao lado da
+    // energia. Com a energia ali, as duas passam da margem do lado e o
+    // conteúdo sobe uma linha para não ficar por cima da hora.
+    readonly property bool powerHere: !isDocked("power")
+    readonly property real clockRow: vertical || !powerHere ? 0 : 22
+    // Respiro entre as abas e o conteúdo (horizontal).
+    readonly property real tabsGap: 4
     // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
     // abas com lista comprida (Config) usam para rolar em vez de cortar.
     readonly property real maxContentHeight: vertical
         ? Window.height - 120 - insetTop - insetBottom - 28 - updateHeight
-        : maxHeightH - insetTop - insetBottom - 10 - 18 - 30 - 12 - clockRow - updateHeight
+        : maxHeightH - insetTop - insetBottom - 10 - 18 - 30 - tabsGap - clockRow - updateHeight
     readonly property real preferredHeight: Math.max(
         insetTop + insetBottom + 10 + 18
             + (vertical ? Math.max(railHeight, updateHeight + contentHeight)
-                        : 30 + 12 + clockRow + updateHeight + contentHeight),
-        // Numa ilha baixa ainda cabem a bandeja e os dois botões da direita.
-        insetTop + insetBottom + 10 + 30 + 10 + 2 * cornerSize + 6 + 12)
+                        : 30 + tabsGap + clockRow + updateHeight + contentHeight),
+        // Numa ilha baixa ainda cabem a bandeja e os botões da direita
+        // (os Controles só se não foram para a borda).
+        insetTop + insetBottom + 10 + 30 + 10 + (isDocked("controls") ? cornerSize : 2 * cornerSize + 6) + 12)
     // Botões dos cantos de baixo: energia (esquerda) e configuração (direita).
     readonly property real cornerSize: 30
     // Vertical: a faixa mais o que a aba pede (só ícones dos apps é estreito),
@@ -546,14 +561,14 @@ Item {
             tokens: island.tokens
             // Centralizado sob as abas; nas laterais, no topo da coluna.
             x: island.vertical ? (island.mirrored ? 0 : island.tabColumnWidth + 16) : (parent.width - width) / 2
-            y: island.vertical ? 0 : tabBar.height + 8
+            y: island.vertical ? 0 : tabBar.height + island.tabsGap
             opacity: tabLoader.opacity
         }
 
         Loader {
             id: tabLoader
             x: island.vertical && !island.mirrored ? island.tabColumnWidth + 16 : 0
-            y: (island.vertical ? 0 : tabBar.height + 12) + island.updateHeight
+            y: (island.vertical ? 0 : tabBar.height + island.tabsGap) + island.updateHeight
             width: parent.width - (island.vertical ? island.tabColumnWidth + 16 : 0)
             height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
@@ -750,10 +765,10 @@ Item {
         id: almaClock
         visible: island.contentT > 0
         opacity: island.fade(0)
-        // Horizontal: centralizada embaixo do conteúdo, na linha dos botões
-        // dos cantos de baixo.
+        // Horizontal: no canto de baixo à esquerda, ao lado da energia (ou
+        // no lugar dela, se ela foi para a borda).
         x: island.vertical ? island.railX(width)
-                           : island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
+                           : island.powerHere ? powerButton.x + powerButton.width + 8 : island.insetLeft + 18
         y: island.vertical ? island.insetTop + 10 + (30 - height) / 2
                            : island.height - island.insetBottom - 12 - island.cornerSize / 2 - height / 2
         z: 1
