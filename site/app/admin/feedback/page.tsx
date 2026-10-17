@@ -8,7 +8,8 @@ import { FeedbackStatus } from '@/components/admin/FeedbackStatus';
 type Linha = { dimensao: string; valor: string; total: number | string };
 type Feedback = {
   id: number | string; created_at: string; kind: string; message: string; app_version: string | null;
-  os_version: string | null; status: string; fixed_in: string; public: boolean; total: number | string;
+  os_version: string | null; status: string; fixed_in: string; public: boolean;
+  autor_username: string | null; autor_avatar: string | null; autor_email: string | null; total: number | string;
 };
 type Params = { status?: string | string[]; pagina?: string | string[] };
 
@@ -99,6 +100,23 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
             {lista.map((x) => (
               <li key={x.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0 flex-1">
+                  {/* Quem mandou (pelo app logado); antes do login no app, anônimo. */}
+                  <div className="mb-2 flex items-center gap-3">
+                    {x.autor_avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- fotos vêm de domínios variados (Google, Discord, Supabase)
+                      <img src={x.autor_avatar} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full object-cover" />
+                    ) : (
+                      <span aria-hidden className="size-8 rounded-full bg-line" />
+                    )}
+                    {x.autor_username || x.autor_email ? (
+                      <span className="min-w-0 text-small">
+                        <span className="block font-medium">{x.autor_username ? `@${x.autor_username}` : 'sem username'}</span>
+                        {x.autor_email && <span className="block break-all text-muted">{x.autor_email}</span>}
+                      </span>
+                    ) : (
+                      <span className="text-small text-muted">Anônimo (antes do login no app)</span>
+                    )}
+                  </div>
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
                     <span className={`rounded-full px-2 py-0.5 font-medium ${x.kind === 'bug' ? 'bg-danger/15 text-danger' : 'bg-accent/15 text-accent'}`}>
                       {x.kind === 'bug' ? 'Bug' : 'Ideia'}
