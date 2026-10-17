@@ -45,7 +45,7 @@ Item {
     property bool confirmDelete: false
 
     // Pede o teclado à ilha enquanto digita.
-    readonly property bool wantsKeyboard: editing || searchInput.activeFocus || titleInput.activeFocus
+    readonly property bool wantsKeyboard: editing || searchInput.activeFocus || narrowSearch.activeFocus || titleInput.activeFocus
                                           || folderInput.activeFocus || searchWanted || titleWanted || folderWanted
     property bool searchWanted: false
     property bool titleWanted: false
@@ -54,10 +54,63 @@ Item {
         if (editing) editor.forceActiveFocus()
         else if (titleWanted) titleInput.forceActiveFocus()
         else if (folderWanted) folderInput.forceActiveFocus()
-        else if (searchWanted) searchInput.forceActiveFocus()
+        else if (searchWanted) (narrow ? narrowSearch : searchInput).forceActiveFocus()
     }
     readonly property bool busy: editing || confirmDelete
     function closeMenu() { confirmDelete = false }
+
+    // Árvore de pastas: as recolhidas escondem as de dentro.
+    property var collapsed: ({})
+    function hasChildren(path) {
+        return path !== "" && path !== "*fixadas" && folderList.some(f => f.path.indexOf(path + "/") === 0)
+    }
+    function hiddenByCollapse(path) {
+        const parts = path.split("/")
+        for (let i = 1; i < parts.length; ++i)
+            if (collapsed[parts.slice(0, i).join("/")]) return true
+        return false
+    }
+    function toggleCollapsed(path) {
+        const c = Object.assign({}, collapsed)
+        if (c[path]) delete c[path]
+        else c[path] = true
+        collapsed = c
+    }
+    // Pasta onde a "Nova pasta" vai nascer ("" = raiz).
+    property string newFolderParent: ""
+    function startNewFolder(parentPath) {
+        newFolderParent = parentPath
+        if (parentPath !== "" && collapsed[parentPath])
+            toggleCollapsed(parentPath)
+        folderWanted = true
+        folderInput.visible = true
+        folderInput.forceActiveFocus()
+    }
+    // Arrastar uma nota ou pasta para cima de uma pasta: vai para dentro.
+    property string dragPath: ""
+    property bool dragging: false
+    function dropInto(target) {
+        const from = dragPath
+        if (from === "" || target === "*fixadas" && from.indexOf(".md") < 0)
+            return
+        if (target === "*fixadas") {
+            Notes.setPinned(from, true)
+            return
+        }
+        const name = from.split("/").pop()
+        const to = (target === "" ? "" : target + "/") + name
+        if (to === from || (target + "/").indexOf(from + "/") === 0)
+            return
+        if (current === from || current.indexOf(from + "/") === 0)
+            flush()
+        const moved = Notes.move(from, to)
+        if (moved === "")
+            return
+        if (current === from) current = moved
+        else if (current.indexOf(from + "/") === 0) current = moved + current.slice(from.length)
+        if (folder === from) folder = moved
+        else if (folder.indexOf(from + "/") === 0) folder = moved + folder.slice(from.length)
+    }
 
     readonly property int rev: Notes.revision
     readonly property var folderList: { rev; return Notes.folders() }
@@ -70,14 +123,9 @@ Item {
     readonly property var edit: { rev; return current !== "" ? Notes.lastEdit(current) : ({}) }
     readonly property bool pinnedNow: { rev; return current !== "" && Notes.isPinned(current) }
 
-    Component.onCompleted: {
-        if (startPath !== "") open(startPath)
-        else if (mode === "widget") {
-            const p = Notes.pinned()
-            const r = p.length > 0 ? p : Notes.recent(1)
-            if (r.length > 0) open(r[0].path)
-        }
-    }
+    // Widget e ilha estreita começam na lista (com a busca); a janela de
+    // tela cheia já abre na nota.
+    Component.onCompleted: if (startPath !== "") open(startPath)
     Component.onDestruction: flush()
     onRevChanged: if (!editing && current !== "") body = Notes.read(current)
 
@@ -115,7 +163,7 @@ Item {
     }
     // Marca ou desmarca a checkbox da linha (na leitura).
     function toggleTask(line) {
-        const lines = body.split("\n")
+        const lines = body.split(/\r?\n/)
         const l = lines[line]
         if (l === undefined)
             return
@@ -123,17 +171,38 @@ Item {
         setBody(lines.join("\n"))
         flush()
     }
-    // Linhas viram blocos para a leitura: título, checkbox, item, imagem e texto.
+    // Linhas viram blocos para a leitura: título, checkbox, item, imagem,
+    // tabela, código, citação, linha e texto. Aceita CRLF (arquivo do Windows).
     function blocks(t) {
         const out = []
-        const lines = t.split("\n")
+        const lines = t.split(/\r?\n/)
+        const cells = l => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim())
         for (let i = 0; i < lines.length; ++i) {
             const l = lines[i]
             let m
-            if ((m = /^\s*(#{1,6})\s+(.*)$/.exec(l))) out.push({ kind: "h", level: m[1].length, text: m[2], line: i })
+            if (/^\s*```/.test(l)) {
+                const start = i
+                const code = []
+                while (++i < lines.length && !/^\s*```/.test(lines[i]))
+                    code.push(lines[i])
+                out.push({ kind: "code", text: code.join("\n"), line: start })
+            } else if (/^\s*\|/.test(l)) {
+                const start = i
+                const rows = []
+                let header = false
+                for (; i < lines.length && /^\s*\|/.test(lines[i]); ++i) {
+                    if (/^\s*\|?\s*:?-{2,}/.test(lines[i])) { header = rows.length === 1; continue }
+                    rows.push(cells(lines[i]))
+                }
+                --i
+                out.push({ kind: "table", rows: rows, header: header, cols: Math.max(1, ...rows.map(r => r.length)), line: start })
+            }
+            else if ((m = /^\s*(#{1,6})\s+(.*)$/.exec(l))) out.push({ kind: "h", level: m[1].length, text: m[2], line: i })
+            else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) out.push({ kind: "hr", line: i })
             else if ((m = /^(\s*)[-*+]\s+\[([ xX])\]\s*(.*)$/.exec(l))) out.push({ kind: "task", done: m[2] !== " ", text: m[3], indent: m[1].length, line: i })
             else if ((m = /^(\s*)([-*+]|\d+\.)\s+(.*)$/.exec(l))) out.push({ kind: "li", mark: /\d/.test(m[2]) ? m[2] : "•", text: m[3], indent: m[1].length, line: i })
             else if ((m = /^\s*!\[[^\]]*\]\(([^)\s]+)\)\s*$/.exec(l))) out.push({ kind: "img", src: m[1], line: i })
+            else if ((m = /^\s*>\s?(.*)$/.exec(l))) out.push({ kind: "quote", text: m[1], line: i })
             else if (/^\s*$/.test(l)) out.push({ kind: "gap", line: i })
             else out.push({ kind: "p", text: l, line: i })
         }
@@ -233,17 +302,44 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: [{ path: "", name: "Tudo", depth: 0, count: (tab.folderList[0] || {}).count || 0 },
-                    { path: "*fixadas", name: "Fixadas", depth: 0, count: -1 }].concat(tab.folderList.slice(1))
+                    { path: "*fixadas", name: "Fixadas", depth: 0, count: -1 }]
+                   .concat(tab.folderList.slice(1).filter(f => !tab.hiddenByCollapse(f.path)))
             delegate: Rectangle {
+                id: folderRow
                 required property var modelData
                 readonly property bool on: tab.query === "" && tab.folder === modelData.path
+                readonly property bool real: modelData.path !== "" && modelData.path !== "*fixadas"
+                readonly property bool parentOf: tab.hasChildren(modelData.path)
+                readonly property bool dropHere: drop.containsDrag && tab.dragPath !== modelData.path
                 width: folderView.width
                 height: 30
                 radius: 10
-                color: on ? Qt.alpha(tab.text.accent, 0.16) : folderArea.containsMouse ? Qt.alpha(tab.text.primary, 0.05) : "transparent"
+                color: dropHere ? Qt.alpha(tab.text.accent, 0.3)
+                     : on ? Qt.alpha(tab.text.accent, 0.16) : folderArea.containsMouse ? Qt.alpha(tab.text.primary, 0.05) : "transparent"
+                border.width: dropHere ? 1 : 0
+                border.color: tab.text.accent
+                // Recolher e expandir as subpastas.
+                Text {
+                    id: chevron
+                    visible: folderRow.parentOf
+                    x: 2 + folderRow.modelData.depth * 12
+                    width: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tab.collapsed[folderRow.modelData.path] ? "\uE76C" : "\uE70D"
+                    font.family: tab.iconFont
+                    font.pixelSize: 8
+                    color: tab.text.secondary
+                    z: 2
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: tab.toggleCollapsed(folderRow.modelData.path)
+                    }
+                }
                 Text {
                     id: folderGlyph
-                    x: 10 + parent.modelData.depth * 12
+                    x: 14 + parent.modelData.depth * 12
                     anchors.verticalCenter: parent.verticalCenter
                     text: parent.modelData.path === "*fixadas" ? "\uE718" : parent.modelData.path === "" ? "\uE8F1" : "\uE8B7"
                     font.family: tab.iconFont
@@ -261,7 +357,7 @@ Item {
                     font.weight: parent.on ? Font.DemiBold : Font.Normal
                 }
                 Text {
-                    visible: parent.modelData.count >= 0
+                    visible: parent.modelData.count >= 0 && !(folderArea.containsMouse && folderRow.modelData.path !== "*fixadas")
                     anchors.right: parent.right
                     anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
@@ -274,11 +370,45 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    // Pastas de verdade também se arrastam para dentro de outra.
+                    drag.target: folderRow.real ? ghost : null
+                    drag.threshold: 8
+                    // A lista não rola junto enquanto arrasta.
+                    preventStealing: drag.active
+                    onPressed: mouse => tab.placeGhost(folderArea, mouse, folderRow.modelData.path)
+                    drag.onActiveChanged: tab.dragChanged(drag.active)
                     onClicked: {
                         searchInput.text = ""
+                        narrowSearch.text = ""
                         tab.folder = parent.modelData.path
                         if (tab.narrow) tab.pane = "list"
                     }
+                }
+                // Subpasta aqui (ou pasta na raiz, em Tudo).
+                Rectangle {
+                    visible: folderArea.containsMouse && folderRow.modelData.path !== "*fixadas"
+                    anchors.right: parent.right
+                    anchors.rightMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: subArea.containsMouse ? Qt.alpha(tab.text.accent, 0.25) : Qt.alpha(tab.text.primary, 0.08)
+                    Text { anchors.centerIn: parent; text: "+"; color: tab.text.accent; font.pixelSize: 13 }
+                    MouseArea {
+                        id: subArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: tab.startNewFolder(folderRow.modelData.path)
+                    }
+                    IconTip { text: folderRow.modelData.path === "" ? "Nova pasta" : "Nova subpasta"; hovered: subArea.containsMouse; tokens: tab.tokens }
+                }
+                DropArea {
+                    id: drop
+                    anchors.fill: parent
+                    keys: ["tamashi-nota"]
+                    onDropped: tab.dropInto(folderRow.modelData.path)
                 }
             }
         }
@@ -292,7 +422,7 @@ Item {
                 visible: !folderInput.visible
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: "+ Nova pasta"
+                text: "+ Nova pasta" + (tab.folder !== "" && tab.folder !== "*fixadas" ? " em " + tab.folder.split("/").pop() : "")
                 color: newFolderArea.containsMouse ? tab.text.accent : tab.text.secondary
                 font.pixelSize: 12
                 MouseArea {
@@ -301,7 +431,7 @@ Item {
                     anchors.margins: -6
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { tab.folderWanted = true; folderInput.visible = true; folderInput.forceActiveFocus() }
+                    onClicked: tab.startNewFolder(tab.folder === "*fixadas" ? "" : tab.folder)
                 }
             }
             Rectangle {
@@ -323,7 +453,7 @@ Item {
                 clip: true
                 function finish() { visible = false; text = ""; focus = false; tab.folderWanted = false }
                 onAccepted: {
-                    const base = tab.folder === "" || tab.folder === "*fixadas" ? "" : tab.folder + "/"
+                    const base = tab.newFolderParent === "" ? "" : tab.newFolderParent + "/"
                     if (text.trim() !== "" && Notes.createFolder(base + text.trim()))
                         tab.folder = base + text.trim()
                     finish()
@@ -354,8 +484,49 @@ Item {
                 tip: "Pastas"
                 onClicked: tab.pane = "folders"
             }
+            // Estreita: a busca fica aqui, no lugar do título.
+            Rectangle {
+                visible: tab.narrow
+                x: 34
+                width: parent.width - x - 38
+                height: 30
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 15
+                color: Qt.alpha(tab.text.primary, 0.05)
+                border.width: 1
+                border.color: narrowSearch.activeFocus ? Qt.alpha(tab.text.accent, 0.5) : "transparent"
+                Text { x: 11; anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; font.family: tab.iconFont; font.pixelSize: 10; color: tab.text.secondary }
+                TextInput {
+                    id: narrowSearch
+                    x: 28
+                    width: parent.width - 38
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: tab.text.primary
+                    font.pixelSize: 12
+                    clip: true
+                    selectByMouse: true
+                    onTextChanged: tab.query = text
+                    Keys.onEscapePressed: { text = ""; focus = false; tab.searchWanted = false }
+                    Text {
+                        visible: !parent.text && !parent.activeFocus
+                        width: parent.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Buscar em " + (tab.folder === "" ? "Tudo" : tab.folder === "*fixadas" ? "Fixadas" : tab.folder.split("/").pop())
+                        elide: Text.ElideRight
+                        color: tab.text.secondary
+                        font.pixelSize: 12
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !narrowSearch.activeFocus
+                    cursorShape: Qt.IBeamCursor
+                    onClicked: { tab.searchWanted = true; narrowSearch.forceActiveFocus() }
+                }
+            }
             Text {
-                x: backToFolders.visible ? 34 : 0
+                visible: !tab.narrow
+                x: 0
                 width: parent.width - x - 34
                 anchors.verticalCenter: parent.verticalCenter
                 text: tab.query !== "" ? "Busca" : tab.folder === "" ? "Tudo" : tab.folder === "*fixadas" ? "Fixadas" : tab.folder.split("/").pop()
@@ -442,6 +613,11 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    drag.target: ghost
+                    drag.threshold: 8
+                    preventStealing: drag.active
+                    onPressed: mouse => tab.placeGhost(noteArea, mouse, parent.modelData.path)
+                    drag.onActiveChanged: tab.dragChanged(drag.active)
                     onClicked: tab.open(parent.modelData.path)
                 }
             }
@@ -624,10 +800,96 @@ Item {
                             id: blockItem
                             required property var modelData
                             width: readView.width
-                            height: modelData.kind === "gap" ? 6
-                                  : modelData.kind === "img" ? (img.status === Image.Ready ? img.height : 24)
+                            readonly property string kind: modelData.kind
+                            height: kind === "gap" ? 6
+                                  : kind === "hr" ? 13
+                                  : kind === "img" ? (img.status === Image.Ready ? img.height : 24)
+                                  : kind === "code" ? codeBox.height + 4
+                                  : kind === "table" ? tableBox.height + 6
                                   : Math.max(18, blockText.implicitHeight)
                             readonly property real indentPx: (modelData.indent || 0) * 7
+                            // Linha divisória (---).
+                            Rectangle {
+                                visible: blockItem.kind === "hr"
+                                y: 6
+                                width: parent.width
+                                height: 1
+                                color: Qt.alpha(tab.text.primary, 0.12)
+                            }
+                            // Citação (>): uma barra à esquerda.
+                            Rectangle {
+                                visible: blockItem.kind === "quote"
+                                width: 3
+                                height: parent.height
+                                radius: 1.5
+                                color: Qt.alpha(tab.text.accent, 0.6)
+                            }
+                            // Bloco de código (```).
+                            Rectangle {
+                                id: codeBox
+                                visible: blockItem.kind === "code"
+                                width: parent.width
+                                height: visible ? codeText.implicitHeight + 16 : 0
+                                radius: 8
+                                color: Qt.alpha(tab.text.primary, 0.06)
+                                Text {
+                                    id: codeText
+                                    x: 10
+                                    y: 8
+                                    width: parent.width - 20
+                                    text: blockItem.kind === "code" ? blockItem.modelData.text : ""
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.WrapAnywhere
+                                    font.family: "Consolas"
+                                    font.pixelSize: 12
+                                    color: tab.text.primary
+                                }
+                            }
+                            // Tabela (| a | b |): colunas iguais, cabeçalho em negrito.
+                            Column {
+                                id: tableBox
+                                visible: blockItem.kind === "table"
+                                width: parent.width
+                                Repeater {
+                                    model: blockItem.kind === "table" ? blockItem.modelData.rows : []
+                                    delegate: Rectangle {
+                                        id: tableRow
+                                        required property var modelData
+                                        required property int index
+                                        readonly property bool head: index === 0 && blockItem.modelData.header
+                                        width: tableBox.width
+                                        height: rowCells.height + 10
+                                        color: head ? Qt.alpha(tab.text.primary, 0.07) : index % 2 ? Qt.alpha(tab.text.primary, 0.025) : "transparent"
+                                        radius: head ? 6 : 0
+                                        Row {
+                                            id: rowCells
+                                            y: 5
+                                            Repeater {
+                                                model: tableRow.modelData
+                                                delegate: Text {
+                                                    required property string modelData
+                                                    width: tableBox.width / blockItem.modelData.cols
+                                                    leftPadding: 8
+                                                    rightPadding: 8
+                                                    text: tab.inline(modelData)
+                                                    textFormat: Text.StyledText
+                                                    wrapMode: Text.Wrap
+                                                    color: tab.text.primary
+                                                    linkColor: tab.text.accent
+                                                    font.pixelSize: 12
+                                                    font.weight: tableRow.head ? Font.DemiBold : Font.Normal
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            anchors.bottom: parent.bottom
+                                            width: parent.width
+                                            height: 1
+                                            color: Qt.alpha(tab.text.primary, 0.06)
+                                        }
+                                    }
+                                }
+                            }
                             // Checkbox da linha.
                             Rectangle {
                                 visible: blockItem.modelData.kind === "task"
@@ -663,14 +925,16 @@ Item {
                             }
                             Text {
                                 id: blockText
-                                visible: blockItem.modelData.kind !== "img" && blockItem.modelData.kind !== "gap"
-                                x: blockItem.modelData.kind === "task" ? blockItem.indentPx + 23
-                                 : blockItem.modelData.kind === "li" ? blockItem.indentPx + 18 : 0
+                                visible: ["img", "gap", "hr", "code", "table"].indexOf(blockItem.kind) < 0
+                                x: blockItem.kind === "task" ? blockItem.indentPx + 23
+                                 : blockItem.kind === "li" ? blockItem.indentPx + 18
+                                 : blockItem.kind === "quote" ? 12 : 0
                                 width: parent.width - x
                                 text: tab.inline(blockItem.modelData.text || "")
                                 textFormat: Text.StyledText
                                 wrapMode: Text.WordWrap
-                                color: blockItem.modelData.kind === "task" && blockItem.modelData.done ? tab.text.secondary : tab.text.primary
+                                color: blockItem.kind === "quote" || (blockItem.kind === "task" && blockItem.modelData.done) ? tab.text.secondary : tab.text.primary
+                                font.italic: blockItem.kind === "quote"
                                 font.strikeout: blockItem.modelData.kind === "task" && blockItem.modelData.done === true
                                 font.pixelSize: blockItem.modelData.kind === "h" ? [0, 18, 16, 14, 13, 13, 13][blockItem.modelData.level] : 13
                                 font.weight: blockItem.modelData.kind === "h" ? Font.DemiBold : Font.Normal
@@ -751,6 +1015,47 @@ Item {
                     font.pixelSize: 11
                 }
             }
+        }
+    }
+
+    // Arrastando: o nome segue o mouse; soltar em cima de uma pasta move.
+    function placeGhost(area, mouse, path) {
+        const p = area.mapToItem(tab, mouse.x, mouse.y)
+        ghost.x = p.x - 12
+        ghost.y = p.y - 13
+        ghost.label = path.split("/").pop().replace(/\.md$/i, "")
+        pressedPath = path
+    }
+    property string pressedPath: ""
+    function dragChanged(active) {
+        if (active) {
+            dragPath = pressedPath
+            dragging = true
+            return
+        }
+        ghost.Drag.drop()
+        dragging = false
+        dragPath = ""
+    }
+    Rectangle {
+        id: ghost
+        property string label: ""
+        visible: tab.dragging
+        z: 100
+        width: ghostText.implicitWidth + 24
+        height: 26
+        radius: 13
+        color: Qt.alpha(tab.text.accent, 0.85)
+        Drag.active: tab.dragging
+        Drag.keys: ["tamashi-nota"]
+        Drag.hotSpot: Qt.point(12, 13)
+        Text {
+            id: ghostText
+            anchors.centerIn: parent
+            text: ghost.label
+            color: tab.text.onAccent
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
         }
     }
 }
