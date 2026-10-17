@@ -11,26 +11,27 @@ Item {
     signal done()
 
     readonly property var text: tokens.text
-    readonly property real cell: 44
-    readonly property int columns: Math.max(1, Math.floor(layoutWidth / cell))
+    readonly property real cell: 34
+    // Uma coluna fica para o botão das Configurações rápidas, no fim.
+    readonly property int columns: Math.max(1, Math.floor(layoutWidth / cell) - 1)
     property string hoveredTip: ""
 
-    implicitHeight: column.implicitHeight
-    implicitWidth: column.width
+    implicitHeight: row.implicitHeight
+    implicitWidth: row.implicitWidth
 
     // Menu de app aberto ou arrastando um ícone: a ilha não fecha sozinha.
     property bool dragging: false
     readonly property bool busy: Tray.menuOpen || dragging
 
-    Column {
-        id: column
+    // Os ícones e, no fim, as Configurações rápidas do Windows num botão
+    // pequeno. A dica de cada ícone (nome do app) vem no mouse.
+    Row {
+        id: row
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(tab.layoutWidth, Math.max(grid.width, actions.width))
-        spacing: 10
+        spacing: 4
 
         Grid {
             id: grid
-            anchors.horizontalCenter: parent.horizontalCenter
             columns: tab.columns
 
             Repeater {
@@ -56,10 +57,11 @@ Item {
                         border.width: area.moving ? 1 : 0
                         border.color: Qt.alpha(tab.text.accent, 0.6)
                     }
+                    IconTip { text: slot.tip; hovered: area.containsMouse && !area.moving; tokens: tab.tokens }
                     Image {
                         anchors.centerIn: parent
-                        width: 22
-                        height: 22
+                        width: 18
+                        height: 18
                         source: slot.icon
                         smooth: true
                         mipmap: true
@@ -126,54 +128,30 @@ Item {
             }
         }
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: tab.hoveredTip !== "" ? tab.hoveredTip
-                : Tray.count === 0 ? "Nenhum app na bandeja" : "Clique abre, clique direito mostra o menu, arraste para reorganizar"
-            color: tab.text.secondary
-            font.pixelSize: 12
-            elide: Text.ElideRight
-        }
-
-        Row {
+        Rectangle {
             id: actions
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 8
-
-            Repeater {
-                model: [{ label: "Notificações", action: "notifications" },
-                        { label: "Configurações rápidas", action: "quick" }]
-                delegate: Rectangle {
-                    required property var modelData
-                    width: actionLabel.implicitWidth + 28
-                    height: 30
-                    radius: 15
-                    color: actionArea.containsMouse ? Qt.alpha(tab.text.accent, 0.18) : Qt.alpha(tab.text.primary, 0.05)
-                    border.width: 1
-                    border.color: Qt.alpha(tab.text.primary, 0.08)
-                    Text {
-                        id: actionLabel
-                        anchors.centerIn: parent
-                        text: parent.modelData.label
-                        color: tab.text.primary
-                        font.pixelSize: 12
-                    }
-                    MouseArea {
-                        id: actionArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: {
-                            tab.done()
-                            if (parent.modelData.action === "notifications")
-                                Tray.openNotifications()
-                            else
-                                Tray.openQuickSettings()
-                        }
-                    }
+            width: tab.cell
+            height: tab.cell
+            radius: 12
+            color: actionArea.containsMouse ? Qt.alpha(tab.text.primary, 0.09) : "transparent"
+            Text {
+                anchors.centerIn: parent
+                text: "\uE9E9"
+                font.family: "Segoe Fluent Icons"
+                font.pixelSize: 14
+                color: actionArea.containsMouse ? tab.text.accent : tab.text.secondary
+            }
+            MouseArea {
+                id: actionArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    tab.done()
+                    Tray.openQuickSettings()
                 }
             }
+            IconTip { text: "Configurações rápidas do Windows"; hovered: actionArea.containsMouse; tokens: tab.tokens }
         }
     }
 }
