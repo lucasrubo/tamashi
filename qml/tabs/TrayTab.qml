@@ -127,31 +127,5 @@ Item {
                 }
             }
         }
-
-        Rectangle {
-            id: actions
-            width: tab.cell
-            height: tab.cell
-            radius: 12
-            color: actionArea.containsMouse ? Qt.alpha(tab.text.primary, 0.09) : "transparent"
-            Text {
-                anchors.centerIn: parent
-                text: "\uE9E9"
-                font.family: "Segoe Fluent Icons"
-                font.pixelSize: 14
-                color: actionArea.containsMouse ? tab.text.accent : tab.text.secondary
-            }
-            MouseArea {
-                id: actionArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    tab.done()
-                    Tray.openQuickSettings()
-                }
-            }
-            IconTip { text: "Configurações rápidas do Windows"; hovered: actionArea.containsMouse; tokens: tab.tokens }
-        }
     }
 }
