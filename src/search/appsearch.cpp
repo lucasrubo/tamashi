@@ -523,13 +523,25 @@ QVariantList AppSearch::actions(int row) const
     if (row < 0 || row >= m_results.size())
         return {};
     const Result &r = m_results[row];
-    if (r.kind != u"app" && r.kind != u"file")
-        return {};
     const auto item = [](const char *what, const QString &label, char16_t glyph) {
         return QVariantMap{{QStringLiteral("what"), QString::fromLatin1(what)},
                            {QStringLiteral("label"), label},
                            {QStringLiteral("glyph"), QString(QChar(glyph))}};
     };
+    // Janela aberta: as ações do menu da aba Apps.
+    if (r.kind == u"window") {
+        const HWND hwnd = reinterpret_cast<HWND>(r.target.toULongLong());
+        const bool minimized = IsIconic(hwnd);
+        return {item("open", QStringLiteral("Mostrar"), 0xE8A7),
+                item("new", QStringLiteral("Nova janela"), 0xE710),
+                item("location", QStringLiteral("Abrir local do arquivo"), 0xE838),
+                item("properties", QStringLiteral("Propriedades"), 0xE946),
+                minimized ? item("restore", QStringLiteral("Restaurar"), 0xE923)
+                          : item("minimize", QStringLiteral("Minimizar"), 0xE921),
+                item("close", QStringLiteral("Fechar janela"), 0xE711)};
+    }
+    if (r.kind != u"app" && r.kind != u"file")
+        return {};
     QVariantList out{item("open", QStringLiteral("Abrir"), 0xE8A7)};
     if (canElevate(r))
         out << item("admin", QStringLiteral("Executar como administrador"), 0xE7EF);
@@ -548,6 +560,18 @@ bool AppSearch::runAction(int row, const QString &what)
     if (what == u"open")
         return launch(row);
     const Result r = m_results[row];
+    if (r.kind == u"window") {
+        WindowList *windows = WindowList::instance();
+        if (!windows)
+            return false;
+        const quintptr hwnd = r.target.toULongLong();
+        if (what == u"close")
+            windows->close(hwnd);
+        else
+            windows->action(hwnd, what);
+        // Só o que traz uma janela para a frente fecha a ilha.
+        return what == u"new" || what == u"restore" || what == u"location" || what == u"properties";
+    }
     const QString path = filePath(r);
     const std::wstring wpath = path.toStdWString();
 

@@ -422,24 +422,33 @@ Item {
         }
     }
 
-    // Recolhida: só um ponto na cor do tema, no meio da faixa da moldura.
+    // Recolhida: um traço curto na cor do tema no meio da faixa da moldura,
+    // como o dos painéis da borda (no canto, que não tem reta, um ponto).
+    // Notificação não vista ou app pedindo atenção: vermelho (recolhida
+    // assim não há bolha da Tama ao lado).
     Rectangle {
         id: dot
-        readonly property real size: Math.max(4, island.frameT * 0.6)
-        x: island.ax < 0 ? (island.frameT - size) / 2
-         : island.ax > 0 ? island.width - (island.frameT + size) / 2
-         : (island.width - size) / 2
-        y: island.ay < 0 ? (island.frameT - size) / 2
-         : island.ay > 0 ? island.height - (island.frameT + size) / 2
-         : (island.height - size) / 2
-        width: size
-        height: size
-        radius: size / 2
-        color: island.text.accent
+        readonly property bool inCorner: island.ax !== 0 && island.ay !== 0
+        readonly property bool alongX: island.ay !== 0
+        readonly property real thick: inCorner ? Math.max(4, island.frameT * 0.6) : Math.max(2, Math.min(3, island.frameT * 0.3))
+        // Mais comprido no hover e com versão nova esperando: chama a abrir.
+        property real len: inCorner ? thick
+                         : (hover.hovered && !island.expanded) || Updater.state === "available" ? 30 : 18
+        Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        width: alongX ? len : thick
+        height: alongX ? thick : len
+        x: island.ax < 0 ? (island.frameT - width) / 2
+         : island.ax > 0 ? island.width - (island.frameT + width) / 2
+         : (island.width - width) / 2
+        y: island.ay < 0 ? (island.frameT - height) / 2
+         : island.ay > 0 ? island.height - (island.frameT + height) / 2
+         : (island.height - height) / 2
+        radius: thick / 2
+        color: island.notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) ? "#ff4730" : island.text.accent
+        Behavior on color { ColorAnimation { duration: 160 } }
         opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT)
         visible: opacity > 0 && !island.clockPill && !island.hiddenIsland
-        // Maior também com versão nova esperando: chama a abrir a ilha.
-        scale: (hover.hovered && !island.expanded) || Updater.state === "available" ? 1.35 : 1
+        scale: inCorner && ((hover.hovered && !island.expanded) || Updater.state === "available") ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 
