@@ -26,103 +26,103 @@ Item {
 
     Component.onCompleted: Controls.refresh()
 
-    // Bloco liga/desliga: ícone num círculo, nome e estado.
-    component Tile: Rectangle {
+    // Bloco como o das Configurações rápidas do Windows: o botão (ícone; com
+    // lista, a setinha à direita abre e fecha) e o nome embaixo, em até duas
+    // linhas, sem cortar. O estado (rede, aparelho, saída) vai na dica.
+    component Tile: Item {
         id: tile
         required property string glyph
         required property string label
-        required property string detail
-        required property bool on
-        // Com lista (saídas, aparelhos): a setinha à direita abre e fecha.
+        property string detail: ""
+        property bool on: false
         property bool expandable: false
         property bool expanded: false
-        // Dica com o mouse em cima (vazio = nenhuma).
-        property string tip: ""
+        // Abre um painel ou página do Windows (setinha discreta no botão).
+        property bool opens: false
         signal clicked()
         signal expandClicked()
-        height: 54
-        radius: 16
-        color: on ? Qt.lighter(tab.text.accent, tileArea.containsMouse ? 1.08 : 1)
-                  : Qt.alpha(tab.text.primary, tileArea.containsMouse ? 0.1 : 0.06)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        width: tiles.tileWidth
+        height: button.height + 6 + 30
 
         Rectangle {
-            id: bubble
-            x: 10
-            anchors.verticalCenter: parent.verticalCenter
-            width: 32
-            height: 32
-            radius: 16
-            color: tile.on ? Qt.alpha(tab.onAccent, 0.12) : Qt.alpha(tab.text.primary, 0.08)
+            id: button
+            width: parent.width
+            height: 46
+            radius: 12
+            color: tile.on ? Qt.lighter(tab.text.accent, tileArea.containsMouse ? 1.08 : 1)
+                           : Qt.alpha(tab.text.primary, tileArea.containsMouse ? 0.1 : 0.06)
+            Behavior on color { ColorAnimation { duration: 140 } }
+
             Text {
                 anchors.centerIn: parent
+                anchors.horizontalCenterOffset: tile.expandable ? -chevron.width / 2 : 0
                 text: tile.glyph
                 font.family: tab.iconFont
-                font.pixelSize: 14
+                font.pixelSize: 16
                 color: tile.on ? tab.onAccent : tab.text.primary
             }
-        }
-        Column {
-            anchors.left: bubble.right
-            anchors.leftMargin: 10
-            anchors.right: tile.expandable ? chevron.left : parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
             Text {
-                width: parent.width
-                text: tile.label
-                color: tile.on ? tab.onAccent : tab.text.primary
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            Text {
-                width: parent.width
-                text: tile.detail
-                color: tile.on ? Qt.alpha(tab.onAccent, 0.7) : tab.text.secondary
-                font.pixelSize: 11
-                elide: Text.ElideRight
-            }
-        }
-        MouseArea {
-            id: tileArea
-            anchors.fill: parent
-            anchors.rightMargin: tile.expandable ? chevron.width : 0
-            hoverEnabled: true
-            onClicked: tile.clicked()
-        }
-        IconTip {
-            text: tile.tip
-            hovered: tileArea.containsMouse
-            tokens: tab.tokens
-        }
-        Item {
-            id: chevron
-            visible: tile.expandable
-            anchors.right: parent.right
-            width: 30
-            height: parent.height
-            Rectangle {
-                width: 1
-                height: parent.height - 24
+                visible: tile.opens && !tile.expandable
+                anchors.right: parent.right
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                color: tile.on ? Qt.alpha(tab.onAccent, 0.18) : Qt.alpha(tab.text.primary, 0.1)
-            }
-            Text {
-                anchors.centerIn: parent
-                text: "\uE70D"
-                rotation: tile.expanded ? 180 : 0
+                text: ""
                 font.family: tab.iconFont
-                font.pixelSize: 10
-                color: tile.on ? tab.onAccent : (chevronArea.containsMouse ? tab.text.primary : tab.text.secondary)
-                Behavior on rotation { NumberAnimation { duration: 150 } }
+                font.pixelSize: 8
+                color: tile.on ? Qt.alpha(tab.onAccent, 0.7) : tab.text.secondary
             }
             MouseArea {
-                id: chevronArea
+                id: tileArea
                 anchors.fill: parent
+                anchors.rightMargin: tile.expandable ? chevron.width : 0
                 hoverEnabled: true
-                onClicked: tile.expandClicked()
+                onClicked: tile.clicked()
             }
+            Item {
+                id: chevron
+                visible: tile.expandable
+                anchors.right: parent.right
+                width: 30
+                height: parent.height
+                Rectangle {
+                    width: 1
+                    height: parent.height - 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: tile.on ? Qt.alpha(tab.onAccent, 0.2) : Qt.alpha(tab.text.primary, 0.1)
+                }
+                Text {
+                    anchors.centerIn: parent
+                    text: ""
+                    rotation: tile.expanded ? 180 : 0
+                    font.family: tab.iconFont
+                    font.pixelSize: 10
+                    color: tile.on ? tab.onAccent : (chevronArea.containsMouse ? tab.text.primary : tab.text.secondary)
+                    Behavior on rotation { NumberAnimation { duration: 150 } }
+                }
+                MouseArea {
+                    id: chevronArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: tile.expandClicked()
+                }
+            }
+        }
+        Text {
+            anchors.top: button.bottom
+            anchors.topMargin: 6
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: tile.label
+            color: tab.text.primary
+            font.pixelSize: 11
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+        }
+        IconTip {
+            text: tile.detail
+            hovered: tileArea.containsMouse
+            tokens: tab.tokens
         }
     }
 
@@ -186,6 +186,16 @@ Item {
             Controls.refreshBluetooth()
         else if (panel === "network")
             Controls.refreshNetworks(true)
+    }
+
+    // Painéis e páginas do Windows: a ilha recolhe antes.
+    function openSettings(url) {
+        tab.done()
+        Qt.openUrlExternally(url)
+    }
+    function windowsShortcut(which) {
+        tab.done()
+        Controls.shortcut(which)
     }
 
     // Fone, headset ou caixa pelo nome: só para escolher o ícone.
@@ -260,21 +270,27 @@ Item {
         width: Math.min(480, tab.layoutWidth)
         spacing: 8
 
-        // Glifos: E701 Wi-Fi, E702 Bluetooth, E767 volume, E74F mudo, E706 brilho.
-        Row {
+        // Todas as opções das Configurações rápidas do Windows, quatro por
+        // linha. Rede, Bluetooth, Som, Modo avião, Hotspot e Teclado mudam
+        // aqui mesmo; as outras abrem o painel (ou a página) do Windows.
+        // Glifos: E701 Wi-Fi, E839 cabo, E702 Bluetooth, E767 volume, E74F
+        // mudo, E709 avião, E704 hotspot, E8BE folha, E708 lua, E776
+        // acessibilidade, ED1E legendas, E72D compartilhar, EC15 transmitir,
+        // E7F4 projetar, E765 teclado.
+        Grid {
             id: tiles
-            spacing: 8
-            readonly property int count: (Controls.bluetoothAvailable ? 1 : 0) + (KeyboardLang.canSwitch ? 1 : 0) + 2
-            readonly property real tileWidth: (column.width - (count - 1) * spacing) / count
+            columns: 4
+            columnSpacing: 8
+            rowSpacing: 6
+            readonly property real tileWidth: (column.width - (columns - 1) * columnSpacing) / columns
 
             // Rede: Wi-Fi ou cabo. Com Wi-Fi o bloco liga e desliga o rádio;
             // só com cabo, abre a lista.
             Tile {
-                width: tiles.tileWidth
-                glyph: Controls.networkWifi || (Controls.wifiAvailable && Controls.networkName === "") ? "\uE701" : "\uE839"
-                label: Controls.networkName === "" ? "Rede" : Controls.networkWifi ? "Wi-Fi" : "Ethernet"
-                detail: Controls.networkName !== "" ? Controls.networkName
-                      : Controls.wifiAvailable && !Controls.wifiOn ? "Wi-Fi desligado" : "Sem internet"
+                glyph: Controls.networkWifi || (Controls.wifiAvailable && Controls.networkName === "") ? "" : ""
+                label: Controls.networkName !== "" ? Controls.networkName
+                     : Controls.wifiAvailable && !Controls.wifiOn ? "Wi-Fi desligado" : "Sem internet"
+                detail: Controls.networkName === "" ? "" : Controls.networkWifi ? "Wi-Fi" : "Ethernet"
                 on: Controls.networkName !== "" || (Controls.wifiAvailable && Controls.wifiOn)
                 expandable: true
                 expanded: tab.panel === "network"
@@ -288,15 +304,14 @@ Item {
             }
             Tile {
                 visible: Controls.bluetoothAvailable
-                width: tiles.tileWidth
-                glyph: "\uE702"
-                label: "Bluetooth"
-                detail: {
+                glyph: ""
+                label: {
                     if (!Controls.bluetoothOn)
-                        return "Desligado"
+                        return "Bluetooth"
                     const c = Controls.bluetoothDevices.filter(d => d.connected)
-                    return c.length === 1 ? c[0].name : c.length > 1 ? c.length + " conectados" : "Ligado"
+                    return c.length === 1 ? c[0].name : c.length > 1 ? c.length + " conectados" : "Bluetooth"
                 }
+                detail: Controls.bluetoothOn ? "Bluetooth ligado" : "Bluetooth desligado"
                 on: Controls.bluetoothOn
                 expandable: true
                 expanded: tab.panel === "bluetooth"
@@ -304,28 +319,84 @@ Item {
                 onExpandClicked: tab.togglePanel("bluetooth")
             }
             Tile {
-                width: tiles.tileWidth
-                glyph: Controls.muted ? "\uE74F" : "\uE767"
+                glyph: Controls.muted ? "" : ""
                 label: "Som"
-                detail: Controls.muted ? "Mudo" : (Controls.outputName || "Ligado")
+                detail: Controls.muted ? "Mudo" : Controls.outputName
                 on: !Controls.muted
                 expandable: true
                 expanded: tab.panel === "audio"
                 onClicked: Controls.muted = !Controls.muted
                 onExpandClicked: tab.togglePanel("audio")
             }
+            Tile {
+                visible: Controls.wifiAvailable || Controls.bluetoothAvailable
+                glyph: ""
+                label: "Modo avião"
+                on: Controls.airplaneOn
+                onClicked: Controls.airplaneOn = !Controls.airplaneOn
+            }
+            Tile {
+                visible: Controls.hotspotAvailable
+                glyph: ""
+                label: "Hotspot móvel"
+                on: Controls.hotspotOn
+                onClicked: Controls.hotspotOn = !Controls.hotspotOn
+            }
+            Tile {
+                glyph: ""
+                label: "Economia de energia"
+                detail: Controls.energySaverOn ? "Ligada" : "Desligada"
+                on: Controls.energySaverOn
+                opens: true
+                onClicked: tab.openSettings("ms-settings:batterysaver")
+            }
+            Tile {
+                glyph: ""
+                label: "Luz noturna"
+                opens: true
+                onClicked: tab.openSettings("ms-settings:nightlight")
+            }
+            Tile {
+                glyph: ""
+                label: "Acessibilidade"
+                opens: true
+                onClicked: tab.openSettings("ms-settings:easeofaccess")
+            }
+            Tile {
+                glyph: ""
+                label: "Legendas ao vivo"
+                detail: "Win + Ctrl + L"
+                onClicked: tab.windowsShortcut("captions")
+            }
+            Tile {
+                glyph: ""
+                label: "Compartilhamento por proximidade"
+                opens: true
+                onClicked: tab.openSettings("ms-settings:crossdevice")
+            }
+            Tile {
+                glyph: ""
+                label: "Dispositivo de vídeo"
+                detail: "Transmitir para uma TV ou monitor sem fio (Win + K)"
+                opens: true
+                onClicked: tab.windowsShortcut("cast")
+            }
+            Tile {
+                glyph: ""
+                label: "Projetar"
+                detail: "Win + P"
+                opens: true
+                onClicked: tab.windowsShortcut("project")
+            }
             // Idioma e layout do teclado (POR · ABNT2, ENG · Internacional):
             // clicar passa para o próximo, como Win+Espaço. Só com mais de um
             // layout instalado. O nome inteiro do layout vai na dica.
             Tile {
                 visible: KeyboardLang.canSwitch
-                width: tiles.tileWidth
                 glyph: ""
-                label: "Teclado"
-                detail: KeyboardLang.layoutShort !== "" ? KeyboardLang.language + " · " + KeyboardLang.layoutShort
-                                                        : KeyboardLang.language
-                tip: KeyboardLang.layoutName
-                on: false
+                label: KeyboardLang.layoutShort !== "" ? KeyboardLang.language + " · " + KeyboardLang.layoutShort
+                                                      : KeyboardLang.language
+                detail: KeyboardLang.layoutName
                 onClicked: KeyboardLang.next()
             }
         }

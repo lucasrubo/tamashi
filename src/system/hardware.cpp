@@ -19,6 +19,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Networking.Connectivity.h>
+#include <winrt/Windows.Networking.NetworkOperators.h>
 #include <winrt/Windows.Security.Credentials.h>
 
 #include <algorithm>
@@ -31,6 +32,20 @@ namespace ww = winrt::Windows::Devices::WiFi;
 namespace wn = winrt::Windows::Networking::Connectivity;
 namespace wb = winrt::Windows::Devices::Bluetooth;
 namespace we = winrt::Windows::Devices::Enumeration;
+namespace wno = winrt::Windows::Networking::NetworkOperators;
+
+// Gerenciador de rádios do Windows (sem header público): é por ele que as
+// Configurações rápidas ligam e desligam o modo avião.
+MIDL_INTERFACE("db3afbfb-08e6-46c6-aa70-bf9a34c30ab7")
+IRadioManager : public IUnknown
+{
+    virtual HRESULT STDMETHODCALLTYPE IsRMSupported(DWORD *state) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetUIRadioInstances(IUnknown **instances) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetSystemRadioState(int *enabled, int *unused, int *reason) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetSystemRadioState(int enabled) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Refresh() = 0;
+    virtual HRESULT STDMETHODCALLTYPE OnHardwareSliderChange(int a, int b) = 0;
+};
 
 namespace {
 
@@ -135,6 +150,85 @@ bool setRadio(hardware::RadioKind kind, bool on)
     } catch (...) {
     }
     return ok;
+}
+
+namespace {
+
+winrt::com_ptr<IRadioManager> radioManager()
+{
+    static const CLSID clsid = {0x581333f6, 0x28db, 0x41be, {0xbc, 0x7a, 0xff, 0x20, 0x1f, 0x12, 0xf3, 0xf6}};
+    winrt::com_ptr<IRadioManager> manager;
+    CoCreateInstance(clsid, nullptr, CLSCTX_ALL, __uuidof(IRadioManager), manager.put_void());
+    return manager;
+}
+
+wno::NetworkOperatorTetheringManager tetheringManager()
+{
+    const auto profile = wn::NetworkInformation::GetInternetConnectionProfile();
+    if (!profile)
+        return nullptr;
+    if (wno::NetworkOperatorTetheringManager::GetTetheringCapabilityFromConnectionProfile(profile)
+        != wno::TetheringCapability::Enabled)
+        return nullptr;
+    return wno::NetworkOperatorTetheringManager::CreateFromConnectionProfile(profile);
+}
+
+} // namespace
+
+bool readAirplaneMode(bool *on)
+{
+    ensureApartment();
+    if (auto manager = radioManager()) {
+        int enabled = 1, unused = 0, reason = 0;
+        if (SUCCEEDED(manager->GetSystemRadioState(&enabled, &unused, &reason))) {
+            *on = enabled == 0;
+            return true;
+        }
+    }
+    const Radios r = readRadios();
+    *on = (r.wifiAvailable || r.bluetoothAvailable) && !r.wifiOn && !r.bluetoothOn;
+    return false;
+}
+
+bool setAirplaneMode(bool on)
+{
+    ensureApartment();
+    if (auto manager = radioManager()) {
+        if (SUCCEEDED(manager->SetSystemRadioState(on ? 0 : 1)))
+            return true;
+    }
+    // Sem o gerenciador: desliga (ou religa) cada rádio.
+    const bool a = setRadio(WiFi, !on);
+    const bool b = setRadio(Bluetooth, !on);
+    return a || b;
+}
+
+Hotspot readHotspot()
+{
+    ensureApartment();
+    Hotspot out;
+    try {
+        if (const auto manager = tetheringManager()) {
+            out.available = true;
+            out.on = manager.TetheringOperationalState() == wno::TetheringOperationalState::On;
+        }
+    } catch (...) {
+    }
+    return out;
+}
+
+bool setHotspot(bool on)
+{
+    ensureApartment();
+    try {
+        const auto manager = tetheringManager();
+        if (!manager)
+            return false;
+        const auto result = on ? manager.StartTetheringAsync().get() : manager.StopTetheringAsync().get();
+        return result.Status() == wno::TetheringOperationStatus::Success;
+    } catch (...) {
+    }
+    return false;
 }
 
 namespace {

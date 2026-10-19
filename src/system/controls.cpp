@@ -489,14 +489,94 @@ void Controls::applyBrightness()
     });
 }
 
+namespace {
+struct RadioRead {
+    hardware::Radios radios;
+    bool airplane = false;
+    hardware::Hotspot hotspot;
+};
+qint64 nowMs()
+{
+    return qint64(GetTickCount64());
+}
+} // namespace
+
 void Controls::readRadios()
 {
-    offThread(this, [] { return hardware::readRadios(); }, [this](hardware::Radios r) {
-        m_wifiAvailable = r.wifiAvailable;
-        m_wifiOn = r.wifiOn;
-        m_bluetoothAvailable = r.bluetoothAvailable;
-        m_bluetoothOn = r.bluetoothOn;
+    offThread(this, [] {
+        RadioRead r;
+        r.radios = hardware::readRadios();
+        hardware::readAirplaneMode(&r.airplane);
+        r.hotspot = hardware::readHotspot();
+        return r;
+    }, [this](RadioRead r) {
+        m_wifiAvailable = r.radios.wifiAvailable;
+        m_wifiOn = r.radios.wifiOn;
+        m_bluetoothAvailable = r.radios.bluetoothAvailable;
+        m_bluetoothOn = r.radios.bluetoothOn;
+        // O Windows demora um pouco para refletir: logo depois de mudar
+        // pela aba, a leitura velha não volta o bloco.
+        if (nowMs() - m_airplaneSetAt > 2500)
+            m_airplaneOn = r.airplane;
+        m_hotspotAvailable = r.hotspot.available;
+        if (nowMs() - m_hotspotSetAt > 8000)
+            m_hotspotOn = r.hotspot.on;
+        SYSTEM_POWER_STATUS power{};
+        m_energySaverOn = GetSystemPowerStatus(&power) && power.SystemStatusFlag == 1;
         emit radiosChanged();
+    });
+}
+
+void Controls::setAirplaneOn(bool on)
+{
+    m_airplaneOn = on;
+    m_airplaneSetAt = nowMs();
+    emit radiosChanged();
+    offThread(this, [on] { return hardware::setAirplaneMode(on); }, [this](bool) {
+        m_airplaneSetAt = 0;
+        readRadios();
+    });
+}
+
+void Controls::setHotspotOn(bool on)
+{
+    m_hotspotOn = on;
+    m_hotspotSetAt = nowMs();
+    emit radiosChanged();
+    offThread(this, [on] { return hardware::setHotspot(on); }, [this](bool) {
+        m_hotspotSetAt = 0;
+        readRadios();
+    });
+}
+
+void Controls::shortcut(const QString &which)
+{
+    std::vector<WORD> keys;
+    if (which == u"cast")
+        keys = {VK_LWIN, 'K'};
+    else if (which == u"project")
+        keys = {VK_LWIN, 'P'};
+    else if (which == u"captions")
+        keys = {VK_LWIN, VK_CONTROL, 'L'};
+    if (keys.empty())
+        return;
+    // Depois que a ilha recolhe: o painel do Windows abre por cima do app.
+    QTimer::singleShot(180, this, [keys] {
+        std::vector<INPUT> in;
+        for (WORD k : keys) {
+            INPUT i{};
+            i.type = INPUT_KEYBOARD;
+            i.ki.wVk = k;
+            in.push_back(i);
+        }
+        for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
+            INPUT i{};
+            i.type = INPUT_KEYBOARD;
+            i.ki.wVk = *it;
+            i.ki.dwFlags = KEYEVENTF_KEYUP;
+            in.push_back(i);
+        }
+        SendInput(UINT(in.size()), in.data(), sizeof(INPUT));
     });
 }
 

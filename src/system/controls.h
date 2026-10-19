@@ -29,6 +29,11 @@ class Controls : public QObject
     Q_PROPERTY(bool wifiOn READ wifiOn WRITE setWifiOn NOTIFY radiosChanged)
     Q_PROPERTY(bool bluetoothAvailable READ bluetoothAvailable NOTIFY radiosChanged)
     Q_PROPERTY(bool bluetoothOn READ bluetoothOn WRITE setBluetoothOn NOTIFY radiosChanged)
+    Q_PROPERTY(bool airplaneOn READ airplaneOn WRITE setAirplaneOn NOTIFY radiosChanged)
+    Q_PROPERTY(bool hotspotAvailable READ hotspotAvailable NOTIFY radiosChanged)
+    Q_PROPERTY(bool hotspotOn READ hotspotOn WRITE setHotspotOn NOTIFY radiosChanged)
+    // Economia de energia ligada (só leitura: liga pelas Configurações).
+    Q_PROPERTY(bool energySaverOn READ energySaverOn NOTIFY radiosChanged)
     // Saídas de som ativas: [{ id, name, current }].
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY outputsChanged)
     // Redes: [{ id, name, detail, wifi, connected, secured, bars, busy }].
@@ -60,6 +65,16 @@ public:
     bool bluetoothOn() const { return m_bluetoothOn; }
     void setWifiOn(bool on);
     void setBluetoothOn(bool on);
+    bool airplaneOn() const { return m_airplaneOn; }
+    void setAirplaneOn(bool on);
+    bool hotspotAvailable() const { return m_hotspotAvailable; }
+    bool hotspotOn() const { return m_hotspotOn; }
+    void setHotspotOn(bool on);
+    bool energySaverOn() const { return m_energySaverOn; }
+
+    // Abre um painel do Windows pelo atalho dele, como se a pessoa
+    // apertasse: "cast" (Win+K), "project" (Win+P), "captions" (Win+Ctrl+L).
+    Q_INVOKABLE void shortcut(const QString &which);
 
     QVariantList outputs() const { return m_outputs; }
     // Troca a saída padrão (som, multimídia e comunicação de uma vez).
@@ -123,6 +138,13 @@ private:
     bool m_wifiOn = false;
     bool m_bluetoothAvailable = false;
     bool m_bluetoothOn = false;
+    bool m_airplaneOn = false;
+    bool m_hotspotAvailable = false;
+    bool m_hotspotOn = false;
+    bool m_energySaverOn = false;
+    // Mudado agora pela aba: a leitura que já estava a caminho não desfaz.
+    qint64 m_airplaneSetAt = 0;
+    qint64 m_hotspotSetAt = 0;
 
     QVariantList m_outputs;
     struct BtEntry { QString id; QString name; bool connected; bool audio; };

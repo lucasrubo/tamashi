@@ -24,6 +24,19 @@ enum RadioKind { WiFi = 1, Bluetooth = 2 };
 Radios readRadios();
 bool setRadio(RadioKind kind, bool on);
 
+// Modo avião do Windows (o mesmo das Configurações rápidas). false = sem
+// suporte; aí *on vem de todos os rádios desligados.
+bool readAirplaneMode(bool *on);
+bool setAirplaneMode(bool on);
+
+// Hotspot móvel: compartilhar a internet desta conexão por Wi-Fi.
+struct Hotspot {
+    bool available = false;
+    bool on = false;
+};
+Hotspot readHotspot();
+bool setHotspot(bool on);
+
 // Aparelhos Bluetooth pareados. audio = fone, caixa ou headset: só esses o
 // Tamashi conecta e desconecta (pelo driver de áudio Bluetooth).
 struct BtDevice {
