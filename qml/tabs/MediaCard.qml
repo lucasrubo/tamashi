@@ -26,6 +26,11 @@ Rectangle {
         ? Math.min(Media.durationMs, Media.positionMs + Math.max(0, card.now - Media.positionAtMs))
         : Media.positionMs
 
+    // Arrastando a barra: a posição sob o mouse (-1 sem arraste).
+    property real dragMs: -1
+    readonly property real shownMs: dragMs >= 0 ? dragMs : position
+    readonly property real progress: Math.min(1, shownMs / Math.max(1, Media.durationMs))
+
     function clock(ms) {
         const total = Math.max(0, Math.floor(ms / 1000))
         const s = total % 60
@@ -174,21 +179,60 @@ Rectangle {
             Text {
                 id: elapsed
                 anchors.verticalCenter: parent.verticalCenter
-                text: card.clock(card.position)
+                text: card.clock(card.shownMs)
                 color: card.text.secondary
                 font.pixelSize: 10
             }
-            Rectangle {
+            // Clicar ou arrastar muda a posição (se o app deixar): a bolinha
+            // aparece no hover e a hora da esquerda acompanha o arraste.
+            Item {
+                id: seekBar
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - elapsed.width - total.width - 2 * parent.spacing
-                height: 4
-                radius: 2
-                color: Qt.alpha(card.text.primary, 0.12)
+                height: 16
+                readonly property bool active: seekArea.containsMouse || seekArea.pressed
                 Rectangle {
-                    width: parent.width * Math.min(1, card.position / Math.max(1, Media.durationMs))
-                    height: parent.height
-                    radius: parent.radius
-                    color: card.text.accent
+                    id: track
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: seekBar.active && Media.canSeek ? 6 : 4
+                    radius: height / 2
+                    color: Qt.alpha(card.text.primary, 0.12)
+                    Behavior on height { NumberAnimation { duration: 120 } }
+                    Rectangle {
+                        width: parent.width * card.progress
+                        height: parent.height
+                        radius: parent.radius
+                        color: card.text.accent
+                    }
+                }
+                Rectangle {
+                    visible: Media.canSeek
+                    width: 12
+                    height: 12
+                    radius: 6
+                    x: track.width * card.progress - width / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: card.text.primary
+                    scale: seekBar.active ? 1 : 0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                }
+                MouseArea {
+                    id: seekArea
+                    anchors.fill: parent
+                    anchors.topMargin: -4
+                    anchors.bottomMargin: -4
+                    enabled: Media.canSeek
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    function at(mx) { return Math.max(0, Math.min(1, mx / width)) * Media.durationMs }
+                    onPressed: mouse => card.dragMs = at(mouse.x)
+                    onPositionChanged: mouse => { if (pressed) card.dragMs = at(mouse.x) }
+                    onReleased: {
+                        Media.seek(card.dragMs)
+                        card.dragMs = -1
+                    }
+                    onCanceled: card.dragMs = -1
                 }
             }
             Text {

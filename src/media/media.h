@@ -18,6 +18,7 @@ struct State {
     bool canPrevious = false;
     bool canNext = false;
     bool canPlayPause = false;
+    bool canSeek = false; // o app aceita mudar a posição (barra de progresso)
     std::int64_t positionMs = 0;
     std::int64_t durationMs = 0;
     std::int64_t positionAtMs = 0; // quando a posição foi medida (epoch, ms)
@@ -31,5 +32,7 @@ void stop();
 
 enum Command { PlayPause, Next, Previous };
 void send(Command command);
+// Vai para positionMs da faixa (desde o começo dela).
+void seek(std::int64_t positionMs);
 
 } // namespace media

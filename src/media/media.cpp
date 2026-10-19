@@ -82,6 +82,7 @@ void publish(bool readProperties)
             s.canNext = controls.IsNextEnabled();
             s.canPrevious = controls.IsPreviousEnabled();
             s.canPlayPause = controls.IsPlayPauseToggleEnabled();
+            s.canSeek = controls.IsPlaybackPositionEnabled();
 
             const auto timeline = session.GetTimelineProperties();
             s.durationMs = toMs(timeline.EndTime() - timeline.StartTime());
@@ -230,6 +231,28 @@ void send(Command command)
             case Next: session.TrySkipNextAsync().get(); break;
             case Previous: session.TrySkipPreviousAsync().get(); break;
             }
+        } catch (...) {
+        }
+        winrt::uninit_apartment();
+    }).detach();
+}
+
+void seek(std::int64_t positionMs)
+{
+    wmc::GlobalSystemMediaTransportControlsSession session{nullptr};
+    {
+        std::lock_guard lock(g_lock);
+        session = g_session;
+    }
+    if (!session)
+        return;
+    std::thread([session, positionMs] {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        try {
+            // A posição pedida é absoluta (em 100 ns), contando do StartTime.
+            const auto start = session.GetTimelineProperties().StartTime();
+            const auto target = start + std::chrono::milliseconds(positionMs);
+            session.TryChangePlaybackPositionAsync(target.count()).get();
         } catch (...) {
         }
         winrt::uninit_apartment();

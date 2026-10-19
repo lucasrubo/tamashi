@@ -2,6 +2,7 @@
 #include "media.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QPointer>
@@ -43,9 +44,16 @@ MediaService::MediaService(QObject *parent)
             self->m_playing = s.playing;
             self->m_canNext = s.canNext;
             self->m_canPrevious = s.canPrevious;
+            self->m_canSeek = s.canSeek && s.durationMs > 0;
             self->m_durationMs = qreal(s.durationMs);
-            self->m_positionMs = qreal(s.positionMs);
-            self->m_positionAtMs = qreal(s.positionAtMs);
+            // Logo depois de um seek ainda chega a posição medida antes dele:
+            // a barra voltaria e pularia de novo. Só aceita a mais nova.
+            const bool stale = s.positionAtMs < self->m_seekAtMs
+                && QDateTime::currentMSecsSinceEpoch() - self->m_seekAtMs < 3000;
+            if (!stale) {
+                self->m_positionMs = qreal(s.positionMs);
+                self->m_positionAtMs = qreal(s.positionAtMs);
+            }
             if (s.coverRevision != self->m_coverRevision) {
                 QMutexLocker lock(&self->m_coverLock);
                 self->m_cover = cover;
@@ -94,4 +102,17 @@ void MediaService::next()
 void MediaService::previous()
 {
     media::send(media::Previous);
+}
+
+void MediaService::seek(qreal positionMs)
+{
+    if (!m_canSeek)
+        return;
+    const qint64 target = qBound<qint64>(0, qint64(positionMs), qint64(m_durationMs));
+    media::seek(target);
+    // A barra já vai para lá; o app confirma pela timeline quando puder.
+    m_seekAtMs = QDateTime::currentMSecsSinceEpoch();
+    m_positionMs = qreal(target);
+    m_positionAtMs = qreal(m_seekAtMs);
+    emit changed();
 }

@@ -21,6 +21,7 @@ class MediaService : public QObject
     Q_PROPERTY(bool playing READ playing NOTIFY changed)
     Q_PROPERTY(bool canNext READ canNext NOTIFY changed)
     Q_PROPERTY(bool canPrevious READ canPrevious NOTIFY changed)
+    Q_PROPERTY(bool canSeek READ canSeek NOTIFY changed)
     Q_PROPERTY(qreal durationMs READ durationMs NOTIFY changed)
     Q_PROPERTY(qreal positionMs READ positionMs NOTIFY changed)
     // Quando positionMs foi medida (epoch, ms): o QML interpola o andamento.
@@ -43,6 +44,7 @@ public:
     bool playing() const { return m_playing; }
     bool canNext() const { return m_canNext; }
     bool canPrevious() const { return m_canPrevious; }
+    bool canSeek() const { return m_canSeek; }
     qreal durationMs() const { return m_durationMs; }
     qreal positionMs() const { return m_positionMs; }
     qreal positionAtMs() const { return m_positionAtMs; }
@@ -51,6 +53,8 @@ public:
     Q_INVOKABLE void playPause();
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();
+    // Clique ou arraste na barra de progresso.
+    Q_INVOKABLE void seek(qreal positionMs);
 
     QImage coverImage() const;
 
@@ -66,6 +70,8 @@ private:
     bool m_playing = false;
     bool m_canNext = false;
     bool m_canPrevious = false;
+    bool m_canSeek = false;
+    qint64 m_seekAtMs = 0;
     qreal m_durationMs = 0;
     qreal m_positionMs = 0;
     qreal m_positionAtMs = 0;
