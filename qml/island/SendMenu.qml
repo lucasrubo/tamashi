@@ -3,9 +3,10 @@ import QtQuick.Window
 import Tamashi
 
 // Menu do botão direito num painel da ilha (sino, bandeja, Claude, energia,
-// controles, hora, bolha do som) ou num canto: enviar o painel para um canto
-// da tela, ou trazer de volta para a ilha. Janela própria, como o menu dos
-// apps, para não ser cortada pela ilha; fecha ao clicar fora.
+// controles, hora, bolha do som) ou num canto: enviar o painel para um lugar
+// da borda, numa mini tela igual à da Posição da ilha (Config), ou trazer de
+// volta para a ilha. Janela própria, como o menu dos apps, para não ser
+// cortada pela ilha; fecha ao clicar fora.
 Window {
     id: menu
 
@@ -20,22 +21,23 @@ Window {
         "left": "Na esquerda, no meio", "right": "Na direita, no meio",
         "bottom-left": "Canto inferior esquerdo", "bottom": "Embaixo, no meio", "bottom-right": "Canto inferior direito"
     })
-    readonly property var cornerGlyphs: ({ "top-left": "↖", "top": "↑", "top-right": "↗", "left": "←", "right": "→",
-                                           "bottom-left": "↙", "bottom": "↓", "bottom-right": "↘" })
-    // Os lugares livres da ilha (o dela não), e voltar, se já está fora.
-    readonly property var options: {
-        const out = []
-        for (const c of menu.host.spots) {
-            if (c !== host.position)
-                out.push({ corner: c, label: cornerNames[c], glyph: cornerGlyphs[c],
-                           occupant: (host.corners[c] || []).filter(p => p !== menu.panel).map(p => host.panelNames[p]).join(", ") })
-        }
-        if (current !== "") {
-            out.push({ corner: "#button", label: isButton ? "Virar painel" : "Virar botão", glyph: isButton ? "▭" : "◉", occupant: "" })
-            out.push({ corner: "", label: "Voltar para a ilha", glyph: "⌂", occupant: "" })
-        }
-        return out
+    // Abaixo da mini tela, já fora da ilha: virar botão e voltar para ela.
+    readonly property var actions: current === "" ? [] : [
+        { corner: "#button", label: isButton ? "Virar painel" : "Virar botão", glyph: isButton ? "" : "" },
+        { corner: "", label: "Voltar para a ilha", glyph: "\uE80F" }
+    ]
+    // Casa sob o mouse na mini tela ("" = nenhuma): a linha de baixo diz
+    // que lugar é e quem já está lá (o painel entra junto, empilhado).
+    property string hoverSpot: ""
+    readonly property string hint: {
+        if (hoverSpot === "")
+            return current !== "" ? cornerNames[current] + " (aqui)" : "Escolha um lugar da borda"
+        const occupant = (host.corners[hoverSpot] || []).filter(p => p !== menu.panel).map(p => host.panelNames[p]).join(", ")
+        return cornerNames[hoverSpot] + (occupant ? " · com " + occupant : "")
     }
+
+    readonly property real cellW: 44
+    readonly property real cellH: 30
 
     transientParent: host
     screen: host.screen
@@ -43,8 +45,12 @@ Window {
     color: "transparent"
     visible: false
     width: 250
-    height: 8 + 24 + options.length * 30 + 8
-    onVisibleChanged: Shell.watchPressOutside(menu, visible)
+    height: 8 + 24 + 3 * cellH + 12 + 6 + 20 + (actions.length > 0 ? 6 + actions.length * 30 : 0) + 8
+    onVisibleChanged: {
+        Shell.watchPressOutside(menu, visible)
+        if (!visible)
+            hoverSpot = ""
+    }
     Component.onDestruction: Shell.watchPressOutside(menu, false)
     Connections {
         target: Shell
@@ -84,44 +90,112 @@ Window {
                 color: menu.t.text.secondary
                 font.pixelSize: 11
             }
+
+            // Mini tela: a ilha (pílula clara) onde mora, o painel (pílula
+            // de destaque) onde está; os outros pontos são lugares livres,
+            // mais fortes se já têm painel.
+            Item {
+                width: parent.width
+                height: 3 * menu.cellH + 12
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 3 * menu.cellW + 12
+                    height: 3 * menu.cellH + 12
+                    radius: 10
+                    color: Qt.alpha(menu.t.text.primary, 0.04)
+                    border.width: 1
+                    border.color: Qt.alpha(menu.t.text.primary, 0.12)
+                    Grid {
+                        anchors.centerIn: parent
+                        columns: 3
+                        Repeater {
+                            model: ["top-left", "top", "top-right", "left", "", "right",
+                                    "bottom-left", "bottom", "bottom-right"]
+                            delegate: Item {
+                                id: cell
+                                required property string modelData
+                                // O meio fica vazio, mas ocupa a casa: o Grid
+                                // pula itens invisíveis e desalinharia a tela.
+                                readonly property bool slot: modelData !== ""
+                                readonly property bool island: slot && modelData === menu.host.position
+                                readonly property bool here: slot && modelData === menu.current
+                                readonly property bool free: slot && !island && !here
+                                readonly property bool taken: free && (menu.host.corners[modelData] || []).some(p => p !== menu.panel)
+                                width: menu.cellW
+                                height: menu.cellH
+                                Rectangle {
+                                    visible: cell.slot
+                                    anchors.centerIn: parent
+                                    width: cell.island ? 22 : cell.here ? 16 : cellArea.containsMouse ? 12 : 8
+                                    height: cell.island || cell.here ? 9 : cellArea.containsMouse ? 8 : 6
+                                    radius: height / 2
+                                    color: cell.here || cellArea.containsMouse ? menu.t.text.accent
+                                         : cell.island ? Qt.alpha(menu.t.text.primary, 0.55)
+                                         : Qt.alpha(menu.t.text.primary, cell.taken ? 0.45 : 0.2)
+                                    Behavior on width { NumberAnimation { duration: 100 } }
+                                }
+                                MouseArea {
+                                    id: cellArea
+                                    anchors.fill: parent
+                                    enabled: cell.free
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onContainsMouseChanged: {
+                                        if (containsMouse)
+                                            menu.hoverSpot = cell.modelData
+                                        else if (menu.hoverSpot === cell.modelData)
+                                            menu.hoverSpot = ""
+                                    }
+                                    onClicked: {
+                                        menu.visible = false
+                                        menu.host.dock(menu.panel, cell.modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Item { width: 1; height: 6 }
+            Text {
+                width: parent.width
+                height: 20
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: menu.hint
+                elide: Text.ElideRight
+                color: menu.hoverSpot !== "" ? menu.t.text.primary : menu.t.text.secondary
+                font.pixelSize: 11
+            }
+            Item { width: 1; height: menu.actions.length > 0 ? 6 : 0 }
             Repeater {
-                model: menu.options
+                model: menu.actions
                 delegate: Rectangle {
                     required property var modelData
-                    readonly property bool here: modelData.corner !== "" && modelData.corner === menu.current
                     width: parent.width
                     height: 30
                     radius: 8
-                    color: area.containsMouse && !here ? Qt.alpha(menu.t.text.accent, 0.16) : "transparent"
+                    color: area.containsMouse ? Qt.alpha(menu.t.text.accent, 0.16) : "transparent"
                     Text {
                         x: 10
                         width: 18
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData.glyph
+                        font.family: "Segoe Fluent Icons"
+                        font.pixelSize: 12
                         color: menu.t.text.secondary
-                        font.pixelSize: 13
                     }
                     Text {
                         x: 34
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData.label
-                        color: parent.here ? menu.t.text.accent : menu.t.text.primary
+                        color: menu.t.text.primary
                         font.pixelSize: 12
-                    }
-                    // Quem já está naquele lugar (o painel entra junto, empilhado).
-                    Text {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: parent.here ? "aqui" : parent.modelData.occupant ? "+ " + parent.modelData.occupant : ""
-                        color: menu.t.text.secondary
-                        font.pixelSize: 10
                     }
                     MouseArea {
                         id: area
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: !parent.here
                         onClicked: {
                             menu.visible = false
                             if (parent.modelData.corner === "#button")

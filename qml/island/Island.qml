@@ -685,8 +685,11 @@ Item {
         Item {
             implicitWidth: Math.min(420, island.layoutWidth)
             implicitHeight: mediaCard.implicitHeight
+            // O Loader estica o item até a largura toda da ilha: o cartão
+            // fica no meio dela, como o conteúdo das outras abas.
             MediaCard {
                 id: mediaCard
+                anchors.horizontalCenter: parent.horizontalCenter
                 width: parent.implicitWidth
                 tokens: island.tokens
             }
@@ -738,7 +741,9 @@ Item {
         y: island.vertical ? configButton.y - 6 - height
                            : powerButton.y - 4 - height
         z: 1
-        running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp
+        // Notas usa a largura toda da ilha (as três colunas): ali a Tama
+        // ficava por cima do "Nova pasta"; nas Notas ela descansa.
+        running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp && !(island.wideTab && !island.vertical)
         opacity: running ? 1 : 0
         visible: running || opacity > 0
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }

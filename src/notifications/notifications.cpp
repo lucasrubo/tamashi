@@ -270,6 +270,7 @@ void NotificationService::run()
 
         QVariantList items;
         QString access = QStringLiteral("unknown");
+        bool readOk = true;
         if (listener) {
             try {
                 if (removeAll)
@@ -306,6 +307,10 @@ void NotificationService::run()
                 }
             } catch (...) {
                 // A Central às vezes falha numa leitura isolada; tenta de novo.
+                // Sem aplicar: a lista vazia (ou pela metade) apagava as
+                // notificações e, na leitura seguinte, todas voltavam como
+                // novas (bolha piscando, som e resumo de novo).
+                readOk = false;
             }
         }
         std::sort(items.begin(), items.end(), [](const QVariant &a, const QVariant &b) {
@@ -313,10 +318,12 @@ void NotificationService::run()
         });
         if (items.size() > kMaxItems)
             items.resize(kMaxItems);
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, items, access] {
-            if (self)
-                self->apply(items, access);
-        }, Qt::QueuedConnection);
+        if (readOk) {
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [self, items, access] {
+                if (self)
+                    self->apply(items, access);
+            }, Qt::QueuedConnection);
+        }
 
         lock.lock();
         m_wake.wait_for(lock, std::chrono::milliseconds(400), [this] { return m_stop || m_removeAll || !m_remove.empty(); });

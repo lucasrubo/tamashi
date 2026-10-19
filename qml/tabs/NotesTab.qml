@@ -27,7 +27,7 @@ Item {
     readonly property bool narrow: (fill ? width : layoutWidth) < 600
 
     implicitWidth: fill ? 0 : (narrow ? layoutWidth : Math.min(layoutWidth, 880))
-    implicitHeight: fill ? 0 : Math.min(maxHeight, mode === "widget" ? 380 : 470)
+    implicitHeight: fill ? 0 : Math.min(maxHeight, 470)
 
     // "" = Tudo; "*fixadas" = as fixadas.
     property string folder: ""
@@ -56,7 +56,10 @@ Item {
         else if (folderWanted) folderInput.forceActiveFocus()
         else if (searchWanted) (narrow ? narrowSearch : searchInput).forceActiveFocus()
     }
-    readonly property bool busy: editing || confirmDelete
+    // Ocupada, a ilha (ou o painel da borda) não fecha quando o mouse sai:
+    // editando, confirmando, ou com a busca aberta (digitando ou com termo).
+    readonly property bool busy: editing || confirmDelete || query !== ""
+                                 || searchInput.activeFocus || narrowSearch.activeFocus
     function closeMenu() { confirmDelete = false }
 
     // Árvore de pastas: as recolhidas escondem as de dentro.

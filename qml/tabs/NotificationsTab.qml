@@ -150,9 +150,14 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                // O open() tira a notificação da lista e este cartão morre na
+                // hora: depois dele, nem card nem tab existem mais aqui.
                 onClicked: {
-                    Notifications.open(card.modelData.id)
-                    tab.done()
+                    const id = card.modelData.id
+                    const owner = tab
+                    const service = Notifications
+                    owner.done()
+                    service.open(id)
                 }
             }
             Rectangle {

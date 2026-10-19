@@ -367,7 +367,16 @@ void WindowList::refresh()
 
 void WindowList::setFlashing(HWND hwnd)
 {
-    if (!hwnd || hwnd == GetForegroundWindow() || m_flashing.contains(hwnd))
+    // Pisca quem tem botão na barra. Janela de fora da lista (popup, janela
+    // de ferramenta, a dona escondida) saía no próximo refresh e voltava na
+    // piscada seguinte: a bolha de alerta aparecia e sumia sem parar. Uma
+    // janela dona de outra pisca pela dona, se ela estiver na lista.
+    auto listed = [this](HWND h) {
+        return std::any_of(m_items.cbegin(), m_items.cend(), [h](const Entry &e) { return e.hwnd == h; });
+    };
+    if (hwnd && !listed(hwnd))
+        hwnd = GetAncestor(hwnd, GA_ROOTOWNER);
+    if (!hwnd || !listed(hwnd) || hwnd == GetForegroundWindow() || m_flashing.contains(hwnd))
         return;
     m_flashing.insert(hwnd);
     for (int i = 0; i < m_rows.size(); ++i) {

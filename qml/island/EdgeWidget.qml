@@ -677,7 +677,9 @@ Item {
         id: notesPanel
         NotesTab {
             tokens: widget.t
-            layoutWidth: 400
+            // Larga como na ilha (pastas, lista e nota lado a lado) em
+            // qualquer lugar da borda; numa tela estreita, uma coluna por vez.
+            layoutWidth: Math.min(880, widget.host.width * 0.8 - 2 * widget.pad - widget.bandX)
             mode: "widget"
             maxHeight: widget.host.height * 0.6
             onPopOut: path => {

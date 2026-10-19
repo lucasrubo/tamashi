@@ -849,8 +849,21 @@ void Shell::setTaskman(bool claim)
 // Monitor de cada janela (targetScreen no IslandWindow.qml), se ainda existir.
 static QScreen *targetScreenOf(QQuickWindow *window)
 {
-    auto *target = window->property("targetScreen").value<QScreen *>();
-    return target && QGuiApplication::screens().contains(target) ? target : nullptr;
+    // Do Qt.application.screens vem um Screen do QML (QQuickScreenInfo), não
+    // um QScreen: o cast dava nulo e a recomposição (standby, monitor
+    // religado) pulava todas as janelas. Acha o QScreen pelo nome.
+    const QVariant value = window->property("targetScreen");
+    if (auto *target = value.value<QScreen *>())
+        return QGuiApplication::screens().contains(target) ? target : nullptr;
+    const QObject *info = value.value<QObject *>();
+    const QString name = info ? info->property("name").toString() : QString();
+    if (name.isEmpty())
+        return nullptr;
+    for (QScreen *s : QGuiApplication::screens()) {
+        if (s->name() == name)
+            return s;
+    }
+    return nullptr;
 }
 
 void Shell::fitToScreen(QQuickWindow *window)
