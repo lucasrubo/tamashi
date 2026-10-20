@@ -23,10 +23,16 @@
 #include <shellapi.h>
 #include <wtsapi32.h>
 #include <future>
+#include <utility>
 
 namespace {
 
 enum HotkeyId { ToggleIsland = 1, Panic = 2 };
+
+// Thread do hook do teclado e o pedido para ela esquecer as teclas seguradas
+// (a tela bloqueou: o soltar do Win foi para a tela de bloqueio).
+std::atomic<DWORD> g_hookThreadId{0};
+constexpr UINT kResetKeys = WM_APP + 3;
 
 constexpr wchar_t kHotkeyClass[] = L"TamashiHotkeys";
 constexpr wchar_t kShellHookClass[] = L"TamashiShellHook";
@@ -93,6 +99,10 @@ LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 && ps->DataLength >= sizeof(DWORD) && *reinterpret_cast<const DWORD *>(ps->Data) == 1)
                 recover = true;
         }
+    }
+    if (msg == WM_WTSSESSION_CHANGE && (wp == WTS_SESSION_LOCK || wp == WTS_SESSION_UNLOCK)) {
+        if (const DWORD hookThread = g_hookThreadId.load())
+            PostThreadMessageW(hookThread, kResetKeys, 0, 0);
     }
     // Acesso remoto conectando (ou voltando para o console): a resolução e
     // a escala costumam mudar junto.
@@ -236,6 +246,8 @@ void notifyTaskViewArrow(int dx, int dy)
 // Alt preso (ver Shell::releaseStuckAlt).
 std::atomic<bool> g_altDown{false};
 std::atomic<bool> g_altHeldSent{false};
+// Shift segurado, contado pelos eventos (Shift+Tab volta na seleção).
+bool g_shiftDown = false;
 
 void updateAltHeld()
 {
@@ -260,12 +272,21 @@ bool altReallyDown()
 // Setas engolidas no Win+Tab (bit por seta), para engolir também o soltar.
 unsigned g_swallowedArrows = 0;
 
-// O Win+L bloqueia a tela antes do Win↑ chegar ao hook: g_winDown ficava
-// preso e o próximo Tab (até num Alt+Tab) virava Win+Tab. Antes de tratar
-// uma combinação, confere o teclado de verdade.
-bool winReallyDown()
+// O Win segurado vem só dos eventos que o hook vê, nunca do
+// GetAsyncKeyState: com um app como administrador na frente ele volta zerado
+// (UIPI) e, numa rajada de Win+Tab, atrasado; o Tab escapava e o Windows
+// abria a visão de tarefas dele. O Win+L bloqueia a tela antes do Win↑
+// chegar aqui: o bloqueio zera tudo (kResetKeys).
+void resetHeldKeys()
 {
-    return ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+    g_winDown = false;
+    g_winCombo = false;
+    g_swallowedDuringWin = false;
+    g_taskViewActive = false;
+    g_swallowTab = false;
+    g_swallowSearchKey = false;
+    g_swallowedArrows = 0;
+    g_shiftDown = false;
 }
 
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
@@ -281,6 +302,8 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     // O Alt conta mesmo injetado: gestos do touchpad (três dedos) e
     // utilitários de notebook mandam Alt+Tab injetado, e ignorar o soltar
     // deixava o Alt "preso" e a ilha fugindo do mouse.
+    if (key->vkCode == VK_SHIFT || key->vkCode == VK_LSHIFT || key->vkCode == VK_RSHIFT)
+        g_shiftDown = down;
     if (isAltKey(key->vkCode) && down != g_altDown) {
         g_altDown = down;
         updateAltHeld();
@@ -330,7 +353,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
                 g_altTabActive = true;
                 updateAltHeld();
             }
-            notifyTaskViewStep(GetAsyncKeyState(VK_SHIFT) < 0 ? -1 : 1);
+            notifyTaskViewStep(g_shiftDown ? -1 : 1);
             g_swallowAltTab = true;
         } else {
             g_swallowAltTab = false;
@@ -338,7 +361,13 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         return 1;
     }
 
-    if (g_suspended && !isWin) {
+    // Win+Tab (e as setas dele) valem também em tela cheia, como o Alt+Tab:
+    // a ilha abre por cima do jogo em vez da visão de tarefas do Windows.
+    const bool taskViewKey = !isWin
+        && ((key->vkCode == VK_TAB && g_winTabOpensIsland && (g_winDown || g_swallowTab))
+            || ((key->vkCode == VK_LEFT || key->vkCode == VK_RIGHT || key->vkCode == VK_UP || key->vkCode == VK_DOWN)
+                && ((g_taskViewActive && g_winDown) || g_swallowedArrows)));
+    if (g_suspended && !isWin && !taskViewKey) {
         // Win+G, Win+Shift+S... no jogo: continua sendo combinação, e o
         // soltar do Win não abre a ilha.
         if (down && g_winDown)
@@ -374,13 +403,6 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
             }
         }
 
-        if (down && g_winDown && !winReallyDown()) {
-            g_winDown = false;
-            g_winCombo = false;
-            g_swallowedDuringWin = false;
-            g_taskViewActive = false;
-        }
-
         // Setas no Win+Tab: andam pela seleção (fileira para cima e para baixo).
         const int arrow = key->vkCode == VK_LEFT ? 0 : key->vkCode == VK_RIGHT ? 1
                         : key->vkCode == VK_UP ? 2 : key->vkCode == VK_DOWN ? 3 : -1;
@@ -402,7 +424,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
                 g_taskViewActive = true;
                 // Cada Tab conta (inclusive a repetição de tecla segurada);
                 // Shift+Tab volta.
-                notifyTaskViewStep(GetAsyncKeyState(VK_SHIFT) < 0 ? -1 : 1);
+                notifyTaskViewStep(g_shiftDown ? -1 : 1);
                 g_swallowTab = true;
             } else {
                 g_swallowTab = false;
@@ -428,7 +450,7 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
     if (down) {
         // Repetição da tecla segurada mantém o estado; um Win↓ "novo" depois
         // de um Win↑ perdido (tela bloqueada) recomeça do zero.
-        if (!g_winDown || !winReallyDown()) {
+        if (!g_winDown) {
             g_winDown = true;
             g_winCombo = false;
             g_swallowedDuringWin = false;
@@ -551,16 +573,31 @@ void Shell::startKeyboardHook()
     std::promise<DWORD> started;
     auto threadId = started.get_future();
     m_hookThread = std::thread([&started] {
-        // Acima da interface: o Windows dá poucos ms para o hook responder.
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        // O Windows dá poucos ms para o hook responder; se ele não roda a
+        // tempo (jogo pesado carregando, CPU no talo), a tecla vai direto
+        // para o Windows (o Alt+Tab dele aparece). Prioridade máxima.
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
         g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
         if (!g_keyboardHook)
             qWarning() << "shell: hook do teclado falhou" << GetLastError();
         MSG msg;
         PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE); // cria a fila antes de avisar
+        g_hookThreadId = GetCurrentThreadId();
         started.set_value(GetCurrentThreadId());
+        // Depois de estourar o tempo algumas vezes o Windows tira o hook sem
+        // avisar, e os atalhos paravam até reiniciar o Tamashi. De tempos em
+        // tempos instala um novo (antes de tirar o velho: sem buraco).
+        const UINT_PTR rehook = SetTimer(nullptr, 0, 10000, nullptr);
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            if (msg.message == kWatchPresses && !g_mouseHook) {
+            if (msg.message == kResetKeys) {
+                resetHeldKeys();
+            } else if (msg.message == WM_TIMER && msg.wParam == rehook) {
+                if (HHOOK fresh = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0)) {
+                    const HHOOK old = std::exchange(g_keyboardHook, fresh);
+                    if (old)
+                        UnhookWindowsHookEx(old);
+                }
+            } else if (msg.message == kWatchPresses && !g_mouseHook) {
                 g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nullptr), 0);
                 if (!g_mouseHook)
                     qWarning() << "shell: hook do mouse falhou" << GetLastError();
@@ -569,6 +606,7 @@ void Shell::startKeyboardHook()
                 g_mouseHook = nullptr;
             }
         }
+        KillTimer(nullptr, rehook);
         if (g_mouseHook)
             UnhookWindowsHookEx(g_mouseHook);
         if (g_keyboardHook)
@@ -1195,7 +1233,7 @@ void Shell::registerHotkeys()
     g_winTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
                               .value(QStringLiteral("winTab"), QStringLiteral("island")).toString() == u"island";
     g_altTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
-                              .value(QStringLiteral("altTab"), QStringLiteral("windows")).toString() == u"island";
+                              .value(QStringLiteral("altTab"), QStringLiteral("island")).toString() == u"island";
 
     UnregisterHotKey(m_hotkeyWindow, ToggleIsland);
     UnregisterHotKey(m_hotkeyWindow, Panic);

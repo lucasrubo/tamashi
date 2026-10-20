@@ -21,7 +21,7 @@ ConfigSection {
         keywords: "atalho alternar janelas trocar"
         Segmented {
             options: [{ label: "Abre a ilha", value: "island" }, { label: "Do Windows", value: "windows" }]
-            current: sec.value("hotkeys.altTab", "windows")
+            current: sec.value("hotkeys.altTab", "island")
             onPicked: value => sec.set("hotkeys.altTab", value)
         }
     }
