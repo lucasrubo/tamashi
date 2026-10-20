@@ -1,7 +1,7 @@
 import QtQuick
 import Tamashi
 
-// Config > Notas: a pasta das notas e ligar o Tamashi às IAs (MCP).
+// Config > Funcionalidades > Notas: a pasta das notas e ligar o Tamashi às IAs (MCP).
 ConfigSection {
     id: sec
     property string connectMessage: ""
@@ -16,12 +16,12 @@ ConfigSection {
 
     SettingRow {
         label: "Pasta das notas"
-        section: "Notas"
+        section: "Funcionalidades · Notas"
         keywords: "notas pasta caminho obsidian vault onedrive"
         Row {
             spacing: 6
             Rectangle {
-                width: Math.min(260, sec.tab.layoutWidth - (sec.tab.compact ? 0 : 230))
+                width: Math.min(260, sec.tab.listWidth - (sec.tab.compact ? 0 : 230))
                 height: 28
                 radius: 14
                 color: Qt.alpha(sec.text.primary, 0.05)
@@ -72,7 +72,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Conectar às IAs deste PC"
-        section: "Notas"
+        section: "Funcionalidades · Notas"
         keywords: "mcp ia inteligência artificial notas conectar claude desktop cursor windsurf gemini lm studio vs code copilot"
         PillButton {
             label: "Conectar"
@@ -81,14 +81,14 @@ ConfigSection {
         }
     }
     SettingNote {
-        section: "Notas"
-        visible: sec.connectMessage !== "" && !sec.tab.filtering && sec.tab.section === "Notas"
+        section: "Funcionalidades · Notas"
+        visible: sec.connectMessage !== "" && !sec.tab.filtering && sec.tab.section === section
         text: sec.connectMessage
         color: sec.text.accent
     }
     SettingRow {
         label: "Outra IA (MCP)"
-        section: "Notas"
+        section: "Funcionalidades · Notas"
         keywords: "mcp ia json configuração comando chatgpt codex cline zed outra"
         Row {
             spacing: 6
@@ -104,7 +104,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Claude Code"
-        section: "Notas"
+        section: "Funcionalidades · Notas"
         keywords: "mcp claude code terminal comando notas"
         PillButton {
             label: sec.copied === "claude" ? "Copiado" : "Copiar o comando"
@@ -112,7 +112,7 @@ ConfigSection {
         }
     }
     SettingNote {
-        section: "Notas"
+        section: "Funcionalidades · Notas"
         text: "As notas são arquivos .md nessa pasta (abrem no Obsidian também) e ficam só no seu PC. "
             + "Conectada, a IA lê, busca, cria e organiza as notas pelo Tamashi (MCP), sem sair da pasta; "
             + "o que ela apaga vai para a lixeira das notas. O botão Conectar acha Claude Desktop, Cursor, Windsurf, "

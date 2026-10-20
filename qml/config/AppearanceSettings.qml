@@ -1,8 +1,8 @@
 import QtQuick
 import Tamashi
 
-// Config > Aparência: a Tama, o estilo da ilha e o aro, a cor de
-// destaque e a moldura.
+// Config > Aparência: tema e cores, o visual da ilha e do aro, a moldura,
+// a Tama e o som nas bolhas.
 ConfigSection {
     id: sec
     readonly property bool floating: value("island.style", "notch") === "floating"
@@ -10,9 +10,10 @@ ConfigSection {
         Config.setValue("tokens", path, v)
     }
 
+    // ---- Tema e cores ----------------------------------------------------
     SettingRow {
         label: "Tema"
-        section: "Aparência"
+        section: "Aparência · Tema e cores"
         keywords: "claro escuro light dark branco preto modo sistema windows beta"
         // Escuro por padrão. O claro ainda é beta; "Do Windows" segue o modo
         // de apps do Windows (claro ou escuro).
@@ -32,7 +33,7 @@ ConfigSection {
                                         branco: "Branco", creme: "Creme", rosa: "Rosa", menta: "Menta", lavanda: "Lavanda" })
         readonly property string current: sec.value("appearance.base." + scheme, "") || choices[0] || ""
         label: "Cor da ilha"
-        section: "Aparência"
+        section: "Aparência · Tema e cores"
         keywords: "fundo preto escuro grafite creme rosa branco menta lavanda azulado cor ilha base"
         Row {
             spacing: 8
@@ -62,34 +63,74 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Tama"
-        section: "Aparência"
-        keywords: "mascote alma"
-        Toggle {
-            checked: sec.value("mascot.enabled", false)
-            onToggled: value => sec.set("mascot.enabled", value)
+        label: "Cor de destaque"
+        section: "Aparência · Tema e cores"
+        keywords: "tema cor acento branco vermelho azul roxo verde"
+        Row {
+            spacing: 8
+            Repeater {
+                model: ["branco", "vermelho", "azul", "roxo", "verde"]
+                delegate: Rectangle {
+                    required property string modelData
+                    readonly property bool on: sec.value("mascot.theme", "branco") === modelData
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: sec.tab.tokens.themes[modelData].accent
+                    border.width: on ? 2 : 0
+                    border.color: sec.text.primary
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sec.set("mascot.theme", parent.modelData)
+                    }
+                }
+            }
         }
     }
     SettingRow {
-        label: "Tamanho da Tama"
-        section: "Aparência"
+        label: "Transparência"
+        section: "Aparência · Tema e cores"
+        keywords: "opacidade moldura ilha"
         Stepper {
-            // Valores antigos (até 160) caem na faixa nova, como na ilha.
-            value: Math.max(28, Math.min(48, sec.value("mascot.size", 36)))
-            step: 4
-            from: 28
-            to: 48
-            onChanged: value => sec.set("mascot.size", value)
+            value: Math.round((1 - (sec.tab.tokens.frame.opacity === undefined ? 1 : sec.tab.tokens.frame.opacity)) * 100)
+            step: 2
+            to: 70
+            unit: "%"
+            onChanged: value => sec.setToken("frame.opacity", Math.round(100 - value) / 100)
         }
     }
+
+    // ---- Ilha --------------------------------------------------------------
     SettingRow {
         label: "Estilo da ilha"
-        section: "Aparência"
+        section: "Aparência · Ilha"
         keywords: "notch flutuante pílula solta windows island aro"
         Segmented {
             options: [{ label: "Presa à moldura", value: "notch" }, { label: "Flutuante", value: "floating" }]
             current: sec.value("island.style", "notch")
             onPicked: value => sec.set("island.style", value)
+        }
+    }
+    SettingRow {
+        label: "Ilha recolhida"
+        section: "Aparência · Ilha"
+        keywords: "fechada ponto hora relógio"
+        // Solta, ela sempre mostra a hora.
+        available: !sec.floating
+        Segmented {
+            options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }, { label: "Escondida", value: "hidden" }]
+            current: sec.value("island.collapsed", "dot")
+            onPicked: value => sec.set("island.collapsed", value)
+        }
+    }
+    SettingRow {
+        label: "Segundos no relógio"
+        section: "Aparência · Ilha"
+        keywords: "hora relógio"
+        Toggle {
+            checked: sec.value("clock.seconds", false)
+            onToggled: value => sec.set("clock.seconds", value)
         }
     }
     SettingRow {
@@ -101,7 +142,7 @@ ConfigSection {
                                         sunset: "Sunset", ocean: "Ocean", claude: "Claude", neon: "Neon", mono: "Mono" })
         readonly property var current: sec.value("island.rim.color", "hairline")
         label: "Aro"
-        section: "Aparência"
+        section: "Aparência · Ilha"
         keywords: "aro borda degradê gradiente cor apple aurora sunset ocean claude neon mono"
         available: sec.floating
         Row {
@@ -146,7 +187,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Espessura do aro"
-        section: "Aparência"
+        section: "Aparência · Ilha"
         keywords: "aro borda fino médio grosso"
         available: sec.floating
         Segmented {
@@ -157,7 +198,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Degradê girando"
-        section: "Aparência"
+        section: "Aparência · Ilha"
         keywords: "aro animação girar movimento"
         available: sec.floating
         Toggle {
@@ -167,7 +208,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Brilho do aro"
-        section: "Aparência"
+        section: "Aparência · Ilha"
         keywords: "aro glow brilho halo"
         available: sec.floating
         Toggle {
@@ -175,35 +216,17 @@ ConfigSection {
             onToggled: value => sec.set("island.rim.glow", value)
         }
     }
-    SettingRow {
-        label: "Cor de destaque"
-        section: "Aparência"
-        keywords: "tema cor acento branco vermelho azul roxo verde"
-        Row {
-            spacing: 8
-            Repeater {
-                model: ["branco", "vermelho", "azul", "roxo", "verde"]
-                delegate: Rectangle {
-                    required property string modelData
-                    readonly property bool on: sec.value("mascot.theme", "branco") === modelData
-                    width: 22
-                    height: 22
-                    radius: 11
-                    color: sec.tab.tokens.themes[modelData].accent
-                    border.width: on ? 2 : 0
-                    border.color: sec.text.primary
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: sec.set("mascot.theme", parent.modelData)
-                    }
-                }
-            }
-        }
+    // O aro só existe na ilha solta.
+    SettingNote {
+        section: "Aparência · Ilha"
+        visible: !sec.floating && !sec.tab.filtering && sec.tab.section === section
+        text: "Com a ilha flutuante aparecem as opções do aro (cor, espessura, degradê e brilho)."
     }
+
+    // ---- Moldura -----------------------------------------------------------
     SettingRow {
         label: "Moldura nos lados"
-        section: "Aparência"
+        section: "Aparência · Moldura"
         keywords: "moldura borda lados cima baixo esquerda direita esconder"
         // Cada lado liga e desliga; sem moldura num lado, as janelas
         // maximizadas vão até a borda ali.
@@ -223,33 +246,67 @@ ConfigSection {
     }
     SettingRow {
         label: "Espessura da moldura"
-        section: "Aparência"
+        section: "Aparência · Moldura"
         Stepper {
             value: sec.tab.tokens.frame.thickness
             onChanged: value => sec.setToken("frame.thickness", value)
         }
     }
     SettingRow {
-        label: "Transparência"
-        section: "Aparência"
-        keywords: "opacidade"
-        Stepper {
-            value: Math.round((1 - (sec.tab.tokens.frame.opacity === undefined ? 1 : sec.tab.tokens.frame.opacity)) * 100)
-            step: 2
-            to: 70
-            unit: "%"
-            onChanged: value => sec.setToken("frame.opacity", Math.round(100 - value) / 100)
-        }
-    }
-    SettingRow {
         label: "Raio dos cantos"
-        section: "Aparência"
+        section: "Aparência · Moldura"
         keywords: "arredondado borda"
         Stepper {
             value: sec.tab.tokens.frame.radius
             step: 5
             to: 60
             onChanged: value => sec.setToken("frame.radius", value)
+        }
+    }
+
+    // ---- Tama --------------------------------------------------------------
+    SettingRow {
+        label: "Tama"
+        section: "Aparência · Tama"
+        keywords: "mascote alma"
+        Toggle {
+            checked: sec.value("mascot.enabled", false)
+            onToggled: value => sec.set("mascot.enabled", value)
+        }
+    }
+    SettingRow {
+        label: "Tamanho da Tama"
+        section: "Aparência · Tama"
+        keywords: "mascote alma"
+        Stepper {
+            // Valores antigos (até 160) caem na faixa nova, como na ilha.
+            value: Math.max(28, Math.min(48, sec.value("mascot.size", 36)))
+            step: 4
+            from: 28
+            to: 48
+            onChanged: value => sec.set("mascot.size", value)
+        }
+    }
+
+    // ---- Bolhas e som ------------------------------------------------------
+    SettingRow {
+        label: "Estilo do som"
+        section: "Aparência · Bolhas e som"
+        keywords: "música visualizer bolha linha onda áudio"
+        Segmented {
+            options: [{ label: "Formas", value: "orb" }, { label: "Linha", value: "line" }]
+            current: sec.value("clock.sound", "orb")
+            onPicked: value => sec.set("clock.sound", value)
+        }
+    }
+    SettingRow {
+        label: "Cor do som"
+        section: "Aparência · Bolhas e som"
+        keywords: "música visualizer cor roxo tema bolha"
+        Segmented {
+            options: [{ label: "Roxa", value: "music" }, { label: "Do tema", value: "theme" }]
+            current: sec.value("clock.soundColor", "music")
+            onPicked: value => sec.set("clock.soundColor", value)
         }
     }
 }

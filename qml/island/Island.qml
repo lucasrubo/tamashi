@@ -117,9 +117,10 @@ Item {
     // Altura que o conteúdo da aba atual pede; Main.qml usa como alvo da mola.
     // Horizontal: o máximo que cabe entre as margens. Vertical: a coluna de
     // conteúdo ao lado das abas.
-    // Tamanho máximo aberta (horizontal): a aba Notas pede mais espaço que
-    // as outras, para as três colunas (pastas, lista e a nota).
-    readonly property bool wideTab: currentName === "Notas"
+    // Tamanho máximo aberta (horizontal): Notas e Config pedem mais espaço
+    // que as outras, para as colunas (pastas, lista e a nota; navegação e
+    // opções).
+    readonly property bool wideTab: currentName === "Notas" || currentName === "Config"
     readonly property real maxWidthH: wideTab ? Math.max(tokens.island.expanded.width, 920) : tokens.island.expanded.width
     readonly property real maxHeightH: wideTab ? Math.max(tokens.island.expanded.height, 540) : tokens.island.expanded.height
     readonly property real layoutWidth: vertical ? 300
@@ -750,8 +751,9 @@ Item {
         y: island.vertical ? configButton.y - 6 - height
                            : powerButton.y - 4 - height
         z: 1
-        // Notas usa a largura toda da ilha (as três colunas): ali a Tama
-        // ficava por cima do "Nova pasta"; nas Notas ela descansa.
+        // Notas e Config usam a largura toda da ilha (as colunas): ali a
+        // Tama ficava por cima do "Nova pasta" e da navegação; nelas ela
+        // descansa.
         running: island.mascotOn && island.contentT > 0 && !Shell.fullscreenApp && !(island.wideTab && !island.vertical)
         opacity: running ? 1 : 0
         visible: running || opacity > 0

@@ -2,6 +2,9 @@ import QtQuick
 import Tamashi
 
 // Aba Configurações: grava só o que mudou em %APPDATA%/Tamashi e aplica na hora.
+// À esquerda, a navegação em grupos que abrem e fecham (Aparência,
+// Funcionalidades...); à direita, as opções do item escolhido. Estreita
+// (ilha nas laterais), uma coisa por vez, com voltar.
 Item {
     id: tab
 
@@ -10,21 +13,47 @@ Item {
     required property real layoutWidth
 
     readonly property var text: tokens.text
+    readonly property string iconFont: "Segoe Fluent Icons"
     readonly property real rowHeight: 38
-    readonly property real listWidth: Math.min(520, layoutWidth)
 
-    // Ilha: como ela abre e mostra as janelas. Bolhas: o que fica ao lado
-    // dela. Notificações: o que chega. Claude: a bolinha e os gráficos de
-    // uso. Aparência: cor, Tama e moldura.
-    readonly property var sections: ["Ilha", "Bolhas", "Notificações", "Claude", "Notas", "Aparência", "Teclado", "Sistema", "Sobre"]
-    property string section: "Ilha"
+    // Grupos da navegação. Item com subitens abre e fecha; a seção de cada
+    // opção (SettingRow.section) é "Grupo · Subitem", ou só o grupo.
+    readonly property var groups: [
+        { name: "Aparência", glyph: "",
+          items: ["Tema e cores", "Ilha", "Moldura", "Tama", "Bolhas e som"] },
+        { name: "Funcionalidades", glyph: "",
+          items: ["Ilha", "Bolhas e widgets", "Notificações", "Claude", "Notas"] },
+        { name: "Teclado", glyph: "", items: [] },
+        { name: "Sistema", glyph: "", items: [] },
+        { name: "Sobre", glyph: "", items: [] }
+    ]
+    property string section: "Aparência · Tema e cores"
+    // Grupo aberto na navegação (um por vez).
+    property string openGroup: "Aparência"
+
+    // Estreita (ilha nas laterais): a navegação ou as opções, com voltar.
+    readonly property bool narrow: layoutWidth < 600
+    property string pane: "nav"
+    readonly property bool showNav: narrow ? pane === "nav" && !filtering : true
+    readonly property bool showList: narrow ? pane === "options" || filtering : true
+
+    readonly property real navWidth: narrow ? layoutWidth : 184
+    readonly property real gap: 18
+    readonly property real listWidth: narrow ? layoutWidth - 14 : Math.min(520, layoutWidth - navWidth - gap - 14)
+    // Estreito: rótulo em cima, controle embaixo.
+    readonly property bool compact: listWidth < 420
 
     // Altura máxima que a ilha consegue dar (Island.maxContentHeight): a
-    // lista passa disso e rola.
+    // navegação e a lista passam disso e rolam.
     property real maxHeight: 100000
-    readonly property real listHeight: Math.min(column.implicitHeight, Math.max(120, maxHeight - header.height - 10))
-    implicitHeight: header.height + 10 + listHeight
-    implicitWidth: column.width
+    readonly property real bodyTop: searchBox.height + 10
+    readonly property real backHeight: narrow && !filtering ? 36 : 0
+    readonly property real bodyMax: Math.max(120, maxHeight - bodyTop)
+    readonly property real navHeight: Math.min(navColumn.implicitHeight, bodyMax)
+    readonly property real listHeight: Math.min(column.implicitHeight, Math.max(80, bodyMax - backHeight))
+    implicitWidth: narrow ? layoutWidth : navWidth + gap + listWidth + 14
+    implicitHeight: bodyTop + (narrow ? (showNav ? navHeight : backHeight + listHeight)
+                                      : Math.max(navHeight, listHeight))
 
     function shellValue(path, fallback) {
         let v = tab.shell
@@ -32,9 +61,6 @@ Item {
             v = v ? v[key] : undefined
         return v === undefined ? fallback : v
     }
-
-    // Estreito (ilha nas laterais): rótulo em cima, controle embaixo.
-    readonly property bool compact: layoutWidth < 420
 
     // Feedback aberto: a ilha aceita teclado (ver Island.interactive).
     property bool feedbackOpen: false
@@ -55,7 +81,11 @@ Item {
         else
             aboutSection.focusFeedback()
     }
-    onSectionChanged: { feedbackOpen = false; editingField = false }
+    onSectionChanged: {
+        feedbackOpen = false
+        editingField = false
+        flick.contentY = 0
+    }
     onQueryChanged: {
         feedbackOpen = false
         flick.contentY = 0
@@ -64,11 +94,18 @@ Item {
         searchInput.text = ""
         searchOpen = false
     }
+    // Escolhe um item da navegação (estreita: vai para as opções).
+    function pick(key) {
+        closeSearch()
+        section = key
+        if (narrow)
+            pane = "options"
+    }
 
     // Sem acento e sem caixa: "notificacao" acha "Notificações".
     function fold(s) {
         s = String(s).toLowerCase()
-        return typeof s.normalize === "function" ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s
+        return typeof s.normalize === "function" ? s.normalize("NFD").replace(/[̀-ͯ]/g, "") : s
     }
     // Todas as palavras digitadas precisam aparecer (em qualquer ordem).
     function matches(haystack) {
@@ -86,15 +123,10 @@ Item {
         return false
     }
 
-    Column {
-        id: header
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 8
-
-    // Pesquisa nas opções.
+    // Pesquisa nas opções, por cima das duas colunas.
     Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(520, tab.layoutWidth)
+        id: searchBox
+        width: tab.implicitWidth - (tab.narrow ? 0 : 14)
         height: 30
         radius: 15
         color: Qt.alpha(tab.text.primary, 0.05)
@@ -105,8 +137,8 @@ Item {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: "\uE721"
-            font.family: "Segoe Fluent Icons"
+            text: ""
+            font.family: tab.iconFont
             font.pixelSize: 12
             color: tab.text.secondary
         }
@@ -149,7 +181,7 @@ Item {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             visible: searchInput.text.length > 0 || tab.searchOpen
-            text: "\u2715"
+            text: "✕"
             color: clearArea.containsMouse ? tab.text.primary : tab.text.secondary
             font.pixelSize: 11
             MouseArea {
@@ -162,61 +194,184 @@ Item {
         }
     }
 
-    // Seções da Config, no mesmo estilo das abas da ilha.
-    Flow {
-        id: sectionBar
-        anchors.horizontalCenter: parent.horizontalCenter
-        // Do tamanho das seções, para ficar no centro; quebra em duas
-        // linhas quando a ilha é estreita (laterais).
-        width: Math.min(tab.layoutWidth, tab.sections.reduce((w, name) => w + sectionMetrics.advanceWidth(name) + 26, -4) + 2)
-        FontMetrics {
-            id: sectionMetrics
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-        }
+    // ---- Navegação: grupos que abrem e fecham ---------------------------
+    Flickable {
+        id: navFlick
+        visible: tab.showNav
+        y: tab.bodyTop
+        width: tab.navWidth
+        height: tab.navHeight
+        contentHeight: navColumn.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        // Na pesquisa os resultados ficam à direita; a navegação esmaece.
         opacity: tab.filtering ? 0.5 : 1
-        spacing: 4
-        Repeater {
-            model: tab.sections
-            delegate: Rectangle {
-                required property string modelData
-                readonly property bool on: modelData === tab.section && !tab.filtering
-                width: sectionLabel.implicitWidth + 22
-                height: 26
-                radius: 13
-                color: on ? Qt.alpha(tab.text.accent, 0.18)
-                          : (sectionArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
-                border.width: 1
-                border.color: on ? Qt.alpha(tab.text.accent, 0.4) : Qt.alpha(tab.text.primary, 0.08)
-                Text {
-                    id: sectionLabel
-                    anchors.centerIn: parent
-                    text: modelData
-                    color: parent.on ? tab.text.accent : tab.text.secondary
-                    font.pixelSize: 12
-                    font.weight: parent.on ? Font.DemiBold : Font.Normal
-                }
-                MouseArea {
-                    id: sectionArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: {
-                        tab.closeSearch()
-                        tab.section = parent.modelData
+
+        Column {
+            id: navColumn
+            width: navFlick.width
+            spacing: 2
+
+            Repeater {
+                model: tab.groups
+                delegate: Column {
+                    id: group
+                    required property var modelData
+                    readonly property bool hasItems: modelData.items.length > 0
+                    readonly property bool open: hasItems && tab.openGroup === modelData.name
+                    // O item escolhido está neste grupo.
+                    readonly property bool current: tab.section === modelData.name
+                                                    || tab.section.indexOf(modelData.name + " · ") === 0
+                    width: navColumn.width
+                    spacing: 2
+
+                    Rectangle {
+                        // Grupo sem subitens é ele mesmo o item escolhido.
+                        readonly property bool on: !group.hasItems && group.current && !tab.filtering
+                        width: parent.width
+                        height: 32
+                        radius: 8
+                        color: on ? Qt.alpha(tab.text.accent, 0.18)
+                                  : (headArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
+                        Text {
+                            id: headGlyph
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: group.modelData.glyph
+                            font.family: tab.iconFont
+                            font.pixelSize: 14
+                            color: group.current && !tab.filtering ? tab.text.accent : tab.text.secondary
+                        }
+                        Text {
+                            anchors.left: headGlyph.right
+                            anchors.leftMargin: 10
+                            anchors.right: chevron.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: group.modelData.name
+                            elide: Text.ElideRight
+                            color: parent.on ? tab.text.accent : tab.text.primary
+                            font.pixelSize: 13
+                            font.weight: group.current && !tab.filtering ? Font.DemiBold : Font.Normal
+                        }
+                        // Aberto ▾, fechado ▸.
+                        Text {
+                            id: chevron
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: group.hasItems
+                            text: group.open ? "" : ""
+                            font.family: tab.iconFont
+                            font.pixelSize: 10
+                            color: tab.text.secondary
+                        }
+                        MouseArea {
+                            id: headArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (group.hasItems)
+                                    tab.openGroup = group.open ? "" : group.modelData.name
+                                else
+                                    tab.pick(group.modelData.name)
+                            }
+                        }
+                    }
+
+                    // Subitens do grupo aberto.
+                    Repeater {
+                        model: group.open ? group.modelData.items : []
+                        delegate: Rectangle {
+                            required property string modelData
+                            readonly property string key: group.modelData.name + " · " + modelData
+                            readonly property bool on: tab.section === key && !tab.filtering
+                            x: 24
+                            width: group.width - x
+                            height: 28
+                            radius: 8
+                            color: on ? Qt.alpha(tab.text.accent, 0.18)
+                                      : (itemArea.containsMouse ? Qt.alpha(tab.text.primary, 0.07) : "transparent")
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 12
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: parent.modelData
+                                elide: Text.ElideRight
+                                color: parent.on ? tab.text.accent : tab.text.secondary
+                                font.pixelSize: 12
+                                font.weight: parent.on ? Font.DemiBold : Font.Normal
+                            }
+                            MouseArea {
+                                id: itemArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: tab.pick(parent.key)
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    // ---- Opções do item escolhido (ou os resultados da pesquisa) --------
+    // Estreita: voltar para a navegação e o caminho do item.
+    Item {
+        id: backBar
+        visible: tab.showList && tab.backHeight > 0
+        y: tab.bodyTop
+        width: tab.listWidth
+        height: 28
+        Rectangle {
+            id: backButton
+            width: 28
+            height: 28
+            radius: 14
+            color: backArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : "transparent"
+            Text {
+                anchors.centerIn: parent
+                text: ""
+                font.family: tab.iconFont
+                font.pixelSize: 12
+                color: backArea.containsMouse ? tab.text.accent : tab.text.secondary
+            }
+            MouseArea {
+                id: backArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: tab.pane = "nav"
+            }
+        }
+        Text {
+            anchors.left: backButton.right
+            anchors.leftMargin: 8
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: tab.section
+            elide: Text.ElideRight
+            color: tab.text.primary
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
     }
 
-    // Opções numa área com rolagem: na seção cheia (Ilha) ou com a ilha
-    // baixa, o fim da lista era cortado.
+    // Opções numa área com rolagem: na seção cheia ou com a ilha baixa, o
+    // fim da lista era cortado.
+    // Some só pela opacidade: invisível, a Column não refaz as alturas
+    // quando a seção muda e sobrava o vão da seção anterior.
     Flickable {
         id: flick
-        anchors.top: header.bottom
-        anchors.topMargin: 10
-        anchors.horizontalCenter: parent.horizontalCenter
+        opacity: tab.showList ? 1 : 0
+        enabled: tab.showList
+        x: tab.narrow ? 0 : tab.navWidth + tab.gap
+        y: tab.bodyTop + tab.backHeight
         width: column.width + 14
         height: tab.listHeight
         contentWidth: width
@@ -240,12 +395,12 @@ Item {
             color: tab.text.secondary
             font.pixelSize: 13
         }
+        AppearanceSettings { tab: tab }
         IslandSettings { tab: tab }
         BubbleSettings { tab: tab }
         NotificationSettings { tab: tab }
         ClaudeSettings { tab: tab }
         NotesSettings { tab: tab }
-        AppearanceSettings { tab: tab }
         KeyboardSettings { tab: tab }
         SystemSettings { tab: tab }
         AboutSettings { id: aboutSection; tab: tab }
@@ -273,7 +428,7 @@ Item {
 
     // Barrinha de posição da rolagem.
     Rectangle {
-        visible: flick.interactive
+        visible: tab.showList && flick.interactive
         x: flick.x + flick.width - width
         y: flick.y + flick.visibleArea.yPosition * flick.height
         width: 4

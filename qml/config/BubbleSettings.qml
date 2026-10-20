@@ -1,8 +1,8 @@
 import QtQuick
 import Tamashi
 
-// Config > Bolhas: o som, os fixados à esquerda, os widgets e os painéis
-// mandados para a borda.
+// Config > Funcionalidades > Bolhas e widgets: os fixados à esquerda, os
+// widgets e os painéis mandados para a borda.
 ConfigSection {
     id: sec
 
@@ -25,28 +25,8 @@ ConfigSection {
     }
 
     SettingRow {
-        label: "Estilo do som"
-        section: "Bolhas"
-        keywords: "música visualizer bolha linha onda áudio"
-        Segmented {
-            options: [{ label: "Formas", value: "orb" }, { label: "Linha", value: "line" }]
-            current: sec.value("clock.sound", "orb")
-            onPicked: value => sec.set("clock.sound", value)
-        }
-    }
-    SettingRow {
-        label: "Cor do som"
-        section: "Bolhas"
-        keywords: "música visualizer cor roxo tema"
-        Segmented {
-            options: [{ label: "Roxa", value: "music" }, { label: "Do tema", value: "theme" }]
-            current: sec.value("clock.soundColor", "music")
-            onPicked: value => sec.set("clock.soundColor", value)
-        }
-    }
-    SettingRow {
         label: "Adicionar widget à esquerda"
-        section: "Bolhas"
+        section: "Funcionalidades · Bolhas e widgets"
         keywords: "bolha fixar widget cpu memória ram bateria mídia esquerda"
         Segmented {
             options: [{ label: "CPU", value: "cpu" }, { label: "Memória", value: "ram" },
@@ -79,12 +59,12 @@ ConfigSection {
             sec.set("widgets.corners", m)
         }
         label: "Fora da ilha"
-        section: "Bolhas"
+        section: "Funcionalidades · Bolhas e widgets"
         keywords: "widget canto lateral borda desacoplar enviar mídia claude notificações bandeja calendário energia controles"
         available: entries.length > 0
         // Cada painel fora vira um chip com o lugar; o × traz de volta.
         Flow {
-            width: Math.min(360, sec.tab.layoutWidth - (sec.tab.compact ? 0 : 160))
+            width: Math.min(360, sec.tab.listWidth - (sec.tab.compact ? 0 : 160))
             spacing: 4
             layoutDirection: sec.tab.compact ? Qt.LeftToRight : Qt.RightToLeft
             Repeater {
@@ -99,7 +79,7 @@ ConfigSection {
     }
     // Como mandar um painel para fora.
     SettingNote {
-        section: "Bolhas"
+        section: "Funcionalidades · Bolhas e widgets"
         text: "Botão direito no sino, na bandeja, no Claude, na hora (Calendário), na energia, nos controles ou "
             + "no botão da mídia (ou na bolha do som): Enviar para um canto ou para o meio de uma lateral da tela. Lá ele fica "
             + "guardado na moldura (um traço) e abre com o mouse naquele trecho da borda."
@@ -108,13 +88,13 @@ ConfigSection {
         id: pinsRow
         readonly property var items: sec.value("island.bubbles.left", [])
         label: "Fixados à esquerda"
-        section: "Bolhas"
+        section: "Funcionalidades · Bolhas e widgets"
         keywords: "bolha fixar app script pasta esquerda remover"
         available: items.length > 0
         // Cada fixado vira um chip; a seta traz para perto da ilha (na
         // ilha, dá para arrastar a bolha também) e o × tira.
         Flow {
-            width: Math.min(360, sec.tab.layoutWidth - (sec.tab.compact ? 0 : 160))
+            width: Math.min(360, sec.tab.listWidth - (sec.tab.compact ? 0 : 160))
             spacing: 4
             layoutDirection: sec.tab.compact ? Qt.LeftToRight : Qt.RightToLeft
             Repeater {
@@ -132,7 +112,7 @@ ConfigSection {
     }
     SettingRow {
         label: "\"Fixar no Tamashi\" no Explorer"
-        section: "Bolhas"
+        section: "Funcionalidades · Bolhas e widgets"
         keywords: "botão direito menu contexto explorer fixar arquivo pasta app script"
         Toggle {
             checked: Pins.explorerMenu

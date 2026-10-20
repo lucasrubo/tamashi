@@ -1,13 +1,13 @@
 import QtQuick
 import Tamashi
 
-// Config > Notificações: as do Windows na ilha, o resumo e o som.
+// Config > Funcionalidades > Notificações: as do Windows na ilha, o resumo e o som.
 ConfigSection {
     id: sec
 
     SettingRow {
         label: "Notificações do Windows"
-        section: "Notificações"
+        section: "Funcionalidades · Notificações"
         Toggle {
             checked: sec.value("notifications.enabled", true)
             onToggled: value => sec.set("notifications.enabled", value)
@@ -15,7 +15,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Resumo numa linha na ilha"
-        section: "Notificações"
+        section: "Funcionalidades · Notificações"
         keywords: "notificação resumo linha pílula aviso"
         Toggle {
             checked: sec.value("notifications.summary", true)
@@ -24,7 +24,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Volume do som"
-        section: "Notificações"
+        section: "Funcionalidades · Notificações"
         keywords: "som volume tama notificação mudo alto baixo"
         Row {
             spacing: 8

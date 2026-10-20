@@ -1,13 +1,14 @@
 import QtQuick
 import Tamashi
 
-// Config > Ilha: onde ela mora, como abre e como mostra as janelas.
+// Config > Funcionalidades > Ilha: onde ela mora, como abre e como mostra
+// as janelas.
 ConfigSection {
     id: sec
 
     SettingRow {
         label: "Posição da ilha"
-        section: "Ilha"
+        section: "Funcionalidades · Ilha"
         keywords: "lugar borda canto topo cima baixo esquerda direita lateral"
         // Mini tela: clica na borda ou no canto onde a ilha deve morar.
         Rectangle {
@@ -54,7 +55,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Abrir com"
-        section: "Ilha"
+        section: "Funcionalidades · Ilha"
         keywords: "hover clique mouse passar widgets borda painéis"
         Segmented {
             options: [{ label: "Hover", value: "hover" }, { label: "Clique", value: "click" }]
@@ -63,28 +64,8 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Ilha recolhida"
-        section: "Ilha"
-        keywords: "fechada ponto hora relógio"
-        // Solta, ela sempre mostra a hora.
-        available: sec.value("island.style", "notch") !== "floating"
-        Segmented {
-            options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }, { label: "Escondida", value: "hidden" }]
-            current: sec.value("island.collapsed", "dot")
-            onPicked: value => sec.set("island.collapsed", value)
-        }
-    }
-    SettingRow {
-        label: "Segundos no relógio"
-        section: "Ilha"
-        Toggle {
-            checked: sec.value("clock.seconds", false)
-            onToggled: value => sec.set("clock.seconds", value)
-        }
-    }
-    SettingRow {
         label: "Janelas abertas"
-        section: "Ilha"
+        section: "Funcionalidades · Ilha"
         keywords: "apps grade rolagem layout"
         Segmented {
             options: [{ label: "Grade", value: "grid" }, { label: "Rolagem", value: "row" }]
@@ -95,7 +76,7 @@ ConfigSection {
     // Só na rolagem: quantas fileiras à mostra e quantos blocos em cada.
     SettingRow {
         label: "Fileiras à mostra"
-        section: "Ilha"
+        section: "Funcionalidades · Ilha"
         keywords: "janelas apps rolagem linhas"
         available: sec.value("apps.layout", "row") === "row"
         Stepper {
@@ -109,7 +90,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Janelas por fileira"
-        section: "Ilha"
+        section: "Funcionalidades · Ilha"
         keywords: "apps rolagem itens colunas linha"
         available: sec.value("apps.layout", "row") === "row"
         Stepper {
@@ -124,7 +105,7 @@ ConfigSection {
     }
     SettingRow {
         label: "Janelas só com ícones"
-        section: "Ilha"
+        section: "Funcionalidades · Ilha"
         keywords: "apps compacto título"
         Toggle {
             checked: sec.value("apps.iconsOnly", false)
