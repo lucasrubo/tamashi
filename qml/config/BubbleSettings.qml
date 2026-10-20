@@ -45,7 +45,8 @@ ConfigSection {
             return all.concat(list.map(p => ({ spot: k, panel: p })))
         }, [])
         readonly property var names: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
-                                        calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas" })
+                                        calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas",
+                                        desktops: "Áreas de trabalho" })
         readonly property var glyphs: ({ "top-left": "↖", "top": "↑", "top-right": "↗", "left": "←", "right": "→",
                                          "bottom-left": "↙", "bottom": "↓", "bottom-right": "↘" })
         // Tira um painel do lugar (volta para a ilha).

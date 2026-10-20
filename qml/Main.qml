@@ -37,10 +37,20 @@ QtObject {
     }
     Component.onCompleted: syncScreens()
 
+    // As janelas de todas as telas (um painel mandado para outra tela abre lá).
+    function windowList() {
+        const out = []
+        for (let i = 0; i < windows.count; ++i)
+            if (windows.objectAt(i))
+                out.push(windows.objectAt(i))
+        return out
+    }
+
     property Instantiator windows: Instantiator {
         model: app.screens
         delegate: IslandWindow {
             required property string screenName
+            family: app
             // O monitor saindo: até a janela ir embora, fica no principal.
             targetScreen: app.screenNamed(screenName) || Qt.application.screens[0]
         }

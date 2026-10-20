@@ -7,6 +7,8 @@
 #include <QProcess>
 #include <QTemporaryDir>
 
+#include <windows.h>
+
 namespace {
 
 const QString kTaskName = QStringLiteral("Tamashi");
@@ -27,6 +29,16 @@ int schtasks(const QStringList &args)
         qWarning().noquote() << "autostart: schtasks" << args.value(0) << "saiu" << p.exitCode()
                              << QString::fromLocal8Bit(p.readAll()).trimmed();
     return p.exitCode();
+}
+
+// Caminho deste exe pelo Windows: a subida consulta a tarefa antes de
+// existir o QGuiApplication, e aí o applicationFilePath() vem vazio (e todo
+// exe parecia ser o da tarefa).
+QString exePath()
+{
+    wchar_t buf[MAX_PATH * 2];
+    const DWORD n = GetModuleFileNameW(nullptr, buf, DWORD(std::size(buf)));
+    return QDir::toNativeSeparators(QString::fromWCharArray(buf, int(n)));
 }
 
 QString escapeXml(QString s)
@@ -50,8 +62,8 @@ Task query()
     t.exists = true;
     t.logon = xml.contains("<LogonTrigger");
     t.admin = xml.contains("HighestAvailable");
-    const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
-    t.sameExe = QString::fromLocal8Bit(xml).contains(exe, Qt::CaseInsensitive);
+    const QString exe = exePath();
+    t.sameExe = !exe.isEmpty() && QString::fromLocal8Bit(xml).contains(exe, Qt::CaseInsensitive);
     return t;
 }
 
@@ -81,7 +93,7 @@ bool run()
 bool write(bool logon, bool admin)
 {
     const QString user = qEnvironmentVariable("USERDOMAIN") + u'\\' + qEnvironmentVariable("USERNAME");
-    const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    const QString exe = exePath();
     // Gatilho de logon só deste usuário; prioridade 2 = acima do normal (o
     // padrão das tarefas, 7, é abaixo do normal e atrasaria a subida).
     const QString triggers = logon

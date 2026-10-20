@@ -57,6 +57,7 @@ qt_add_qml_module(tamashi
         qml/tabs/CalendarTab.qml
         qml/tabs/ClaudeTab.qml
         qml/tabs/ControlsTab.qml
+        qml/tabs/DesktopsTab.qml
         qml/tabs/MediaCard.qml
         qml/tabs/NotesTab.qml
         qml/tabs/NotificationsTab.qml
@@ -69,12 +70,14 @@ qt_add_qml_module(tamashi
         qml/config/ClaudeSettings.qml
         qml/config/ConfigSection.qml
         qml/config/ConfigTab.qml
+        qml/config/DesktopsSettings.qml
         qml/config/IslandSettings.qml
         qml/config/KeyboardSettings.qml
         qml/config/NotesSettings.qml
         qml/config/NotificationSettings.qml
         qml/config/PillButton.qml
         qml/config/RemovableChip.qml
+        qml/config/ScreensSettings.qml
         qml/config/Segmented.qml
         qml/config/SettingNote.qml
         qml/config/SettingRow.qml
@@ -105,6 +108,7 @@ qt_add_qml_module(tamashi
         src/updater/updater.cpp src/updater/updater.h
         src/updater/feedback.cpp src/updater/feedback.h
         src/system/keyboardlang.cpp src/system/keyboardlang.h
+        src/system/desktops.cpp src/system/desktops.h
         src/updater/supabase.h
         src/soul/soulitem.cpp src/soul/soulitem.h
 )

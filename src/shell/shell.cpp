@@ -518,6 +518,7 @@ Shell::Shell(QObject *parent)
     : QObject(parent)
 {
     s_instance = this;
+    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, &Shell::primaryScreenChanged);
     m_trim.setSingleShot(true);
     m_trim.callOnTimeout(this, &Shell::trimMemory);
 
@@ -1084,23 +1085,43 @@ bool Shell::releaseStuckAlt()
     return true;
 }
 
+QString Shell::primaryScreen() const
+{
+    QScreen *s = QGuiApplication::primaryScreen();
+    return s ? s->name() : QString();
+}
+
+// Janela com ilha (sem a propriedade, conta como com): "Ilha em: só na
+// principal" deixa as outras telas só com a moldura e os widgets.
+static bool hasIsland(QQuickWindow *w)
+{
+    const QVariant v = w->property("hasIsland");
+    return !v.isValid() || v.toBool();
+}
+
 bool Shell::isTargetWindow(QQuickWindow *window) const
 {
-    // A ilha do monitor onde está o mouse; sem janela nesse monitor, a
-    // primeira (a do monitor principal na subida).
-    if (!window)
+    // A ilha do monitor onde está o mouse; sem ilha nesse monitor, a do
+    // principal (ou a primeira).
+    if (!window || !hasIsland(window))
         return false;
     POINT p{};
     GetCursorPos(&p);
     const HMONITOR mon = MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY);
-    bool anyHere = false;
+    const HMONITOR primary = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    QQuickWindow *here = nullptr, *onPrimary = nullptr, *first = nullptr;
     for (QQuickWindow *w : std::as_const(m_windows)) {
-        if (w && MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST) == mon)
-            anyHere = true;
+        if (!w || !hasIsland(w))
+            continue;
+        const HMONITOR m = MonitorFromWindow(hwndOf(w), MONITOR_DEFAULTTONEAREST);
+        if (!first)
+            first = w;
+        if (!here && m == mon)
+            here = w;
+        if (!onPrimary && m == primary)
+            onPrimary = w;
     }
-    if (!anyHere)
-        return !m_windows.isEmpty() && m_windows.first() == window;
-    return MonitorFromWindow(hwndOf(window), MONITOR_DEFAULTTONEAREST) == mon;
+    return window == (here ? here : onPrimary ? onPrimary : first);
 }
 
 void Shell::setInputRegion(QQuickWindow *window, const QRectF &insets, qreal radius, const QRectF &island,

@@ -7,6 +7,29 @@ Window {
 
     required property var targetScreen
     screen: targetScreen
+    // Main.qml: as janelas das outras telas (painel mandado para outra tela).
+    property var family: null
+
+    // Várias telas (Config > Funcionalidades > Telas): os widgets da borda
+    // repetidos em todas ou cada um numa tela só (widgets.screens); a ilha
+    // em todas ou só na principal (as outras ficam com a moldura e os widgets).
+    readonly property var screensCfg: Config.shell.screens || {}
+    readonly property bool extend: screensCfg.widgets === "extend"
+    readonly property string homeScreen: targetScreen ? targetScreen.name : ""
+    // A principal some por um instante (troca de monitor): todas contam como ela.
+    readonly property bool isPrimary: homeScreen === Shell.primaryScreen
+                                      || !Qt.application.screens.some(s => s.name === Shell.primaryScreen)
+    readonly property bool hasIsland: screensCfg.island !== "primary" || isPrimary
+    // Tela de um painel (Estender): a gravada, ou a principal se não há ou
+    // se ela está desligada.
+    readonly property var panelScreens: (Config.shell.widgets || {}).screens || {}
+    function screenOf(panel) {
+        const n = panelScreens[panel]
+        return n && Qt.application.screens.some(s => s.name === n) ? n : Shell.primaryScreen
+    }
+    function panelHere(panel) {
+        return !extend || screenOf(panel) === homeScreen
+    }
 
     readonly property var t: Config.tokens
     readonly property real scale: t.anim.durationScale
@@ -112,7 +135,7 @@ Window {
     // Recolhida com o ponto (ou escondida) não há pílula ao lado: as bolhas
     // (som, a Tama do aviso, fixados) boiavam sozinhas longe do ponto. Só
     // com a hora ou a ilha aberta; o aviso fica no próprio ponto, vermelho.
-    readonly property bool bubblesOn: !fleeing && (expanded || clockPill) && !Account.locked
+    readonly property bool bubblesOn: hasIsland && !fleeing && (expanded || clockPill) && !Account.locked
     readonly property real bubbleD: 24
     // Na linha da pílula, a 12 px dela, soltas (sem ponte com a moldura nem
     // com a pílula); entre si encostam e somam numa gota só.
@@ -193,9 +216,11 @@ Window {
     // num mesmo lugar os painéis se empilham.
     readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
     readonly property var panelNames: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
-                                         calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas" })
+                                         calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas",
+                                         desktops: "Áreas de trabalho" })
     readonly property var panelGlyphs: ({ media: "\uE8D6", notifications: "\uEA8F", tray: "\uE712",
-                                          calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9", notes: "\uE70B" })
+                                          calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9", notes: "\uE70B",
+                                          desktops: "\uE8A9" })
     // Lista de nomes vinda da config: lista, texto ou (gravado com o bug de
     // antes) listas dentro de listas. Listas do C++ não passam no
     // Array.isArray, por isso o length.
@@ -213,7 +238,8 @@ Window {
         walk(v)
         return out
     }
-    readonly property var corners: {
+    // Todos os lugares, de todas as telas: { "right": ["claude", "media"] }.
+    readonly property var allCorners: {
         const w = Config.shell.widgets || {}
         const m = Object.assign({}, w.corners || {})
         // Versão anterior: só a mídia, em widgets.media.
@@ -226,15 +252,31 @@ Window {
             // Versão anterior: um painel por lugar (texto, não lista).
             const list = nameList(m[sp]).filter(p => panelNames[p] && seen.indexOf(p) < 0)
             seen.push(...list)
-            if (sp !== position && list.length > 0)
+            if (list.length > 0)
                 out[sp] = list
         }
         return out
     }
-    readonly property var dockedPanels: Object.keys(corners).reduce((all, k) => all.concat(corners[k]), [])
+    // No lugar da ilha o painel volta para ela; numa tela sem ilha
+    // (Estender, ilha só na principal) o lugar fica livre.
+    function shownAt(spot, panel) {
+        return spot !== position || (extend && screensCfg.island === "primary" && screenOf(panel) !== Shell.primaryScreen)
+    }
+    // Os desta tela.
+    readonly property var corners: {
+        const out = {}
+        for (const sp in allCorners) {
+            const list = allCorners[sp].filter(p => panelHere(p) && shownAt(sp, p))
+            if (list.length > 0)
+                out[sp] = list
+        }
+        return out
+    }
+    // Fora da ilha em qualquer tela: o botão deles some da ilha.
+    readonly property var dockedPanels: Object.keys(allCorners).reduce((all, k) => all.concat(allCorners[k].filter(p => shownAt(k, p))), [])
     function cornerOf(panel) {
-        for (const sp in corners)
-            if (corners[sp].indexOf(panel) >= 0)
+        for (const sp in allCorners)
+            if (allCorners[sp].indexOf(panel) >= 0 && shownAt(sp, panel))
                 return sp
         return ""
     }
@@ -247,8 +289,8 @@ Window {
     // Os que não vieram (a mídia escondida) ficam onde estavam, no fim.
     function arrange(spot, rows, buttons) {
         const all = rows.reduce((a, r) => a.concat(r), []).concat(buttons)
-        const m = Object.assign({}, corners)
-        m[spot] = all.concat((corners[spot] || []).filter(p => all.indexOf(p) < 0))
+        const m = Object.assign({}, allCorners)
+        m[spot] = all.concat((allCorners[spot] || []).filter(p => all.indexOf(p) < 0))
         const beside = besideList.filter(p => all.indexOf(p) < 0)
         for (const r of rows)
             beside.push(...r.slice(1))
@@ -261,30 +303,43 @@ Window {
         Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
         Config.setValue("shell", "widgets.buttons", buttonList.filter(p => p !== panel).concat(on ? [panel] : []))
     }
-    // Manda o painel para um lugar ("" = de volta para a ilha). Se já há
-    // painéis lá, ele entra embaixo deles (empilha).
-    function dock(panel, spot) {
+    // Manda o painel para um lugar ("" = de volta para a ilha), na tela
+    // `screen` (Estender; vazio = a desta janela). Se já há painéis lá,
+    // ele entra embaixo deles (empilha).
+    function dock(panel, spot, screen) {
         if (besideList.indexOf(panel) >= 0)
             Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
         const m = {}
-        for (const sp in corners) {
-            const list = corners[sp].filter(p => p !== panel)
+        for (const sp in allCorners) {
+            const list = allCorners[sp].filter(p => p !== panel)
             if (list.length > 0)
                 m[sp] = list
         }
         if (spot !== "")
             m[spot] = (m[spot] || []).concat([panel])
-        console.info("enviar:", panel, "->", spot === "" ? "ilha" : spot, JSON.stringify(m))
+        const where = extend && spot !== "" ? (screen || homeScreen) : ""
+        console.info("enviar:", panel, "->", spot === "" ? "ilha" : spot, where, JSON.stringify(m))
+        if (where !== "") {
+            const sc = Object.assign({}, panelScreens)
+            sc[panel] = where
+            Config.setValue("shell", "widgets.screens", sc)
+        }
         Config.setValue("shell", "widgets.corners", m)
         // Mostra onde ficou: o painel abre lá por um instante, e a pílula diz.
         const names = sendMenu.cornerNames
         peek("", panelNames[panel] + (spot === "" ? " voltou para a ilha" : " → " + names[spot].toLowerCase()), "", "")
         if (spot !== "")
             Qt.callLater(() => {
-                for (const e of edgeItems)
-                    if (e.corner === spot)
-                        e.reveal()
+                for (const w of windowList())
+                    if (where === "" || w.homeScreen === where)
+                        for (const e of w.edgeItems)
+                            if (e.corner === spot)
+                                e.reveal()
             })
+    }
+    // Esta e as janelas das outras telas.
+    function windowList() {
+        return family ? family.windowList() : [root]
     }
     function openSendMenu(panel, x, y) {
         sendMenu.openFor(panel, x, y)
@@ -294,6 +349,18 @@ Window {
     // De uma bolha (collapse): a ilha pode ter aberto no caminho, fecha.
     // De dentro da ilha aberta (a hora, um atalho), ela fica como está.
     function openDocked(panel, collapse) {
+        if (openDockedHere(panel, collapse))
+            return true
+        // Mandado para outra tela (Estender): abre lá.
+        for (const w of windowList())
+            if (w !== root && w.openDockedHere(panel, false)) {
+                if (collapse !== false)
+                    expanded = false
+                return true
+            }
+        return false
+    }
+    function openDockedHere(panel, collapse) {
         for (const e of edgeItems)
             if (e.has(panel)) {
                 if (collapse !== false)
@@ -327,11 +394,11 @@ Window {
     readonly property real openH: Math.min(islandItem.preferredHeight - edgeGapH, vertical ? height - 120 : islandItem.maxHeightH)
     readonly property real span: t.island.collapsed.width
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
-    readonly property real targetW: fleeing ? 0 : expanded ? openW
+    readonly property real targetW: fleeing || !hasIsland ? 0 : expanded ? openW
                                   : peeking ? peekLong
                                   : clockPill ? (vertical ? pillDeep : pillLong)
                                   : (vertical || corner ? 0 : span)
-    readonly property real targetH: fleeing ? 0 : expanded ? openH
+    readonly property real targetH: fleeing || !hasIsland ? 0 : expanded ? openH
                                   : peeking ? pillDeep
                                   : clockPill ? (vertical ? pillTall : pillDeep)
                                   : (vertical ? span : 0)
@@ -354,12 +421,16 @@ Window {
 
     // Janelas minimizadas encolhem para a ilha (e voltam dela): a caixa da
     // ilha como está, com um mínimo para a animação não sumir num ponto.
-    readonly property rect minimizeTarget: boxFor(Math.max(iw, 48), Math.max(ih, t.frame.thickness + 8))
+    // Tela sem ilha: o Windows anima como sempre.
+    readonly property rect minimizeTarget: hasIsland ? boxFor(Math.max(iw, 48), Math.max(ih, t.frame.thickness + 8)) : Qt.rect(0, 0, 0, 0)
     onMinimizeTargetChanged: Shell.setMinimizeTarget(root, minimizeTarget)
 
     // Para o shader, a ilha passa das bordas que toca, escondendo os cantos
     // daquele lado.
     readonly property rect islandRect: {
+        // Sem ilha nesta tela: fora da janela, o shader nem a vê.
+        if (!hasIsland)
+            return Qt.rect(-4000, -4000, 0, 0)
         const b = boxFor(iw, ih), r = t.island.radius
         // Solta: a caixa como é, com os quatro cantos redondos.
         if (floating)
@@ -404,8 +475,8 @@ Window {
         const th = t.frame.thickness
         // Fugiu (Alt): só a moldura pega clique. Espera a ilha encolher antes,
         // porque o recorte também corta o desenho e ela sumiria seca.
-        if (fleeMasked) {
-            Shell.setInputRegion(root, frameInsets, t.frame.radius, Qt.rect(0, 0, 0, 0))
+        if (fleeMasked || !hasIsland) {
+            Shell.setInputRegion(root, frameInsets, t.frame.radius, Qt.rect(0, 0, 0, 0), hasIsland ? [] : edgeMask)
             return
         }
         // Recolhida já cobre o tamanho para onde a mola vai (o resumo da
@@ -486,6 +557,11 @@ Window {
     Connections {
         target: Config
         function onChanged() { root.applyMask(root.expanded) }
+    }
+    onHasIslandChanged: {
+        if (!hasIsland)
+            expanded = false
+        applyMask(expanded)
     }
 
     // Alt segurado com o mouse sobre a ilha: ela some e deixa clicar no que
@@ -608,7 +684,7 @@ Window {
         // som o NotificationService toca uma vez só, não por monitor).
         // Aberta, só conta como não lida.
         function onArrived(app, title, body) {
-            if (!root.notifyOn || !root.visible || root.expanded || root.fleeing)
+            if (!root.notifyOn || !root.hasIsland || !root.visible || root.expanded || root.fleeing)
                 return
             alertBubble.burst()
             if (root.peekOn) {
@@ -707,6 +783,7 @@ Window {
 
         Island {
             id: islandItem
+            visible: root.hasIsland
             // Fugindo: o conteúdo some antes da forma terminar de encolher.
             opacity: root.fleeing ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -726,9 +803,10 @@ Window {
             tokens: root.t
             // Mídia virou parte dos Controles; Controles, Bandeja, Config e
             // Energia abrem pelos botões da ilha. Configs antigas ainda as listam.
-            // Notas na borda: a aba sai da ilha.
+            // Notas e Áreas na borda: a aba sai da ilha.
             tabs: Config.shell.tabs.filter(t => ["Mídia", "Controles", "Bandeja", "Config", "Energia"].indexOf(t) < 0
-                                               && !(t === "Notas" && root.dockedPanels.indexOf("notes") >= 0))
+                                               && !(t === "Notas" && root.dockedPanels.indexOf("notes") >= 0)
+                                               && !(t === "Áreas de trabalho" && root.dockedPanels.indexOf("desktops") >= 0))
             onNotesPopOut: path => root.openNotesWindow(path, "")
             shell: Config.shell
             expanded: root.expanded

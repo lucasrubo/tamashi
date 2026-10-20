@@ -122,7 +122,7 @@ Item {
     // opções).
     readonly property bool wideTab: currentName === "Notas" || currentName === "Config"
     readonly property real maxWidthH: wideTab ? Math.max(tokens.island.expanded.width, 920) : tokens.island.expanded.width
-    readonly property real maxHeightH: wideTab ? Math.max(tokens.island.expanded.height, 540) : tokens.island.expanded.height
+    readonly property real maxHeightH: wideTab ? Math.max(tokens.island.expanded.height, 620) : tokens.island.expanded.height
     readonly property real layoutWidth: vertical ? 300
         : maxWidthH - 36 - 2 * sideWidth
     // Horizontal: a ilha encolhe até a largura que a aba pede (implicitWidth),
@@ -148,7 +148,9 @@ Item {
     // energia. Com a energia ali, as duas passam da margem do lado e o
     // conteúdo sobe uma linha para não ficar por cima da hora.
     readonly property bool powerHere: !isDocked("power")
-    readonly property real clockRow: vertical || !powerHere ? 0 : 22
+    // Sem a energia ali, a hora fica sozinha no canto, ao lado do conteúdo;
+    // as abas largas (Notas, Config) ocupam até lá e passavam por cima dela.
+    readonly property real clockRow: vertical || !(powerHere || wideTab) ? 0 : 22
     // Respiro entre as abas e o conteúdo (horizontal).
     readonly property real tabsGap: 4
     // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
@@ -174,6 +176,7 @@ Item {
     // (Controles, nas laterais quando ainda listados).
     readonly property var tabGlyphs: ({
         "Apps": "\uE7C4",
+        "Áreas de trabalho": "\uE8A9",
         "Pesquisa": "",
         "Notas": "\uE70B",
         "Controles": ""
@@ -552,13 +555,13 @@ Item {
                             island.currentTab = index
                         }
                     }
-                    // Notas: botão direito manda a aba para um lugar da borda.
+                    // Notas e Áreas: botão direito manda a aba para um lugar da borda.
                     TapHandler {
                         acceptedButtons: Qt.RightButton
-                        enabled: modelData === "Notas"
+                        enabled: modelData === "Notas" || modelData === "Áreas de trabalho"
                         onTapped: point => {
                             const g = parent.mapToGlobal(point.position.x, point.position.y)
-                            island.sendRequested("notes", g.x, g.y)
+                            island.sendRequested(modelData === "Notas" ? "notes" : "desktops", g.x, g.y)
                         }
                     }
                 }
@@ -586,6 +589,7 @@ Item {
                            : island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
                            : island.currentName === "Notas" ? notesTab
+                           : island.currentName === "Áreas de trabalho" ? desktopsTab
                            : island.currentName === "Config" ? configTab
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
@@ -612,6 +616,15 @@ Item {
             layoutWidth: island.layoutWidth
             maxHeight: island.maxContentHeight
             onPopOut: path => island.notesPopOut(path)
+        }
+    }
+
+    Component {
+        id: desktopsTab
+        DesktopsTab {
+            tokens: island.tokens
+            layoutWidth: island.layoutWidth
+            onDone: island.closeFromContent()
         }
     }
 

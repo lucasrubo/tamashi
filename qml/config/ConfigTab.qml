@@ -22,7 +22,7 @@ Item {
         { name: "Aparência", glyph: "",
           items: ["Tema e cores", "Ilha", "Moldura", "Tama", "Bolhas e som"] },
         { name: "Funcionalidades", glyph: "",
-          items: ["Ilha", "Bolhas e widgets", "Notificações", "Claude", "Notas"] },
+          items: ["Ilha", "Bolhas e widgets", "Telas", "Áreas de trabalho", "Notificações", "Claude", "Notas"] },
         { name: "Teclado", glyph: "", items: [] },
         { name: "Sistema", glyph: "", items: [] },
         { name: "Sobre", glyph: "", items: [] }
@@ -52,6 +52,9 @@ Item {
     readonly property real navHeight: Math.min(navColumn.implicitHeight, bodyMax)
     readonly property real listHeight: Math.min(column.implicitHeight, Math.max(80, bodyMax - backHeight))
     implicitWidth: narrow ? layoutWidth : navWidth + gap + listWidth + 14
+    // A ilha estica a aba até a largura toda: as colunas ficam no meio dela
+    // (do canto esquerdo, a navegação ia até a hora e sobrava um vão à direita).
+    readonly property real originX: Math.max(0, (width - implicitWidth) / 2)
     implicitHeight: bodyTop + (narrow ? (showNav ? navHeight : backHeight + listHeight)
                                       : Math.max(navHeight, listHeight))
 
@@ -126,6 +129,7 @@ Item {
     // Pesquisa nas opções, por cima das duas colunas.
     Rectangle {
         id: searchBox
+        x: tab.originX
         width: tab.implicitWidth - (tab.narrow ? 0 : 14)
         height: 30
         radius: 15
@@ -198,6 +202,7 @@ Item {
     Flickable {
         id: navFlick
         visible: tab.showNav
+        x: tab.originX
         y: tab.bodyTop
         width: tab.navWidth
         height: tab.navHeight
@@ -325,6 +330,7 @@ Item {
     Item {
         id: backBar
         visible: tab.showList && tab.backHeight > 0
+        x: tab.originX
         y: tab.bodyTop
         width: tab.listWidth
         height: 28
@@ -370,7 +376,7 @@ Item {
         id: flick
         opacity: tab.showList ? 1 : 0
         enabled: tab.showList
-        x: tab.narrow ? 0 : tab.navWidth + tab.gap
+        x: tab.originX + (tab.narrow ? 0 : tab.navWidth + tab.gap)
         y: tab.bodyTop + tab.backHeight
         width: column.width + 14
         height: tab.listHeight
@@ -398,6 +404,8 @@ Item {
         AppearanceSettings { tab: tab }
         IslandSettings { tab: tab }
         BubbleSettings { tab: tab }
+        ScreensSettings { tab: tab }
+        DesktopsSettings { tab: tab }
         NotificationSettings { tab: tab }
         ClaudeSettings { tab: tab }
         NotesSettings { tab: tab }

@@ -5,7 +5,8 @@ import Tamashi
 // Menu do botão direito num painel da ilha (sino, bandeja, Claude, energia,
 // controles, hora, bolha do som) ou num canto: enviar o painel para um lugar
 // da borda, numa mini tela igual à da Posição da ilha (Config), ou trazer de
-// volta para a ilha. Janela própria, como o menu dos apps, para não ser
+// volta para a ilha. Em Estender (Config > Telas), uma mini tela por
+// monitor, lado a lado: o clique escolhe a tela e o lugar. Janela própria, como o menu dos apps, para não ser
 // cortada pela ilha; fecha ao clicar fora.
 Window {
     id: menu
@@ -14,6 +15,25 @@ Window {
     property string panel: ""
     readonly property var t: host.t
     readonly property string current: host.cornerOf(panel)
+    // Tela onde o painel está (Estender; "" = repetido em todas).
+    readonly property string currentScreen: current !== "" && host.extend ? host.screenOf(panel) : ""
+    // Mini telas: uma por monitor, da esquerda para a direita (Estender);
+    // repetindo, uma só, valendo para todas.
+    readonly property var screenList: {
+        if (!host.extend)
+            return [{ name: "", label: "", primary: true }]
+        const list = Qt.application.screens.slice().sort((a, b) => a.virtualX - b.virtualX || a.virtualY - b.virtualY)
+        return list.map((sc, i) => ({ name: sc.name, label: "Tela " + (i + 1), primary: sc.name === Shell.primaryScreen }))
+    }
+    readonly property bool multi: screenList.length > 1
+    // Tem ilha naquela tela (a casa dela fica ocupada).
+    function islandOn(screen) {
+        return host.screensCfg.island !== "primary" || screen === "" || screen === Shell.primaryScreen
+    }
+    // Painéis num lugar daquela tela (fora este).
+    function occupants(screen, spot) {
+        return (host.allCorners[spot] || []).filter(p => p !== menu.panel && (screen === "" || host.screenOf(p) === screen))
+    }
     readonly property bool isButton: host.buttonList.indexOf(panel) >= 0
 
     readonly property var cornerNames: ({
@@ -29,27 +49,37 @@ Window {
     // Casa sob o mouse na mini tela ("" = nenhuma): a linha de baixo diz
     // que lugar é e quem já está lá (o painel entra junto, empilhado).
     property string hoverSpot: ""
+    property string hoverScreen: ""
+    function screenLabel(name) {
+        const sc = screenList.find(x => x.name === name)
+        return multi && sc ? sc.label + " · " : ""
+    }
     readonly property string hint: {
         if (hoverSpot === "")
-            return current !== "" ? cornerNames[current] + " (aqui)" : "Escolha um lugar da borda"
-        const occupant = (host.corners[hoverSpot] || []).filter(p => p !== menu.panel).map(p => host.panelNames[p]).join(", ")
-        return cornerNames[hoverSpot] + (occupant ? " · com " + occupant : "")
+            return current !== "" ? screenLabel(currentScreen) + cornerNames[current] + " (aqui)" : "Escolha um lugar da borda"
+        const occupant = occupants(hoverScreen, hoverSpot).map(p => host.panelNames[p]).join(", ")
+        return screenLabel(hoverScreen) + cornerNames[hoverSpot] + (occupant ? " · com " + occupant : "")
     }
 
-    readonly property real cellW: 44
-    readonly property real cellH: 30
+    // Com várias telas as casas encolhem um pouco para caber lado a lado.
+    readonly property real cellW: screenList.length > 2 ? 34 : 44
+    readonly property real cellH: screenList.length > 2 ? 24 : 30
+    readonly property real screenW: 3 * cellW + 12
+    readonly property real labelH: multi ? 18 : 0
 
     transientParent: host
     screen: host.screen
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
     visible: false
-    width: 250
-    height: 8 + 24 + 3 * cellH + 12 + 6 + 20 + (actions.length > 0 ? 6 + actions.length * 30 : 0) + 8
+    width: Math.max(250, screenList.length * (screenW + 8) + 16)
+    height: 8 + 24 + labelH + 3 * cellH + 12 + 6 + 20 + (actions.length > 0 ? 6 + actions.length * 30 : 0) + 8
     onVisibleChanged: {
         Shell.watchPressOutside(menu, visible)
-        if (!visible)
+        if (!visible) {
             hoverSpot = ""
+            hoverScreen = ""
+        }
     }
     Component.onDestruction: Shell.watchPressOutside(menu, false)
     Connections {
@@ -93,62 +123,83 @@ Window {
 
             // Mini tela: a ilha (pílula clara) onde mora, o painel (pílula
             // de destaque) onde está; os outros pontos são lugares livres,
-            // mais fortes se já têm painel.
-            Item {
-                width: parent.width
-                height: 3 * menu.cellH + 12
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 3 * menu.cellW + 12
-                    height: 3 * menu.cellH + 12
-                    radius: 10
-                    color: Qt.alpha(menu.t.text.primary, 0.04)
-                    border.width: 1
-                    border.color: Qt.alpha(menu.t.text.primary, 0.12)
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: 3
-                        Repeater {
-                            model: ["top-left", "top", "top-right", "left", "", "right",
-                                    "bottom-left", "bottom", "bottom-right"]
-                            delegate: Item {
-                                id: cell
-                                required property string modelData
-                                // O meio fica vazio, mas ocupa a casa: o Grid
-                                // pula itens invisíveis e desalinharia a tela.
-                                readonly property bool slot: modelData !== ""
-                                readonly property bool island: slot && modelData === menu.host.position
-                                readonly property bool here: slot && modelData === menu.current
-                                readonly property bool free: slot && !island && !here
-                                readonly property bool taken: free && (menu.host.corners[modelData] || []).some(p => p !== menu.panel)
-                                width: menu.cellW
-                                height: menu.cellH
-                                Rectangle {
-                                    visible: cell.slot
-                                    anchors.centerIn: parent
-                                    width: cell.island ? 22 : cell.here ? 16 : cellArea.containsMouse ? 12 : 8
-                                    height: cell.island || cell.here ? 9 : cellArea.containsMouse ? 8 : 6
-                                    radius: height / 2
-                                    color: cell.here || cellArea.containsMouse ? menu.t.text.accent
-                                         : cell.island ? Qt.alpha(menu.t.text.primary, 0.55)
-                                         : Qt.alpha(menu.t.text.primary, cell.taken ? 0.45 : 0.2)
-                                    Behavior on width { NumberAnimation { duration: 100 } }
-                                }
-                                MouseArea {
-                                    id: cellArea
-                                    anchors.fill: parent
-                                    enabled: cell.free
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onContainsMouseChanged: {
-                                        if (containsMouse)
-                                            menu.hoverSpot = cell.modelData
-                                        else if (menu.hoverSpot === cell.modelData)
-                                            menu.hoverSpot = ""
-                                    }
-                                    onClicked: {
-                                        menu.visible = false
-                                        menu.host.dock(menu.panel, cell.modelData)
+            // mais fortes se já têm painel. Em Estender, uma por monitor,
+            // com o nome em cima (a principal marcada).
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 8
+                Repeater {
+                    model: menu.screenList
+                    delegate: Column {
+                        id: mini
+                        required property var modelData
+                        readonly property string screenName: modelData.name
+                        Text {
+                            visible: menu.multi
+                            width: menu.screenW
+                            height: menu.labelH
+                            horizontalAlignment: Text.AlignHCenter
+                            text: mini.modelData.label + (mini.modelData.primary ? " · principal" : "")
+                            color: mini.modelData.primary ? menu.t.text.primary : menu.t.text.secondary
+                            font.pixelSize: 11
+                            font.weight: mini.modelData.primary ? Font.DemiBold : Font.Normal
+                        }
+                        Rectangle {
+                            width: menu.screenW
+                            height: 3 * menu.cellH + 12
+                            radius: 10
+                            color: Qt.alpha(menu.t.text.primary, 0.04)
+                            border.width: 1
+                            border.color: menu.multi && mini.modelData.primary ? Qt.alpha(menu.t.text.accent, 0.45)
+                                                                               : Qt.alpha(menu.t.text.primary, 0.12)
+                            Grid {
+                                anchors.centerIn: parent
+                                columns: 3
+                                Repeater {
+                                    model: ["top-left", "top", "top-right", "left", "", "right",
+                                            "bottom-left", "bottom", "bottom-right"]
+                                    delegate: Item {
+                                        id: cell
+                                        required property string modelData
+                                        // O meio fica vazio, mas ocupa a casa: o Grid
+                                        // pula itens invisíveis e desalinharia a tela.
+                                        readonly property bool slot: modelData !== ""
+                                        readonly property bool island: slot && modelData === menu.host.position && menu.islandOn(mini.screenName)
+                                        readonly property bool here: slot && modelData === menu.current && menu.currentScreen === mini.screenName
+                                        readonly property bool free: slot && !island && !here
+                                        readonly property bool taken: free && menu.occupants(mini.screenName, modelData).length > 0
+                                        width: menu.cellW
+                                        height: menu.cellH
+                                        Rectangle {
+                                            visible: cell.slot
+                                            anchors.centerIn: parent
+                                            width: cell.island ? 22 : cell.here ? 16 : cellArea.containsMouse ? 12 : 8
+                                            height: cell.island || cell.here ? 9 : cellArea.containsMouse ? 8 : 6
+                                            radius: height / 2
+                                            color: cell.here || cellArea.containsMouse ? menu.t.text.accent
+                                                 : cell.island ? Qt.alpha(menu.t.text.primary, 0.55)
+                                                 : Qt.alpha(menu.t.text.primary, cell.taken ? 0.45 : 0.2)
+                                            Behavior on width { NumberAnimation { duration: 100 } }
+                                        }
+                                        MouseArea {
+                                            id: cellArea
+                                            anchors.fill: parent
+                                            enabled: cell.free
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onContainsMouseChanged: {
+                                                if (containsMouse) {
+                                                    menu.hoverSpot = cell.modelData
+                                                    menu.hoverScreen = mini.screenName
+                                                } else if (menu.hoverSpot === cell.modelData && menu.hoverScreen === mini.screenName) {
+                                                    menu.hoverSpot = ""
+                                                }
+                                            }
+                                            onClicked: {
+                                                menu.visible = false
+                                                menu.host.dock(menu.panel, cell.modelData, mini.screenName)
+                                            }
+                                        }
                                     }
                                 }
                             }

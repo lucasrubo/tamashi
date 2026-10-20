@@ -342,8 +342,23 @@ Item {
         : Qt.alpha(text.primary, hovered ? 0.55 : 0.22)
     readonly property real markThick: Math.max(2, Math.min(3, frameT * 0.3))
     readonly property real markOpacity: active && sw < 2 ? 1 : 0
+    // Áreas de trabalho na frente: o número da atual no lugar do traço.
+    readonly property bool deskMark: panel === "desktops" && !isCorner && Desktops.current >= 0
+    Text {
+        visible: widget.deskMark && opacity > 0
+        readonly property real cx: widget.ax < 0 ? Math.max(3, widget.bandX / 2) : widget.ax > 0 ? widget.host.width - Math.max(3, widget.bandX / 2) : widget.host.width / 2
+        readonly property real cy: widget.ay < 0 ? Math.max(3, widget.bandY / 2) : widget.ay > 0 ? widget.host.height - Math.max(3, widget.bandY / 2) : widget.host.height / 2
+        x: cx - width / 2 - widget.x
+        y: cy - height / 2 - widget.y
+        text: Desktops.current + 1
+        color: widget.hovered ? widget.text.accent : Qt.alpha(widget.text.primary, 0.6)
+        font.pixelSize: Math.max(8, Math.min(11, widget.frameT))
+        font.weight: Font.DemiBold
+        opacity: widget.markOpacity
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+    }
     Rectangle {
-        visible: !widget.isCorner && opacity > 0
+        visible: !widget.isCorner && !widget.deskMark && opacity > 0
         readonly property bool alongX: widget.ay !== 0
         property real len: widget.hovered ? 30 : 18
         Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -661,7 +676,8 @@ Item {
              : name === "calendar" ? calendarPanel
              : name === "power" ? powerPanel
              : name === "controls" ? controlsPanel
-             : name === "notes" ? notesPanel : null
+             : name === "notes" ? notesPanel
+             : name === "desktops" ? desktopsPanel : null
     }
 
     Component { id: mediaPanel; MediaCard { tokens: widget.t; implicitWidth: 380; color: "transparent" } }
@@ -688,5 +704,6 @@ Item {
             }
         }
     }
+    Component { id: desktopsPanel; DesktopsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
     Component { id: controlsPanel; ControlsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
 }
