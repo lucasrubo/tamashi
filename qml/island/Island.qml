@@ -172,6 +172,11 @@ Item {
     readonly property real preferredWidth: insetLeft + insetRight + 18 + tabColumnWidth + 16 + Math.max(56, contentWidth) + 18
     readonly property var text: tokens.text
     property int currentTab: 0
+    property var orderedTabs: []
+    property string selectedTabName: ""
+    ListModel {
+        id: tabOrderModel
+    }
     // Abas em ícone: janelas abertas (Apps), lupa (Pesquisa) e equalizador
     // (Controles, nas laterais quando ainda listados).
     readonly property var tabGlyphs: ({
@@ -187,8 +192,57 @@ Item {
     // Sem conta (ou na fila do beta): a ilha aberta só mostra o painel de
     // entrar; abas, botões e atalhos ficam travados.
     readonly property bool locked: Account.locked
-    readonly property string currentName: extraTab !== "" ? extraTab : (tabs[currentTab] ?? "")
-    onCurrentTabChanged: extraTab = ""
+    readonly property string currentName: extraTab !== "" ? extraTab : (orderedTabs[currentTab] ?? "")
+    onCurrentTabChanged: {
+        extraTab = ""
+        selectedTabName = orderedTabs[currentTab] || ""
+    }
+    onTabsChanged: syncTabOrder()
+
+    function syncTabOrder() {
+        const selected = selectedTabName || orderedTabs[currentTab] || ""
+        const next = tabs.slice()
+        tabOrderModel.clear()
+        for (const name of next)
+            tabOrderModel.append({ name })
+        orderedTabs = next
+        const selectedIndex = next.indexOf(selected)
+        currentTab = selectedIndex >= 0 ? selectedIndex : Math.max(0, Math.min(currentTab, next.length - 1))
+        selectedTabName = orderedTabs[currentTab] || ""
+    }
+
+    function moveTab(from, to) {
+        if (from < 0 || to < 0 || from >= orderedTabs.length || to >= orderedTabs.length || from === to)
+            return false
+        const selected = orderedTabs[currentTab] || ""
+        tabOrderModel.move(from, to, 1)
+        const next = orderedTabs.slice()
+        const moved = next.splice(from, 1)[0]
+        next.splice(to, 0, moved)
+        orderedTabs = next
+        currentTab = next.indexOf(selected)
+        selectedTabName = selected
+        return true
+    }
+
+    function saveTabOrder() {
+        const configured = Array.from(Config.shell.tabs || [])
+        const visiblePositions = []
+        for (let i = 0; i < configured.length; ++i) {
+            if (tabs.indexOf(configured[i]) >= 0)
+                visiblePositions.push(i)
+        }
+        if (visiblePositions.length !== orderedTabs.length) {
+            console.warn("Tamashi: não foi possível salvar a ordem das abas; a lista mudou durante o arraste.")
+            return
+        }
+        const next = configured.slice()
+        for (let i = 0; i < visiblePositions.length; ++i)
+            next[visiblePositions[i]] = orderedTabs[i]
+        Config.setValue("shell", "tabs", next)
+    }
+
+    Component.onCompleted: syncTabOrder()
 
     // Clicar de novo no mesmo botão volta para a aba.
     function openExtra(name) {
@@ -228,7 +282,7 @@ Item {
             return
         }
         pendingSearch += text
-        const i = tabs.indexOf("Pesquisa")
+        const i = orderedTabs.indexOf("Pesquisa")
         if (i < 0)
             return
         extraTab = ""
@@ -247,7 +301,7 @@ Item {
             tabLoader.item.move(delta)
             return
         }
-        const i = tabs.indexOf("Apps")
+        const i = orderedTabs.indexOf("Apps")
         if (i < 0)
             return
         // Painel aberto (Config, Bandeja...) por cima da aba: se a aba já era
@@ -279,7 +333,7 @@ Item {
             expanded ? collapseRequested() : expandRequested()
             return
         }
-        const i = tabs.indexOf("Pesquisa")
+        const i = orderedTabs.indexOf("Pesquisa")
         if (i < 0)
             return
         if (searchActive) {
@@ -498,7 +552,7 @@ Item {
         Grid {
             id: tabBar
             visible: !island.locked
-            columns: island.vertical ? 1 : island.tabs.length
+            columns: island.vertical ? 1 : island.orderedTabs.length
             spacing: island.vertical ? 2 : 6
             // Vertical: centrada na faixa.
             x: island.vertical ? (island.mirrored ? parent.width - island.tabColumnWidth + (island.tabColumnWidth - width) / 2
@@ -507,19 +561,24 @@ Item {
             y: island.vertical ? island.tabsTop : 0
 
             Repeater {
-                model: island.tabs
+                id: tabRepeater
+                model: tabOrderModel
                 delegate: Rectangle {
-                    required property string modelData
+                    required property string name
                     required property int index
                     readonly property bool current: index === island.currentTab && island.extraTab === ""
 
                     // Abas de ícone (Segoe Fluent Icons); nas laterais, ícone + nome.
-                    readonly property string glyph: island.tabGlyphs[modelData] || ""
+                    readonly property string glyph: island.tabGlyphs[name] || ""
                     readonly property bool iconTab: glyph !== ""
                     width: iconTab ? 34 : label.implicitWidth + 24
                     height: 30
                     radius: height / 2
-                    color: current ? Qt.alpha(island.text.accent, 0.18) : (tabHover.hovered ? Qt.alpha(island.text.primary, 0.06) : "transparent")
+                    color: tabMouse.moving ? Qt.alpha(island.text.accent, 0.22)
+                         : current ? Qt.alpha(island.text.accent, 0.18)
+                         : (tabHover.hovered ? Qt.alpha(island.text.primary, 0.06) : "transparent")
+                    border.width: tabMouse.moving ? 1 : 0
+                    border.color: Qt.alpha(island.text.accent, 0.6)
                     opacity: island.fade(island.anim.contentDelayMs + index * island.anim.contentStaggerMs)
                     transform: Translate { y: (1 - opacity) * -6 }
 
@@ -538,30 +597,76 @@ Item {
                         visible: !parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
                         x: (parent.width - width) / 2
-                        text: modelData
+                        text: parent.name
                         color: current ? island.text.accent : island.text.secondary
                         font.pixelSize: 13
                         font.weight: current ? Font.DemiBold : Font.Normal
                     }
-                    HoverHandler { id: tabHover }
-                    IconTip {
-                        text: label.visible ? "" : modelData
-                        hovered: tabHover.hovered
-                        tokens: island.tokens
-                    }
-                    TapHandler {
-                        onTapped: {
+                    MouseArea {
+                        id: tabMouse
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        hoverEnabled: true
+                        property point pressAt
+                        property bool moving: false
+                        property bool dragged: false
+                        property bool reordered: false
+
+                        onPressed: mouse => {
+                            pressAt = Qt.point(mouse.x, mouse.y)
+                            moving = false
+                            dragged = false
+                            reordered = false
+                        }
+                        onPositionChanged: mouse => {
+                            if (!(pressedButtons & Qt.LeftButton))
+                                return
+                            if (!dragged && Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) < 8)
+                                return
+                            dragged = true
+                            moving = true
+                            const p = mapToItem(tabBar, mouse.x, mouse.y)
+                            for (let i = 0; i < tabRepeater.count; ++i) {
+                                const target = tabRepeater.itemAt(i)
+                                if (!target)
+                                    continue
+                                const at = target.mapFromItem(tabBar, p.x, p.y)
+                                if (at.x >= 0 && at.x < target.width && at.y >= 0 && at.y < target.height) {
+                                    reordered = island.moveTab(index, target.index) || reordered
+                                    break
+                                }
+                            }
+                        }
+                        onReleased: {
+                            moving = false
+                            if (reordered)
+                                island.saveTabOrder()
+                        }
+                        onCanceled: {
+                            moving = false
+                            dragged = false
+                            reordered = false
+                        }
+                        onClicked: {
+                            if (dragged)
+                                return
                             island.extraTab = ""
                             island.currentTab = index
                         }
                     }
+                    HoverHandler { id: tabHover }
+                    IconTip {
+                        text: label.visible ? "" : name + " · Arraste para reordenar"
+                        hovered: tabHover.hovered && !tabMouse.moving
+                        tokens: island.tokens
+                    }
                     // Notas e Áreas: botão direito manda a aba para um lugar da borda.
                     TapHandler {
                         acceptedButtons: Qt.RightButton
-                        enabled: modelData === "Notas" || modelData === "Áreas de trabalho"
+                        enabled: name === "Notas" || name === "Áreas de trabalho"
                         onTapped: point => {
                             const g = parent.mapToGlobal(point.position.x, point.position.y)
-                            island.sendRequested(modelData === "Notas" ? "notes" : "desktops", g.x, g.y)
+                            island.sendRequested(name === "Notas" ? "notes" : "desktops", g.x, g.y)
                         }
                     }
                 }
@@ -584,7 +689,7 @@ Item {
             y: (island.vertical ? 0 : tabBar.height + island.tabsGap) + island.updateHeight
             width: parent.width - (island.vertical ? island.tabColumnWidth + 16 : 0)
             height: parent.height - y
-            opacity: island.fade(island.anim.contentDelayMs + island.tabs.length * island.anim.contentStaggerMs)
+            opacity: island.fade(island.anim.contentDelayMs + island.orderedTabs.length * island.anim.contentStaggerMs)
             sourceComponent: island.locked ? loginTab
                            : island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
@@ -744,7 +849,7 @@ Item {
                 anchors.centerIn: parent
                 color: island.text.secondary
                 font.pixelSize: 14
-                text: (island.tabs[island.currentTab] ?? "") + " · em breve"
+                text: (island.orderedTabs[island.currentTab] ?? "") + " · em breve"
             }
         }
     }
