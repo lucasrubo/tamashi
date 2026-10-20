@@ -27,6 +27,11 @@ class Shell : public QObject
     QML_SINGLETON
     // Iniciar com o Windows (tarefa de logon). Consultado só quando lido.
     Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
+    // Rodando como administrador agora.
+    Q_PROPERTY(bool elevated READ elevated CONSTANT)
+    // Config > Sistema: subir como administrador (tarefa elevada), para os
+    // atalhos funcionarem também sobre apps de administrador e jogos.
+    Q_PROPERTY(bool adminMode READ adminMode WRITE setAdminMode NOTIFY adminModeChanged)
     // Um app em tela cheia (jogo, acesso remoto, vídeo) no monitor da ilha:
     // a moldura e a ilha saem de cena e os atalhos da ilha ficam suspensos.
     Q_PROPERTY(bool fullscreenApp READ fullscreenApp NOTIFY fullscreenAppChanged)
@@ -101,6 +106,9 @@ public:
 
     bool autostart();
     void setAutostart(bool on);
+    bool elevated() const;
+    bool adminMode();
+    void setAdminMode(bool on);
 
     bool fullscreenApp() const { return m_fullscreenApp; }
 
@@ -119,6 +127,7 @@ signals:
     void typedToSearch(const QString &text);
     void pressedOutside();
     void autostartChanged();
+    void adminModeChanged();
 
 private:
     void applyConfig();
@@ -150,6 +159,7 @@ private:
     QHash<QQuickWindow *, QRectF> m_minimizeTargets;
     HWND m_previousForeground = nullptr;
     int m_autostart = -1; // -1 = ainda não consultado
+    int m_adminMode = -1;
     std::thread m_hookThread;
     DWORD m_hookThreadId = 0;
     // Vigia do "sempre no topo": a cada troca de foco confere a ilha.

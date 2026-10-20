@@ -23,6 +23,25 @@ ConfigSection {
             onToggled: value => Shell.autostart = value
         }
     }
+    // Com um app de administrador na frente (Gerenciador de Tarefas, jogos
+    // com anti-cheat) o Windows esconde as teclas do Tamashi comum, e o
+    // Alt+Tab e o Win+Tab dele apareciam. Elevado, o Tamashi vê tudo; o que
+    // a ilha abre continua comum.
+    SettingRow {
+        label: "Funcionar sobre apps de administrador"
+        section: "Sistema"
+        keywords: "admin administrador elevado uac alt tab win tab jogos gerenciador de tarefas atalhos"
+        Toggle {
+            checked: Shell.adminMode
+            onToggled: value => Shell.adminMode = value
+        }
+    }
+    SettingNote {
+        section: "Sistema"
+        text: Shell.adminMode && !Shell.elevated
+              ? "O modo administrador está ligado, mas esta cópia do Tamashi não subiu elevada. Desligue e ligue de novo para refazer."
+              : "Alt+Tab, Win+Tab e a tecla Windows também sobre o Gerenciador de Tarefas e jogos que rodam como administrador. O Windows pede confirmação uma vez; os apps abertos pela ilha continuam sem administrador."
+    }
     SettingRow {
         label: "Esconder a barra de tarefas"
         section: "Sistema"

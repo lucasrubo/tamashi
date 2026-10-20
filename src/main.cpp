@@ -1,4 +1,5 @@
 #include "windows/appiconprovider.h"
+#include "shell/launch.h"
 #include "shell/autostart.h"
 #include "config/config.h"
 #include "diag/diag.h"
@@ -248,6 +249,34 @@ int main(int argc, char *argv[])
         return autostart::setEnabled(qstrcmp(argv[2], "on") == 0) ? 0 : 1;
     }
 
+    // --admin-mode on|off <login 0|1> <pid>: modo administrador (Config >
+    // Sistema), numa cópia elevada. Grava a tarefa agendada no nível pedido;
+    // ligando, fecha a cópia <pid> e sobe o Tamashi pela tarefa (elevado).
+    if (argc >= 5 && qstrcmp(argv[1], "--admin-mode") == 0) {
+        QCoreApplication app(argc, argv);
+        QCoreApplication::setOrganizationName(QStringLiteral("Tamashi"));
+        QCoreApplication::setApplicationName(QStringLiteral("Tamashi"));
+        diag::installLog();
+        const bool on = qstrcmp(argv[2], "on") == 0;
+        const bool logon = qstrcmp(argv[3], "1") == 0;
+        qInfo() << "modo administrador:" << (on ? "ligando" : "desligando") << "login" << logon
+                << "elevado" << launch::isElevated();
+        const bool ok = on || logon ? autostart::write(logon, on) : autostart::remove();
+        qInfo() << "modo administrador: tarefa" << (ok ? "gravada" : "falhou");
+        if (!ok || !on)
+            return ok ? 0 : 1;
+        if (const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr))
+            PostMessageW(hotkeys, WM_HOTKEY, 2, 0);
+        if (HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, DWORD(strtoul(argv[4], nullptr, 10)))) {
+            const DWORD waited = WaitForSingleObject(old, 15000);
+            CloseHandle(old);
+            qInfo() << "modo administrador: cópia antiga" << (waited == WAIT_OBJECT_0 ? "fechou" : "não fechou");
+        }
+        const bool ran = autostart::run();
+        qInfo() << "modo administrador: subindo pela tarefa" << (ran ? "ok" : "falhou");
+        return ran ? 0 : 1;
+    }
+
     // --after <pid>: reinício pela Config. Espera a cópia antiga terminar de
     // devolver a barra e soltar o mutex, e segue a subida normal.
     if (argc >= 3 && qstrcmp(argv[1], "--after") == 0) {
@@ -282,6 +311,19 @@ int main(int argc, char *argv[])
     if (GetLastError() == ERROR_ALREADY_EXISTS)
         return 0;
 
+    // Modo administrador ligado, mas esta cópia subiu comum (atalho do
+    // Iniciar, depois de uma atualização): passa a vez para a tarefa, que
+    // sobe elevada sem perguntar. Só se a tarefa abre este mesmo exe.
+    if (!launch::isElevated()) {
+        const autostart::Task task = autostart::query();
+        if (task.admin && task.sameExe) {
+            CloseHandle(single);
+            if (autostart::run())
+                return 0;
+            single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
+        }
+    }
+
     // Na subida (logon) disputa CPU com tudo que inicia junto; prioridade
     // acima do normal até a moldura estar de pé, depois volta ao normal.
     SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
@@ -290,6 +332,8 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Tamashi"));
     QCoreApplication::setApplicationName(QStringLiteral("Tamashi"));
+    // Elevado (modo administrador): links e pastas abrem como o usuário comum.
+    launch::installUrlHandlers();
 
     // Log em arquivo e crash anotado em disco (vale offline); o vigia monta o
     // relatório. Sobrou um crash sem relatório (vigia morto junto): monta aqui.

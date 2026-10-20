@@ -1,4 +1,5 @@
 #include "pins.h"
+#include "shell/launch.h"
 #include "config/config.h"
 
 #include <QCoreApplication>
@@ -193,8 +194,7 @@ void Pins::open(const QVariantMap &entry)
         p.startDetached();
         return;
     }
-    const std::wstring t = target.toStdWString();
-    ShellExecuteW(nullptr, L"open", t.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    launch::shellExecute(target);
 }
 
 void Pins::remove(int index)

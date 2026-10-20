@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "shell/launch.h"
 #include "autostart.h"
 #include "pins.h"
 #include "account/account.h"
@@ -15,12 +16,15 @@
 #include <QProcess>
 #include <QScreen>
 #include <qscreen_platform.h>
+#include <QDir>
+#include <QPointer>
 #include <QTimer>
 #include <QtMath>
 
 #include <atomic>
 
 #include <shellapi.h>
+#include <objbase.h>
 #include <wtsapi32.h>
 #include <future>
 #include <utility>
@@ -527,6 +531,8 @@ Shell::Shell(QObject *parent)
     m_hotkeyWindow = CreateWindowExW(0, kHotkeyClass, L"", 0, 0, 0, 0, 0,
                                      HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     SetWindowLongPtrW(m_hotkeyWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+    // --quit, --pin e o login do site chegam de processos comuns.
+    launch::allowMessages(m_hotkeyWindow, {WM_HOTKEY, WM_COPYDATA});
 
     // O gancho do shell não aceita janela só de mensagens: uma janela de
     // verdade, nunca mostrada.
@@ -539,6 +545,8 @@ Shell::Shell(QObject *parent)
                                         nullptr, nullptr, wc.hInstance, nullptr);
     SetWindowLongPtrW(m_shellHookWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     RegisterShellHookWindow(m_shellHookWindow);
+    launch::allowMessages(m_shellHookWindow, {RegisterWindowMessageW(L"SHELLHOOK"),
+                                              RegisterWindowMessageW(L"TaskbarCreated"), WM_COPYDATA});
     // Avisos de monitor ligado/desligado e de tela desbloqueada.
     m_displayNotify = RegisterPowerSettingNotification(m_shellHookWindow, &kConsoleDisplayState,
                                                        DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -1045,7 +1053,7 @@ bool Shell::minimizeRect(HWND target, RECT *rc) const
 
 void Shell::openTaskbarSettings()
 {
-    ShellExecuteW(nullptr, L"open", L"ms-settings:taskbar", nullptr, nullptr, SW_SHOWNORMAL);
+    launch::shellExecute(QStringLiteral("ms-settings:taskbar"));
 }
 
 QPoint Shell::cursorPos() const
@@ -1173,6 +1181,77 @@ void Shell::setAutostart(bool on)
     if (autostart::setEnabled(on))
         m_autostart = on ? 1 : 0;
     emit autostartChanged();
+}
+
+bool Shell::elevated() const
+{
+    return launch::isElevated();
+}
+
+bool Shell::adminMode()
+{
+    if (m_adminMode < 0)
+        m_adminMode = autostart::query().admin ? 1 : 0;
+    return m_adminMode == 1;
+}
+
+void Shell::setAdminMode(bool on)
+{
+    if (on == adminMode() && on == elevated()) {
+        emit adminModeChanged();
+        return;
+    }
+    const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    const QString logon = autostart() ? QStringLiteral("1") : QStringLiteral("0");
+    const QString pid = QString::number(GetCurrentProcessId());
+    if (!on && elevated()) {
+        // Já elevado: volta a tarefa ao normal aqui mesmo e reabre comum
+        // (pelo Explorer), esperando esta cópia sair.
+        if (autostart() ? autostart::write(true, false) : autostart::remove()) {
+            m_adminMode = 0;
+            if (launch::shellExecute(exe, QStringLiteral("--after ") + pid)) {
+                quit();
+                return;
+            }
+        }
+        emit adminModeChanged();
+        return;
+    }
+    // Ligar (ou desligar sem estar elevado): a tarefa elevada só se cria
+    // como administrador. Uma cópia elevada (o Windows pergunta uma vez)
+    // grava a tarefa, fecha esta e sobe pela tarefa.
+    // O pedido do Windows (UAC) numa thread própria: o ShellExecuteEx roda
+    // um laço de mensagens enquanto espera, a ilha recolhia no meio do
+    // clique e o Qt derrubava o app (o botão sumia dentro do próprio clique).
+    const std::wstring file = exe.toStdWString();
+    const std::wstring args = (QStringLiteral("--admin-mode ") + (on ? QStringLiteral("on ") : QStringLiteral("off "))
+                               + logon + u' ' + pid).toStdWString();
+    QPointer<Shell> self(this);
+    std::thread([self, file, args, on] {
+        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        SHELLEXECUTEINFOW info{sizeof(info)};
+        info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+        info.lpVerb = L"runas";
+        info.lpFile = file.c_str();
+        info.lpParameters = args.c_str();
+        info.nShow = SW_HIDE;
+        const bool started = ShellExecuteExW(&info) && info.hProcess;
+        if (!started)
+            qInfo() << "modo administrador: pedido recusado ou cancelado" << GetLastError();
+        // Ligando, a cópia elevada fecha esta; desligando de fora, só troca
+        // a tarefa e sai.
+        if (started && !on)
+            WaitForSingleObject(info.hProcess, 15000);
+        if (info.hProcess)
+            CloseHandle(info.hProcess);
+        CoUninitialize();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self] {
+            if (!self)
+                return;
+            self->m_adminMode = -1;
+            emit self->adminModeChanged();
+        }, Qt::QueuedConnection);
+    }).detach();
 }
 
 void Shell::restoreSystem()

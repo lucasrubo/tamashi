@@ -1,5 +1,6 @@
 #include "windowlist.h"
 #include "appwindows.h"
+#include "shell/launch.h"
 #include "config/config.h"
 
 #include <QDir>
@@ -241,9 +242,8 @@ void WindowList::launchPin(int pinIndex)
     if (pinIndex < 0 || pinIndex >= m_pins.size())
         return;
     const Pin &p = m_pins[pinIndex];
-    const std::wstring target = p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe).toStdWString()
-                                                  : (QStringLiteral("shell:AppsFolder\\") + p.aumid).toStdWString();
-    ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    launch::shellExecute(p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe)
+                                           : QStringLiteral("shell:AppsFolder\\") + p.aumid);
 }
 
 namespace {
@@ -510,9 +510,7 @@ void WindowList::action(quintptr id, const QString &what)
     } else if (what == u"new") {
         // App da Store abre pelo AUMID; os outros, pelo executável.
         const QString aumid = appwin::appUserModelId(hwnd);
-        const std::wstring target = aumid.isEmpty() ? path
-            : (QStringLiteral("shell:AppsFolder\\") + aumid).toStdWString();
-        ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        launch::shellExecute(aumid.isEmpty() ? QString::fromStdWString(path) : QStringLiteral("shell:AppsFolder\\") + aumid);
     }
 }
 

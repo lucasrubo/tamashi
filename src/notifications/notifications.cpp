@@ -1,5 +1,6 @@
 #include "notifications.h"
 #include "config/config.h"
+#include "shell/launch.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -448,13 +449,10 @@ void NotificationService::open(uint id)
         // Como clicar na notificação do Windows: o link dela (o print abre a
         // imagem no app de captura); sem link, só o app.
         const QString launch = toastLaunch(id, aumid, qint64(m.value(QStringLiteral("time")).toDouble()));
-        if (!launch.isEmpty()) {
-            const std::wstring target = launch.toStdWString();
-            ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        } else if (!aumid.isEmpty()) {
-            const std::wstring target = (QStringLiteral("shell:AppsFolder\\") + aumid).toStdWString();
-            ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        }
+        if (!launch.isEmpty())
+            launch::shellExecute(launch);
+        else if (!aumid.isEmpty())
+            launch::shellExecute(QStringLiteral("shell:AppsFolder\\") + aumid);
         break;
     }
     dismiss(id);

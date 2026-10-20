@@ -1,4 +1,5 @@
 #include "trayhost.h"
+#include "shell/launch.h"
 #include "windows/appwindows.h"
 #include "config/config.h"
 #include "shell/taskbar.h"
@@ -102,6 +103,8 @@ TrayHost::TrayHost(QObject *parent)
     RegisterClassW(&wc);
     m_window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kTrayClass, L"", WS_POPUP,
                                0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
+    // Os ícones chegam dos apps (comuns) por WM_COPYDATA.
+    launch::allowMessages(m_window, {WM_COPYDATA, RegisterWindowMessageW(L"TaskbarCreated")});
     m_explorerTray = taskbar::explorerTray();
     raiseAboveExplorer();
     taskbar::setTrayYield([this](bool yield) {

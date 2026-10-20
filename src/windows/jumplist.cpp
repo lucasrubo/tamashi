@@ -1,4 +1,5 @@
 #include "jumplist.h"
+#include "shell/launch.h"
 
 #include <QDir>
 #include <QFile>
@@ -204,12 +205,7 @@ QList<Item> forExe(const QString &exePath)
 
 bool open(const Item &item)
 {
-    const std::wstring target = item.target.toStdWString();
-    const std::wstring args = item.args.toStdWString();
-    const std::wstring dir = item.workingDir.toStdWString();
-    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", target.c_str(),
-                                                   args.empty() ? nullptr : args.c_str(),
-                                                   dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL)) > 32;
+    return launch::shellExecute(item.target, item.args, item.workingDir);
 }
 
 } // namespace jumplist
