@@ -42,7 +42,7 @@ Item {
         signal clicked()
         signal expandClicked()
         width: tiles.tileWidth
-        height: button.height + 6 + 30
+        height: tiles.tileHeight
 
         Rectangle {
             id: button
@@ -277,127 +277,180 @@ Item {
         // mudo, E709 avião, E704 hotspot, E8BE folha, E708 lua, E776
         // acessibilidade, ED1E legendas, E72D compartilhar, EC15 transmitir,
         // E7F4 projetar, E765 teclado.
-        Grid {
-            id: tiles
-            columns: 4
-            columnSpacing: 8
-            rowSpacing: 6
-            readonly property real tileWidth: (column.width - (columns - 1) * columnSpacing) / columns
+        // Duas linhas por vez (como no Windows): a roda ou os pontinhos à
+        // direita passam as páginas. Com tudo à mostra a ilha ficava alta e
+        // as barras cobriam a hora.
+        Item {
+            id: pager
+            width: column.width
+            height: tiles.pageHeight
+            clip: true
+            property int page: 0
+            readonly property int pages: Math.max(1, Math.ceil((tiles.height + tiles.rowSpacing) / tiles.pageStep))
+            onPagesChanged: page = Math.min(page, pages - 1)
+            function go(p) { page = Math.max(0, Math.min(pages - 1, p)) }
 
-            // Rede: Wi-Fi ou cabo. Com Wi-Fi o bloco liga e desliga o rádio;
-            // só com cabo, abre a lista.
-            Tile {
-                glyph: Controls.networkWifi || (Controls.wifiAvailable && Controls.networkName === "") ? "" : ""
-                label: Controls.networkName !== "" ? Controls.networkName
-                     : Controls.wifiAvailable && !Controls.wifiOn ? "Wi-Fi desligado" : "Sem internet"
-                detail: Controls.networkName === "" ? "" : Controls.networkWifi ? "Wi-Fi" : "Ethernet"
-                on: Controls.networkName !== "" || (Controls.wifiAvailable && Controls.wifiOn)
-                expandable: true
-                expanded: tab.panel === "network"
-                onClicked: {
-                    if (Controls.wifiAvailable)
-                        Controls.wifiOn = !Controls.wifiOn
-                    else
-                        tab.togglePanel("network")
+            WheelHandler {
+                enabled: pager.pages > 1
+                onWheel: event => pager.go(pager.page + (event.angleDelta.y < 0 ? 1 : -1))
+            }
+
+            Grid {
+                id: tiles
+                columns: 4
+                columnSpacing: 8
+                rowSpacing: 6
+                // Com mais de uma página, a coluna dos pontinhos fica à direita.
+                readonly property real dotsWidth: pager.pages > 1 ? 18 : 0
+                readonly property real tileWidth: (column.width - dotsWidth - (columns - 1) * columnSpacing) / columns
+                readonly property real tileHeight: 46 + 6 + 30
+                readonly property real pageHeight: 2 * tileHeight + rowSpacing
+                readonly property real pageStep: 2 * (tileHeight + rowSpacing)
+                y: -pager.page * pageStep
+                Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+                // Rede: Wi-Fi ou cabo. Com Wi-Fi o bloco liga e desliga o rádio;
+                // só com cabo, abre a lista.
+                Tile {
+                    glyph: Controls.networkWifi || (Controls.wifiAvailable && Controls.networkName === "") ? "" : ""
+                    label: Controls.networkName !== "" ? Controls.networkName
+                         : Controls.wifiAvailable && !Controls.wifiOn ? "Wi-Fi desligado" : "Sem internet"
+                    detail: Controls.networkName === "" ? "" : Controls.networkWifi ? "Wi-Fi" : "Ethernet"
+                    on: Controls.networkName !== "" || (Controls.wifiAvailable && Controls.wifiOn)
+                    expandable: true
+                    expanded: tab.panel === "network"
+                    onClicked: {
+                        if (Controls.wifiAvailable)
+                            Controls.wifiOn = !Controls.wifiOn
+                        else
+                            tab.togglePanel("network")
+                    }
+                    onExpandClicked: tab.togglePanel("network")
                 }
-                onExpandClicked: tab.togglePanel("network")
-            }
-            Tile {
-                visible: Controls.bluetoothAvailable
-                glyph: ""
-                label: {
-                    if (!Controls.bluetoothOn)
-                        return "Bluetooth"
-                    const c = Controls.bluetoothDevices.filter(d => d.connected)
-                    return c.length === 1 ? c[0].name : c.length > 1 ? c.length + " conectados" : "Bluetooth"
+                Tile {
+                    visible: Controls.bluetoothAvailable
+                    glyph: ""
+                    label: {
+                        if (!Controls.bluetoothOn)
+                            return "Bluetooth"
+                        const c = Controls.bluetoothDevices.filter(d => d.connected)
+                        return c.length === 1 ? c[0].name : c.length > 1 ? c.length + " conectados" : "Bluetooth"
+                    }
+                    detail: Controls.bluetoothOn ? "Bluetooth ligado" : "Bluetooth desligado"
+                    on: Controls.bluetoothOn
+                    expandable: true
+                    expanded: tab.panel === "bluetooth"
+                    onClicked: Controls.bluetoothOn = !Controls.bluetoothOn
+                    onExpandClicked: tab.togglePanel("bluetooth")
                 }
-                detail: Controls.bluetoothOn ? "Bluetooth ligado" : "Bluetooth desligado"
-                on: Controls.bluetoothOn
-                expandable: true
-                expanded: tab.panel === "bluetooth"
-                onClicked: Controls.bluetoothOn = !Controls.bluetoothOn
-                onExpandClicked: tab.togglePanel("bluetooth")
+                Tile {
+                    glyph: Controls.muted ? "" : ""
+                    label: "Som"
+                    detail: Controls.muted ? "Mudo" : Controls.outputName
+                    on: !Controls.muted
+                    expandable: true
+                    expanded: tab.panel === "audio"
+                    onClicked: Controls.muted = !Controls.muted
+                    onExpandClicked: tab.togglePanel("audio")
+                }
+                Tile {
+                    visible: Controls.wifiAvailable || Controls.bluetoothAvailable
+                    glyph: ""
+                    label: "Modo avião"
+                    on: Controls.airplaneOn
+                    onClicked: Controls.airplaneOn = !Controls.airplaneOn
+                }
+                Tile {
+                    visible: Controls.hotspotAvailable
+                    glyph: ""
+                    label: "Hotspot móvel"
+                    on: Controls.hotspotOn
+                    onClicked: Controls.hotspotOn = !Controls.hotspotOn
+                }
+                Tile {
+                    glyph: ""
+                    label: "Economia de energia"
+                    detail: Controls.energySaverOn ? "Ligada" : "Desligada"
+                    on: Controls.energySaverOn
+                    opens: true
+                    onClicked: tab.openSettings("ms-settings:batterysaver")
+                }
+                Tile {
+                    glyph: ""
+                    label: "Luz noturna"
+                    opens: true
+                    onClicked: tab.openSettings("ms-settings:nightlight")
+                }
+                Tile {
+                    glyph: ""
+                    label: "Acessibilidade"
+                    opens: true
+                    onClicked: tab.openSettings("ms-settings:easeofaccess")
+                }
+                Tile {
+                    glyph: ""
+                    label: "Legendas ao vivo"
+                    detail: "Win + Ctrl + L"
+                    onClicked: tab.windowsShortcut("captions")
+                }
+                Tile {
+                    glyph: ""
+                    label: "Compartilhamento por proximidade"
+                    opens: true
+                    onClicked: tab.openSettings("ms-settings:crossdevice")
+                }
+                Tile {
+                    glyph: ""
+                    label: "Dispositivo de vídeo"
+                    detail: "Transmitir para uma TV ou monitor sem fio (Win + K)"
+                    opens: true
+                    onClicked: tab.windowsShortcut("cast")
+                }
+                Tile {
+                    glyph: ""
+                    label: "Projetar"
+                    detail: "Win + P"
+                    opens: true
+                    onClicked: tab.windowsShortcut("project")
+                }
+                // Idioma e layout do teclado (POR · ABNT2, ENG · Internacional):
+                // clicar passa para o próximo, como Win+Espaço. Só com mais de um
+                // layout instalado. O nome inteiro do layout vai na dica.
+                Tile {
+                    visible: KeyboardLang.canSwitch
+                    glyph: ""
+                    label: KeyboardLang.layoutShort !== "" ? KeyboardLang.language + " · " + KeyboardLang.layoutShort
+                                                          : KeyboardLang.language
+                    detail: KeyboardLang.layoutName
+                    onClicked: KeyboardLang.next()
+                }
             }
-            Tile {
-                glyph: Controls.muted ? "" : ""
-                label: "Som"
-                detail: Controls.muted ? "Mudo" : Controls.outputName
-                on: !Controls.muted
-                expandable: true
-                expanded: tab.panel === "audio"
-                onClicked: Controls.muted = !Controls.muted
-                onExpandClicked: tab.togglePanel("audio")
-            }
-            Tile {
-                visible: Controls.wifiAvailable || Controls.bluetoothAvailable
-                glyph: ""
-                label: "Modo avião"
-                on: Controls.airplaneOn
-                onClicked: Controls.airplaneOn = !Controls.airplaneOn
-            }
-            Tile {
-                visible: Controls.hotspotAvailable
-                glyph: ""
-                label: "Hotspot móvel"
-                on: Controls.hotspotOn
-                onClicked: Controls.hotspotOn = !Controls.hotspotOn
-            }
-            Tile {
-                glyph: ""
-                label: "Economia de energia"
-                detail: Controls.energySaverOn ? "Ligada" : "Desligada"
-                on: Controls.energySaverOn
-                opens: true
-                onClicked: tab.openSettings("ms-settings:batterysaver")
-            }
-            Tile {
-                glyph: ""
-                label: "Luz noturna"
-                opens: true
-                onClicked: tab.openSettings("ms-settings:nightlight")
-            }
-            Tile {
-                glyph: ""
-                label: "Acessibilidade"
-                opens: true
-                onClicked: tab.openSettings("ms-settings:easeofaccess")
-            }
-            Tile {
-                glyph: ""
-                label: "Legendas ao vivo"
-                detail: "Win + Ctrl + L"
-                onClicked: tab.windowsShortcut("captions")
-            }
-            Tile {
-                glyph: ""
-                label: "Compartilhamento por proximidade"
-                opens: true
-                onClicked: tab.openSettings("ms-settings:crossdevice")
-            }
-            Tile {
-                glyph: ""
-                label: "Dispositivo de vídeo"
-                detail: "Transmitir para uma TV ou monitor sem fio (Win + K)"
-                opens: true
-                onClicked: tab.windowsShortcut("cast")
-            }
-            Tile {
-                glyph: ""
-                label: "Projetar"
-                detail: "Win + P"
-                opens: true
-                onClicked: tab.windowsShortcut("project")
-            }
-            // Idioma e layout do teclado (POR · ABNT2, ENG · Internacional):
-            // clicar passa para o próximo, como Win+Espaço. Só com mais de um
-            // layout instalado. O nome inteiro do layout vai na dica.
-            Tile {
-                visible: KeyboardLang.canSwitch
-                glyph: ""
-                label: KeyboardLang.layoutShort !== "" ? KeyboardLang.language + " · " + KeyboardLang.layoutShort
-                                                      : KeyboardLang.language
-                detail: KeyboardLang.layoutName
-                onClicked: KeyboardLang.next()
+
+            // Pontinhos: em qual página está; clicar vai para ela.
+            Column {
+                visible: pager.pages > 1
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Repeater {
+                    model: pager.pages
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property bool here: index === pager.page
+                        width: 5
+                        height: here ? 14 : 5
+                        radius: 2.5
+                        color: here ? tab.text.accent : Qt.alpha(tab.text.primary, dotArea.containsMouse ? 0.5 : 0.25)
+                        Behavior on height { NumberAnimation { duration: 150 } }
+                        MouseArea {
+                            id: dotArea
+                            anchors.fill: parent
+                            anchors.margins: -5
+                            hoverEnabled: true
+                            onClicked: pager.go(parent.index)
+                        }
+                    }
+                }
             }
         }
 
