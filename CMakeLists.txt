@@ -98,6 +98,7 @@ qt_add_qml_module(tamashi
         src/system/stats.cpp src/system/stats.h
         src/claude/claudeusage.cpp src/claude/claudeusage.h
         src/claude/hookevent.cpp src/claude/hookevent.h
+        src/claude/contextusage.cpp src/claude/contextusage.h
         src/windows/windowlist.cpp src/windows/windowlist.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
@@ -138,6 +139,7 @@ add_custom_command(TARGET tamashi POST_BUILD
 )
 
 # Testes do núcleo dos hooks do Claude (console, só QtCore): build\claude_tests.exe
-qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent.cpp src/claude/hookevent.h)
+qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent.cpp src/claude/hookevent.h
+    src/claude/contextusage.cpp src/claude/contextusage.h)
 target_include_directories(claude_tests PRIVATE src)
 target_link_libraries(claude_tests PRIVATE Qt6::Core)

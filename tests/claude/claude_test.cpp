@@ -1,9 +1,14 @@
 // Testes do núcleo dos hooks do Claude (só QtCore).
+#include "claude/contextusage.h"
 #include "claude/hookevent.h"
 
 #include <QCoreApplication>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
+#include <QTemporaryDir>
 
+#include <cmath>
 #include <cstdio>
 
 static int failures = 0;
@@ -98,6 +103,50 @@ int main(int argc, char *argv[])
     CHECK(claude::stopReply("faz o commit") == block);
     CHECK(claude::stopReply("").isEmpty());
     CHECK(claude::waitsForAnswer(claude::Kind::Stop) && !claude::waitsForAnswer(claude::Kind::PreTool));
+
+    // contexto % pelo transcript
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    const QString tr = dir.filePath("s1.jsonl");
+    {
+        QFile f(tr);
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        f.write("{\"type\":\"user\",\"message\":{\"content\":\"oi\"}}\n");
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":5}}}\n");
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":5000,\"output_tokens\":5}}}\n");
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":42000,\"output_tokens\":5}}}\n");
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tok"); // linha cortada
+    }
+    const claude::ContextUsage cu = claude::readContextUsage(tr);
+    CHECK(cu.used == 42000 && cu.window == 200000 && cu.model == "claude-opus-5-5");
+    CHECK(std::fabs(cu.ratio() - 0.21) < 1e-9);
+
+    // cache conta: input + cache lido + cache escrito; [1m] = janela de 1M
+    const QString tr2 = dir.filePath("s2.jsonl");
+    {
+        QFile f(tr2);
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5[1m]\",\"usage\":{\"input_tokens\":3,\"cache_read_input_tokens\":100,\"cache_creation_input_tokens\":200,\"output_tokens\":9}}}\n");
+    }
+    const claude::ContextUsage cu2 = claude::readContextUsage(tr2);
+    CHECK(cu2.used == 303 && cu2.window == 1000000);
+    CHECK(claude::contextWindow("claude-opus-5-5[1m]") == 1000000);
+    CHECK(claude::contextWindow("claude-sonnet-5-1m") == 1000000);
+    CHECK(claude::contextWindow("claude-opus-5-5") == 200000);
+    CHECK(claude::readContextUsage(dir.filePath("nao-existe.jsonl")).used == 0);
+
+    // 5 MB: o último uso no fim do arquivo é achado pela leitura do fim
+    const QString big = dir.filePath("big.jsonl");
+    {
+        QFile f(big);
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        const QByteArray filler = "{\"type\":\"user\",\"message\":{\"content\":\"" + QByteArray(1000, 'x') + "\"}}\n";
+        for (int i = 0; i < 5200; ++i)
+            f.write(filler);
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":77777,\"output_tokens\":1}}}\n");
+    }
+    CHECK(QFileInfo(big).size() > 5 * 1024 * 1024);
+    CHECK(claude::readContextUsage(big).used == 77777);
 
     std::printf("%d falhas\n", failures);
     return failures ? 1 : 0;
