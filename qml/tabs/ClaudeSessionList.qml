@@ -223,13 +223,52 @@ Item {
                             readonly property var modelData: row.tasks[index] || ({ label: "", startedAt: 0 })
                             width: parent.width
                             height: 16
-                            Text {
+                            // Agente: losango, como no app do Claude; comando em segundo plano: ⟳.
+                            Item {
+                                id: bgIcon
                                 anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 11
+                                height: 11
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    visible: !!modelData.agent
+                                    width: 7
+                                    height: 7
+                                    radius: 1.5
+                                    rotation: 45
+                                    color: "transparent"
+                                    border.width: 1.3
+                                    border.color: list.text.secondary
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !modelData.agent
+                                    text: "⟳"
+                                    color: list.text.secondary
+                                    font.pixelSize: 11
+                                }
+                            }
+                            Text {
+                                id: bgPct
+                                anchors.left: bgIcon.right
+                                anchors.leftMargin: 5
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: list.showContext && modelData.contextRatio > 0
+                                width: visible ? implicitWidth : 0
+                                text: Math.round(modelData.contextRatio * 100) + "%"
+                                color: list.text.secondary
+                                font.pixelSize: 10
+                                font.features: { "tnum": 1 }
+                            }
+                            Text {
+                                anchors.left: bgPct.right
+                                anchors.leftMargin: bgPct.visible ? 6 : 0
                                 anchors.right: bgTime.left
                                 anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 elide: Text.ElideRight
-                                text: "⟳ " + modelData.label
+                                text: modelData.label
                                 color: list.text.secondary
                                 font.pixelSize: 11
                             }

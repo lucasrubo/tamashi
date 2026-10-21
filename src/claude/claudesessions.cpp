@@ -10,6 +10,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -528,30 +529,60 @@ void ClaudeSessions::tick()
         m_timer.stop();
 }
 
+namespace {
+// transcript de um subagente: <pasta do transcript>/<sessão>/subagents/agent-<id>.jsonl
+QString agentTranscript(const claude::Session &s, const QString &agentId)
+{
+    return QFileInfo(s.transcriptPath).absolutePath() + QLatin1Char('/') + s.id
+         + QStringLiteral("/subagents/agent-") + agentId + QStringLiteral(".jsonl");
+}
+
+QString agentKey(const QString &sessionId, const QString &agentId)
+{
+    return sessionId + QLatin1Char('/') + agentId;
+}
+}
+
 void ClaudeSessions::refreshContext()
 {
     const qint64 t = nowMs();
+    // sessões e os agentes delas: tarefa com transcript em subagents/ é agente
+    QList<std::pair<QString, QString>> files; // chave → transcript
     for (const claude::Session &s : m_tracker.sessions()) {
         if (s.transcriptPath.isEmpty())
             continue;
-        Context &c = m_context[s.id];
+        files.append({s.id, s.transcriptPath});
+        for (const claude::BgTask &b : s.background) {
+            const QString path = agentTranscript(s, b.id);
+            if (m_context.contains(agentKey(s.id, b.id)) || QFileInfo::exists(path))
+                files.append({agentKey(s.id, b.id), path});
+        }
+    }
+    for (const auto &[key, path] : std::as_const(files)) {
+        Context &c = m_context[key];
+        c.agent = key.contains(QLatin1Char('/'));
         if (c.busy || t - c.readAt < kContextEveryMs)
             continue;
         c.readAt = t;
-        const QFileInfo info(s.transcriptPath);
+        const QFileInfo info(path);
         const qint64 size = info.size(), modified = info.lastModified().toMSecsSinceEpoch();
         if (size == c.size && modified == c.modified)
             continue;
         c.size = size;
         c.modified = modified;
         c.busy = true;
-        const QString id = s.id, path = s.transcriptPath;
-        m_pool.start([this, id, path] {
+        const bool agent = c.agent;
+        m_pool.start([this, key, path, agent] {
             const claude::ContextUsage cu = claude::readContextUsage(path);
             const double ratio = cu.ratio();
-            const QString title = cu.title;
-            QMetaObject::invokeMethod(this, [this, id, ratio, title] {
-                auto it = m_context.find(id);
+            QString title = cu.title;
+            if (agent) { // o nome do agente fica no .meta.json ao lado
+                QFile meta(path.chopped(6) + QStringLiteral(".meta.json"));
+                if (meta.open(QIODevice::ReadOnly))
+                    title = QJsonDocument::fromJson(meta.readAll()).object().value("description").toString().trimmed();
+            }
+            QMetaObject::invokeMethod(this, [this, key, ratio, title] {
+                auto it = m_context.find(key);
                 if (it == m_context.end())
                     return;
                 it->ratio = ratio;
@@ -579,9 +610,16 @@ void ClaudeSessions::publish()
         ids.insert(s.id);
         statuses.insert(s.id, s.status);
         QVariantList bg;
-        for (const claude::BgTask &b : s.background)
-            bg.append(QVariantMap{{QStringLiteral("id"), b.id}, {QStringLiteral("label"), b.label},
-                                  {QStringLiteral("startedAt"), b.startedAt}});
+        for (const claude::BgTask &b : s.background) {
+            const QString key = agentKey(s.id, b.id);
+            ids.insert(key);
+            const Context c = m_context.value(key);
+            bg.append(QVariantMap{{QStringLiteral("id"), b.id},
+                                  {QStringLiteral("label"), c.title.isEmpty() ? b.label : c.title},
+                                  {QStringLiteral("startedAt"), b.startedAt},
+                                  {QStringLiteral("agent"), c.agent},
+                                  {QStringLiteral("contextRatio"), c.ratio}});
+        }
         const bool hidden = hiddenProject(cfg, s.project);
         const QVariantMap m{
             {QStringLiteral("id"), s.id},

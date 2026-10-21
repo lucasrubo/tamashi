@@ -26,7 +26,7 @@ class ClaudeSessions : public QObject
     QML_ELEMENT
     QML_SINGLETON
     // {id, project, title, activity, status, turnStartedAt, doneAt, contextRatio,
-    //  background: [{id, label, startedAt}], hidden, isDesktop}, mais recente primeiro
+    //  background: [{id, label, startedAt, agent, contextRatio}], hidden, isDesktop}, mais recente primeiro
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
     // sessão working/waiting mais recente (não escondida) + more, ou {}
     Q_PROPERTY(QVariantMap live READ live NOTIFY liveChanged)
@@ -87,9 +87,9 @@ private:
     };
     struct Context {
         double ratio = 0;
-        QString title;
+        QString title; // sessão: custom-title; agente: descrição do .meta.json
         qint64 readAt = 0, size = -1, modified = 0;
-        bool busy = false;
+        bool busy = false, agent = false;
     };
 
     void onConnection();
@@ -110,7 +110,7 @@ private:
     claude::SessionTracker m_tracker;
     QHash<quint64, Waiter> m_waiters;
     QHash<QString, bool> m_desktop; // sessão → Desktop
-    QHash<QString, Context> m_context;
+    QHash<QString, Context> m_context; // sessão, ou "sessão/agente"
     QHash<QString, claude::Status> m_lastStatus; // pra achar a virada pra Done
     QTimer m_timer;
     QThreadPool m_pool;
