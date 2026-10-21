@@ -41,10 +41,40 @@ sem abrir o app.
   nesta máquina em 2026-10-20: o hook `SessionStart` disparou e o transcript foi gravado em
   `~/.claude/projects` numa sessão da aba Code. As extensões de IDE devem funcionar pelo mesmo
   motivo, mas não foram testadas.
-- **Ainda não conferido:** se a aba Code respeita a **resposta** dos hooks que esperam (permitir,
-  responder pergunta, `Stop` com `block`). É a primeira tarefa do plano. **Plano B (decidido):** se
-  não respeitar, a 0.4.0 sai com o interativo só no terminal; no Desktop ficam o ao vivo, o widget e
-  os avisos (sem segurar o hook), e o interativo entra quando der.
+- **Verificado em 2026-10-20, no terminal** (Claude Code 2.1.296, `claude -p --model haiku`, hooks em
+  `.claude/settings.local.json`): as respostas dos hooks são respeitadas. `PermissionRequest` com
+  `allow` executa o comando sem diálogo; com `updatedPermissions` (`addRules`, destino
+  `localSettings`) o "sempre permitir" grava a regra em `settings.local.json`; `deny` com `message`
+  não executa e a mensagem chega ao Claude; `Stop` com `decision:"block"` faz o Claude continuar
+  com a `reason` (e o `Stop` seguinte vem com `stop_hook_active:true`). JSONs exatos no relatório da
+  Task 0.
+- **Pendente, conferência manual da pessoa:** a aba **Code** do Desktop (MSIX). Falta ver se ela respeita
+  a resposta dos hooks e se o hook rodando dentro do pacote consegue abrir o named pipe criado pelo
+  Tamashi (fora do pacote). **Plano B (decidido):** o código mantém o interativo do Desktop atrás da
+  flag `interactiveDesktop` (desligada até a conferência); desligada, o Desktop fica com o ao vivo, o
+  widget e os avisos (sem segurar o hook) e o interativo só no terminal.
+- **`AskUserQuestion` não foi testado:** a ferramenta não existe no modo `-p`. Formato **documentado,
+  não testado:** `PreToolUse` com `permissionDecision:"allow"` e `updatedInput` = `questions` original
+  + `answers: { "<texto da pergunta>": "<label escolhido>" }` ("allow" sozinho não basta). Se não
+  funcionar na prática, cair no `deny` com `permissionDecisionReason` ("A pessoa respondeu pela
+  ilha: ...").
+- **Campos observados** (batem com a documentação, salvo onde dito): comuns `session_id`,
+  `transcript_path`, `cwd`, `prompt_id`, `permission_mode`, `effort`, `hook_event_name`;
+  `PermissionRequest` traz `tool_name`, `tool_input` e `permission_suggestions` (observado:
+  `addDirectories` e `setMode` com `destination:"session"`; num comando composto **não** vem
+  `addRules`, então a ilha monta o `addRules` ela mesma) e **não** traz `tool_use_id` (o `PreToolUse`
+  anterior traz); `Stop` traz `stop_hook_active`, `last_assistant_message`, `background_tasks` (`id`,
+  `type`: `shell`/`subagent`, `status`, `description`, `command`) e `session_crons`; `SubagentStart`
+  só `agent_id` e `agent_type`; `SubagentStop` traz `agent_id`, `agent_type`, `agent_transcript_path`,
+  `last_assistant_message`. Hooks disparados dentro de subagente carregam `agent_id`/`agent_type`.
+- **Fim de comando em background:** não há evento próprio. O `PostToolUse` do Bash volta na hora com
+  `tool_response.backgroundTaskId`; o `Stop` seguinte lista a tarefa em `background_tasks` com
+  `status:"running"`; ao terminar, o Claude Code abre um turno novo e dispara `UserPromptSubmit` cujo
+  `prompt` é um `<task-notification>` com `<task-id>` (o mesmo `backgroundTaskId`), `<tool-use-id>` e
+  `<status>completed</status>`. Vale igual pra subagente em background. `Stop` com `background_tasks`
+  não vazio significa "pausado esperando", não "terminou".
+- **Modo de permissão:** com `permission_mode:"auto"` o `PermissionRequest` não dispara (a permissão é
+  decidida antes); só em `default` (ou modo que pergunte) a ilha recebe o pedido.
 - **Não funciona** no chat comum do Claude (fica na nuvem, sem hooks).
 - **Codex fica fora:** entra numa 0.4.x, depois de conferir os hooks dele. A parte de sessões e do
   card deve ficar neutra o bastante pra receber outro agente depois (campo `agent` na sessão).
