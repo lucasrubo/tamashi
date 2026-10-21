@@ -181,7 +181,7 @@ FocusScope {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: card.pending.project || ""
+                    text: card.pending.title || card.pending.project || ""
                     color: card.text.secondary
                     font.pixelSize: 12
                     // Estreito (laterais): só o projeto encurta; título, "k de N" e "+N" ficam inteiros.

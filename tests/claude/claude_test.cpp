@@ -163,6 +163,21 @@ int main(int argc, char *argv[])
     CHECK(QFileInfo(big).size() > 5 * 1024 * 1024);
     CHECK(claude::readContextUsage(big).used == 77777);
 
+    // título: o custom-title mais recente (app ou /rename); sem ele, vazio
+    CHECK(cu.title.isEmpty());
+    {
+        const QString tr4 = dir.filePath("s4.jsonl");
+        QFile f(tr4);
+        f.open(QIODevice::WriteOnly);
+        f.write("{\"type\":\"custom-title\",\"customTitle\":\"Velho\",\"sessionId\":\"x\"}\n");
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":10}}}\n");
+        f.write("{\"type\":\"custom-title\",\"customTitle\":\" Ilha nova \",\"sessionId\":\"x\"}\n");
+        f.write("{\"type\":\"user\",\"message\":{\"content\":\"fala do \\\"custom-title\\\"\"}}\n");
+        f.close();
+        const claude::ContextUsage cu4 = claude::readContextUsage(tr4);
+        CHECK(cu4.title == "Ilha nova" && cu4.used == 10);
+    }
+
     // rastreador de sessões e fila de avisos
     {
         using namespace claude;

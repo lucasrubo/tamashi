@@ -617,8 +617,8 @@ Item {
             visible: claudeRow.texts && (!claudeRow.live || island.claudeShow !== "icon")
             width: Math.min(implicitWidth, 260)
             elide: Text.ElideRight
-            text: claudeRow.live ? (island.claudeLiveShown.activity || island.claudeLiveShown.project || "Claude")
-                : claudeRow.mode === "pending" ? island.claudeKindName(claudeRow.pend.kind) + " · " + (claudeRow.pend.project || "Claude")
+            text: claudeRow.live ? (island.claudeLiveShown.activity || island.claudeLiveShown.title || island.claudeLiveShown.project || "Claude")
+                : claudeRow.mode === "pending" ? island.claudeKindName(claudeRow.pend.kind) + " · " + (claudeRow.pend.title || claudeRow.pend.project || "Claude")
                 : claudeRow.mode === "gone" ? "Pendente no app · " + (claudeRow.gone.project || "Claude")
                 : claudeRow.mode === "pulse" ? island.claudeKindName(claudeRow.pulse.kind) + " · " + (claudeRow.pulse.project || "Claude")
                 : "Pronto · " + (claudeRow.done.project || "Claude")

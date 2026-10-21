@@ -547,12 +547,16 @@ void ClaudeSessions::refreshContext()
         c.busy = true;
         const QString id = s.id, path = s.transcriptPath;
         m_pool.start([this, id, path] {
-            const double ratio = claude::readContextUsage(path).ratio();
-            QMetaObject::invokeMethod(this, [this, id, ratio] {
+            const claude::ContextUsage cu = claude::readContextUsage(path);
+            const double ratio = cu.ratio();
+            const QString title = cu.title;
+            QMetaObject::invokeMethod(this, [this, id, ratio, title] {
                 auto it = m_context.find(id);
                 if (it == m_context.end())
                     return;
                 it->ratio = ratio;
+                if (!title.isEmpty()) // sem título no fim lido: fica o que já tinha
+                    it->title = title;
                 it->busy = false;
                 publish();
             }, Qt::QueuedConnection);
@@ -582,6 +586,7 @@ void ClaudeSessions::publish()
         const QVariantMap m{
             {QStringLiteral("id"), s.id},
             {QStringLiteral("project"), s.project},
+            {QStringLiteral("title"), m_context.value(s.id).title},
             {QStringLiteral("activity"), s.activity},
             {QStringLiteral("status"), statusName(s.status)},
             {QStringLiteral("turnStartedAt"), s.turnStartedAt},
@@ -600,6 +605,7 @@ void ClaudeSessions::publish()
         if (active++ == 0)
             live = QVariantMap{{QStringLiteral("id"), s.id},
                                {QStringLiteral("project"), s.project},
+                               {QStringLiteral("title"), m_context.value(s.id).title},
                                {QStringLiteral("activity"), s.activity},
                                {QStringLiteral("status"), m.value(QStringLiteral("status"))},
                                {QStringLiteral("turnStartedAt"), s.turnStartedAt}};
@@ -622,6 +628,7 @@ void ClaudeSessions::publish()
                 prompt = s.lastPrompt;
                 project = s.project;
             }
+        const QString title = m_context.value(p->sessionId).title;
         QVariantList questions;
         for (const QJsonValue &qv : e.toolInput.value(QStringLiteral("questions")).toArray()) {
             const QJsonObject q = qv.toObject();
@@ -641,6 +648,7 @@ void ClaudeSessions::publish()
             {QStringLiteral("sessionId"), p->sessionId},
             {QStringLiteral("kind"), claude::alertType(p->kind)},
             {QStringLiteral("project"), project},
+            {QStringLiteral("title"), title},
             {QStringLiteral("context"), QVariantMap{{QStringLiteral("prompt"), prompt},
                                                      {QStringLiteral("reason"), e.toolInput.value(QStringLiteral("description")).toString()}}},
             {QStringLiteral("tool"), e.toolName},

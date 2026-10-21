@@ -25,13 +25,13 @@ class ClaudeSessions : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    // {id, project, activity, status, turnStartedAt, doneAt, contextRatio,
+    // {id, project, title, activity, status, turnStartedAt, doneAt, contextRatio,
     //  background: [{id, label, startedAt}], hidden, isDesktop}, mais recente primeiro
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
     // sessão working/waiting mais recente (não escondida) + more, ou {}
     Q_PROPERTY(QVariantMap live READ live NOTIFY liveChanged)
     // o aviso da ilha agora, ou {}: {id, sessionId, kind, project, context{prompt, reason}, tool,
-    //  command, file, questions, summary, holdSec, shownAt, queued}
+    //  title, command, file, questions, summary, holdSec, shownAt, queued}
     Q_PROPERTY(QVariantMap pending READ pending NOTIFY pendingChanged)
     Q_PROPERTY(InstallState installState READ installState NOTIFY installStateChanged)
     // por que o último Instalar/Remover falhou (vazio = deu certo)
@@ -87,6 +87,7 @@ private:
     };
     struct Context {
         double ratio = 0;
+        QString title;
         qint64 readAt = 0, size = -1, modified = 0;
         bool busy = false;
     };

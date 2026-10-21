@@ -32,10 +32,18 @@ ContextUsage readContextUsage(const QString &transcriptPath, qint64 tailBytes)
         data = data.mid(nl + 1);
     }
 
-    // de trás pra frente: a última resposta do assistente vence
+    // de trás pra frente: a última resposta do assistente e o último título vencem
     const QList<QByteArray> lines = data.split('\n');
-    for (auto it = lines.crbegin(); it != lines.crend(); ++it) {
-        if (!it->contains("\"assistant\""))
+    bool gotUsage = false;
+    for (auto it = lines.crbegin(); it != lines.crend() && (!gotUsage || out.title.isEmpty()); ++it) {
+        if (out.title.isEmpty() && it->contains("\"custom-title\"")) {
+            const QJsonObject o = QJsonDocument::fromJson(*it).object();
+            if (o.value("type").toString() == "custom-title") {
+                out.title = o.value("customTitle").toString().trimmed();
+                continue;
+            }
+        }
+        if (gotUsage || !it->contains("\"assistant\""))
             continue;
         const QJsonDocument doc = QJsonDocument::fromJson(*it);
         if (!doc.isObject() || doc.object().value("type").toString() != "assistant")
@@ -45,6 +53,7 @@ ContextUsage readContextUsage(const QString &transcriptPath, qint64 tailBytes)
         if (usage.isEmpty())
             continue;
 
+        gotUsage = true;
         out.used = usage.value("input_tokens").toInteger()
                  + usage.value("cache_read_input_tokens").toInteger()
                  + usage.value("cache_creation_input_tokens").toInteger();
@@ -54,7 +63,6 @@ ContextUsage readContextUsage(const QString &transcriptPath, qint64 tailBytes)
         // só "claude-opus-5-5"): passou de 200k, é a de 1M.
         if (out.used > out.window)
             out.window = 1000000;
-        return out;
     }
     return out;
 }

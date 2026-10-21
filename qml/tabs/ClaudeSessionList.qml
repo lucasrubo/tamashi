@@ -187,9 +187,10 @@ Item {
                         anchors.left: glyph.right
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width * 0.4)
+                        // o nome da sessão (app ou /rename) separa as do mesmo projeto
+                        width: Math.min(implicitWidth, parent.width * (row.s.title ? 0.55 : 0.4))
                         elide: Text.ElideRight
-                        text: row.s.project
+                        text: row.s.title || row.s.project
                         color: list.text.primary
                         font.pixelSize: 13
                         font.weight: Font.Bold

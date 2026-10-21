@@ -168,7 +168,7 @@ Window {
             const s = ClaudeSessions.sessions.find(x => x.id === sessionId)
             if (!s || s.hidden)
                 return
-            root.claudeDone = { sessionId: s.id, project: s.project, ms: s.turnStartedAt > 0 ? s.doneAt - s.turnStartedAt : 0 }
+            root.claudeDone = { sessionId: s.id, project: s.title || s.project, ms: s.turnStartedAt > 0 ? s.doneAt - s.turnStartedAt : 0 }
             claudeDoneTimer.restart()
         }
         // A sessão do "pronto" voltou a trabalhar: sai antes do tempo.
@@ -190,7 +190,7 @@ Window {
             const s = ClaudeSessions.sessions.find(x => x.id === sessionId)
             if (s && s.hidden)
                 return
-            root.claudePulse = { kind: kind, project: s ? s.project : "" }
+            root.claudePulse = { kind: kind, project: s ? (s.title || s.project) : "" }
             claudePulseTimer.restart()
         }
     }
@@ -242,7 +242,7 @@ Window {
         cardId = id
         cardKind = claudePending.kind || ""
         cardSession = claudePending.sessionId || ""
-        cardProject = claudePending.project || ""
+        cardProject = claudePending.title || claudePending.project || ""
         const opens = id > 0 && ((claudeCfg.alerts || {})[cardKind] || "open") === "open"
         cardState = opens && cardHere ? "card" : ""
         if (cardState !== "") {
@@ -1043,7 +1043,7 @@ Window {
             waiting: root.claudeBusy.some(s => s.status === "waiting")
             tint: root.claudeTint
             glyph: root.claudeCfg.glyph === "tama" ? "tama" : "asterisk"
-            tip: root.claudeBusy.length === 1 ? (root.claudeBusy[0].project + " · " + (root.claudeBusy[0].activity || "Claude"))
+            tip: root.claudeBusy.length === 1 ? ((root.claudeBusy[0].title || root.claudeBusy[0].project) + " · " + (root.claudeBusy[0].activity || "Claude"))
                 : root.claudeBusy.length + " sessões do Claude"
             onClicked: {
                 if (root.openDocked("claude"))
