@@ -39,7 +39,7 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                const c = width / 2, r = width / 2, w = r * 0.3
+                const c = width / 2, r = width / 2, w = r * 0.17
                 ctx.fillStyle = g.tint
                 for (let k = 0; k < 8; ++k) {
                     ctx.save()
