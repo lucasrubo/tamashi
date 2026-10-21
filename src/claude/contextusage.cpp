@@ -50,6 +50,10 @@ ContextUsage readContextUsage(const QString &transcriptPath, qint64 tailBytes)
                  + usage.value("cache_creation_input_tokens").toInteger();
         out.model = msg.value("model").toString();
         out.window = contextWindow(out.model);
+        // O id do modelo nem sempre diz que é a janela de 1M (o Desktop manda
+        // só "claude-opus-5-5"): passou de 200k, é a de 1M.
+        if (out.used > out.window)
+            out.window = 1000000;
         return out;
     }
     return out;

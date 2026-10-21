@@ -1,7 +1,7 @@
 import QtQuick
 import Tamashi
 
-// Ícone do Claude na pílula: asterisco de 8 raios girando (1 volta / 1,6 s)
+// Ícone do Claude na pílula: o asterisco do Claude (✻) girando (1 volta / 1,6 s)
 // trabalhando, ponto amarelo esperando, check verde pronto. Troca com
 // cross-fade. glyph "tama": a Tama no lugar do asterisco.
 Item {
@@ -30,17 +30,34 @@ Item {
         visible: g.glyph !== "tama" && opacity > 0
         opacity: g.starOn ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: g.fadeMs; easing.type: Easing.OutCubic } }
-        Repeater {
-            model: 4
-            Rectangle {
-                required property int index
-                anchors.centerIn: parent
-                width: Math.max(2, g.size * 0.17)
-                height: g.size
-                radius: width / 2
-                rotation: index * 45
-                color: g.tint
-                antialiasing: true
+        // O asterisco do Claude (✻): 8 pétalas desenhadas a partir do centro
+        // exato. O caractere da fonte fica fora do centro e o giro bamboleia.
+        Canvas {
+            id: petals
+            anchors.fill: parent
+            antialiasing: true
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                const c = width / 2, r = width / 2, w = r * 0.3
+                ctx.fillStyle = g.tint
+                for (let k = 0; k < 8; ++k) {
+                    ctx.save()
+                    ctx.translate(c, c)
+                    ctx.rotate(k * Math.PI / 4)
+                    ctx.beginPath()
+                    // Gota: fina no centro, redonda na ponta.
+                    ctx.moveTo(0, -r * 0.1)
+                    ctx.bezierCurveTo(w * 0.5, -r * 0.4, w * 1.25, -r * 0.88, 0, -r)
+                    ctx.bezierCurveTo(-w * 1.25, -r * 0.88, -w * 0.5, -r * 0.4, 0, -r * 0.1)
+                    ctx.fill()
+                    ctx.restore()
+                }
+            }
+            Connections {
+                target: g
+                function onTintChanged() { petals.requestPaint() }
+                function onSizeChanged() { petals.requestPaint() }
             }
         }
         RotationAnimator on rotation {

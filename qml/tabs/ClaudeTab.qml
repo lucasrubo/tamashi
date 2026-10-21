@@ -130,7 +130,7 @@ Item {
             anchors.topMargin: sessionList.shown ? 14 : 0
             anchors.horizontalCenter: parent.horizontalCenter
             width: tab.panelWidth
-            height: tab.usageCollapsed ? 34 : 24
+            height: 24
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !tab.usageCollapsed
@@ -142,24 +142,22 @@ Item {
             Rectangle {
                 id: usageBtn
                 anchors.verticalCenter: parent.verticalCenter
-                // Minimizado fica no meio, como um botão; aberto, no canto.
+                // Minimizado: "Ver uso" no meio (o uso em anéis já está no botão
+                // do Claude no canto); aberto, o traço de minimizar no canto.
                 x: tab.usageCollapsed ? (parent.width - width) / 2 : parent.width - width
-                width: tab.usageCollapsed ? 32 : 24
-                height: tab.usageCollapsed ? 32 : 24
+                width: tab.usageCollapsed ? seeUsage.implicitWidth + 24 : 24
+                height: 24
                 radius: height / 2
                 color: usageArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, tab.usageCollapsed ? 0.05 : 0)
                 Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                // Minimizado: o uso em dois anéis (fora 5 h, dentro a semana).
-                UsageRings {
+                Text {
+                    id: seeUsage
                     anchors.centerIn: parent
-                    width: 22
-                    height: 22
                     visible: tab.usageCollapsed
-                    session: ClaudeUsage.hasLimits ? ClaudeUsage.session : 0
-                    week: ClaudeUsage.hasLimits ? ClaudeUsage.week : 0
-                    tint: tab.claude
-                    track: Qt.alpha(tab.text.primary, 0.12)
+                    text: "Ver uso  ⌄"
+                    color: tab.text.secondary
+                    font.pixelSize: 11
                 }
                 // Minimizar: um traço.
                 Rectangle {

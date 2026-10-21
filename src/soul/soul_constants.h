@@ -17,7 +17,8 @@ inline constexpr PaletteDef kPalettes[] = {
     {"white", {1.0f, 1.0f, 1.0f}, {0.72f, 0.9f, 1.0f}, {0.35f, 0.55f, 0.85f}},
     // Só no app: o laranja do Claude (#d97757) para a Tama no lugar do asterisco.
     // Mais âmbar que o vermelho: núcleo creme-amarelado e base cobre, sem o carmim.
-    {"orange", {1.0f, 0.95f, 0.78f}, {1.0f, 0.6f, 0.3f}, {0.82f, 0.4f, 0.16f}},
+    // No tamanho da pílula quase só o núcleo aparece: ele também é laranja.
+    {"orange", {1.0f, 0.74f, 0.46f}, {0.98f, 0.52f, 0.26f}, {0.85f, 0.37f, 0.15f}},
 };
 
 

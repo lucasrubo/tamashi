@@ -1175,13 +1175,26 @@ Item {
         dockId: "claude"
         shown: island.claudeOn
         currentColor: "#d97757"
-        tip: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "%" : "Claude"
+        tip: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "% · semana "
+            + Math.round(ClaudeUsage.week * 100) + "%" : "Claude"
         opacity: island.fade(0)
         // Horizontal: no canto de cima à esquerda (onde a hora ficava).
         x: island.vertical ? island.railX(width) : island.insetLeft + 18
         y: island.insetTop + 10 + (island.vertical ? 30 + 6 : 0)
+        // Com os limites: o uso em dois an\u00E9is (fora 5 h, dentro a semana);
+        // sem eles, o asterisco.
+        UsageRings {
+            anchors.centerIn: parent
+            width: 20
+            height: 20
+            visible: ClaudeUsage.hasLimits
+            session: ClaudeUsage.session
+            week: ClaudeUsage.week
+            track: Qt.alpha(island.text.primary, 0.12)
+        }
         Text {
             anchors.centerIn: parent
+            visible: !ClaudeUsage.hasLimits
             text: "\u273B"
             color: "#d97757"
             font.pixelSize: 13

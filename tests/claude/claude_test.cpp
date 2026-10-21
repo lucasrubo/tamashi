@@ -139,6 +139,16 @@ int main(int argc, char *argv[])
     CHECK(claude::contextWindow("claude-sonnet-5-1m") == 1000000);
     CHECK(claude::contextWindow("claude-opus-5-5") == 200000);
     CHECK(claude::readContextUsage(dir.filePath("nao-existe.jsonl")).used == 0);
+    // id sem [1m] mas com mais de 200k usados: é a janela de 1M (nada de 216%)
+    {
+        const QString tr3 = dir.filePath("s3.jsonl");
+        QFile f(tr3);
+        f.open(QIODevice::WriteOnly);
+        f.write("{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-5-5\",\"usage\":{\"input_tokens\":2,\"cache_read_input_tokens\":431998,\"cache_creation_input_tokens\":0}}}\n");
+        f.close();
+        const claude::ContextUsage cu3 = claude::readContextUsage(tr3);
+        CHECK(cu3.window == 1000000 && cu3.ratio() < 0.44);
+    }
 
     // 5 MB: o último uso no fim do arquivo é achado pela leitura do fim
     const QString big = dir.filePath("big.jsonl");
