@@ -147,3 +147,9 @@ qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent
     src/claude/hookinstaller.cpp src/claude/hookinstaller.h)
 target_include_directories(claude_tests PRIVATE src)
 target_link_libraries(claude_tests PRIVATE Qt6::Core)
+
+# Ponte dos hooks do Claude Code (console, sem Gui): build\tamashi-hook.exe
+qt_add_executable(tamashi-hook src/claude/hookclient.cpp src/claude/ancestors.cpp src/claude/ancestors.h)
+target_include_directories(tamashi-hook PRIVATE src/claude)
+target_compile_definitions(tamashi-hook PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(tamashi-hook PRIVATE Qt6::Core Qt6::Network)

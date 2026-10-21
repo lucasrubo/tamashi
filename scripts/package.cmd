@@ -17,6 +17,7 @@ if exist "%DIST%" rmdir /s /q "%DIST%"
 mkdir "%DIST%" || exit /b 1
 
 copy /y "%ROOT%\build\tamashi.exe" "%DIST%\" >nul || exit /b 1
+copy /y "%ROOT%\build\tamashi-hook.exe" "%DIST%\" >nul || exit /b 1
 "%QTDIR%\bin\windeployqt.exe" --release --qmldir "%ROOT%\qml" --no-translations --no-system-d3d-compiler ^
     --no-opengl-sw --no-compiler-runtime "%DIST%\tamashi.exe" >nul || exit /b 1
 rem Runtime do Visual C++ ao lado do exe (1 MB) em vez do vc_redist (25 MB),
