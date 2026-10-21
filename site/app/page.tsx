@@ -4,7 +4,13 @@ import { MagicLinkForm } from '@/components/auth/MagicLinkForm';
 import { AuthButtons } from '@/components/auth/AuthButtons';
 import { DemoVideo } from '@/components/DemoVideo';
 import { IslandLoop } from '@/components/IslandDemo';
-import { FeatureCard } from '@/components/FeatureCard';
+import { DiaDaIlha } from '@/components/home/DiaDaIlha';
+import { PesquisaDemo, ControlesDemo } from '@/components/home/FacilDemos';
+import { DockEstilos } from '@/components/home/DockEstilos';
+import { CorDestaque } from '@/components/home/CorDestaque';
+import { OrganizarWidgets } from '@/components/home/OrganizarWidgets';
+import { FeitoJunto } from '@/components/home/FeitoJunto';
+import { VIVA, FACIL, JEITO, PRECO } from '@/content/home';
 import { Soul } from '@/components/Soul';
 import { fetchReleases, formatDate } from '@/lib/releases';
 import { JsonLd } from '@/components/JsonLd';
@@ -23,18 +29,9 @@ const HERO_SCENES = [
 // O mesmo filme em 4:5 para o celular, onde o 16:9 encolhe demais para ler (site/videos, HeroVertical).
 const HERO_NARROW = { webm: '/media/hero-vertical.webm', mp4: '/media/hero-vertical.mp4', poster: '/media/hero-vertical.jpg' };
 
-// Cada recurso com um quadro do filme do hero (site/videos), para a página mostrar a ilha de hoje.
-const FEATURES = [
-  { image: '/media/recurso-pesquisa.jpg', title: 'Aperte Win e digite', text: 'Apps, arquivos, contas e a web numa busca só.', href: '/recursos#pesquisa' },
-  { image: '/media/recurso-apps.jpg', title: 'Seus apps, do seu jeito', text: 'Fixe, arraste para reordenar e veja as janelas abertas.', href: '/recursos#apps' },
-  { image: '/media/recurso-controles.jpg', title: 'Controles na mão', text: 'Som, Bluetooth e Wi-Fi sem abrir as Configurações.', href: '/recursos#controles' },
-  { image: '/media/recurso-claude.jpg', title: 'O Claude na ilha', text: 'Veja o que ele está fazendo e responda pedidos de permissão num clique.', href: '/recursos' },
-  { image: '/media/recurso-temas.jpg', title: 'Com a sua cara', text: 'Cinco cores de destaque, tema e transparência.', href: '/recursos#config' },
-  { image: '/media/recurso-widget.jpg', title: 'Painéis na borda', text: 'Mande um painel para um canto da tela e ele vira widget.', href: '/recursos#notificacoes' },
-] as const;
-
 export default async function Home() {
-  const latest = (await fetchReleases())?.[0];
+  const releases = await fetchReleases();
+  const latest = releases?.[0];
 
   return (
     <div className="mx-auto max-w-page px-4 sm:px-6">
@@ -56,15 +53,64 @@ export default async function Home() {
         <div className="mt-6 flex justify-center"><BetaBadge /></div>
       </section>
 
-      <section aria-labelledby="recursos-titulo" className="mt-section">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <h2 id="recursos-titulo" className="text-heading font-semibold tracking-tight">Tudo a um gesto de distância</h2>
-          <Link href="/recursos" className="font-medium text-accent hover:underline">Ver todos os recursos</Link>
+      {/* Depois do filme, quatro capítulos com uma ideia cada: viva, fácil, do seu jeito, feito junto. */}
+      <section aria-labelledby="viva-titulo" className="mt-section grid items-center gap-x-16 gap-y-12 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div>
+          <h2 id="viva-titulo" className="text-headline font-semibold tracking-tight">{VIVA.titulo}</h2>
+          <p className="mt-4 max-w-text text-lead text-muted">{VIVA.texto}</p>
+          <dl className="mt-8 grid gap-5">
+            {VIVA.pontos.map((p) => (
+              <div key={p.titulo}>
+                <dt className="font-medium">{p.titulo}</dt>
+                <dd className="mt-1 text-muted">{p.texto}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        {/* Celular: carrossel com rolagem lateral e encaixe; tablet, grade de 2; computador, de 3. */}
-        <div className="-mx-4 mt-block flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:scroll-px-6 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-x-8 md:gap-y-12 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
-          {FEATURES.map((f) => <FeatureCard key={f.title} {...f} />)}
+        <DiaDaIlha />
+      </section>
+
+      <section aria-labelledby="facil-titulo" className="mt-section">
+        <div className="grid gap-x-16 gap-y-10 md:grid-cols-2">
+          <div>
+            <h2 id="facil-titulo" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-headline font-semibold tracking-tight">
+              <span>{FACIL.titulo.antes}</span>
+              <kbd className="inline-flex items-center rounded-key border border-line bg-surface px-3 font-sans text-heading font-medium shadow-key">{FACIL.titulo.tecla}</kbd>
+              <span>{FACIL.titulo.depois}</span>
+            </h2>
+            <p className="mt-4 max-w-text text-lead text-muted">{FACIL.texto}</p>
+            <div className="mt-8"><PesquisaDemo /></div>
+          </div>
+          <div className="md:pt-24">
+            <h3 className="text-title font-semibold">{FACIL.controlesTitulo}</h3>
+            <p className="mt-1.5 text-muted">{FACIL.controlesTexto}</p>
+            <div className="mt-6"><ControlesDemo /></div>
+            <Link href="/recursos" className="mt-8 inline-flex font-medium text-accent hover:underline">{FACIL.link}</Link>
+          </div>
         </div>
+      </section>
+
+      <section aria-labelledby="jeito-titulo" className="mt-section">
+        <h2 id="jeito-titulo" className="text-headline font-semibold tracking-tight">{JEITO.titulo}</h2>
+        <p className="mt-4 max-w-text text-lead text-muted">{JEITO.texto}</p>
+        <div className="mt-block"><DockEstilos /></div>
+        <p className="mt-6 text-small text-muted">{JEITO.emBreve}</p>
+        <div className="mt-section grid gap-x-16 gap-y-12 md:grid-cols-2">
+          <div>
+            <h3 className="text-title font-semibold">{JEITO.corTitulo}</h3>
+            <p className="mt-1.5 max-w-text text-muted">{JEITO.corTexto}</p>
+            <div className="mt-6"><CorDestaque /></div>
+          </div>
+          <div>
+            <h3 className="text-title font-semibold">{JEITO.organizarTitulo}</h3>
+            <p className="mt-1.5 max-w-text text-muted">{JEITO.organizarTexto}</p>
+            <div className="mt-6"><OrganizarWidgets /></div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="junto-titulo" className="mt-section">
+        <FeitoJunto releases={releases} />
       </section>
 
       <section id="em-breve" aria-labelledby="em-breve-titulo" className="mt-section grid scroll-mt-24 items-center gap-8 rounded-island bg-surface px-6 py-10 sm:px-10 md:grid-cols-[auto_1fr] md:gap-12">
@@ -91,6 +137,7 @@ export default async function Home() {
       <section id="lista" aria-labelledby="beta-titulo" className="mt-section flex scroll-mt-24 flex-col items-center text-center">
         <h2 id="beta-titulo" className="text-heading font-semibold tracking-tight">Quer testar antes de todo mundo?</h2>
         <p className="mt-4 max-w-text text-muted">O beta é fechado e as vagas abrem aos poucos. Deixe seu e-mail e a gente te chama.</p>
+        <p className="mt-6 max-w-text rounded-full border border-line px-5 py-2.5 text-small">{PRECO}</p>
         <div className="mt-8 flex w-full justify-center">
           <MagicLinkForm aside={<AuthButtons icones />} />
         </div>
