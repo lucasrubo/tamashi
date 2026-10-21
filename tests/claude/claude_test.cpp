@@ -1,6 +1,7 @@
 // Testes do núcleo dos hooks do Claude (só QtCore).
 #include "claude/contextusage.h"
 #include "claude/hookevent.h"
+#include "claude/sessiontracker.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -147,6 +148,146 @@ int main(int argc, char *argv[])
     }
     CHECK(QFileInfo(big).size() > 5 * 1024 * 1024);
     CHECK(claude::readContextUsage(big).used == 77777);
+
+    // rastreador de sessões e fila de avisos
+    {
+        using namespace claude;
+        qint64 t = 0;
+        auto ev = [](Kind k, const QString &sid) {
+            HookEvent e;
+            e.kind = k;
+            e.sessionId = sid;
+            e.cwd = "E:/p/" + sid;
+            return e;
+        };
+        {
+            SessionTracker tr([&] { return t; });
+            t = 100;
+            HookEvent p = ev(Kind::Prompt, "A");
+            p.prompt = "faz isso";
+            tr.apply(p);
+            CHECK(tr.sessions().size() == 1);
+            CHECK(tr.sessions().first().status == Status::Working && tr.sessions().first().turnStartedAt == 100);
+            CHECK(tr.sessions().first().lastPrompt == "faz isso" && tr.sessions().first().project == "A");
+            HookEvent pt = ev(Kind::PreTool, "A");
+            pt.toolName = "Edit";
+            pt.toolInput = {{"file_path", "x/X.cpp"}};
+            tr.apply(pt);
+            CHECK(tr.sessions().first().activity == "Editando X.cpp");
+            // hook dentro de subagente não mexe na atividade da sessão principal
+            t = 150;
+            HookEvent sub = ev(Kind::PreTool, "A");
+            sub.agentId = "ag";
+            sub.toolName = "Read";
+            sub.toolInput = {{"file_path", "x/Y.cpp"}};
+            tr.apply(sub);
+            CHECK(tr.sessions().first().activity == "Editando X.cpp" && tr.sessions().first().lastEventAt == 150);
+            t = 200;
+            tr.apply(ev(Kind::Stop, "A"));
+            CHECK(tr.sessions().first().status == Status::Done && tr.sessions().first().doneAt == 200);
+            HookEvent anc = ev(Kind::PreTool, "A");
+            anc.ancestors = {1, 2};
+            tr.apply(anc);
+            tr.apply(ev(Kind::PostTool, "A")); // vazio não apaga
+            CHECK(tr.sessions().first().ancestors == QList<qint64>({1, 2}));
+        }
+        {
+            // fila: A (t=0) e B (t=1000)
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            const quint64 a = tr.enqueue(ev(Kind::Permission, "A"), 20);
+            t = 1000;
+            const quint64 b = tr.enqueue(ev(Kind::Permission, "B"), 20);
+            CHECK(tr.current() && tr.current()->id == a);
+            tr.markShown(a);
+            t = 25000;
+            CHECK(tr.expired() == QList<quint64>({a}));
+            tr.resolve(a);
+            CHECK(tr.current() && tr.current()->id == b);
+            CHECK(tr.expired().isEmpty());
+        }
+        {
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            tr.enqueue(ev(Kind::Stop, "B"), 5);
+            const quint64 perm = tr.enqueue(ev(Kind::Permission, "A"), 20);
+            CHECK(tr.current()->id == perm);
+            const quint64 q = tr.enqueue(ev(Kind::Question, "C"), 20);
+            tr.resolve(perm);
+            CHECK(tr.current()->id == q);
+        }
+        {
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            tr.apply(ev(Kind::Prompt, "A"));
+            tr.enqueue(ev(Kind::Permission, "A"), 20);
+            CHECK(tr.sessions().first().status == Status::Waiting);
+            tr.dropSession("A");
+            CHECK(tr.current() == nullptr && tr.sessions().isEmpty());
+        }
+        {
+            // Waiting -> Working ao resolver; Stop continua Done
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            tr.apply(ev(Kind::Prompt, "A"));
+            const quint64 id = tr.enqueue(ev(Kind::Permission, "A"), 20);
+            tr.resolve(id);
+            CHECK(tr.sessions().first().status == Status::Working);
+            tr.apply(ev(Kind::Stop, "A"));
+            const quint64 s = tr.enqueue(ev(Kind::Stop, "A"), 5);
+            tr.resolve(s);
+            CHECK(tr.sessions().first().status == Status::Done);
+            HookEvent n = ev(Kind::Notification, "A");
+            n.message = "preciso de você";
+            tr.apply(n);
+            CHECK(tr.sessions().first().status == Status::Waiting && tr.sessions().first().activity == "preciso de você");
+        }
+        {
+            // background: bash em background, task-notification, subagente, Stop com backgroundTasks
+            SessionTracker tr([&] { return t; });
+            t = 10;
+            tr.apply(ev(Kind::Prompt, "A"));
+            HookEvent po = ev(Kind::PostTool, "A");
+            po.toolName = "Bash";
+            po.toolInput = {{"command", "npm run dev"}, {"run_in_background", true}};
+            po.toolResponse = {{"backgroundTaskId", "bx1"}};
+            tr.apply(po);
+            CHECK(tr.sessions().first().background.size() == 1 && tr.sessions().first().background.first().label == "npm run dev");
+            t = 50;
+            HookEvent n = ev(Kind::Prompt, "A");
+            n.prompt = "  <task-notification>\n<task-id>bx1</task-id>\n</task-notification>";
+            tr.apply(n);
+            CHECK(tr.sessions().first().background.isEmpty());
+            CHECK(tr.sessions().first().lastPrompt.isEmpty() && tr.sessions().first().turnStartedAt == 10);
+            CHECK(tr.sessions().first().status == Status::Working);
+            HookEvent ss = ev(Kind::SubagentStart, "A");
+            ss.agentId = "ag1";
+            ss.agentType = "Explore";
+            tr.apply(ss);
+            CHECK(tr.sessions().first().background.size() == 1 && tr.sessions().first().background.first().label == "Agente: Explore");
+            HookEvent se = ev(Kind::SubagentStop, "A");
+            se.agentId = "ag1";
+            tr.apply(se);
+            CHECK(tr.sessions().first().background.isEmpty());
+            HookEvent st = ev(Kind::Stop, "A");
+            st.backgroundTasks = QJsonArray{QJsonObject{{"id", "b1"}, {"type", "shell"}, {"status", "running"}, {"description", "servidor"}},
+                                            QJsonObject{{"id", "b2"}, {"status", "completed"}, {"command", "x"}}};
+            tr.apply(st);
+            CHECK(tr.sessions().first().background.size() == 1 && tr.sessions().first().background.first().label == "servidor");
+            CHECK(tr.sessions().first().activity == "Esperando 1 tarefas" && tr.sessions().first().status == Status::Done);
+        }
+        {
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            tr.apply(ev(Kind::Prompt, "A"));
+            t = 11 * 60 * 1000;
+            tr.prune();
+            CHECK(tr.sessions().size() == 1 && tr.sessions().first().status == Status::Idle);
+            t = 61 * 60 * 1000;
+            tr.prune();
+            CHECK(tr.sessions().isEmpty());
+        }
+    }
 
     std::printf("%d falhas\n", failures);
     return failures ? 1 : 0;

@@ -1,0 +1,257 @@
+#include "sessiontracker.h"
+
+#include <QRegularExpression>
+
+#include <algorithm>
+
+namespace claude {
+
+namespace {
+
+int priority(Kind k)
+{
+    switch (k) {
+    case Kind::Permission: return 0;
+    case Kind::Question: return 1;
+    default: return 2; // Stop
+    }
+}
+
+QString bgLabel(const QJsonObject &o)
+{
+    const QString d = o.value("description").toString();
+    return d.isEmpty() ? o.value("command").toString() : d;
+}
+
+void closeBg(Session &s, const QString &id)
+{
+    for (int i = 0; i < s.background.size(); ++i)
+        if (s.background.at(i).id == id) {
+            s.background.removeAt(i);
+            return;
+        }
+}
+
+}
+
+SessionTracker::SessionTracker(std::function<qint64()> now) : m_now(std::move(now)) {}
+
+Session &SessionTracker::touch(const HookEvent &e)
+{
+    const qint64 t = m_now();
+    for (Session &s : m_sessions)
+        if (s.id == e.sessionId) {
+            s.lastEventAt = t;
+            if (!e.cwd.isEmpty() && e.cwd != s.cwd) {
+                s.cwd = e.cwd;
+                s.project = projectName(e.cwd);
+            }
+            if (!e.transcriptPath.isEmpty())
+                s.transcriptPath = e.transcriptPath;
+            if (!e.ancestors.isEmpty())
+                s.ancestors = e.ancestors;
+            return s;
+        }
+    Session s;
+    s.id = e.sessionId;
+    s.cwd = e.cwd;
+    s.project = projectName(e.cwd);
+    s.transcriptPath = e.transcriptPath;
+    s.ancestors = e.ancestors;
+    s.turnStartedAt = s.lastEventAt = t;
+    m_sessions.append(s);
+    return m_sessions.last();
+}
+
+bool SessionTracker::hasPending(const QString &sessionId) const
+{
+    for (const Pending &p : m_pending)
+        if (p.sessionId == sessionId)
+            return true;
+    return false;
+}
+
+void SessionTracker::apply(const HookEvent &e)
+{
+    if (e.sessionId.isEmpty())
+        return;
+    if (e.kind == Kind::SessionEnd) {
+        dropSession(e.sessionId);
+        return;
+    }
+    const qint64 t = m_now();
+    Session &s = touch(e);
+    const bool inSubagent = !e.agentId.isEmpty();
+
+    switch (e.kind) {
+    case Kind::Prompt: {
+        s.status = Status::Working;
+        const QString p = e.prompt.trimmed();
+        if (p.startsWith(QLatin1String("<task-notification>"))) {
+            static const QRegularExpression re("<task-id>(.*?)</task-id>",
+                                               QRegularExpression::DotMatchesEverythingOption);
+            const auto m = re.match(p);
+            if (m.hasMatch())
+                closeBg(s, m.captured(1).trimmed());
+        } else {
+            s.lastPrompt = e.prompt;
+            s.turnStartedAt = t;
+            s.activity.clear();
+        }
+        break;
+    }
+    case Kind::PreTool:
+        if (!inSubagent) {
+            s.status = hasPending(s.id) ? Status::Waiting : Status::Working;
+            s.activity = activityText(e.toolName, e.toolInput);
+        }
+        break;
+    case Kind::PostTool:
+        if (!inSubagent) {
+            s.status = hasPending(s.id) ? Status::Waiting : Status::Working;
+            const QString bid = e.toolResponse.value("backgroundTaskId").toString();
+            if (!bid.isEmpty()) {
+                closeBg(s, bid);
+                s.background.append({bid, bgLabel(e.toolInput), t});
+            }
+        }
+        break;
+    case Kind::Notification:
+        s.status = Status::Waiting;
+        s.activity = e.message;
+        break;
+    case Kind::Permission:
+    case Kind::Question:
+        s.status = Status::Waiting;
+        break;
+    case Kind::SubagentStart:
+        if (!e.agentId.isEmpty()) {
+            closeBg(s, e.agentId);
+            s.background.append({e.agentId, QStringLiteral("Agente: ") + e.agentType, t});
+        }
+        break;
+    case Kind::SubagentStop:
+        closeBg(s, e.agentId);
+        break;
+    case Kind::Stop: {
+        s.status = Status::Done;
+        s.doneAt = t;
+        if (!e.backgroundTasks.isEmpty()) {
+            QList<BgTask> list;
+            for (const QJsonValue &v : e.backgroundTasks) {
+                const QJsonObject o = v.toObject();
+                if (o.value("status").toString() != QLatin1String("running"))
+                    continue;
+                BgTask b;
+                b.id = o.value("id").toString();
+                b.label = bgLabel(o);
+                b.startedAt = t;
+                for (const BgTask &old : std::as_const(s.background))
+                    if (old.id == b.id)
+                        b.startedAt = old.startedAt;
+                list.append(b);
+            }
+            s.background = list;
+            s.activity = QStringLiteral("Esperando %1 tarefas").arg(list.size());
+        } else {
+            s.activity.clear();
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+quint64 SessionTracker::enqueue(const HookEvent &e, int holdSec)
+{
+    Pending p;
+    p.id = m_nextId++;
+    p.sessionId = e.sessionId;
+    p.kind = e.kind;
+    p.event = e;
+    p.holdSec = holdSec;
+    m_pending.append(p);
+    for (Session &s : m_sessions)
+        if (s.id == e.sessionId && e.kind != Kind::Stop) {
+            s.status = Status::Waiting;
+            if (!e.message.isEmpty())
+                s.activity = e.message;
+        }
+    return p.id;
+}
+
+const Pending *SessionTracker::current() const
+{
+    const Pending *best = nullptr;
+    for (const Pending &p : m_pending)
+        if (!best || priority(p.kind) < priority(best->kind))
+            best = &p; // lista em ordem de chegada: empate fica com o primeiro
+    return best;
+}
+
+void SessionTracker::markShown(quint64 id)
+{
+    for (Pending &p : m_pending)
+        if (p.id == id && p.shownAt == 0)
+            p.shownAt = std::max<qint64>(m_now(), 1);
+}
+
+QList<quint64> SessionTracker::expired() const
+{
+    QList<quint64> out;
+    const qint64 t = m_now();
+    for (const Pending &p : m_pending)
+        if (p.shownAt != 0 && p.shownAt + qint64(p.holdSec) * 1000 <= t)
+            out.append(p.id);
+    return out;
+}
+
+void SessionTracker::resolve(quint64 id)
+{
+    for (int i = 0; i < m_pending.size(); ++i) {
+        if (m_pending.at(i).id != id)
+            continue;
+        const Pending p = m_pending.takeAt(i);
+        if (!hasPending(p.sessionId))
+            for (Session &s : m_sessions)
+                if (s.id == p.sessionId && s.status == Status::Waiting && p.kind != Kind::Stop)
+                    s.status = Status::Working;
+        return;
+    }
+}
+
+void SessionTracker::dropSession(const QString &sessionId)
+{
+    m_pending.erase(std::remove_if(m_pending.begin(), m_pending.end(),
+                                   [&](const Pending &p) { return p.sessionId == sessionId; }),
+                    m_pending.end());
+    m_sessions.erase(std::remove_if(m_sessions.begin(), m_sessions.end(),
+                                    [&](const Session &s) { return s.id == sessionId; }),
+                     m_sessions.end());
+}
+
+QList<Session> SessionTracker::sessions() const
+{
+    QList<Session> out = m_sessions;
+    std::stable_sort(out.begin(), out.end(),
+                     [](const Session &a, const Session &b) { return a.lastEventAt > b.lastEventAt; });
+    return out;
+}
+
+void SessionTracker::prune(qint64 idleMs, qint64 goneMs)
+{
+    const qint64 t = m_now();
+    const QList<Session> copy = m_sessions;
+    for (const Session &s : copy) {
+        const qint64 age = t - s.lastEventAt;
+        if (age >= goneMs)
+            dropSession(s.id);
+        else if (age >= idleMs && !hasPending(s.id))
+            for (Session &m : m_sessions)
+                if (m.id == s.id)
+                    m.status = Status::Idle;
+    }
+}
+
+}
