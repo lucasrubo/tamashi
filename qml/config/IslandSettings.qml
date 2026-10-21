@@ -104,6 +104,15 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: "Agrupar janelas do mesmo app"
+        section: "Funcionalidades · Ilha"
+        keywords: "apps agrupar programa janelas juntar combinar abas explorer pastas"
+        Toggle {
+            checked: sec.value("apps.group", false)
+            onToggled: value => sec.set("apps.group", value)
+        }
+    }
+    SettingRow {
         label: "Janelas só com ícones"
         section: "Funcionalidades · Ilha"
         keywords: "apps compacto título"

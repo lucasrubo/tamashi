@@ -25,7 +25,7 @@ class WindowList : public QAbstractListModel
 
 public:
     enum Role { HwndRole = Qt::UserRole + 1, TitleRole, AppRole, IconRole, ActiveRole, MinimizedRole,
-                PinnedRole, LauncherRole, PinIndexRole, FlashingRole };
+                PinnedRole, LauncherRole, PinIndexRole, FlashingRole, WindowsRole };
 
     explicit WindowList(QObject *parent = nullptr);
     ~WindowList() override;
@@ -76,6 +76,13 @@ public:
     Q_INVOKABLE QVariantMap bubbleTarget(quintptr hwnd);
     Q_INVOKABLE QVariantMap pinBubbleTarget(int pinIndex) const;
     Q_INVOKABLE QVariantList pinJumpList(int pinIndex);
+    // Agrupar por programa (Config > Ilha, apps.group): as janelas do mesmo
+    // app viram um bloco só. activateRow: vai para a janela do bloco e, se
+    // já está numa, passa para a seguinte. groupWindows: as janelas do
+    // bloco, [{ hwnd, title, active, minimized }]; closeGroup fecha todas.
+    Q_INVOKABLE void activateRow(int row);
+    Q_INVOKABLE QVariantList groupWindows(int row) const;
+    Q_INVOKABLE void closeGroup(int row);
 
 signals:
     void countChanged();
@@ -96,9 +103,12 @@ private:
         QString name;
     };
     // Linha da aba: uma janela (entry >= 0) ou o atalho de um fixado fechado.
+    // Agrupado: entry é a janela que representa o bloco (a em foco, senão
+    // a primeira) e group tem todas as do app, na ordem da lista.
     struct Row {
         int entry = -1;
         int pin = -1;
+        QList<int> group;
     };
 
     static void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
@@ -110,6 +120,10 @@ private:
     bool matches(const Pin &pin, HWND hwnd);
     QList<Entry> enumerate();
     QString appNameFor(HWND hwnd);
+    // O mesmo app para o agrupamento: AUMID, senão o executável.
+    QString groupKey(HWND hwnd) const;
+    // As janelas (índices em m_items) de uma linha, em ordem.
+    QList<int> membersOf(int row) const;
 
     static WindowList *s_self;
     QList<Entry> m_items;
@@ -117,6 +131,7 @@ private:
     QHash<HWND, QString> m_exes;
     QHash<HWND, QString> m_aumids;
     QList<Pin> m_pins;
+    bool m_group = false;
     QList<Row> m_rows;
     QStringList m_rowKeys;
     QList<HWINEVENTHOOK> m_hooks;

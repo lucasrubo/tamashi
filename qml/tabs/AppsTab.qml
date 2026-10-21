@@ -132,7 +132,7 @@ FocusScope {
         if (item.launcher)
             Windows.launchPin(item.pinIndex)
         else
-            Windows.activate(item.hwnd)
+            Windows.activateRow(i)
         tab.activated()
     }
 
@@ -251,6 +251,8 @@ FocusScope {
             // até ganhar o foco.
             required property bool flashing
             required property int pinIndex
+            // Agrupado por programa: quantas janelas o bloco junta.
+            required property int windows
             readonly property bool picked: index === tab.selected
             // Sendo arrastado: a casa dele fica marcada (é onde ele vai cair)
             // e o ícone de verdade viaja com o cursor.
@@ -319,6 +321,25 @@ FocusScope {
                 color: Qt.alpha(tab.text.secondary, 0.8)
             }
 
+            // Várias janelas do mesmo app: quantas, no canto do ícone.
+            Rectangle {
+                visible: tile.windows > 1
+                x: iconImage.x + iconImage.width - width / 2 - 2
+                y: iconImage.y - 4
+                width: Math.max(16, countText.implicitWidth + 8)
+                height: 16
+                radius: 8
+                color: tab.text.accent
+                Text {
+                    id: countText
+                    anchors.centerIn: parent
+                    text: tile.windows
+                    color: tab.tokens.scheme === "light" ? "white" : tab.tokens.frame.color
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                }
+            }
+
             Text {
                 visible: !tab.compact
                 x: tab.listMode ? iconImage.x + iconImage.width + 10 : 7
@@ -383,8 +404,12 @@ FocusScope {
                     } else if (tile.launcher) {
                         Windows.launchPin(tile.pinIndex)
                         tab.activated()
+                    } else if (tile.windows > 1) {
+                        // Várias janelas do app: a lista delas, embaixo do bloco.
+                        const p = mapToGlobal(width / 2, height)
+                        contextMenu.openFor(tile, p.x, p.y, true)
                     } else {
-                        Windows.activate(tile.hwnd)
+                        Windows.activateRow(tile.index)
                         tab.activated()
                     }
                 }
@@ -489,6 +514,12 @@ FocusScope {
         property bool pinned: false
         property bool launcher: false
         property int pinIndex: -1
+        // Bloco agrupado: a linha e as janelas dele (clicar vai para ela).
+        property int row: -1
+        property var groupRows: []
+        // Aberto pelo clique esquerdo num bloco agrupado: só as janelas.
+        property bool windowsOnly: false
+        readonly property int groupRowH: 34
         // Jump List do app (recentes, tarefas), já em linhas: cabeçalho por
         // lista e até kMaxJump itens no total.
         property var jumpRows: []
@@ -502,11 +533,13 @@ FocusScope {
         visible: false
         onVisibleChanged: Shell.watchPressOutside(contextMenu, visible)
         Component.onDestruction: Shell.watchPressOutside(contextMenu, false)
-        width: jumpRows.length > 0 ? 280 : 200
+        width: jumpRows.length > 0 || groupRows.length > 0 ? 280 : 200
         // Altura pelas linhas, já na hora de abrir (a Column só arruma no
         // quadro seguinte): cabeçalho 22, item 26, divisória 1, ação 30.
         height: {
             let h = 8
+            if (groupRows.length > 0)
+                h += groupRows.length * groupRowH + (windowsOnly ? 0 : 1)
             for (let i = 0; i < jumpRows.length; ++i)
                 h += jumpRows[i].header ? 22 : 26
             if (jumpRows.length > 0)
@@ -514,18 +547,33 @@ FocusScope {
             return h + actions.length * 30
         }
 
-        // x, y: ponto do clique na tela (px lógicos).
-        function openFor(tile, x, y) {
+        Timer {
+            id: activateLater
+            property var hwnd: 0
+            interval: 50
+            onTriggered: {
+                Windows.activate(hwnd)
+                tab.activated()
+            }
+        }
+
+        // x, y: ponto do clique na tela (px lógicos). windowsOnly: a lista
+        // das janelas do bloco, centrada em x, sem a Jump List nem as ações.
+        function openFor(tile, x, y, windowsOnly) {
+            contextMenu.windowsOnly = windowsOnly === true
             contextMenu.hwnd = tile.hwnd
             contextMenu.minimized = tile.minimized
             contextMenu.pinned = tile.pinned
             contextMenu.launcher = tile.launcher
             contextMenu.pinIndex = tile.pinIndex
+            contextMenu.row = tile.index
+            contextMenu.groupRows = tile.windows > 1 ? Windows.groupWindows(tile.index) : []
             const target = tile.launcher ? Windows.pinBubbleTarget(tile.pinIndex) : Windows.bubbleTarget(tile.hwnd)
             contextMenu.inBubble = target.target ? Pins.has(target.target) : false
             const rows = []
             let shown = 0, last = ""
-            const items = tile.launcher ? Windows.pinJumpList(tile.pinIndex) : Windows.jumpList(tile.hwnd)
+            const items = contextMenu.windowsOnly ? []
+                        : tile.launcher ? Windows.pinJumpList(tile.pinIndex) : Windows.jumpList(tile.hwnd)
             for (let i = 0; i < items.length && shown < kMaxJump; ++i) {
                 if (items[i].category !== last) {
                     last = items[i].category
@@ -542,7 +590,8 @@ FocusScope {
             const left = area.x + m, top = area.y + m
             const right = area.x + area.width - m
             const bottom = area.y + area.height - m
-            contextMenu.x = Math.max(left, Math.min(x, right - width))
+            const wantX = contextMenu.windowsOnly ? x - width / 2 : x
+            contextMenu.x = Math.max(left, Math.min(wantX, right - width))
             contextMenu.y = Math.max(top, y + height > bottom ? y - height : y)
             contextMenu.show()
             contextMenu.raise()
@@ -551,6 +600,8 @@ FocusScope {
             visible = false
             if (what === "close")
                 Windows.close(hwnd)
+            else if (what === "closeAll")
+                Windows.closeGroup(row)
             else if (what === "pin")
                 Windows.pin(hwnd)
             else if (what === "unpin")
@@ -573,7 +624,7 @@ FocusScope {
         property bool inBubble: false
         readonly property var bubbleAction: ({ what: "bubble", label: inBubble ? "Tirar da bolha" : "Fixar na bolha",
                                                glyph: inBubble ? "\uE77A" : "\uE840" })
-        readonly property var actions: launcher ? [
+        readonly property var actions: windowsOnly ? [] : launcher ? [
             { what: "launch", label: "Abrir", glyph: "\uE8A7" },
             { what: "unpin", label: "Desafixar", glyph: "\uE77A" },
             bubbleAction
@@ -587,7 +638,7 @@ FocusScope {
             { what: minimized ? "restore" : "minimize", label: minimized ? "Restaurar" : "Minimizar",
               glyph: minimized ? "\uE923" : "\uE921" },
             { what: "close", label: "Fechar janela", glyph: "\uE711" }
-        ]
+        ].concat(groupRows.length > 1 ? [{ what: "closeAll", label: "Fechar todas as janelas", glyph: "\uE711" }] : [])
 
         Rectangle {
             anchors.fill: parent
@@ -602,6 +653,63 @@ FocusScope {
             x: 4
             y: 4
             width: contextMenu.width - 8
+
+            // Agrupado: as janelas do app, pelo título (clicar vai para ela).
+            Repeater {
+                model: contextMenu.groupRows
+                delegate: Rectangle {
+                    required property var modelData
+                    width: menuColumn.width
+                    height: contextMenu.groupRowH
+                    radius: 8
+                    color: windowArea.containsMouse ? Qt.alpha(tab.text.accent, 0.16)
+                         : modelData.active ? Qt.alpha(tab.text.accent, 0.08) : "transparent"
+                    Image {
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        source: "image://appicon/" + parent.modelData.hwnd
+                        sourceSize: Qt.size(36, 36)
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        opacity: parent.modelData.minimized ? 0.5 : 1
+                    }
+                    Text {
+                        x: 36
+                        width: parent.width - x - 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.modelData.title
+                        elide: Text.ElideRight
+                        color: parent.modelData.minimized ? tab.text.secondary : tab.text.primary
+                        font.pixelSize: 12
+                        font.weight: parent.modelData.active ? Font.DemiBold : Font.Normal
+                    }
+                    MouseArea {
+                        id: windowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            // Esconder o menu devolve a ativação à janela da
+                            // ilha (que não aceita foco) depois do clique, e o
+                            // Windows ficava sem janela na frente: troca de
+                            // janela só depois que ele sumiu.
+                            const hwnd = parent.modelData.hwnd
+                            contextMenu.visible = false
+                            activateLater.hwnd = hwnd
+                            activateLater.restart()
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                visible: contextMenu.groupRows.length > 0 && !contextMenu.windowsOnly
+                width: menuColumn.width - 16
+                x: 8
+                height: 1
+                color: Qt.alpha(tab.text.primary, 0.1)
+            }
 
             // Jump List: cabeçalho da lista e itens (clicar abre).
             Repeater {

@@ -5,6 +5,8 @@
 
 #include <QDir>
 
+#include <algorithm>
+
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -87,8 +89,9 @@ QString normalizedPath(const QString &path)
 void WindowList::loadPins()
 {
     m_pins.clear();
-    const QVariantList list = Config::instance()->shell().value(QStringLiteral("apps")).toMap()
-                                  .value(QStringLiteral("pinned")).toList();
+    const QVariantMap apps = Config::instance()->shell().value(QStringLiteral("apps")).toMap();
+    m_group = apps.value(QStringLiteral("group"), false).toBool();
+    const QVariantList list = apps.value(QStringLiteral("pinned")).toList();
     for (const QVariant &v : list) {
         const QVariantMap m = v.toMap();
         Pin p{m.value(QStringLiteral("aumid")).toString(), m.value(QStringLiteral("exe")).toString(),
@@ -136,9 +139,36 @@ void WindowList::rebuildRows()
             rows.append({i, -1});
     }
 
+    // Agrupado: as janelas do mesmo app (o mesmo fixado, ou o mesmo
+    // AUMID/executável) viram uma linha só, no lugar da primeira.
+    if (m_group) {
+        QList<Row> grouped;
+        QHash<QString, int> at;
+        for (const Row &r : std::as_const(rows)) {
+            if (r.entry < 0) {
+                grouped.append(r);
+                continue;
+            }
+            const QString k = r.pin >= 0 ? QStringLiteral("p%1").arg(r.pin) : groupKey(m_items[r.entry].hwnd);
+            const auto it = at.constFind(k);
+            if (it == at.cend()) {
+                at.insert(k, int(grouped.size()));
+                grouped.append({r.entry, r.pin, {r.entry}});
+                continue;
+            }
+            Row &g = grouped[*it];
+            g.group.append(r.entry);
+            if (m_items[r.entry].active)
+                g.entry = r.entry;
+        }
+        rows = grouped;
+    }
+
     // Identidade de cada linha: a janela, ou o fixado (pelo app, não pela
     // posição, para reordenar fixados virar movimento e não troca).
     auto key = [this](const Row &r) {
+        if (r.group.size() > 1)
+            return QStringLiteral("g:") + (r.pin >= 0 ? QStringLiteral("p%1").arg(r.pin) : groupKey(m_items[r.entry].hwnd));
         if (r.entry >= 0)
             return QStringLiteral("w:%1").arg(reinterpret_cast<quintptr>(m_items[r.entry].hwnd));
         const Pin &p = m_pins[r.pin];
@@ -227,9 +257,91 @@ void WindowList::moveRow(int from, int to)
         m_pins.move(a.pin, b.pin);
         rebuildRows();
     } else if (a.pin < 0 && b.pin < 0 && a.entry >= 0 && b.entry >= 0) {
-        m_items.move(a.entry, b.entry);
+        if (!m_group) {
+            m_items.move(a.entry, b.entry);
+        } else {
+            // O bloco inteiro vai para antes (ou depois) do outro bloco.
+            const QList<int> mine = membersOf(from), theirs = membersOf(to);
+            const HWND anchor = m_items[from < to ? theirs.last() : theirs.first()].hwnd;
+            QList<Entry> moved;
+            for (int i = int(mine.size()) - 1; i >= 0; --i)
+                moved.prepend(m_items.takeAt(mine[i]));
+            int pos = 0;
+            while (pos < m_items.size() && m_items[pos].hwnd != anchor)
+                ++pos;
+            if (from < to)
+                ++pos;
+            for (int i = 0; i < moved.size(); ++i)
+                m_items.insert(pos + i, moved[i]);
+        }
         rebuildRows();
     }
+}
+
+QList<int> WindowList::membersOf(int row) const
+{
+    if (row < 0 || row >= m_rows.size())
+        return {};
+    const Row &r = m_rows[row];
+    QList<int> out = r.group.isEmpty() && r.entry >= 0 ? QList<int>{r.entry} : r.group;
+    out.removeIf([this](int i) { return i < 0 || i >= m_items.size(); });
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+QString WindowList::groupKey(HWND hwnd) const
+{
+    const QString aumid = m_aumids.value(hwnd);
+    if (!aumid.isEmpty())
+        return QStringLiteral("a:") + aumid.toLower();
+    const QString exe = m_exes.value(hwnd);
+    if (!exe.isEmpty())
+        return QStringLiteral("e:") + normalizedPath(exe);
+    return QStringLiteral("h:%1").arg(reinterpret_cast<quintptr>(hwnd));
+}
+
+void WindowList::activateRow(int row)
+{
+    if (!isRunning(row))
+        return;
+    const QList<int> members = membersOf(row);
+    if (members.size() <= 1) {
+        activate(reinterpret_cast<quintptr>(m_items[m_rows[row].entry].hwnd));
+        return;
+    }
+    // Já numa janela do app: a seguinte dele. Senão, a que representa o
+    // bloco (a que esteve em foco por último).
+    const HWND fg = GetForegroundWindow();
+    int next = m_rows[row].entry;
+    for (int i = 0; i < members.size(); ++i) {
+        if (m_items[members[i]].hwnd == fg) {
+            next = members[(i + 1) % members.size()];
+            break;
+        }
+    }
+    activate(reinterpret_cast<quintptr>(m_items[next].hwnd));
+}
+
+QVariantList WindowList::groupWindows(int row) const
+{
+    QVariantList out;
+    for (int i : membersOf(row)) {
+        const Entry &e = m_items[i];
+        out.append(QVariantMap{{QStringLiteral("hwnd"), QVariant::fromValue(reinterpret_cast<quintptr>(e.hwnd))},
+                               {QStringLiteral("title"), e.title},
+                               {QStringLiteral("active"), e.active},
+                               {QStringLiteral("minimized"), e.minimized}});
+    }
+    return out;
+}
+
+void WindowList::closeGroup(int row)
+{
+    QList<HWND> handles;
+    for (int i : membersOf(row))
+        handles.append(m_items[i].hwnd);
+    for (HWND h : std::as_const(handles))
+        close(reinterpret_cast<quintptr>(h));
 }
 
 void WindowList::commitOrder()
@@ -242,8 +354,8 @@ void WindowList::launchPin(int pinIndex)
     if (pinIndex < 0 || pinIndex >= m_pins.size())
         return;
     const Pin &p = m_pins[pinIndex];
-    launch::shellExecute(p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe)
-                                           : QStringLiteral("shell:AppsFolder\\") + p.aumid);
+    launch::openLater(p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe)
+                                        : QStringLiteral("shell:AppsFolder\\") + p.aumid);
 }
 
 namespace {
@@ -380,7 +492,8 @@ void WindowList::setFlashing(HWND hwnd)
         return;
     m_flashing.insert(hwnd);
     for (int i = 0; i < m_rows.size(); ++i) {
-        if (m_rows[i].entry >= 0 && m_rows[i].entry < m_items.size() && m_items[m_rows[i].entry].hwnd == hwnd)
+        const QList<int> members = membersOf(i);
+        if (std::any_of(members.cbegin(), members.cend(), [&](int e) { return m_items[e].hwnd == hwnd; }))
             emit dataChanged(index(i), index(i), {FlashingRole});
     }
     emit flashingChanged();
@@ -405,11 +518,15 @@ QVariant WindowList::data(const QModelIndex &index, int role) const
     // atualizada pode apontar para um índice velho: nunca ler fora.
     if (r.entry >= m_items.size() || r.pin >= m_pins.size() || (r.entry < 0 && r.pin < 0))
         return {};
+    const QList<int> members = membersOf(index.row());
     switch (role) {
     case PinnedRole: return r.pin >= 0;
     case LauncherRole: return r.entry < 0;
     case PinIndexRole: return r.pin;
-    case FlashingRole: return r.entry >= 0 && m_flashing.contains(m_items[r.entry].hwnd);
+    case WindowsRole: return int(members.size());
+    case FlashingRole:
+        return std::any_of(members.cbegin(), members.cend(),
+                           [this](int i) { return m_flashing.contains(m_items[i].hwnd); });
     }
     if (r.entry < 0) {
         // Atalho de um fixado fechado.
@@ -432,10 +549,12 @@ QVariant WindowList::data(const QModelIndex &index, int role) const
     const Entry &e = m_items[r.entry];
     switch (role) {
     case HwndRole: return QVariant::fromValue(reinterpret_cast<quintptr>(e.hwnd));
-    case TitleRole: return e.title;
+    // Bloco com várias janelas: o nome do app (o título é de uma só).
+    case TitleRole: return members.size() > 1 && !e.app.isEmpty() ? e.app : e.title;
     case AppRole: return e.app;
     case IconRole: return QStringLiteral("image://appicon/%1").arg(reinterpret_cast<quintptr>(e.hwnd));
-    case ActiveRole: return e.active;
+    case ActiveRole:
+        return std::any_of(members.cbegin(), members.cend(), [this](int i) { return m_items[i].active; });
     case MinimizedRole: return e.minimized;
     }
     return {};
@@ -446,7 +565,7 @@ QHash<int, QByteArray> WindowList::roleNames() const
     return {{HwndRole, "hwnd"}, {TitleRole, "title"}, {AppRole, "app"},
             {IconRole, "icon"}, {ActiveRole, "active"}, {MinimizedRole, "minimized"},
             {PinnedRole, "pinned"}, {LauncherRole, "launcher"}, {PinIndexRole, "pinIndex"},
-            {FlashingRole, "flashing"}};
+            {FlashingRole, "flashing"}, {WindowsRole, "windows"}};
 }
 
 void WindowList::activate(quintptr id)
@@ -510,7 +629,7 @@ void WindowList::action(quintptr id, const QString &what)
     } else if (what == u"new") {
         // App da Store abre pelo AUMID; os outros, pelo executável.
         const QString aumid = appwin::appUserModelId(hwnd);
-        launch::shellExecute(aumid.isEmpty() ? QString::fromStdWString(path) : QStringLiteral("shell:AppsFolder\\") + aumid);
+        launch::openLater(aumid.isEmpty() ? QString::fromStdWString(path) : QStringLiteral("shell:AppsFolder\\") + aumid);
     }
 }
 
