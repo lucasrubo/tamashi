@@ -13,6 +13,8 @@ Item {
     property string glyph: "asterisk"
     // Na tela e sem app em tela cheia: só então gira (ou a Tama anima).
     property bool active: true
+    // Na bolha o asterisco fica parado; só a pílula gira.
+    property bool spin: true
     property int fadeMs: 160
 
     implicitWidth: size
@@ -41,14 +43,12 @@ Item {
                 antialiasing: true
             }
         }
-        // NumberAnimation, não RotationAnimator: o Animator roda na thread
-        // de render e não andava dentro da bolha (desenhada junto do shader).
-        NumberAnimation on rotation {
+        RotationAnimator on rotation {
             from: 0
             to: 360
             duration: 1600
             loops: Animation.Infinite
-            running: g.active && g.status === "working" && star.visible
+            running: g.spin && g.active && g.status === "working" && star.visible
         }
     }
 

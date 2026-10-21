@@ -39,6 +39,7 @@ IslandBubble {
         status: bubble.waiting ? "waiting" : "working"
         tint: bubble.tint
         glyph: bubble.glyph
+        spin: false
         active: bubble.visible && !Shell.fullscreenApp
     }
     Rectangle {
