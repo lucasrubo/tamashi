@@ -111,6 +111,7 @@ qt_add_qml_module(tamashi
         src/claude/claudesessions.cpp src/claude/claudesessions.h
         src/claude/ancestors.cpp src/claude/ancestors.h
         src/windows/windowlist.cpp src/windows/windowlist.h
+        src/windows/dockcore.cpp src/windows/dockcore.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
         src/system/controls.cpp src/system/controls.h
@@ -158,6 +159,11 @@ qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent
     src/claude/oauthrefresh.cpp src/claude/oauthrefresh.h)
 target_include_directories(claude_tests PRIVATE src)
 target_link_libraries(claude_tests PRIVATE Qt6::Core)
+
+# Testes do núcleo das docks (console, só QtCore): build\docks_tests.exe
+qt_add_executable(docks_tests tests/docks/docks_test.cpp src/windows/dockcore.cpp src/windows/dockcore.h)
+target_include_directories(docks_tests PRIVATE src)
+target_link_libraries(docks_tests PRIVATE Qt6::Core)
 
 # Ponte dos hooks do Claude Code (console, sem Gui): build\tamashi-hook.exe
 qt_add_executable(tamashi-hook src/claude/hookclient.cpp src/claude/ancestors.cpp src/claude/ancestors.h)
