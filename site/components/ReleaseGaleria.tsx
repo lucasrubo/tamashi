@@ -3,10 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import type { Midia } from '@/lib/releases';
+import { useLang } from '@/lib/i18n-client';
+import { localized } from '@/lib/i18n';
+
+const T = localized({
+  pt: { item: 'Item', strip: 'Imagens e vídeos', video: 'Vídeo', image: 'Imagem', seeVideo: 'ver vídeo', seeImage: 'ver imagem' },
+  en: { item: 'Item', strip: 'Images and videos', video: 'Video', image: 'Image', seeVideo: 'see video', seeImage: 'see image' },
+});
 
 // Notas da versão em destaque com a galeria: clicar num item que tem mídia
 // abre ela na galeria; a legenda da mídia lembra qual item ela mostra.
 export function ReleaseGaleria({ notes, media }: { notes: string[]; media: Midia[] }) {
+  const t = T[useLang()];
   const [atual, setAtual] = useState(0);
   const galeria = useRef<HTMLDivElement>(null);
   const m = media[atual];
@@ -30,17 +38,17 @@ export function ReleaseGaleria({ notes, media }: { notes: string[]; media: Midia
               <figcaption className="mt-3 text-small text-muted">
                 {m.legenda}
                 {m.item && notes[m.item - 1] && (
-                  <span className="block text-caption">Item {m.item}: {notes[m.item - 1]}</span>
+                  <span className="block text-caption">{t.item} {m.item}: {notes[m.item - 1]}</span>
                 )}
               </figcaption>
             )}
           </figure>
           {media.length > 1 && (
-            <ul aria-label="Imagens e vídeos" className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            <ul aria-label={t.strip} className="mt-4 flex gap-2 overflow-x-auto pb-1">
               {media.map((x, i) => (
                 <li key={x.src} className="shrink-0">
                   <button type="button" onClick={() => setAtual(i)} aria-current={i === atual ? 'true' : undefined}
-                    aria-label={x.legenda || `${x.kind === 'video' ? 'Vídeo' : 'Imagem'} ${i + 1}`}
+                    aria-label={x.legenda || `${x.kind === 'video' ? t.video : t.image} ${i + 1}`}
                     className={`relative block h-14 w-24 overflow-hidden rounded-key border-2 ${i === atual ? 'border-accent' : 'border-transparent opacity-70 hover:opacity-100'}`}>
                     {/* Vídeo na faixa é só um quadrado com ícone: não baixa nada até ser aberto. */}
                     {x.kind === 'video' ? (
@@ -66,7 +74,7 @@ export function ReleaseGaleria({ notes, media }: { notes: string[]; media: Midia
               {idx >= 0 && (
                 <button type="button" onClick={() => abrirItem(i)}
                   className={`ml-2 align-baseline text-small underline ${idx === atual ? 'text-accent' : 'text-muted hover:text-fg'}`}>
-                  {media[idx].kind === 'video' ? 'ver vídeo' : 'ver imagem'}
+                  {media[idx].kind === 'video' ? t.seeVideo : t.seeImage}
                 </button>
               )}
             </li>

@@ -1,10 +1,11 @@
 import { FAQ } from '@/content/faq';
+import type { Lang } from '@/lib/i18n';
 
 // Acordeão nativo (<details>): abre sem JavaScript e o texto fica no HTML para os buscadores.
-export function Faq() {
+export function Faq({ lang }: { lang: Lang }) {
   return (
     <div className="divide-y divide-line border-y border-line">
-      {FAQ.map((f) => (
+      {FAQ[lang].map((f) => (
         <details key={f.q} className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-medium [&::-webkit-details-marker]:hidden">
             {f.q}

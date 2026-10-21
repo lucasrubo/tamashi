@@ -6,15 +6,23 @@ import { motion } from 'motion/react';
 import { FRAME, ISLAND, SPRING } from '@/lib/tokens';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { useMe, type Me } from '@/lib/auth/useMe';
+import { useLang } from '@/lib/i18n-client';
+import { localized, splitLang, withLang, type Lang } from '@/lib/i18n';
 import { NAV_ICONS } from './NavIcons';
+import { LangSwitch } from './LangSwitch';
 import { Soul } from './Soul';
 
 const NAV = [
-  { href: '/recursos', label: 'Recursos' },
-  { href: '/atalhos', label: 'Atalhos' },
-  { href: '/versoes', label: 'Versões' },
-  { href: '/feedback', label: 'Feedback' },
+  { href: '/recursos', label: { pt: 'Recursos', en: 'Features' } },
+  { href: '/atalhos', label: { pt: 'Atalhos', en: 'Shortcuts' } },
+  { href: '/versoes', label: { pt: 'Versões', en: 'Releases' } },
+  { href: '/feedback', label: { pt: 'Feedback', en: 'Feedback' } },
 ] as const;
+
+const TXT = localized({
+  pt: { home: 'Tamashi, página inicial', nav: 'Principal', account: 'Minha conta', join: 'Entrar na lista', joinLong: 'Entrar na lista de espera' },
+  en: { home: 'Tamashi, home page', nav: 'Main', account: 'My account', join: 'Join the waitlist', joinLong: 'Join the waitlist' },
+});
 
 const { thickness: T, radius: R, fillet: S, islandRadius: IR } = FRAME;
 
@@ -68,7 +76,10 @@ export function SiteHeader() {
   const content = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const pathname = usePathname();
+  const lang = useLang();
+  const t = TXT[lang];
+  // O menu compara pelo caminho sem o /en.
+  const pathname = splitLang(usePathname()).path;
   const reduced = useReducedMotionSafe();
   const me = useMe();
 
@@ -135,17 +146,17 @@ export function SiteHeader() {
         >
           <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(0)}>
             {/* A Tama viva, como no menu do celular. */}
-            <Link href="/" aria-label="Tamashi, página inicial" className="flex items-center px-1.5">
+            <Link href={withLang('/', lang)} aria-label={t.home} className="flex items-center px-1.5">
               <Soul budget="tiny" label="" className="h-7 w-4" />
             </Link>
           </motion.div>
-          <nav aria-label="Principal" className="hidden flex-wrap items-center justify-center gap-1.5 text-small sm:flex">
+          <nav aria-label={t.nav} className="hidden flex-wrap items-center justify-center gap-1.5 text-small sm:flex">
             {NAV.map((n, i) => {
               const current = pathname.startsWith(n.href);
               return (
                 <motion.div key={n.href} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(i + 1)}>
                   <Link
-                    href={n.href}
+                    href={withLang(n.href, lang)}
                     aria-current={current ? 'page' : undefined}
                     className={`relative block rounded-full px-2.5 py-1 sm:px-3 transition-colors ${current ? 'font-semibold text-accent' : 'text-muted hover:bg-fg/6 hover:text-fg'}`}
                   >
@@ -156,14 +167,14 @@ export function SiteHeader() {
                         className="absolute inset-0 -z-10 rounded-full bg-accent/18"
                       />
                     )}
-                    {n.label}
+                    {n.label[lang]}
                   </Link>
                 </motion.div>
               );
             })}
             <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(NAV.length + 1)}>
               {me ? (
-                <Link href="/conta" aria-label="Minha conta" className="ml-1.5 block size-7 overflow-hidden rounded-full ring-1 ring-line">
+                <Link href={withLang('/conta', lang)} aria-label={t.account} className="ml-1.5 block size-7 overflow-hidden rounded-full ring-1 ring-line">
                   {me.avatar_url
                     // Fotos vêm de domínios variados (Google, Discord, upload): <img> em vez de next/image.
                     // eslint-disable-next-line @next/next/no-img-element
@@ -171,16 +182,19 @@ export function SiteHeader() {
                     : <span className="flex size-full items-center justify-center bg-accent text-caption font-semibold text-bg">{me.username[0].toUpperCase()}</span>}
                 </Link>
               ) : me === null ? (
-                <Link href="/entrar" className="ml-1.5 block whitespace-nowrap rounded-full bg-accent px-3 py-1 font-medium text-bg">Entrar na lista</Link>
+                <Link href={withLang('/entrar', lang)} className="ml-1.5 block whitespace-nowrap rounded-full bg-accent px-3 py-1 font-medium text-bg">{t.join}</Link>
               ) : (
                 // Ainda não se sabe quem é: espaço do avatar vazio, sem piscar "Entrar".
                 <span aria-hidden className="ml-1.5 block size-7" />
               )}
             </motion.div>
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(NAV.length + 2)}>
+              <LangSwitch className="block rounded-full px-2 py-1 text-caption font-medium text-muted transition-colors hover:bg-fg/6 hover:text-fg" />
+            </motion.div>
           </nav>
         </div>
       </motion.header>
-      <MobileDock ref={dock} pathname={pathname} reduced={reduced} me={me} />
+      <MobileDock ref={dock} pathname={pathname} reduced={reduced} me={me} lang={lang} />
     </>
   );
 }
@@ -190,15 +204,16 @@ export function SiteHeader() {
 const DOCK_LEFT = NAV.slice(0, 2);
 const DOCK_RIGHT = NAV.slice(2);
 
-function MobileDock({ ref, pathname, reduced, me }: { ref: React.Ref<HTMLElement>; pathname: string; reduced: boolean; me: Me | null | undefined }) {
+function MobileDock({ ref, pathname, reduced, me, lang }: { ref: React.Ref<HTMLElement>; pathname: string; reduced: boolean; me: Me | null | undefined; lang: Lang }) {
+  const t = TXT[lang];
   const item = (n: (typeof NAV)[number]) => {
     const current = pathname.startsWith(n.href);
     return (
       <Link
         key={n.href}
-        href={n.href}
-        aria-label={n.label}
-        title={n.label}
+        href={withLang(n.href, lang)}
+        aria-label={n.label[lang]}
+        title={n.label[lang]}
         aria-current={current ? 'page' : undefined}
         className={`relative flex size-11 items-center justify-center rounded-full transition-colors ${current ? 'text-accent' : 'text-muted active:text-fg'}`}
       >
@@ -212,15 +227,15 @@ function MobileDock({ ref, pathname, reduced, me }: { ref: React.Ref<HTMLElement
   return (
     <nav
       ref={ref}
-      aria-label="Principal"
+      aria-label={t.nav}
       className="fixed bottom-0 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 bg-frame px-3 pt-2 sm:hidden"
       style={{ borderTopLeftRadius: IR, borderTopRightRadius: IR, paddingBottom: `calc(${T + 6}px + env(safe-area-inset-bottom))` }}
     >
       {DOCK_LEFT.map(item)}
       <Link
-        href={me ? '/conta' : '/entrar'}
-        aria-label={me ? 'Minha conta' : 'Entrar na lista de espera'}
-        title={me ? 'Minha conta' : 'Entrar na lista de espera'}
+        href={withLang(me ? '/conta' : '/entrar', lang)}
+        aria-label={me ? t.account : t.joinLong}
+        title={me ? t.account : t.joinLong}
         className="relative mx-1 -mt-7 flex size-15 items-center justify-center overflow-hidden rounded-full bg-fg shadow-island ring-6 ring-frame transition-transform active:scale-95"
       >
         {/* A Tama é clara: invertida (e girada de volta no matiz) ela fica escura no círculo branco. */}

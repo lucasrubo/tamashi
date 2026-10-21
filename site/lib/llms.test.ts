@@ -10,10 +10,12 @@ describe('buildLlmsTxt', () => {
     expect(txt.startsWith('# Tamashi\n\n> ')).toBe(true);
     expect(txt).toContain('\n## Páginas\n');
     expect(txt).toContain('\n## Optional\n');
+    expect(txt).toContain('\n## English\n');
+    expect(txt).toContain('/en/recursos');
   });
   it('traz todos os recursos e atalhos do site', () => {
-    for (const r of RECURSOS) expect(txt).toContain(`### ${r.title}`);
-    for (const a of ATALHOS) expect(txt).toContain(`**${a.keys.join(' + ')}**`);
-    for (const f of FAQ) expect(txt).toContain(`### ${f.q}`);
+    for (const r of RECURSOS.pt) expect(txt).toContain(`### ${r.title}`);
+    for (const a of ATALHOS.pt) expect(txt).toContain(`**${a.keys.join(' + ')}**`);
+    for (const f of FAQ.pt) expect(txt).toContain(`### ${f.q}`);
   });
 });

@@ -3,10 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { ISLAND, SPRING } from '@/lib/tokens';
+import { useLang } from '@/lib/i18n-client';
 
 export type IslandScene = { expanded: boolean; tab?: string; content?: ReactNode };
 
+// scene.tab usa o nome em pt; o rótulo segue o idioma da página.
 const TABS = ['Apps', 'Pesquisa', 'Controles', 'Bandeja'];
+const TAB_LABEL: Record<string, string> = { Pesquisa: 'Search', Controles: 'Controls', Bandeja: 'Tray' };
 
 const { collapsed, expanded, radius } = ISLAND;
 const EXPANDED_SIZE = { width: `min(100%, ${expanded.w}px)`, aspectRatio: `${expanded.w} / ${expanded.h}` };
@@ -14,6 +17,7 @@ const EXPANDED_SIZE = { width: `min(100%, ${expanded.w}px)`, aspectRatio: `${exp
 // Decorativa: a ilha recriada nunca carrega informação que o texto ao lado não tenha.
 // O espaço da ilha aberta fica reservado para a página não pular quando ela abre.
 export function IslandDemo({ scene }: { scene: IslandScene }) {
+  const lang = useLang();
   return (
     <div aria-hidden className="grid w-full grid-cols-1 justify-items-center">
       <div className="invisible col-start-1 row-start-1" style={EXPANDED_SIZE} />
@@ -36,7 +40,7 @@ export function IslandDemo({ scene }: { scene: IslandScene }) {
                 className="ml-4 flex gap-1"
               >
                 {TABS.map((t) => (
-                  <span key={t} className={`rounded-full px-2.5 py-0.5 text-tab ${t === scene.tab ? 'bg-accent text-bg' : 'text-muted'}`}>{t}</span>
+                  <span key={t} className={`rounded-full px-2.5 py-0.5 text-tab ${t === scene.tab ? 'bg-accent text-bg' : 'text-muted'}`}>{lang === 'en' ? TAB_LABEL[t] ?? t : t}</span>
                 ))}
               </motion.div>
             )}

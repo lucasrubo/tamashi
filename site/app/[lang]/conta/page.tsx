@@ -13,21 +13,44 @@ import { AvatarForm } from '@/components/conta/AvatarForm';
 import { Invites, type Convite } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
 import { fetchReleases } from '@/lib/releases';
+import { HTML_LANG, localized, withLang, type Lang } from '@/lib/i18n';
+import { getLang } from '@/lib/i18n-server';
 
-export const metadata: Metadata = { title: 'Minha conta', robots: { index: false } };
+const T = localized({
+  pt: {
+    meta: 'Minha conta', loadError: 'Não deu para carregar sua conta agora. Tenta de novo em instantes.', admin: 'Painel admin →',
+    welcome: 'Bem-vindo! Confira seu username e sua foto; dá para trocar quando quiser.', queued: 'O download abre quando sua conta for liberada no beta.',
+    profile: 'Perfil', connected: 'Contas conectadas', connectedLead: 'Entre com qualquer uma delas. O link no e-mail também continua valendo.',
+    released: (quando: string) => `Liberado${quando ? ` em ${quando}` : ''}.`, position: (p: number, t: number) => `Na fila: posição ${p} de ${t}.`, inQueue: 'Na fila.',
+    download: 'Baixar o Tamashi', changes: 'O que mudou', invites: 'Convites', signOut: 'Sair',
+  },
+  en: {
+    meta: 'My account', loadError: 'Couldn\u2019t load your account right now. Try again in a moment.', admin: 'Admin panel →',
+    welcome: 'Welcome! Check your username and photo; you can change them anytime.', queued: 'The download opens once your account is let into the beta.',
+    profile: 'Profile', connected: 'Connected accounts', connectedLead: 'Sign in with any of them. The email link keeps working too.',
+    released: (quando: string) => `In the beta${quando ? ` since ${quando}` : ''}.`, position: (p: number, t: number) => `On the waitlist: number ${p} of ${t}.`, inQueue: 'On the waitlist.',
+    download: 'Download Tamashi', changes: 'What changed', invites: 'Invites', signOut: 'Sign out',
+  },
+});
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: T[await getLang()].meta, robots: { index: false } };
+}
 
 const RESGATES: Resgate[] = ['ok', 'invalido', 'usado', 'proprio', 'ja_liberado'];
-const data = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+const data = (s: string, lang: Lang) => new Date(s).toLocaleDateString(HTML_LANG[lang], { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default async function ContaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const lang = await getLang();
+  const t = T[lang];
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect('/entrar?voltar=/conta');
+  if (!auth.user) redirect(withLang(`/entrar?voltar=${encodeURIComponent(withLang('/conta', lang))}`, lang));
 
   const { data: perfil } = await supabase.from('profiles')
     .select('username, avatar_url, beta, liberado_em, convites').eq('id', auth.user.id).single();
-  if (!perfil) return <p className="mx-auto max-w-text px-4 pt-block text-danger">Não deu para carregar sua conta agora. Tenta de novo em instantes.</p>;
+  if (!perfil) return <p className="mx-auto max-w-text px-4 pt-block text-danger">{t.loadError}</p>;
 
   const liberado = perfil.beta === 'liberado';
   const { data: fila } = liberado ? { data: null } : await supabase.rpc('posicao_na_fila');
@@ -37,33 +60,33 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const resgate = RESGATES.find((r) => r === sp.convite);
   const { data: ids } = await supabase.auth.getUserIdentities();
   const identities = ids?.identities ?? [];
-  const vinculo = vinculoMessage(sp.vinculo);
+  const vinculo = vinculoMessage(sp.vinculo, lang);
   const { data: ehAdmin } = await supabase.rpc('is_admin');
   const ultima = liberado ? (await fetchReleases())?.[0] : undefined;
 
   return (
     <div className="mx-auto box-content max-w-text px-4 pt-block sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-headline font-semibold tracking-tight">Minha conta</h1>
+        <h1 className="text-headline font-semibold tracking-tight">{t.meta}</h1>
         {ehAdmin === true && (
           <Link href="/admin" className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-small font-medium transition-colors hover:border-accent hover:text-accent">
-            Painel admin →
+            {t.admin}
           </Link>
         )}
       </div>
-      {sp.bemvindo && <p className="mt-6 rounded-tile border border-accent/40 px-4 py-3 text-small">Bem-vindo! Confira seu username e sua foto; dá para trocar quando quiser.</p>}
-      {sp.download === 'fila' && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">O download abre quando sua conta for liberada no beta.</p>}
-      {resgate && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{resgateMessage(resgate)}</p>}
+      {sp.bemvindo && <p className="mt-6 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.welcome}</p>}
+      {sp.download === 'fila' && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.queued}</p>}
+      {resgate && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{resgateMessage(resgate, lang)}</p>}
 
       <section className="mt-block flex flex-col gap-6 border-t border-line pt-8">
-        <h2 className="text-title font-semibold">Perfil</h2>
+        <h2 className="text-title font-semibold">{t.profile}</h2>
         <AvatarForm url={perfil.avatar_url} username={perfil.username} />
         <ProfileForm username={perfil.username} email={auth.user.email ?? ''} />
       </section>
 
       <section className="mt-block border-t border-line pt-8">
-        <h2 className="text-title font-semibold">Contas conectadas</h2>
-        <p className="mt-2 mb-4 text-small text-muted">Entre com qualquer uma delas. O link no e-mail também continua valendo.</p>
+        <h2 className="text-title font-semibold">{t.connected}</h2>
+        <p className="mt-2 mb-4 text-small text-muted">{t.connectedLead}</p>
         {vinculo && (
           <p role="status" className={`mb-4 rounded-tile border px-4 py-3 text-small ${vinculo.ok ? 'border-line' : 'border-danger/40 text-danger'}`}>{vinculo.message}</p>
         )}
@@ -74,19 +97,20 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
         <h2 className="text-title font-semibold">Beta</h2>
         <p className="mt-2 text-muted">
           {liberado
-            ? `Liberado${perfil.liberado_em ? ` em ${data(perfil.liberado_em)}` : ''}.`
-            : posicao ? `Na fila: posição ${posicao.posicao} de ${posicao.total}.` : 'Na fila.'}
+            ? t.released(perfil.liberado_em ? data(perfil.liberado_em, lang) : '')
+            : posicao ? t.position(posicao.posicao, posicao.total) : t.inQueue}
         </p>
         {liberado && (
           <>
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /baixar é route handler (redirect para o instalador), não página; o catch-all [...resto] confunde a regra */}
               <a href="/baixar" className="rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg">
-                Baixar o Tamashi{ultima ? ` v${ultima.version}` : ''}
+                {t.download}{ultima ? ` v${ultima.version}` : ''}
               </a>
-              <Link href="/versoes" className="text-small text-muted hover:text-accent">O que mudou</Link>
+              <Link href={withLang('/versoes', lang)} className="text-small text-muted hover:text-accent">{t.changes}</Link>
             </div>
             <div className="mt-6">
-              <h3 className="mb-3 font-medium">Convites</h3>
+              <h3 className="mb-3 font-medium">{t.invites}</h3>
               <Invites convites={(convites as Convite[] | null) ?? []} saldo={perfil.convites} origin={origin} />
             </div>
           </>
@@ -94,7 +118,7 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
       </section>
 
       <section className="mt-block flex flex-col items-start gap-4 border-t border-line pt-8">
-        <form action={signOut}><button type="submit" className="text-small font-medium hover:text-accent">Sair</button></form>
+        <form action={signOut}><button type="submit" className="text-small font-medium hover:text-accent">{t.signOut}</button></form>
         <DeleteAccount username={perfil.username} />
       </section>
     </div>
