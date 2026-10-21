@@ -68,6 +68,7 @@ qt_add_qml_module(tamashi
         qml/tabs/PowerTab.qml
         qml/tabs/SearchTab.qml
         qml/tabs/TrayTab.qml
+        qml/tabs/UsageRings.qml
         qml/config/AboutSettings.qml
         qml/config/AppearanceSettings.qml
         qml/config/BubbleSettings.qml

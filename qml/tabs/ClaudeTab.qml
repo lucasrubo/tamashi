@@ -130,7 +130,7 @@ Item {
             anchors.topMargin: sessionList.shown ? 14 : 0
             anchors.horizontalCenter: parent.horizontalCenter
             width: tab.panelWidth
-            height: 24
+            height: tab.usageCollapsed ? 34 : 24
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !tab.usageCollapsed
@@ -144,28 +144,22 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 // Minimizado fica no meio, como um botão; aberto, no canto.
                 x: tab.usageCollapsed ? (parent.width - width) / 2 : parent.width - width
-                width: tab.usageCollapsed ? 40 : 24
-                height: 24
+                width: tab.usageCollapsed ? 32 : 24
+                height: tab.usageCollapsed ? 32 : 24
                 radius: height / 2
                 color: usageArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, tab.usageCollapsed ? 0.05 : 0)
                 Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                // Ícone do gráfico: três barras.
-                Row {
+                // Minimizado: o uso em dois anéis (fora 5 h, dentro a semana).
+                UsageRings {
                     anchors.centerIn: parent
-                    spacing: 2
+                    width: 22
+                    height: 22
                     visible: tab.usageCollapsed
-                    Repeater {
-                        model: [6, 11, 8]
-                        Rectangle {
-                            required property int modelData
-                            anchors.bottom: parent.bottom
-                            width: 3
-                            height: modelData
-                            radius: 1
-                            color: tab.claude
-                        }
-                    }
+                    session: ClaudeUsage.hasLimits ? ClaudeUsage.session : 0
+                    week: ClaudeUsage.hasLimits ? ClaudeUsage.week : 0
+                    tint: tab.claude
+                    track: Qt.alpha(tab.text.primary, 0.12)
                 }
                 // Minimizar: um traço.
                 Rectangle {
@@ -183,7 +177,13 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: tab.setUsageCollapsed(!tab.usageCollapsed)
                 }
-                IconTip { text: tab.usageCollapsed ? "Mostrar o uso" : "Minimizar o uso"; hovered: usageArea.containsMouse; tokens: tab.tokens }
+                IconTip {
+                    text: !tab.usageCollapsed ? "Minimizar o uso"
+                        : ClaudeUsage.hasLimits ? "Sessão " + Math.round(ClaudeUsage.session * 100) + "% · semana " + Math.round(ClaudeUsage.week * 100) + "%"
+                        : "Mostrar o uso"
+                    hovered: usageArea.containsMouse
+                    tokens: tab.tokens
+                }
             }
         }
 
