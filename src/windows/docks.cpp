@@ -54,7 +54,7 @@ QScreen *screenAtPhysical(const QPoint &p)
 void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD)
 {
     // Só eventos da janela em si, não de filhos, menus, cursor etc.
-    if (hwnd && (idObject != OBJID_WINDOW || idChild != CHILDID_SELF))
+    if (!hwnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF)
         return;
     if (Docks *d = Docks::instance())
         d->scheduleMaximizedRefresh();
@@ -109,8 +109,11 @@ void Docks::reload()
     const QVariantMap raw = Config::instance()->shell().value("docks").toMap();
     const QVariantList list = dockcore::normalize(raw);
     // normalize dá ids novos a ids vazios/repetidos; grava uma vez para os ids ficarem estáveis.
-    if (idsOf(raw.value("list").toList()) != idsOf(list)) {
+    // Se a gravação falhar (disco), o guarda evita recursão: segue com a lista normalizada em memória.
+    if (!m_persisting && idsOf(raw.value("list").toList()) != idsOf(list)) {
+        m_persisting = true;
         Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("docks.list"), list);
+        m_persisting = false;
         return; // o setValue já recarregou (e chamou este método de novo) com a lista estável
     }
     const bool enabled = raw.value("enabled", true).toBool();

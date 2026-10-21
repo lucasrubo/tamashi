@@ -80,6 +80,7 @@ private:
     QVariantList m_list;
     QString m_windowsDock;
     bool m_loaded = false;
+    bool m_persisting = false;
     QStringList m_maximized;
     QHash<QString, int> m_reserves;
     QTimer m_maxTimer;
