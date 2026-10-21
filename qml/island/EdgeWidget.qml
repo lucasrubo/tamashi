@@ -681,7 +681,7 @@ Item {
     }
 
     Component { id: mediaPanel; MediaCard { tokens: widget.t; implicitWidth: 380; color: "transparent" } }
-    Component { id: claudePanel; ClaudeTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
+    Component { id: claudePanel; ClaudeTab { tokens: widget.t; layoutWidth: widget.layoutWidth; maxHeight: widget.host.height * 0.6; onDone: widget.open = false } }
     Component {
         id: notificationsPanel
         NotificationsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; maxHeight: widget.host.height * 0.6; onDone: widget.open = false }

@@ -19,7 +19,10 @@ Item {
     readonly property real cardHeight: 164
 
     implicitWidth: panelWidth
-    implicitHeight: cards.height + 14 + history.height
+    // Com a lista Agora o painel pode passar da altura da ilha: rola.
+    property real maxHeight: 100000
+    readonly property real contentH: cards.height + 14 + history.height + (sessionList.shown ? sessionList.height + 14 : 0)
+    implicitHeight: Math.min(maxHeight, contentH)
 
     function abbrev(n) {
         if (n >= 1e9) return (n / 1e9).toFixed(1) + "B"
@@ -90,226 +93,249 @@ Item {
         }
     }
 
-    Grid {
-        id: cards
-        anchors.horizontalCenter: parent.horizontalCenter
-        columns: tab.compact ? 1 : 2
-        spacing: 12
-        readonly property real cardWidth: tab.compact ? tab.panelWidth : (tab.panelWidth - spacing) / 2
+    Flickable {
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: tab.contentH
+        clip: true
+        interactive: tab.contentH > height
+        boundsBehavior: Flickable.StopAtBounds
+        Item {
+            id: content
+            width: tab.panelWidth
+            height: tab.contentH
+        Grid {
+            id: cards
+            anchors.horizontalCenter: parent.horizontalCenter
+            columns: tab.compact ? 1 : 2
+            spacing: 12
+            readonly property real cardWidth: tab.compact ? tab.panelWidth : (tab.panelWidth - spacing) / 2
 
-        // Limites do plano.
-        Card {
-            width: cards.cardWidth
-            height: tab.cardHeight
-            Item {
-                id: limitsHead
-                x: 14
-                y: 12
-                width: parent.width - 28
-                height: 22
-                Text {
-                    id: star
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "✻"
-                    color: tab.claude
-                    font.pixelSize: 15
-                }
-                Text {
-                    anchors.left: star.right
-                    anchors.leftMargin: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Claude"
-                    color: tab.text.primary
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                }
-                // Plano (Pro, Max...) e o botão de atualizar.
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
-                    Rectangle {
-                        visible: ClaudeUsage.plan !== ""
+            // Limites do plano.
+            Card {
+                width: cards.cardWidth
+                height: tab.cardHeight
+                Item {
+                    id: limitsHead
+                    x: 14
+                    y: 12
+                    width: parent.width - 28
+                    height: 22
+                    Text {
+                        id: star
                         anchors.verticalCenter: parent.verticalCenter
-                        width: planText.implicitWidth + 14
-                        height: 18
-                        radius: 9
-                        color: Qt.alpha(tab.claude, 0.16)
-                        Text {
-                            id: planText
-                            anchors.centerIn: parent
-                            text: ClaudeUsage.plan.charAt(0).toUpperCase() + ClaudeUsage.plan.slice(1)
-                            color: tab.claude
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                        }
-                    }
-                    Rectangle {
-                        width: 22
-                        height: 22
-                        radius: 11
-                        color: refreshArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : "transparent"
-                        Text {
-                            id: refreshGlyph
-                            anchors.centerIn: parent
-                            text: ""
-                            font.family: "Segoe Fluent Icons"
-                            font.pixelSize: 11
-                            color: refreshArea.containsMouse ? tab.text.accent : tab.text.secondary
-                            RotationAnimation on rotation {
-                                running: ClaudeUsage.loading
-                                loops: Animation.Infinite
-                                from: 0
-                                to: 360
-                                duration: 900
-                            }
-                            // Parou de girar: volta reto.
-                            onRotationChanged: if (!ClaudeUsage.loading && rotation !== 0) rotation = 0
-                        }
-                        MouseArea {
-                            id: refreshArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ClaudeUsage.refresh()
-                        }
-                        IconTip { text: "Atualizar"; hovered: refreshArea.containsMouse; tokens: tab.tokens }
-                    }
-                }
-            }
-            Column {
-                x: 14
-                anchors.top: limitsHead.bottom
-                anchors.topMargin: 12
-                width: parent.width - 28
-                spacing: 12
-                visible: ClaudeUsage.hasLimits
-                LimitBar { label: "Sessão · 5h"; value: ClaudeUsage.session; resetsAt: ClaudeUsage.sessionResetsAt }
-                LimitBar { label: "Semana · 7d"; value: ClaudeUsage.week; resetsAt: ClaudeUsage.weekResetsAt }
-            }
-            // Sem limites: por que (desligado na Config, login, erro).
-            Text {
-                visible: !ClaudeUsage.hasLimits
-                x: 14
-                anchors.top: limitsHead.bottom
-                anchors.topMargin: 16
-                width: parent.width - 28
-                wrapMode: Text.WordWrap
-                text: !ClaudeUsage.limitsOn ? "Os limites de 5 h e da semana ficam desligados. Ligue em Config › Claude."
-                    : ClaudeUsage.limitsError !== "" ? ClaudeUsage.limitsError : "Carregando…"
-                color: tab.text.secondary
-                font.pixelSize: 12
-                lineHeight: 1.15
-            }
-        }
-
-        // Tokens de hoje.
-        Card {
-            width: cards.cardWidth
-            height: tab.cardHeight
-            Column {
-                x: 14
-                y: 12
-                width: parent.width - 28
-                spacing: 2
-                Text { text: "TOKENS HOJE"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
-                Text {
-                    text: tab.abbrev(ClaudeUsage.tokensToday)
-                    color: tab.text.primary
-                    font.pixelSize: 30
-                    font.weight: Font.Bold
-                    font.features: { "tnum": 1 }
-                }
-                Text {
-                    text: ClaudeUsage.responsesToday + (ClaudeUsage.responsesToday === 1 ? " resposta" : " respostas")
-                    color: tab.text.secondary
-                    font.pixelSize: 11
-                    bottomPadding: 6
-                }
-                Repeater {
-                    model: [["Entrada", ClaudeUsage.inputToday], ["Saída", ClaudeUsage.outputToday],
-                            ["Cache lido", ClaudeUsage.cacheReadToday], ["Cache escrito", ClaudeUsage.cacheWriteToday]]
-                    delegate: Item {
-                        required property var modelData
-                        width: parent.width
-                        height: 15
-                        Text { text: modelData[0]; color: tab.text.secondary; font.pixelSize: 11 }
-                        Text {
-                            anchors.right: parent.right
-                            text: tab.abbrev(modelData[1])
-                            color: tab.text.primary
-                            font.pixelSize: 11
-                            font.features: { "tnum": 1 }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 7 dias, últimas 5 h e o gráfico por dia.
-    Item {
-        id: history
-        anchors.top: cards.bottom
-        anchors.topMargin: 14
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: tab.panelWidth
-        height: tab.compact ? 64 + 14 + 80 : 92
-
-        Row {
-            id: totals
-            spacing: 22
-            Column {
-                Text { text: "7 DIAS"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
-                Text { text: tab.abbrev(ClaudeUsage.tokens7d); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
-                Text { text: ClaudeUsage.responses7d + " respostas"; color: tab.text.secondary; font.pixelSize: 10 }
-            }
-            Column {
-                Text { text: "ÚLTIMAS 5H"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
-                Text { text: tab.abbrev(ClaudeUsage.tokens5h); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
-            }
-        }
-
-        Row {
-            id: chart
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            readonly property real maxTokens: Math.max(1, ...ClaudeUsage.days.map(d => d.tokens))
-            readonly property real barArea: 62
-            width: tab.compact ? parent.width : parent.width - totals.width - 28
-            spacing: 6
-            Repeater {
-                model: ClaudeUsage.days
-                delegate: Item {
-                    required property var modelData
-                    required property int index
-                    readonly property bool today: index === ClaudeUsage.days.length - 1
-                    width: (chart.width - chart.spacing * 6) / 7
-                    height: chart.barArea + 18
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: dayLabel.top
-                        anchors.bottomMargin: 4
-                        width: Math.min(parent.width, 26)
-                        // Dia sem uso ainda mostra um traço.
-                        height: Math.max(3, chart.barArea * modelData.tokens / chart.maxTokens)
-                        radius: 4
-                        color: parent.today ? tab.claude : Qt.alpha(tab.claude, 0.55)
-                        Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-                        MouseArea { id: barArea; anchors.fill: parent; hoverEnabled: true }
-                        IconTip { text: tab.abbrev(modelData.tokens) + " tokens"; hovered: barArea.containsMouse; tokens: tab.tokens }
+                        text: "✻"
+                        color: tab.claude
+                        font.pixelSize: 15
                     }
                     Text {
-                        id: dayLabel
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: parent.today ? "hoje" : tab.dayNames[new Date(modelData.day).getDay()]
-                        color: parent.today ? tab.text.primary : tab.text.secondary
-                        font.pixelSize: 10
-                        font.weight: parent.today ? Font.DemiBold : Font.Normal
+                        anchors.left: star.right
+                        anchors.leftMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Claude"
+                        color: tab.text.primary
+                        font.pixelSize: 14
+                        font.weight: Font.DemiBold
+                    }
+                    // Plano (Pro, Max...) e o botão de atualizar.
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
+                        Rectangle {
+                            visible: ClaudeUsage.plan !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: planText.implicitWidth + 14
+                            height: 18
+                            radius: 9
+                            color: Qt.alpha(tab.claude, 0.16)
+                            Text {
+                                id: planText
+                                anchors.centerIn: parent
+                                text: ClaudeUsage.plan.charAt(0).toUpperCase() + ClaudeUsage.plan.slice(1)
+                                color: tab.claude
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                        Rectangle {
+                            width: 22
+                            height: 22
+                            radius: 11
+                            color: refreshArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : "transparent"
+                            Text {
+                                id: refreshGlyph
+                                anchors.centerIn: parent
+                                text: ""
+                                font.family: "Segoe Fluent Icons"
+                                font.pixelSize: 11
+                                color: refreshArea.containsMouse ? tab.text.accent : tab.text.secondary
+                                RotationAnimation on rotation {
+                                    running: ClaudeUsage.loading
+                                    loops: Animation.Infinite
+                                    from: 0
+                                    to: 360
+                                    duration: 900
+                                }
+                                // Parou de girar: volta reto.
+                                onRotationChanged: if (!ClaudeUsage.loading && rotation !== 0) rotation = 0
+                            }
+                            MouseArea {
+                                id: refreshArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ClaudeUsage.refresh()
+                            }
+                            IconTip { text: "Atualizar"; hovered: refreshArea.containsMouse; tokens: tab.tokens }
+                        }
+                    }
+                }
+                Column {
+                    x: 14
+                    anchors.top: limitsHead.bottom
+                    anchors.topMargin: 12
+                    width: parent.width - 28
+                    spacing: 12
+                    visible: ClaudeUsage.hasLimits
+                    LimitBar { label: "Sessão · 5h"; value: ClaudeUsage.session; resetsAt: ClaudeUsage.sessionResetsAt }
+                    LimitBar { label: "Semana · 7d"; value: ClaudeUsage.week; resetsAt: ClaudeUsage.weekResetsAt }
+                }
+                // Sem limites: por que (desligado na Config, login, erro).
+                Text {
+                    visible: !ClaudeUsage.hasLimits
+                    x: 14
+                    anchors.top: limitsHead.bottom
+                    anchors.topMargin: 16
+                    width: parent.width - 28
+                    wrapMode: Text.WordWrap
+                    text: !ClaudeUsage.limitsOn ? "Os limites de 5 h e da semana ficam desligados. Ligue em Config › Claude."
+                        : ClaudeUsage.limitsError !== "" ? ClaudeUsage.limitsError : "Carregando…"
+                    color: tab.text.secondary
+                    font.pixelSize: 12
+                    lineHeight: 1.15
+                }
+            }
+
+            // Tokens de hoje.
+            Card {
+                width: cards.cardWidth
+                height: tab.cardHeight
+                Column {
+                    x: 14
+                    y: 12
+                    width: parent.width - 28
+                    spacing: 2
+                    Text { text: "TOKENS HOJE"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                    Text {
+                        text: tab.abbrev(ClaudeUsage.tokensToday)
+                        color: tab.text.primary
+                        font.pixelSize: 30
+                        font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
+                    }
+                    Text {
+                        text: ClaudeUsage.responsesToday + (ClaudeUsage.responsesToday === 1 ? " resposta" : " respostas")
+                        color: tab.text.secondary
+                        font.pixelSize: 11
+                        bottomPadding: 6
+                    }
+                    Repeater {
+                        model: [["Entrada", ClaudeUsage.inputToday], ["Saída", ClaudeUsage.outputToday],
+                                ["Cache lido", ClaudeUsage.cacheReadToday], ["Cache escrito", ClaudeUsage.cacheWriteToday]]
+                        delegate: Item {
+                            required property var modelData
+                            width: parent.width
+                            height: 15
+                            Text { text: modelData[0]; color: tab.text.secondary; font.pixelSize: 11 }
+                            Text {
+                                anchors.right: parent.right
+                                text: tab.abbrev(modelData[1])
+                                color: tab.text.primary
+                                font.pixelSize: 11
+                                font.features: { "tnum": 1 }
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        // Sessões do Claude Code agora.
+        ClaudeSessionList {
+            id: sessionList
+            anchors.top: cards.bottom
+            anchors.topMargin: shown ? 14 : 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            tokens: tab.tokens
+            panelWidth: tab.panelWidth
+        }
+
+        // 7 dias, últimas 5 h e o gráfico por dia.
+        Item {
+            id: history
+            anchors.top: sessionList.shown ? sessionList.bottom : cards.bottom
+            anchors.topMargin: 14
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: tab.panelWidth
+            height: tab.compact ? 64 + 14 + 80 : 92
+
+            Row {
+                id: totals
+                spacing: 22
+                Column {
+                    Text { text: "7 DIAS"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                    Text { text: tab.abbrev(ClaudeUsage.tokens7d); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
+                    Text { text: ClaudeUsage.responses7d + " respostas"; color: tab.text.secondary; font.pixelSize: 10 }
+                }
+                Column {
+                    Text { text: "ÚLTIMAS 5H"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                    Text { text: tab.abbrev(ClaudeUsage.tokens5h); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
+                }
+            }
+
+            Row {
+                id: chart
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                readonly property real maxTokens: Math.max(1, ...ClaudeUsage.days.map(d => d.tokens))
+                readonly property real barArea: 62
+                width: tab.compact ? parent.width : parent.width - totals.width - 28
+                spacing: 6
+                Repeater {
+                    model: ClaudeUsage.days
+                    delegate: Item {
+                        required property var modelData
+                        required property int index
+                        readonly property bool today: index === ClaudeUsage.days.length - 1
+                        width: (chart.width - chart.spacing * 6) / 7
+                        height: chart.barArea + 18
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: dayLabel.top
+                            anchors.bottomMargin: 4
+                            width: Math.min(parent.width, 26)
+                            // Dia sem uso ainda mostra um traço.
+                            height: Math.max(3, chart.barArea * modelData.tokens / chart.maxTokens)
+                            radius: 4
+                            color: parent.today ? tab.claude : Qt.alpha(tab.claude, 0.55)
+                            Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                            MouseArea { id: barArea; anchors.fill: parent; hoverEnabled: true }
+                            IconTip { text: tab.abbrev(modelData.tokens) + " tokens"; hovered: barArea.containsMouse; tokens: tab.tokens }
+                        }
+                        Text {
+                            id: dayLabel
+                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: parent.today ? "hoje" : tab.dayNames[new Date(modelData.day).getDay()]
+                            color: parent.today ? tab.text.primary : tab.text.secondary
+                            font.pixelSize: 10
+                            font.weight: parent.today ? Font.DemiBold : Font.Normal
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }

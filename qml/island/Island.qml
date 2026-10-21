@@ -1047,6 +1047,7 @@ Item {
         ClaudeTab {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
+            maxHeight: island.maxContentHeight
             onDone: island.closeFromContent()
         }
     }

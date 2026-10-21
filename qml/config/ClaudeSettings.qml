@@ -1,9 +1,28 @@
 import QtQuick
 import Tamashi
 
-// Config > Funcionalidades > Claude: a bolinha ao lado da hora e os limites do plano.
+// Config > Funcionalidades > Claude: a bolinha ao lado da hora, os limites do plano
+// e o Claude Code ao vivo na ilha (avisos, lista Agora, integração).
 ConfigSection {
     id: sec
+
+    readonly property string sectionName: "Funcionalidades · Claude"
+    readonly property var holdOptions: [{ label: "desligado", value: 0 }, { label: "10 s", value: 10 },
+                                        { label: "20 s", value: 20 }, { label: "30 s", value: 30 },
+                                        { label: "60 s", value: 60 }, { label: "120 s", value: 120 }]
+    readonly property var alertOptions: [{ label: "Abrir", value: "open" }, { label: "Só pulsar", value: "pulse" },
+                                         { label: "Desligado", value: "off" }]
+    readonly property int installState: ClaudeSessions.installState
+
+    // Lista de textos vinda da config (lista do C++: só tem length).
+    function list(v) {
+        const out = []
+        if (v && typeof v.length === "number")
+            for (let i = 0; i < v.length; ++i)
+                if (typeof v[i] === "string" && v[i] !== "" && out.indexOf(v[i]) < 0)
+                    out.push(v[i])
+        return out
+    }
 
     SettingRow {
         label: "Bolinha do Claude ao lado da hora"
@@ -32,5 +51,288 @@ ConfigSection {
         text: "Os tokens vêm do histórico que o Claude grava neste PC. Os limites usam o login do Claude "
             + "(~/.claude/.credentials.json) numa consulta só para api.anthropic.com, a mesma do /usage, "
             + "no máximo uma vez por minuto com a ilha aberta. O Tamashi não guarda nem renova o login."
+    }
+
+    // Claude Code ao vivo na ilha.
+    SettingRow {
+        label: "Claude ao vivo na pílula"
+        section: sec.sectionName
+        keywords: "claude código sessão trabalhando pílula ao vivo ilha"
+        Toggle {
+            checked: sec.value("claude.live", true)
+            onToggled: value => sec.set("claude.live", value)
+        }
+    }
+    SettingRow {
+        label: "O que mostrar na pílula"
+        section: sec.sectionName
+        keywords: "claude pílula ícone atividade completo"
+        available: sec.value("claude.live", true)
+        Segmented {
+            options: [{ label: "Completo", value: "full" }, { label: "Atividade", value: "activity" },
+                      { label: "Só o ícone", value: "icon" }]
+            current: sec.value("claude.liveShow", "full")
+            onPicked: value => sec.set("claude.liveShow", value)
+        }
+    }
+    SettingRow {
+        label: "Pedido de permissão"
+        section: sec.sectionName
+        keywords: "claude aviso permissão abrir pulsar card"
+        Segmented {
+            options: sec.alertOptions
+            current: sec.value("claude.alerts.permission", "open")
+            onPicked: value => sec.set("claude.alerts.permission", value)
+        }
+    }
+    SettingRow {
+        label: "Pergunta do Claude"
+        section: sec.sectionName
+        keywords: "claude aviso pergunta abrir pulsar card"
+        Segmented {
+            options: sec.alertOptions
+            current: sec.value("claude.alerts.question", "open")
+            onPicked: value => sec.set("claude.alerts.question", value)
+        }
+    }
+    SettingRow {
+        label: "Claude terminou (pronto)"
+        section: sec.sectionName
+        keywords: "claude aviso pronto terminou abrir pulsar card"
+        Segmented {
+            options: sec.alertOptions
+            current: sec.value("claude.alerts.done", "open")
+            onPicked: value => sec.set("claude.alerts.done", value)
+        }
+    }
+    SettingRow {
+        label: "Segurar permissão e pergunta"
+        section: sec.sectionName
+        keywords: "claude segurar tempo espera permissão pergunta segundos"
+        Segmented {
+            options: sec.holdOptions
+            current: sec.value("claude.holdAsk", 20)
+            onPicked: value => sec.set("claude.holdAsk", value)
+        }
+    }
+    SettingRow {
+        label: "Segurar o aviso de pronto"
+        section: sec.sectionName
+        keywords: "claude segurar tempo pronto segundos"
+        Segmented {
+            options: sec.holdOptions
+            current: sec.value("claude.holdDone", 30)
+            onPicked: value => sec.set("claude.holdDone", value)
+        }
+    }
+    SettingNote {
+        section: sec.sectionName
+        text: "Passado o tempo, a decisão volta para o Claude Code, que pergunta no terminal como sempre. "
+            + "Em Silêncio, projeto escondido ou com a janela da sessão em foco, o aviso não segura nada."
+    }
+    SettingRow {
+        label: "Contexto no card"
+        section: sec.sectionName
+        keywords: "claude card contexto pedido motivo prompt"
+        Segmented {
+            options: [{ label: "Os dois", value: "both" }, { label: "Pedido", value: "prompt" },
+                      { label: "Motivo", value: "reason" }]
+            current: sec.value("claude.context", "both")
+            onPicked: value => sec.set("claude.context", value)
+        }
+    }
+    SettingRow {
+        label: "\"Sempre permitir\" no card"
+        section: sec.sectionName
+        keywords: "claude sempre permitir botão permissão"
+        Toggle {
+            checked: sec.value("claude.showAlways", true)
+            onToggled: value => sec.set("claude.showAlways", value)
+        }
+    }
+    SettingRow {
+        label: "\"Abrir chat\" no aviso de pronto"
+        section: sec.sectionName
+        keywords: "claude abrir chat botão pronto"
+        Toggle {
+            checked: sec.value("claude.showOpenChat", true)
+            onToggled: value => sec.set("claude.showOpenChat", value)
+        }
+    }
+    SettingRow {
+        label: "Cor do Claude"
+        section: sec.sectionName
+        keywords: "claude cor laranja tema ícone"
+        Segmented {
+            options: [{ label: "Laranja do Claude", value: "claude" }, { label: "Cor do tema", value: "theme" }]
+            current: sec.value("claude.color", "claude")
+            onPicked: value => sec.set("claude.color", value)
+        }
+    }
+    SettingRow {
+        label: "Ícone"
+        section: sec.sectionName
+        keywords: "claude ícone asterisco tama glifo"
+        Segmented {
+            options: [{ label: "Asterisco", value: "asterisk" }, { label: "Tama", value: "tama" }]
+            current: sec.value("claude.glyph", "asterisk")
+            onPicked: value => sec.set("claude.glyph", value)
+        }
+    }
+    SettingRow {
+        label: "Som nos avisos"
+        section: sec.sectionName
+        keywords: "claude som aviso beep"
+        Toggle {
+            checked: sec.value("claude.sound", false)
+            onToggled: value => sec.set("claude.sound", value)
+        }
+    }
+    SettingRow {
+        label: "Respeitar o Silêncio e a tela cheia"
+        section: sec.sectionName
+        keywords: "claude silêncio tela cheia quieto não perturbe"
+        Toggle {
+            checked: sec.value("claude.quiet", true)
+            onToggled: value => sec.set("claude.quiet", value)
+        }
+    }
+    SettingRow {
+        label: "Responder pela ilha também no Claude Desktop (experimental)"
+        section: sec.sectionName
+        keywords: "claude desktop aba code responder interativo experimental"
+        Toggle {
+            checked: sec.value("claude.interactiveDesktop", false)
+            onToggled: value => sec.set("claude.interactiveDesktop", value)
+        }
+    }
+    SettingNote {
+        section: sec.sectionName
+        text: "No Claude Desktop, o aviso só segura a resposta depois de conferir a aba Code; "
+            + "por isso é experimental. Sem isso, o Desktop só mostra o aviso e responde no próprio app."
+    }
+
+    // Projetos escondidos: nunca avisam nem aparecem na lista.
+    SettingRow {
+        id: hiddenRow
+        readonly property var hidden: sec.list(sec.value("claude.hiddenProjects", []))
+        // Projetos vistos nas sessões e ainda não escondidos.
+        readonly property var candidates: {
+            const out = []
+            const seen = ClaudeSessions.sessions
+            for (let i = 0; i < seen.length; ++i) {
+                const p = seen[i].project
+                if (p && out.indexOf(p) < 0 && hidden.indexOf(p) < 0)
+                    out.push(p)
+            }
+            return out
+        }
+        label: "Projetos escondidos"
+        section: sec.sectionName
+        keywords: "claude projeto esconder ignorar lista aviso"
+        Flow {
+            width: Math.min(360, sec.tab.listWidth - (sec.tab.compact ? 0 : 160))
+            spacing: 4
+            layoutDirection: sec.tab.compact ? Qt.LeftToRight : Qt.RightToLeft
+            Repeater {
+                model: hiddenRow.hidden
+                delegate: RemovableChip {
+                    required property string modelData
+                    label: modelData
+                    onRemoved: sec.set("claude.hiddenProjects", hiddenRow.hidden.filter(p => p !== modelData))
+                }
+            }
+            Repeater {
+                model: hiddenRow.candidates
+                delegate: PillButton {
+                    required property string modelData
+                    height: 26
+                    label: "+ " + modelData
+                    onClicked: sec.set("claude.hiddenProjects", hiddenRow.hidden.concat([modelData]))
+                }
+            }
+            Text {
+                visible: hiddenRow.hidden.length === 0 && hiddenRow.candidates.length === 0
+                text: "nenhum projeto visto ainda"
+                color: sec.text.secondary
+                font.pixelSize: 12
+            }
+        }
+    }
+
+    // Partes da lista "Agora" na aba Claude.
+    SettingRow {
+        label: "Lista Agora: sessões"
+        section: sec.sectionName
+        keywords: "claude lista agora sessões aba widget"
+        Toggle {
+            checked: sec.value("claude.widget.sessions", true)
+            onToggled: value => sec.set("claude.widget.sessions", value)
+        }
+    }
+    SettingRow {
+        label: "Lista Agora: contexto %"
+        section: sec.sectionName
+        keywords: "claude lista agora contexto porcentagem widget"
+        Toggle {
+            checked: sec.value("claude.widget.context", true)
+            onToggled: value => sec.set("claude.widget.context", value)
+        }
+    }
+    SettingRow {
+        label: "Lista Agora: tempo"
+        section: sec.sectionName
+        keywords: "claude lista agora tempo relógio widget"
+        Toggle {
+            checked: sec.value("claude.widget.time", true)
+            onToggled: value => sec.set("claude.widget.time", value)
+        }
+    }
+    SettingRow {
+        label: "Lista Agora: tarefas em segundo plano"
+        section: sec.sectionName
+        keywords: "claude lista agora segundo plano background tarefas widget"
+        Toggle {
+            checked: sec.value("claude.widget.background", true)
+            onToggled: value => sec.set("claude.widget.background", value)
+        }
+    }
+
+    // Os hooks no ~/.claude/settings.json.
+    SettingRow {
+        label: "Integração com o Claude Code"
+        section: sec.sectionName
+        keywords: "claude integração hooks instalar remover atualizar settings"
+        Row {
+            spacing: 8
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: sec.installState === ClaudeSessions.Installed ? "Instalada"
+                    : sec.installState === ClaudeSessions.Outdated ? "Desatualizada" : "Não instalada"
+                color: sec.installState === ClaudeSessions.Installed ? "#3ccf6e"
+                     : sec.installState === ClaudeSessions.Outdated ? "#f5c84b" : sec.text.secondary
+                font.pixelSize: 12
+            }
+            PillButton {
+                visible: sec.installState !== ClaudeSessions.Installed
+                accent: true
+                label: sec.installState === ClaudeSessions.Outdated ? "Atualizar" : "Instalar"
+                // Fora do handler do clique (laço aninhado).
+                onClicked: Qt.callLater(() => ClaudeSessions.install())
+            }
+            PillButton {
+                visible: sec.installState !== ClaudeSessions.Missing
+                label: "Remover"
+                onClicked: Qt.callLater(() => ClaudeSessions.uninstall())
+            }
+        }
+    }
+    SettingNote {
+        section: sec.sectionName
+        text: "Instalar acrescenta hooks do Tamashi em ~/.claude/settings.json, com cópia em "
+            + "~/.claude/settings.json.tamashi-bak. Só as entradas do Tamashi são tocadas; hooks e statusline "
+            + "seus ficam como estão, e Remover tira só as nossas. Se o Tamashi estiver fechado, o Claude Code "
+            + "segue normal. O Claude Code também avisa por conta própria: para não avisar duas vezes, desligue "
+            + "as notificações dele no próprio Claude Code com /config (notifications)."
     }
 }

@@ -58,6 +58,7 @@ qt_add_qml_module(tamashi
         qml/tabs/AppsTab.qml
         qml/tabs/CalendarTab.qml
         qml/tabs/ClaudeTab.qml
+        qml/tabs/ClaudeSessionList.qml
         qml/tabs/ControlsTab.qml
         qml/tabs/DesktopsTab.qml
         qml/tabs/MediaCard.qml
