@@ -23,7 +23,7 @@ Window {
         if (!host.extend)
             return [{ name: "", label: "", primary: true }]
         const list = Qt.application.screens.filter(s => s).sort((a, b) => a.virtualX - b.virtualX || a.virtualY - b.virtualY)
-        return list.map((sc, i) => ({ name: sc.name, label: "Tela " + (i + 1), primary: sc.name === Shell.primaryScreen }))
+        return list.map((sc, i) => ({ name: sc.name, label: qsTr("Tela %1").arg(i + 1), primary: sc.name === Shell.primaryScreen }))
     }
     readonly property bool multi: screenList.length > 1
     // Tem ilha naquela tela (a casa dela fica ocupada).
@@ -37,14 +37,14 @@ Window {
     readonly property bool isButton: host.buttonList.indexOf(panel) >= 0
 
     readonly property var cornerNames: ({
-        "top-left": "Canto superior esquerdo", "top": "Em cima, no meio", "top-right": "Canto superior direito",
-        "left": "Na esquerda, no meio", "right": "Na direita, no meio",
-        "bottom-left": "Canto inferior esquerdo", "bottom": "Embaixo, no meio", "bottom-right": "Canto inferior direito"
+        "top-left": qsTr("Canto superior esquerdo"), "top": qsTr("Em cima, no meio"), "top-right": qsTr("Canto superior direito"),
+        "left": qsTr("Na esquerda, no meio"), "right": qsTr("Na direita, no meio"),
+        "bottom-left": qsTr("Canto inferior esquerdo"), "bottom": qsTr("Embaixo, no meio"), "bottom-right": qsTr("Canto inferior direito")
     })
     // Abaixo da mini tela, já fora da ilha: virar botão e voltar para ela.
     readonly property var actions: current === "" ? [] : [
-        { corner: "#button", label: isButton ? "Virar painel" : "Virar botão", glyph: isButton ? "" : "" },
-        { corner: "", label: "Voltar para a ilha", glyph: "\uE80F" }
+        { corner: "#button", label: isButton ? qsTr("Virar painel") : qsTr("Virar botão"), glyph: isButton ? "" : "" },
+        { corner: "", label: qsTr("Voltar para a ilha"), glyph: "\uE80F" }
     ]
     // Casa sob o mouse na mini tela ("" = nenhuma): a linha de baixo diz
     // que lugar é e quem já está lá (o painel entra junto, empilhado).
@@ -56,9 +56,9 @@ Window {
     }
     readonly property string hint: {
         if (hoverSpot === "")
-            return current !== "" ? screenLabel(currentScreen) + cornerNames[current] + " (aqui)" : "Escolha um lugar da borda"
+            return current !== "" ? screenLabel(currentScreen) + qsTr("%1 (aqui)").arg(cornerNames[current]) : qsTr("Escolha um lugar da borda")
         const occupant = occupants(hoverScreen, hoverSpot).map(p => host.panelNames[p]).join(", ")
-        return screenLabel(hoverScreen) + cornerNames[hoverSpot] + (occupant ? " · com " + occupant : "")
+        return screenLabel(hoverScreen) + cornerNames[hoverSpot] + (occupant ? qsTr(" · com %1").arg(occupant) : "")
     }
 
     // Com várias telas as casas encolhem um pouco para caber lado a lado.
@@ -116,7 +116,7 @@ Window {
                 x: 10
                 height: 24
                 verticalAlignment: Text.AlignVCenter
-                text: "Enviar " + (menu.host.panelNames[menu.panel] || "") + " para"
+                text: qsTr("Enviar %1 para").arg(menu.host.panelNames[menu.panel] || "")
                 color: menu.t.text.secondary
                 font.pixelSize: 11
             }
@@ -139,7 +139,7 @@ Window {
                             width: menu.screenW
                             height: menu.labelH
                             horizontalAlignment: Text.AlignHCenter
-                            text: mini.modelData.label + (mini.modelData.primary ? " · principal" : "")
+                            text: mini.modelData.label + (mini.modelData.primary ? qsTr(" · principal") : "")
                             color: mini.modelData.primary ? menu.t.text.primary : menu.t.text.secondary
                             font.pixelSize: 11
                             font.weight: mini.modelData.primary ? Font.DemiBold : Font.Normal

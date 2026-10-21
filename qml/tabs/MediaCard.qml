@@ -113,7 +113,7 @@ Rectangle {
                 spacing: 2
                 Text {
                     width: parent.width
-                    text: Media.title || "Sem título"
+                    text: Media.title || qsTr("Sem título")
                     color: card.text.primary
                     font.pixelSize: 14
                     font.weight: Font.DemiBold

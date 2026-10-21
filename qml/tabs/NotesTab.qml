@@ -225,14 +225,14 @@ Item {
     function when(d) {
         const t = new Date(d), now = new Date()
         const days = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000)
-        if (days === 0) return "hoje " + Qt.formatTime(t, "HH:mm")
-        if (days === 1) return "ontem"
-        if (days < 7) return ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][t.getDay()]
+        if (days === 0) return qsTr("hoje %1").arg(Qt.formatTime(t, "HH:mm"))
+        if (days === 1) return qsTr("ontem")
+        if (days < 7) return [qsTr("dom"), qsTr("seg"), qsTr("ter"), qsTr("qua"), qsTr("qui"), qsTr("sex"), qsTr("sáb")][t.getDay()]
         return Qt.formatDate(t, "d MMM")
     }
     function ago(iso) {
         const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
-        return min < 2 ? "agora" : min < 60 ? "há " + min + " min" : min < 1440 ? "há " + Math.round(min / 60) + " h" : "há " + Math.round(min / 1440) + " dias"
+        return min < 2 ? qsTr("agora") : min < 60 ? qsTr("há %1 min").arg(min) : min < 1440 ? qsTr("há %1 h").arg(Math.round(min / 60)) : qsTr("há %1 dias").arg(Math.round(min / 1440))
     }
 
     component RoundButton: Rectangle {
@@ -287,7 +287,7 @@ Item {
                     if (tab.narrow && text !== "") tab.pane = "list"
                 }
                 Keys.onEscapePressed: { text = ""; focus = false; tab.searchWanted = false }
-                Text { visible: !parent.text && !parent.activeFocus; anchors.verticalCenter: parent.verticalCenter; text: "Buscar notas"; color: tab.text.secondary; font.pixelSize: 12 }
+                Text { visible: !parent.text && !parent.activeFocus; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Buscar notas"); color: tab.text.secondary; font.pixelSize: 12 }
             }
             MouseArea {
                 anchors.fill: parent
@@ -304,8 +304,8 @@ Item {
             height: parent.height - y - 34
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: [{ path: "", name: "Tudo", depth: 0, count: (tab.folderList[0] || {}).count || 0 },
-                    { path: "*fixadas", name: "Fixadas", depth: 0, count: -1 }]
+            model: [{ path: "", name: qsTr("Tudo"), depth: 0, count: (tab.folderList[0] || {}).count || 0 },
+                    { path: "*fixadas", name: qsTr("Fixadas"), depth: 0, count: -1 }]
                    .concat(tab.folderList.slice(1).filter(f => !tab.hiddenByCollapse(f.path)))
             delegate: Rectangle {
                 id: folderRow
@@ -405,7 +405,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: tab.startNewFolder(folderRow.modelData.path)
                     }
-                    IconTip { text: folderRow.modelData.path === "" ? "Nova pasta" : "Nova subpasta"; hovered: subArea.containsMouse; tokens: tab.tokens }
+                    IconTip { text: folderRow.modelData.path === "" ? qsTr("Nova pasta") : qsTr("Nova subpasta"); hovered: subArea.containsMouse; tokens: tab.tokens }
                 }
                 DropArea {
                     id: drop
@@ -425,7 +425,7 @@ Item {
                 visible: !folderInput.visible
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: "+ Nova pasta" + (tab.folder !== "" && tab.folder !== "*fixadas" ? " em " + tab.folder.split("/").pop() : "")
+                text: (tab.folder !== "" && tab.folder !== "*fixadas" ? qsTr("+ Nova pasta em %1").arg(tab.folder.split("/").pop()) : qsTr("+ Nova pasta"))
                 color: newFolderArea.containsMouse ? tab.text.accent : tab.text.secondary
                 font.pixelSize: 12
                 MouseArea {
@@ -484,7 +484,7 @@ Item {
                 visible: tab.narrow
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: ""
-                tip: "Pastas"
+                tip: qsTr("Pastas")
                 onClicked: tab.pane = "folders"
             }
             // Estreita: a busca fica aqui, no lugar do título.
@@ -514,7 +514,7 @@ Item {
                         visible: !parent.text && !parent.activeFocus
                         width: parent.width
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Buscar em " + (tab.folder === "" ? "Tudo" : tab.folder === "*fixadas" ? "Fixadas" : tab.folder.split("/").pop())
+                        text: qsTr("Buscar em %1").arg(tab.folder === "" ? qsTr("Tudo") : tab.folder === "*fixadas" ? qsTr("Fixadas") : tab.folder.split("/").pop())
                         elide: Text.ElideRight
                         color: tab.text.secondary
                         font.pixelSize: 12
@@ -532,7 +532,7 @@ Item {
                 x: 0
                 width: parent.width - x - 34
                 anchors.verticalCenter: parent.verticalCenter
-                text: tab.query !== "" ? "Busca" : tab.folder === "" ? "Tudo" : tab.folder === "*fixadas" ? "Fixadas" : tab.folder.split("/").pop()
+                text: tab.query !== "" ? qsTr("Busca") : tab.folder === "" ? qsTr("Tudo") : tab.folder === "*fixadas" ? qsTr("Fixadas") : tab.folder.split("/").pop()
                 elide: Text.ElideRight
                 color: tab.text.primary
                 font.pixelSize: 14
@@ -547,7 +547,7 @@ Item {
                 color: Qt.alpha(tab.text.accent, newArea.containsMouse ? 0.3 : 0.2)
                 Text { anchors.centerIn: parent; text: "+"; color: tab.text.accent; font.pixelSize: 16 }
                 MouseArea { id: newArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tab.newNote() }
-                IconTip { text: "Nova nota"; hovered: newArea.containsMouse; tokens: tab.tokens }
+                IconTip { text: qsTr("Nova nota"); hovered: newArea.containsMouse; tokens: tab.tokens }
             }
         }
 
@@ -605,7 +605,7 @@ Item {
                     }
                     Text {
                         width: parent.width
-                        text: modelData.preview || (tab.query === "" && modelData.path.indexOf("/") > 0 ? modelData.path.split("/").slice(0, -1).join(" / ") : "Vazia")
+                        text: modelData.preview || (tab.query === "" && modelData.path.indexOf("/") > 0 ? modelData.path.split("/").slice(0, -1).join(" / ") : qsTr("Vazia"))
                         elide: Text.ElideRight
                         color: tab.text.secondary
                         font.pixelSize: 11
@@ -630,7 +630,7 @@ Item {
                 y: 20
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: tab.query !== "" ? "Nada encontrado" : tab.folder === "*fixadas" ? "Nenhuma nota fixada" : "Nenhuma nota aqui ainda.\nClique em + para criar."
+                text: tab.query !== "" ? qsTr("Nada encontrado") : tab.folder === "*fixadas" ? qsTr("Nenhuma nota fixada") : qsTr("Nenhuma nota aqui ainda.\nClique em + para criar.")
                 color: tab.text.secondary
                 font.pixelSize: 12
             }
@@ -650,7 +650,7 @@ Item {
         Text {
             visible: tab.current === ""
             anchors.centerIn: parent
-            text: "Escolha uma nota ou crie uma nova"
+            text: qsTr("Escolha uma nota ou crie uma nova")
             color: tab.text.secondary
             font.pixelSize: 12
         }
@@ -670,7 +670,7 @@ Item {
                     visible: tab.narrow
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: ""
-                    tip: "Voltar"
+                    tip: qsTr("Voltar")
                     onClicked: { tab.flush(); tab.editing = false; tab.pane = "list" }
                 }
                 Text {
@@ -689,7 +689,7 @@ Item {
                     // Ver o código do Markdown (liga e desliga).
                     RoundButton {
                         glyph: "\uE943"
-                        tip: tab.sourceMode ? "Ver a nota" : "Ver o código (Markdown)"
+                        tip: tab.sourceMode ? qsTr("Ver a nota") : qsTr("Ver o código (Markdown)")
                         on: tab.sourceMode
                         onClicked: {
                             tab.flush()
@@ -700,19 +700,19 @@ Item {
                     }
                     RoundButton {
                         glyph: ""
-                        tip: tab.pinnedNow ? "Desafixar" : "Fixar"
+                        tip: tab.pinnedNow ? qsTr("Desafixar") : qsTr("Fixar")
                         on: tab.pinnedNow
                         onClicked: Notes.setPinned(tab.current, !tab.pinnedNow)
                     }
                     RoundButton {
                         visible: tab.mode !== "window"
                         glyph: ""
-                        tip: "Tela cheia"
+                        tip: qsTr("Tela cheia")
                         onClicked: { tab.flush(); tab.popOut(tab.current) }
                     }
                     RoundButton {
                         glyph: ""
-                        tip: tab.confirmDelete ? "Clique de novo para apagar" : "Apagar (vai para a lixeira)"
+                        tip: tab.confirmDelete ? qsTr("Clique de novo para apagar") : qsTr("Apagar (vai para a lixeira)")
                         danger: tab.confirmDelete
                         onClicked: {
                             if (!tab.confirmDelete) {
@@ -793,7 +793,7 @@ Item {
                     spacing: 4
                     Text {
                         visible: tab.body.trim() === ""
-                        text: "Clique para escrever. Dica: \"- [ ] tarefa\" vira checkbox e Ctrl+V cola imagens."
+                        text: qsTr("Clique para escrever. Dica: \"- [ ] tarefa\" vira checkbox e Ctrl+V cola imagens.")
                         color: tab.text.secondary
                         font.pixelSize: 12
                     }
@@ -1012,7 +1012,7 @@ Item {
                 Text { text: "✻"; color: tab.text.accent; font.pixelSize: 11 }
                 Text {
                     width: parent.width - 20
-                    text: "Atualizada por " + tab.edit.ai + " " + (tab.edit.at ? tab.ago(tab.edit.at) : "") + (tab.edit.why ? " · \"" + tab.edit.why + "\"" : "")
+                    text: qsTr("Atualizada por %1 %2").arg(tab.edit.ai).arg(tab.edit.at ? tab.ago(tab.edit.at) : "") + (tab.edit.why ? " · \"" + tab.edit.why + "\"" : "")
                     elide: Text.ElideRight
                     color: tab.text.secondary
                     font.pixelSize: 11

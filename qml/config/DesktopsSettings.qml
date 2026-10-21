@@ -49,7 +49,7 @@ ConfigSection {
     }
 
     SettingRow {
-        label: "Mostrar áreas de trabalho"
+        label: qsTr("Mostrar áreas de trabalho")
         section: "Funcionalidades · Áreas de trabalho"
         keywords: "área de trabalho virtual desktops visão de tarefas trocar nova"
         Toggle {
@@ -58,7 +58,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Onde"
+        label: qsTr("Onde")
         section: "Funcionalidades · Áreas de trabalho"
         keywords: "área de trabalho lugar borda canto ilha aba widget"
         available: sec.shown
@@ -102,7 +102,7 @@ ConfigSection {
                             onClicked: sec.placeAt(parent.modelData)
                         }
                         IconTip {
-                            text: parent.island ? "Na ilha" : ""
+                            text: parent.island ? qsTr("Na ilha") : ""
                             hovered: spotArea.containsMouse && parent.island
                             tokens: Config.tokens
                         }
@@ -113,7 +113,7 @@ ConfigSection {
     }
     SettingNote {
         section: "Funcionalidades · Áreas de trabalho"
-        text: "As áreas são as do Windows (Win+Tab): clicar numa troca, o + cria outra. "
-            + "O meio da mini tela é a ilha; o resto, um lugar da borda. Na borda, o traço mostra o número da área atual."
+        text: qsTr("As áreas são as do Windows (Win+Tab): clicar numa troca, o + cria outra. "
+            + "O meio da mini tela é a ilha; o resto, um lugar da borda. Na borda, o traço mostra o número da área atual.")
     }
 }

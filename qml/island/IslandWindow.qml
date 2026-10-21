@@ -370,9 +370,9 @@ Window {
     // Config: widgets.corners = { "right": ["claude", "notifications"], "bottom-right": ["media"] }:
     // num mesmo lugar os painéis se empilham.
     readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
-    readonly property var panelNames: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
-                                         calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas",
-                                         desktops: "Áreas de trabalho" })
+    readonly property var panelNames: ({ media: qsTr("Mídia"), claude: "Claude", notifications: qsTr("Notificações"), tray: qsTr("Bandeja"),
+                                         calendar: qsTr("Calendário"), power: qsTr("Energia"), controls: qsTr("Controles"), notes: qsTr("Notas"),
+                                         desktops: qsTr("Áreas de trabalho") })
     readonly property var panelGlyphs: ({ media: "\uE8D6", notifications: "\uEA8F", tray: "\uE712",
                                           calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9", notes: "\uE70B",
                                           desktops: "\uE8A9" })
@@ -482,7 +482,7 @@ Window {
         Config.setValue("shell", "widgets.corners", m)
         // Mostra onde ficou: o painel abre lá por um instante, e a pílula diz.
         const names = sendMenu.cornerNames
-        peek("", panelNames[panel] + (spot === "" ? " voltou para a ilha" : " → " + names[spot].toLowerCase()), "", "")
+        peek("", (spot === "" ? qsTr("%1 voltou para a ilha").arg(panelNames[panel]) : panelNames[panel] + " → " + names[spot].toLowerCase()), "", "")
         if (spot !== "")
             Qt.callLater(() => {
                 for (const w of windowList())
@@ -889,7 +889,7 @@ Window {
         target: Pins
         function onPinned(name, added) {
             if (root.visible && !root.expanded)
-                root.peek("", (added ? "Fixado: " : "Desafixado: ") + name, "", "")
+                root.peek("", (added ? qsTr("Fixado: %1") : qsTr("Desafixado: %1")).arg(name), "", "")
         }
     }
     // Cartão de mídia na tela (na ilha ou num lugar da borda): a Tama dele
@@ -1044,7 +1044,7 @@ Window {
             tint: root.claudeTint
             glyph: root.claudeCfg.glyph === "tama" ? "tama" : "asterisk"
             tip: root.claudeBusy.length === 1 ? ((root.claudeBusy[0].title || root.claudeBusy[0].project) + " · " + (root.claudeBusy[0].activity || "Claude"))
-                : root.claudeBusy.length + " sessões do Claude"
+                : qsTr("%1 sessões do Claude").arg(root.claudeBusy.length)
             onClicked: {
                 if (root.openDocked("claude"))
                     return

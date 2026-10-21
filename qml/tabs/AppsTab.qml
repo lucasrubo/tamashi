@@ -622,23 +622,23 @@ FocusScope {
         // tem as ações dela e fixar/desafixar.
         // Já está numa bolha da ilha (o menu muda para tirar).
         property bool inBubble: false
-        readonly property var bubbleAction: ({ what: "bubble", label: inBubble ? "Tirar da bolha" : "Fixar na bolha",
+        readonly property var bubbleAction: ({ what: "bubble", label: inBubble ? qsTr("Tirar da bolha") : qsTr("Fixar na bolha"),
                                                glyph: inBubble ? "\uE77A" : "\uE840" })
         readonly property var actions: windowsOnly ? [] : launcher ? [
-            { what: "launch", label: "Abrir", glyph: "\uE8A7" },
-            { what: "unpin", label: "Desafixar", glyph: "\uE77A" },
+            { what: "launch", label: qsTr("Abrir"), glyph: "\uE8A7" },
+            { what: "unpin", label: qsTr("Desafixar"), glyph: "\uE77A" },
             bubbleAction
         ] : [
-            { what: "new", label: "Nova janela", glyph: "\uE710" },
-            { what: pinned ? "unpin" : "pin", label: pinned ? "Desafixar" : "Fixar na barra",
+            { what: "new", label: qsTr("Nova janela"), glyph: "\uE710" },
+            { what: pinned ? "unpin" : "pin", label: pinned ? qsTr("Desafixar") : qsTr("Fixar na barra"),
               glyph: pinned ? "\uE77A" : "\uE718" },
             bubbleAction,
-            { what: "location", label: "Abrir local do arquivo", glyph: "\uE838" },
-            { what: "properties", label: "Propriedades", glyph: "\uE946" },
-            { what: minimized ? "restore" : "minimize", label: minimized ? "Restaurar" : "Minimizar",
+            { what: "location", label: qsTr("Abrir local do arquivo"), glyph: "\uE838" },
+            { what: "properties", label: qsTr("Propriedades"), glyph: "\uE946" },
+            { what: minimized ? "restore" : "minimize", label: minimized ? qsTr("Restaurar") : qsTr("Minimizar"),
               glyph: minimized ? "\uE923" : "\uE921" },
-            { what: "close", label: "Fechar janela", glyph: "\uE711" }
-        ].concat(groupRows.length > 1 ? [{ what: "closeAll", label: "Fechar todas as janelas", glyph: "\uE711" }] : [])
+            { what: "close", label: qsTr("Fechar janela"), glyph: "\uE711" }
+        ].concat(groupRows.length > 1 ? [{ what: "closeAll", label: qsTr("Fechar todas as janelas"), glyph: "\uE711" }] : [])
 
         Rectangle {
             anchors.fill: parent
@@ -817,7 +817,7 @@ FocusScope {
     Text {
         anchors.centerIn: parent
         visible: grid.count === 0
-        text: "Nenhuma janela aberta"
+        text: qsTr("Nenhuma janela aberta")
         color: tab.text.secondary
         font.pixelSize: 14
     }

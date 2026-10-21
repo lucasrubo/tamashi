@@ -13,12 +13,14 @@ Item {
     property string keywords: ""
     // Opção que só faz sentido às vezes (ex.: depende de outra).
     property bool available: true
+    // Continua à mostra com o feedback aberto (o próprio Enviar feedback).
+    property bool withFeedback: false
     readonly property bool searchHit: available && tab.filtering
-                                      && tab.matches(label + " " + section + " " + keywords)
+                                      && tab.matches(label + " " + tab.sectionTitle(section) + " " + section + " " + keywords)
     // Com o feedback aberto, o Sobre mostra só ele: a lista inteira mais
     // o texto passava da altura da ilha e o botão Enviar era cortado.
     visible: tab.filtering ? searchHit
-           : available && section === tab.section && !(tab.feedbackOpen && label !== "Enviar feedback")
+           : available && section === tab.section && !(tab.feedbackOpen && !withFeedback)
     default property alias control: holder.data
     width: tab.listWidth
     height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
@@ -35,7 +37,7 @@ Item {
         anchors.left: rowLabel.right
         anchors.leftMargin: 8
         anchors.baseline: rowLabel.baseline
-        text: settingRow.section
+        text: settingRow.tab.sectionTitle(settingRow.section)
         color: settingRow.tab.text.secondary
         font.pixelSize: 11
     }

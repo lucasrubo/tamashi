@@ -6,17 +6,28 @@ import Tamashi
 ConfigSection {
     id: sec
 
+    // Os nomes ficam no próprio idioma: quem caiu no errado acha o seu.
     SettingRow {
-        label: "Bordas das janelas"
+        label: qsTr("Idioma")
+        section: "Sistema"
+        keywords: "idioma language língua inglês english português portuguese"
+        Segmented {
+            options: [{ label: "Português", value: "pt-BR" }, { label: "English", value: "en" }]
+            current: Language.current
+            onPicked: value => sec.set("language", value)
+        }
+    }
+    SettingRow {
+        label: qsTr("Bordas das janelas")
         section: "Sistema"
         Segmented {
-            options: [{ label: "Sem borda", value: "none" }, { label: "Padrão", value: "default" }]
+            options: [{ label: qsTr("Sem borda"), value: "none" }, { label: qsTr("Padrão"), value: "default" }]
             current: sec.value("windowBorders", "default")
             onPicked: value => sec.set("windowBorders", value)
         }
     }
     SettingRow {
-        label: "Iniciar com o Windows"
+        label: qsTr("Iniciar com o Windows")
         section: "Sistema"
         Toggle {
             checked: Shell.autostart
@@ -28,7 +39,7 @@ ConfigSection {
     // Alt+Tab e o Win+Tab dele apareciam. Elevado, o Tamashi vê tudo; o que
     // a ilha abre continua comum.
     SettingRow {
-        label: "Funcionar sobre apps de administrador"
+        label: qsTr("Funcionar sobre apps de administrador")
         section: "Sistema"
         keywords: "admin administrador elevado uac alt tab win tab jogos gerenciador de tarefas atalhos"
         Toggle {
@@ -39,11 +50,11 @@ ConfigSection {
     SettingNote {
         section: "Sistema"
         text: Shell.adminMode && !Shell.elevated
-              ? "O modo administrador está ligado, mas esta cópia do Tamashi não subiu elevada. Desligue e ligue de novo para refazer."
-              : "Alt+Tab, Win+Tab e a tecla Windows também sobre o Gerenciador de Tarefas e jogos que rodam como administrador. O Windows pede confirmação uma vez; os apps abertos pela ilha continuam sem administrador."
+              ? qsTr("O modo administrador está ligado, mas esta cópia do Tamashi não subiu elevada. Desligue e ligue de novo para refazer.")
+              : qsTr("Alt+Tab, Win+Tab e a tecla Windows também sobre o Gerenciador de Tarefas e jogos que rodam como administrador. O Windows pede confirmação uma vez; os apps abertos pela ilha continuam sem administrador.")
     }
     SettingRow {
-        label: "Esconder a barra de tarefas"
+        label: qsTr("Esconder a barra de tarefas")
         section: "Sistema"
         keywords: "taskbar barra do windows"
         Toggle {
@@ -58,7 +69,7 @@ ConfigSection {
         id: taskbarGapRow
         property bool reserves: Shell.taskbarReservesSpace()
         available: reserves
-        label: "Barra do Windows ocupando espaço"
+        label: qsTr("Barra do Windows ocupando espaço")
         section: "Sistema"
         Timer {
             interval: 2000
@@ -68,7 +79,7 @@ ConfigSection {
             onTriggered: taskbarGapRow.reserves = Shell.taskbarReservesSpace()
         }
         PillButton {
-            label: "Ligar ocultar automaticamente"
+            label: qsTr("Ligar ocultar automaticamente")
             accent: true
             onClicked: Shell.openTaskbarSettings()
         }
@@ -76,7 +87,7 @@ ConfigSection {
     // Desligado, o app não manda nada (ping, crashes nem log); o log e os
     // relatórios continuam só no PC.
     SettingRow {
-        label: "Enviar relatórios de erro"
+        label: qsTr("Enviar relatórios de erro")
         section: "Sistema"
         keywords: "diagnóstico crash log privacidade dados"
         Toggle {

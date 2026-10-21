@@ -9,7 +9,7 @@ Item {
     required property real layoutWidth
 
     readonly property var text: tokens.text
-    readonly property var locale: Qt.locale("pt_BR")
+    readonly property var locale: Qt.locale(Language.locale)
     readonly property real cell: 32
 
     property date now: new Date()
@@ -62,8 +62,9 @@ Item {
                 font.weight: Font.DemiBold
             }
             Text {
-                text: tab.now.getDate() + " de " + tab.locale.standaloneMonthName(tab.now.getMonth(), Locale.LongFormat)
-                      + " de " + tab.now.getFullYear()
+                text: //: dia, mês e ano no topo do calendário
+                      qsTr("%1 de %2 de %3").arg(tab.now.getDate())
+                      .arg(tab.locale.standaloneMonthName(tab.now.getMonth(), Locale.LongFormat)).arg(tab.now.getFullYear())
                 color: tab.text.secondary
                 font.pixelSize: 13
             }
@@ -127,7 +128,7 @@ Item {
                 columns: 7
 
                 Repeater {
-                    model: ["D", "S", "T", "Q", "Q", "S", "S"]
+                    model: [qsTr("D"), qsTr("S", "segunda"), qsTr("T"), qsTr("Q", "quarta"), qsTr("Q", "quinta"), qsTr("S", "sexta"), qsTr("S", "sábado")]
                     delegate: Text {
                         required property string modelData
                         width: tab.cell

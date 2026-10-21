@@ -6,7 +6,7 @@ ConfigSection {
     id: sec
 
     SettingRow {
-        label: "Notificações do Windows"
+        label: qsTr("Notificações do Windows")
         section: "Funcionalidades · Notificações"
         Toggle {
             checked: sec.value("notifications.enabled", true)
@@ -14,7 +14,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Resumo numa linha na ilha"
+        label: qsTr("Resumo numa linha na ilha")
         section: "Funcionalidades · Notificações"
         keywords: "notificação resumo linha pílula aviso"
         Toggle {
@@ -23,7 +23,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Volume do som"
+        label: qsTr("Volume do som")
         section: "Funcionalidades · Notificações"
         keywords: "som volume tama notificação mudo alto baixo"
         Row {
@@ -35,7 +35,7 @@ ConfigSection {
                 from: 0
                 to: 100
                 unit: "%"
-                zeroText: "Mudo"
+                zeroText: qsTr("Mudo")
                 onChanged: value => {
                     sec.set("notifications.volume", value)
                     Notifications.previewSound()

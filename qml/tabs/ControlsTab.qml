@@ -314,8 +314,8 @@ Item {
                 Tile {
                     glyph: Controls.networkWifi || (Controls.wifiAvailable && Controls.networkName === "") ? "" : ""
                     label: Controls.networkName !== "" ? Controls.networkName
-                         : Controls.wifiAvailable && !Controls.wifiOn ? "Wi-Fi desligado" : "Sem internet"
-                    detail: Controls.networkName === "" ? "" : Controls.networkWifi ? "Wi-Fi" : "Ethernet"
+                         : Controls.wifiAvailable && !Controls.wifiOn ? qsTr("Wi-Fi desligado") : qsTr("Sem internet")
+                    detail: Controls.networkName === "" ? "" : Controls.networkWifi ? "Wi-Fi" : qsTr("Ethernet")
                     on: Controls.networkName !== "" || (Controls.wifiAvailable && Controls.wifiOn)
                     expandable: true
                     expanded: tab.panel === "network"
@@ -336,7 +336,7 @@ Item {
                         const c = Controls.bluetoothDevices.filter(d => d.connected)
                         return c.length === 1 ? c[0].name : c.length > 1 ? c.length + " conectados" : "Bluetooth"
                     }
-                    detail: Controls.bluetoothOn ? "Bluetooth ligado" : "Bluetooth desligado"
+                    detail: Controls.bluetoothOn ? qsTr("Bluetooth ligado") : qsTr("Bluetooth desligado")
                     on: Controls.bluetoothOn
                     expandable: true
                     expanded: tab.panel === "bluetooth"
@@ -345,8 +345,8 @@ Item {
                 }
                 Tile {
                     glyph: Controls.muted ? "" : ""
-                    label: "Som"
-                    detail: Controls.muted ? "Mudo" : Controls.outputName
+                    label: qsTr("Som")
+                    detail: Controls.muted ? qsTr("Mudo") : Controls.outputName
                     on: !Controls.muted
                     expandable: true
                     expanded: tab.panel === "audio"
@@ -356,59 +356,59 @@ Item {
                 Tile {
                     visible: Controls.wifiAvailable || Controls.bluetoothAvailable
                     glyph: ""
-                    label: "Modo avião"
+                    label: qsTr("Modo avião")
                     on: Controls.airplaneOn
                     onClicked: Controls.airplaneOn = !Controls.airplaneOn
                 }
                 Tile {
                     visible: Controls.hotspotAvailable
                     glyph: ""
-                    label: "Hotspot móvel"
+                    label: qsTr("Hotspot móvel")
                     on: Controls.hotspotOn
                     onClicked: Controls.hotspotOn = !Controls.hotspotOn
                 }
                 Tile {
                     glyph: ""
-                    label: "Economia de energia"
-                    detail: Controls.energySaverOn ? "Ligada" : "Desligada"
+                    label: qsTr("Economia de energia")
+                    detail: Controls.energySaverOn ? qsTr("Ligada") : qsTr("Desligada")
                     on: Controls.energySaverOn
                     opens: true
                     onClicked: tab.openSettings("ms-settings:batterysaver")
                 }
                 Tile {
                     glyph: ""
-                    label: "Luz noturna"
+                    label: qsTr("Luz noturna")
                     opens: true
                     onClicked: tab.openSettings("ms-settings:nightlight")
                 }
                 Tile {
                     glyph: ""
-                    label: "Acessibilidade"
+                    label: qsTr("Acessibilidade")
                     opens: true
                     onClicked: tab.openSettings("ms-settings:easeofaccess")
                 }
                 Tile {
                     glyph: ""
-                    label: "Legendas ao vivo"
+                    label: qsTr("Legendas ao vivo")
                     detail: "Win + Ctrl + L"
                     onClicked: tab.windowsShortcut("captions")
                 }
                 Tile {
                     glyph: ""
-                    label: "Compartilhamento por proximidade"
+                    label: qsTr("Compartilhamento por proximidade")
                     opens: true
                     onClicked: tab.openSettings("ms-settings:crossdevice")
                 }
                 Tile {
                     glyph: ""
-                    label: "Dispositivo de vídeo"
-                    detail: "Transmitir para uma TV ou monitor sem fio (Win + K)"
+                    label: qsTr("Dispositivo de vídeo")
+                    detail: qsTr("Transmitir para uma TV ou monitor sem fio (Win + K)")
                     opens: true
                     onClicked: tab.windowsShortcut("cast")
                 }
                 Tile {
                     glyph: ""
-                    label: "Projetar"
+                    label: qsTr("Projetar")
                     detail: "Win + P"
                     opens: true
                     onClicked: tab.windowsShortcut("project")
@@ -477,7 +477,7 @@ Item {
                         glyph: tab.outputGlyph(modelData.name)
                         label: modelData.name
                         current: modelData.current
-                        status: modelData.current ? "Em uso" : ""
+                        status: modelData.current ? qsTr("Em uso") : ""
                         onClicked: Controls.setOutput(modelData.id)
                     }
                 }
@@ -489,7 +489,7 @@ Item {
                     x: 12
                     height: 34
                     verticalAlignment: Text.AlignVCenter
-                    text: "Bluetooth desligado"
+                    text: qsTr("Bluetooth desligado")
                     color: tab.text.secondary
                     font.pixelSize: 12
                 }
@@ -500,8 +500,8 @@ Item {
                         glyph: modelData.audio ? "\uE7F6" : "\uE702"
                         label: modelData.name
                         current: modelData.connected
-                        status: modelData.busy ? (modelData.connected ? "Desconectando…" : "Conectando…")
-                              : modelData.connected ? "Conectado" : modelData.audio ? "Conectar" : "Pareado"
+                        status: modelData.busy ? (modelData.connected ? qsTr("Desconectando…") : qsTr("Conectando…"))
+                              : modelData.connected ? qsTr("Conectado") : modelData.audio ? qsTr("Conectar") : qsTr("Pareado")
                         onClicked: {
                             if (modelData.audio)
                                 Controls.setBluetoothConnected(modelData.id, !modelData.connected)
@@ -522,10 +522,10 @@ Item {
                         glyph: modelData.wifi ? "\uE701" : "\uE839"
                         label: modelData.name
                         current: modelData.connected
-                        status: modelData.busy ? (modelData.connected ? "Desconectando…" : "Conectando…")
+                        status: modelData.busy ? (modelData.connected ? qsTr("Desconectando…") : qsTr("Conectando…"))
                               : !modelData.wifi ? modelData.detail
-                              : modelData.connected ? "Conectado"
-                              : modelData.secured ? "Protegida" : "Aberta"
+                              : modelData.connected ? qsTr("Conectado")
+                              : modelData.secured ? qsTr("Protegida") : qsTr("Aberta")
                         onClicked: {
                             if (!modelData.wifi)
                                 tab.done()
@@ -538,15 +538,15 @@ Item {
                     x: 12
                     height: 28
                     verticalAlignment: Text.AlignVCenter
-                    text: "Procurando redes Wi-Fi…"
+                    text: qsTr("Procurando redes Wi-Fi…")
                     color: tab.text.secondary
                     font.pixelSize: 11
                 }
 
                 ListRow {
                     glyph: tab.panel === "bluetooth" ? "\uE710" : "\uE713"
-                    label: tab.panel === "audio" ? "Configurações de som"
-                         : tab.panel === "network" ? "Configurações de rede" : "Adicionar ou gerenciar aparelhos"
+                    label: tab.panel === "audio" ? qsTr("Configurações de som")
+                         : tab.panel === "network" ? qsTr("Configurações de rede") : qsTr("Adicionar ou gerenciar aparelhos")
                     onClicked: {
                         tab.done()
                         Qt.openUrlExternally(tab.panel === "audio" ? "ms-settings:sound"
@@ -576,7 +576,7 @@ Item {
 
         Text {
             anchors.right: parent.right
-            text: "Mais em Configurações rápidas"
+            text: qsTr("Mais em Configurações rápidas")
             color: moreArea.containsMouse ? tab.text.accent : tab.text.secondary
             font.pixelSize: 11
             font.underline: moreArea.containsMouse

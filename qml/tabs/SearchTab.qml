@@ -124,7 +124,7 @@ FocusScope {
             x: input.x
             visible: input.text.length === 0
             // Na ilha estreita (laterais), a dica curta: a longa era cortada.
-            text: tab.layoutWidth < 420 ? "Pesquisar apps ou na web" : "Pesquisar apps, fazer uma conta ou buscar na web"
+            text: tab.layoutWidth < 420 ? qsTr("Pesquisar apps ou na web") : qsTr("Pesquisar apps, fazer uma conta ou buscar na web")
             color: tab.text.secondary
             font.pixelSize: 15
         }
@@ -199,9 +199,9 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: forgetButton.visible ? forgetButton.left : parent.right
                 anchors.rightMargin: forgetButton.visible ? 6 : 14
-                text: row.kind === "calc" ? "Enter copia"
-                    : row.kind === "window" ? "Aberta · " + row.detail
-                    : row.recent ? "Recente · " + row.detail : row.detail
+                text: row.kind === "calc" ? qsTr("Enter copia")
+                    : row.kind === "window" ? qsTr("Aberta · %1").arg(row.detail)
+                    : row.recent ? qsTr("Recente · %1").arg(row.detail) : row.detail
                 color: tab.text.secondary
                 font.pixelSize: 12
             }

@@ -122,25 +122,25 @@ FocusScope {
 
     readonly property string title: {
         if (kind === "done")
-            return "Pronto"
+            return qsTr("Pronto")
         if (kind === "question")
-            return "Claude pergunta"
+            return qsTr("Claude pergunta")
         const t = pending.tool || ""
         if (t === "Bash" || t === "PowerShell")
-            return "Claude quer executar"
+            return qsTr("Claude quer executar")
         if (["Edit", "Write", "MultiEdit", "NotebookEdit"].indexOf(t) >= 0)
-            return "Claude quer editar"
+            return qsTr("Claude quer editar")
         if (t === "Read")
-            return "Claude quer ler"
+            return qsTr("Claude quer ler")
         if (t === "WebFetch" || t === "WebSearch")
-            return "Claude quer acessar"
-        return t !== "" ? "Claude quer usar " + t : "Claude pede permissão"
+            return qsTr("Claude quer acessar")
+        return t !== "" ? qsTr("Claude quer usar %1").arg(t) : qsTr("Claude pede permissão")
     }
     // Linha de contexto (Config > Claude): o último pedido, o motivo, ou os dois.
     readonly property string contextMode: ["prompt", "reason", "both"].indexOf(cfg.context) >= 0 ? cfg.context : "both"
     readonly property string promptLine: {
         const p = ((pending.context || {}).prompt || "").replace(/\s+/g, " ").trim()
-        return kind !== "done" && contextMode !== "reason" && p !== "" ? "Pra “" + p + "”" : ""
+        return kind !== "done" && contextMode !== "reason" && p !== "" ? qsTr("Pra “%1”").arg(p) : ""
     }
     readonly property string reasonLine: kind === "permission" && contextMode !== "prompt"
                                          ? ((pending.context || {}).reason || "").replace(/\s+/g, " ").trim() : ""
@@ -192,7 +192,7 @@ FocusScope {
                 Text {
                     id: extraText
                     anchors.verticalCenter: parent.verticalCenter
-                    text: [card.kind === "question" && card.questions.length > 1 ? (card.qi + 1) + " de " + card.questions.length : "",
+                    text: [card.kind === "question" && card.questions.length > 1 ? qsTr("%1 de %2").arg(card.qi + 1).arg(card.questions.length) : "",
                            (card.pending.queued || 0) > 0 ? "+" + card.pending.queued : ""].filter(t => t !== "").map(t => "·  " + t).join("  ")
                     visible: text !== ""
                     color: card.text.secondary
@@ -203,7 +203,7 @@ FocusScope {
                 id: countText
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: "aguardando " + card.clock(card.leftMs)
+                text: qsTr("aguardando %1").arg(card.clock(card.leftMs))
                 color: card.kind === "done" ? card.text.secondary : card.tint
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -384,7 +384,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     x: input.x
                     visible: input.text.length === 0
-                    text: card.kind === "done" ? "Responder ao Claude…" : "Outra resposta…"
+                    text: card.kind === "done" ? qsTr("Responder ao Claude…") : qsTr("Outra resposta…")
                     color: card.text.secondary
                     font.pixelSize: 13
                 }
@@ -404,7 +404,7 @@ FocusScope {
                 id: sendButton
                 width: 84
                 primary: true
-                label: card.kind === "question" && card.qi < card.questions.length - 1 && input.text.trim() === "" ? "Próxima" : "Enviar"
+                label: card.kind === "question" && card.qi < card.questions.length - 1 && input.text.trim() === "" ? qsTr("Próxima") : qsTr("Enviar")
                 onClicked: card.submit()
             }
         }
@@ -413,7 +413,7 @@ FocusScope {
             visible: card.kind === "question" && card.multi
             width: parent.width
             topPadding: 6
-            text: "Marque uma ou mais"
+            text: qsTr("Marque uma ou mais")
             color: card.text.secondary
             font.pixelSize: 11
         }
@@ -431,18 +431,18 @@ FocusScope {
             PillButton {
                 width: buttons.each
                 primary: true
-                label: "Permitir"
+                label: qsTr("Permitir")
                 onClicked: card.permission("allow")
             }
             PillButton {
                 visible: buttons.always
                 width: buttons.each
-                label: "Sempre permitir"
+                label: qsTr("Sempre permitir")
                 onClicked: card.permission("always")
             }
             PillButton {
                 width: buttons.each
-                label: "Negar"
+                label: qsTr("Negar")
                 onClicked: card.permission("deny")
             }
         }
@@ -455,7 +455,7 @@ FocusScope {
             Text {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                text: "Abrir chat ↗"
+                text: qsTr("Abrir chat ↗")
                 color: chatArea.containsMouse ? card.text.primary : card.text.secondary
                 font.pixelSize: 12
                 MouseArea {

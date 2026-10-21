@@ -1,5 +1,6 @@
 #include "hookevent.h"
 
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QRegularExpression>
 
@@ -48,6 +49,11 @@ HookEvent parseHook(const QByteArray &json, const QString &eventName)
     return e;
 }
 
+static QString tr(const char *text)
+{
+    return QCoreApplication::translate("claude", text);
+}
+
 static QString baseName(const QString &path)
 {
     return path.mid(path.lastIndexOf(QRegularExpression("[/\\\\]")) + 1);
@@ -56,28 +62,28 @@ static QString baseName(const QString &path)
 QString activityText(const QString &toolName, const QJsonObject &in)
 {
     if (toolName.isEmpty())
-        return "Pensando";
+        return tr("Pensando");
     if (toolName == "Edit" || toolName == "Write" || toolName == "MultiEdit" || toolName == "NotebookEdit")
-        return "Editando " + baseName(in.value("file_path").toString(in.value("notebook_path").toString()));
+        return tr("Editando %1").arg(baseName(in.value("file_path").toString(in.value("notebook_path").toString())));
     if (toolName == "Read")
-        return "Lendo " + baseName(in.value("file_path").toString());
+        return tr("Lendo %1").arg(baseName(in.value("file_path").toString()));
     if (toolName == "Grep" || toolName == "Glob")
-        return "Procurando";
+        return tr("Procurando");
     if (toolName == "WebFetch" || toolName == "WebSearch")
-        return "Pesquisando";
+        return tr("Pesquisando");
     if (toolName == "Agent" || toolName == "Task")
-        return "Agente: " + in.value("description").toString();
+        return tr("Agente: %1").arg(in.value("description").toString());
     if (toolName == "Bash") {
         const QString cmd = in.value("command").toString();
         static const QRegularExpression build(R"(\b(build|cmake|make|ninja|msbuild|tsc|cargo build|go build)\b)");
         static const QRegularExpression test(R"(\b(test|tests|jest|vitest|pytest|ctest)\b)");
-        if (build.match(cmd).hasMatch()) return "Compilando";
-        if (test.match(cmd).hasMatch()) return "Testando";
+        if (build.match(cmd).hasMatch()) return tr("Compilando");
+        if (test.match(cmd).hasMatch()) return tr("Testando");
         const QString desc = in.value("description").toString();
         if (!desc.isEmpty()) return desc;
-        return "Rodando " + cmd.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts).mid(0, 2).join(' ');
+        return tr("Rodando %1").arg(cmd.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts).mid(0, 2).join(' '));
     }
-    return "Usando " + toolName;
+    return tr("Usando %1").arg(toolName);
 }
 
 QString projectName(const QString &cwd)
@@ -97,7 +103,7 @@ QJsonObject permissionReply(const QString &choice, const HookEvent &e)
 {
     QJsonObject decision;
     if (choice == "deny") {
-        decision = {{"behavior", "deny"}, {"message", "Negado pela ilha do Tamashi"}};
+        decision = {{"behavior", "deny"}, {"message", tr("Negado pela ilha do Tamashi")}};
     } else if (choice != "allow" && choice != "always") {
         return {}; // escolha desconhecida: sem decisão (nunca libera por engano)
     } else {

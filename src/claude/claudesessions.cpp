@@ -415,9 +415,9 @@ QString ClaudeSessions::settingsPath() const
 }
 
 namespace {
-const char kUnreadable[] = "Não deu para ler o ~/.claude/settings.json (JSON inválido ou arquivo bloqueado). "
-                           "Nada foi alterado.";
-const char kUnwritable[] = "Não deu para gravar o ~/.claude/settings.json.";
+const char kUnreadable[] = QT_TRANSLATE_NOOP("ClaudeSessions", "Não deu para ler o ~/.claude/settings.json (JSON inválido ou arquivo bloqueado). "
+                           "Nada foi alterado.");
+const char kUnwritable[] = QT_TRANSLATE_NOOP("ClaudeSessions", "Não deu para gravar o ~/.claude/settings.json.");
 }
 
 void ClaudeSessions::install()
@@ -426,10 +426,10 @@ void ClaudeSessions::install()
     const QJsonObject settings = claude::readSettings(settingsPath(), &ok);
     if (!ok) {
         qWarning() << "claude: settings.json ilegível, hooks não instalados";
-        setInstallError(QString::fromUtf8(kUnreadable));
+        setInstallError(tr(kUnreadable));
     } else if (!claude::writeSettings(settingsPath(), claude::installHooks(settings, hookExe()))) {
         qWarning() << "claude: não gravou o settings.json";
-        setInstallError(QString::fromUtf8(kUnwritable));
+        setInstallError(tr(kUnwritable));
     } else {
         setInstallError({});
     }

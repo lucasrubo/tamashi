@@ -26,7 +26,7 @@ Item {
         width: parent.width
         height: 18
         horizontalAlignment: Text.AlignHCenter
-        text: "Áreas de trabalho"
+        text: qsTr("Áreas de trabalho")
         color: tab.text.secondary
         font.pixelSize: 11
     }
@@ -100,7 +100,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible: card.icons.length === 0
-                        text: "Vazia"
+                        text: qsTr("Vazia")
                         color: Qt.alpha(tab.text.secondary, 0.7)
                         font.pixelSize: 11
                     }
@@ -183,7 +183,7 @@ Item {
                 anchors.topMargin: 6
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: "Nova"
+                text: qsTr("Nova")
                 color: tab.text.secondary
                 font.pixelSize: 12
             }

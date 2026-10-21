@@ -10,11 +10,12 @@ ConfigSection {
     }
 
     SettingRow {
-        label: "Enviar feedback"
+        label: qsTr("Enviar feedback")
+        withFeedback: true
         section: "Sobre"
         keywords: "bug ideia sugestão problema"
         PillButton {
-            label: sec.tab.feedbackOpen ? "Fechar" : "Bug ou ideia"
+            label: sec.tab.feedbackOpen ? qsTr("Fechar") : qsTr("Bug ou ideia")
             on: sec.tab.feedbackOpen
             onClicked: {
                 sec.tab.feedbackOpen = !sec.tab.feedbackOpen
@@ -33,13 +34,13 @@ ConfigSection {
 
         Text {
             visible: Feedback.state === "sent"
-            text: "Valeu! Feedback enviado."
+            text: qsTr("Valeu! Feedback enviado.")
             color: sec.text.accent
             font.pixelSize: 13
         }
         Segmented {
             visible: Feedback.state !== "sent"
-            options: [{ label: "Bug", value: "bug" }, { label: "Ideia", value: "ideia" }]
+            options: [{ label: qsTr("Bug"), value: "bug" }, { label: qsTr("Ideia"), value: "ideia" }]
             current: sec.tab.feedbackKind
             onPicked: value => sec.tab.feedbackKind = value
         }
@@ -80,7 +81,7 @@ ConfigSection {
                     visible: feedbackInput.text.length === 0
                     width: feedbackFlick.width
                     wrapMode: Text.Wrap
-                    text: (sec.tab.feedbackKind === "bug" ? "O que aconteceu? Como reproduzir?" : "Conta a sua ideia")
+                    text: (sec.tab.feedbackKind === "bug" ? qsTr("O que aconteceu? Como reproduzir?") : qsTr("Conta a sua ideia"))
                         + "
 Ctrl+V cola um print."
                     color: sec.text.secondary
@@ -138,7 +139,7 @@ Ctrl+V cola um print."
             visible: Feedback.state !== "sent"
             spacing: 10
             PillButton {
-                label: Feedback.state === "sending" ? "Enviando…" : "Enviar"
+                label: Feedback.state === "sending" ? qsTr("Enviando…") : qsTr("Enviar")
                 accent: true
                 height: 30
                 enabled: feedbackInput.text.trim().length > 0 && Feedback.state !== "sending"
@@ -147,42 +148,42 @@ Ctrl+V cola um print."
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Feedback.state === "error"
-                text: "Não deu para enviar. Tente de novo."
+                text: qsTr("Não deu para enviar. Tente de novo.")
                 color: sec.text.dangerText
                 font.pixelSize: 12
             }
         }
     }
     SettingRow {
-        label: "Reiniciar o Tamashi"
+        label: qsTr("Reiniciar o Tamashi")
         section: "Sobre"
         PillButton {
-            label: "Reiniciar"
+            label: qsTr("Reiniciar")
             onClicked: Shell.restart()
         }
     }
     // Versão instalada e consulta manual de atualização.
     SettingRow {
-        label: "Versão " + Updater.currentVersion
+        label: qsTr("Versão %1").arg(Updater.currentVersion)
         section: "Sobre"
         keywords: "atualização atualizar update"
         Row {
             spacing: 10
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Updater.checking ? "Procurando…"
-                    : Updater.state === "available" ? "Nova: " + Updater.latestVersion
-                    : Updater.state === "downloading" ? "Baixando " + Math.round(Updater.progress * 100) + "%"
-                    : Updater.state === "installing" ? "Instalando…"
-                    : Updater.state === "error" ? "Falhou: " + Updater.error
-                    : Updater.upToDate ? "Atualizado" : ""
+                text: Updater.checking ? qsTr("Procurando…")
+                    : Updater.state === "available" ? qsTr("Nova: %1").arg(Updater.latestVersion)
+                    : Updater.state === "downloading" ? qsTr("Baixando %1%").arg(Math.round(Updater.progress * 100))
+                    : Updater.state === "installing" ? qsTr("Instalando…")
+                    : Updater.state === "error" ? qsTr("Falhou: %1").arg(Updater.error)
+                    : Updater.upToDate ? qsTr("Atualizado") : ""
                 color: Updater.state === "available" ? sec.text.accent : sec.text.secondary
                 font.pixelSize: 12
             }
             PillButton {
                 readonly property bool canInstall: Updater.state === "available" || Updater.state === "error"
                 visible: Updater.state !== "downloading" && Updater.state !== "installing"
-                label: canInstall ? "Atualizar" : "Procurar atualização"
+                label: canInstall ? qsTr("Atualizar") : qsTr("Procurar atualização")
                 accent: canInstall
                 enabled: !Updater.checking
                 onClicked: canInstall ? Updater.install() : Updater.checkNow()

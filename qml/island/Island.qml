@@ -109,7 +109,7 @@ Item {
     Behavior on claudeT { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     readonly property bool claudeIsDone: claudeShownMode === "done"
     function claudeKindName(kind) {
-        return kind === "done" ? "Pronto" : kind === "question" ? "Pergunta" : "Permissão"
+        return kind === "done" ? qsTr("Pronto") : kind === "question" ? qsTr("Pergunta") : qsTr("Permissão")
     }
 
     // Card do Claude: a ilha cresce da pílula até ele (a janela põe o tamanho
@@ -619,9 +619,9 @@ Item {
             elide: Text.ElideRight
             text: claudeRow.live ? (island.claudeLiveShown.activity || island.claudeLiveShown.title || island.claudeLiveShown.project || "Claude")
                 : claudeRow.mode === "pending" ? island.claudeKindName(claudeRow.pend.kind) + " · " + (claudeRow.pend.title || claudeRow.pend.project || "Claude")
-                : claudeRow.mode === "gone" ? "Pendente no app · " + (claudeRow.gone.project || "Claude")
+                : claudeRow.mode === "gone" ? qsTr("Pendente no app · %1").arg(claudeRow.gone.project || "Claude")
                 : claudeRow.mode === "pulse" ? island.claudeKindName(claudeRow.pulse.kind) + " · " + (claudeRow.pulse.project || "Claude")
-                : "Pronto · " + (claudeRow.done.project || "Claude")
+                : qsTr("Pronto · %1").arg(claudeRow.done.project || "Claude")
             color: island.text.primary
             font.pixelSize: 12
             font.weight: Font.DemiBold
@@ -815,7 +815,7 @@ Item {
                         visible: !parent.iconTab
                         anchors.verticalCenter: parent.verticalCenter
                         x: (parent.width - width) / 2
-                        text: parent.name
+                        text: qsTranslate("Names", parent.name)
                         color: current ? island.text.accent : island.text.secondary
                         font.pixelSize: 13
                         font.weight: current ? Font.DemiBold : Font.Normal
@@ -874,7 +874,7 @@ Item {
                     }
                     HoverHandler { id: tabHover }
                     IconTip {
-                        text: label.visible ? "" : name + " · Arraste para reordenar"
+                        text: label.visible ? "" : qsTr("%1 · Arraste para reordenar").arg(qsTranslate("Names", name))
                         hovered: tabHover.hovered && !tabMouse.moving
                         tokens: island.tokens
                     }
@@ -1068,7 +1068,7 @@ Item {
                 anchors.centerIn: parent
                 color: island.text.secondary
                 font.pixelSize: 14
-                text: (island.orderedTabs[island.currentTab] ?? "") + " · em breve"
+                text: qsTr("%1 · em breve").arg(qsTranslate("Names", island.orderedTabs[island.currentTab] ?? ""))
             }
         }
     }
@@ -1175,8 +1175,8 @@ Item {
         dockId: "claude"
         shown: island.claudeOn
         currentColor: "#d97757"
-        tip: ClaudeUsage.hasLimits ? "Claude · sessão " + Math.round(ClaudeUsage.session * 100) + "% · semana "
-            + Math.round(ClaudeUsage.week * 100) + "%" : "Claude"
+        tip: ClaudeUsage.hasLimits ? qsTr("Claude · sessão %1% · semana %2%")
+            .arg(Math.round(ClaudeUsage.session * 100)).arg(Math.round(ClaudeUsage.week * 100)) : "Claude"
         opacity: island.fade(0)
         // Horizontal: no canto de cima à esquerda (onde a hora ficava).
         x: island.vertical ? island.railX(width) : island.insetLeft + 18
@@ -1274,7 +1274,7 @@ Item {
         dockId: "media"
         shown: Media.available
         glyph: Media.cover !== "" ? "" : "\uE8D6"
-        tip: Media.title !== "" ? Media.title : "Mídia"
+        tip: Media.title !== "" ? Media.title : qsTr("Mídia")
         x: island.vertical ? island.railX(width)
          : (before ? before.x - width - 6 : island.width - island.insetRight - 18 - width)
         y: island.vertical ? (before ? before.y + before.height + 6 : trayPill.y) : trayPill.y
@@ -1302,7 +1302,7 @@ Item {
         panel: "Bandeja"
         dockId: "tray"
         shown: Tray.count > 0
-        tip: Tray.count > maxIcons ? "Bandeja · " + Tray.count + " ícones" : "Bandeja"
+        tip: Tray.count > maxIcons ? qsTr("Bandeja · %1 ícones").arg(Tray.count) : qsTr("Bandeja")
         x: island.vertical ? island.railX(width) : island.width - island.insetRight - 18 - width
         y: island.vertical ? island.insetTop + 10 + island.tabsTop + tabBar.height + 8
                            : island.insetTop + 10

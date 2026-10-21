@@ -1,5 +1,6 @@
 #include "sessiontracker.h"
 
+#include <QCoreApplication>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -142,7 +143,7 @@ void SessionTracker::apply(const HookEvent &e)
     case Kind::SubagentStart:
         if (!e.agentId.isEmpty()) {
             closeBg(s, e.agentId);
-            s.background.append({e.agentId, QStringLiteral("Agente: ") + e.agentType, t});
+            s.background.append({e.agentId, QCoreApplication::translate("claude", "Agente: %1").arg(e.agentType), t});
         }
         break;
     case Kind::SubagentStop:
@@ -170,8 +171,8 @@ void SessionTracker::apply(const HookEvent &e)
         if (list.isEmpty())
             s.activity.clear();
         else
-            s.activity = list.size() == 1 ? QStringLiteral("Esperando 1 tarefa")
-                                          : QStringLiteral("Esperando %1 tarefas").arg(list.size());
+            s.activity = list.size() == 1 ? QCoreApplication::translate("claude", "Esperando 1 tarefa")
+                                          : QCoreApplication::translate("claude", "Esperando %1 tarefas").arg(list.size());
         break;
     }
     default:

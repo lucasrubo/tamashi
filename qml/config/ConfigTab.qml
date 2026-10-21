@@ -111,6 +111,11 @@ Item {
         return typeof s.normalize === "function" ? s.normalize("NFD").replace(/[̀-ͯ]/g, "") : s
     }
     // Todas as palavras digitadas precisam aparecer (em qualquer ordem).
+    // A seção é chave em português ("Aparência · Tema e cores"); a tela
+    // mostra cada parte traduzida.
+    function sectionTitle(key) {
+        return key.split(" · ").map(p => qsTranslate("Names", p)).join(" · ")
+    }
     function matches(haystack) {
         const words = fold(query).split(/\s+/).filter(w => w.length > 0)
         const h = fold(haystack)
@@ -163,7 +168,7 @@ Item {
             Text {
                 visible: searchInput.text.length === 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Pesquisar nas configurações"
+                text: qsTr("Pesquisar nas configurações")
                 color: tab.text.secondary
                 font.pixelSize: 13
             }
@@ -254,7 +259,7 @@ Item {
                             anchors.leftMargin: 10
                             anchors.right: chevron.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: group.modelData.name
+                            text: qsTranslate("Names", group.modelData.name)
                             elide: Text.ElideRight
                             color: parent.on ? tab.text.accent : tab.text.primary
                             font.pixelSize: 13
@@ -305,7 +310,7 @@ Item {
                                 anchors.right: parent.right
                                 anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: parent.modelData
+                                text: qsTranslate("Names", parent.modelData)
                                 elide: Text.ElideRight
                                 color: parent.on ? tab.text.accent : tab.text.secondary
                                 font.pixelSize: 12
@@ -360,7 +365,7 @@ Item {
             anchors.leftMargin: 8
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: tab.section
+            text: tab.sectionTitle(tab.section)
             elide: Text.ElideRight
             color: tab.text.primary
             font.pixelSize: 13
@@ -397,7 +402,7 @@ Item {
             height: tab.rowHeight
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
-            text: "Nenhuma opção encontrada"
+            text: qsTr("Nenhuma opção encontrada")
             color: tab.text.secondary
             font.pixelSize: 13
         }
@@ -419,7 +424,7 @@ Item {
             Text {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Restaurar padrão"
+                text: qsTr("Restaurar padrão")
                 color: resetArea.containsMouse ? tab.text.accent : tab.text.secondary
                 font.pixelSize: 12
                 font.underline: resetArea.containsMouse

@@ -141,7 +141,7 @@ void Updater::install()
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     m_file.setFileName(QDir(dir).filePath(QStringLiteral("Tamashi-Setup-%1.exe").arg(m_version)));
     if (!m_file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        setState(QStringLiteral("error"), QStringLiteral("não deu para gravar o instalador"));
+        setState(QStringLiteral("error"), tr("não deu para gravar o instalador"));
         return;
     }
     m_hash.reset();
@@ -175,14 +175,14 @@ void Updater::onDownloadFinished()
 
     if (m_download->error() != QNetworkReply::NoError) {
         m_file.remove();
-        setState(QStringLiteral("error"), QStringLiteral("download falhou"));
+        setState(QStringLiteral("error"), tr("download falhou"));
         return;
     }
     // Sem o hash conferido não roda: um arquivo trocado no caminho viraria
     // um executável qualquer rodando com o usuário.
     if (QString::fromLatin1(m_hash.result().toHex()) != m_sha256) {
         m_file.remove();
-        setState(QStringLiteral("error"), QStringLiteral("arquivo não confere"));
+        setState(QStringLiteral("error"), tr("arquivo não confere"));
         return;
     }
 
@@ -190,5 +190,5 @@ void Updater::onDownloadFinished()
     // O instalador fecha esta cópia pelo --quit e abre a nova no fim.
     if (!QProcess::startDetached(m_file.fileName(),
             {QStringLiteral("/VERYSILENT"), QStringLiteral("/SUPPRESSMSGBOXES"), QStringLiteral("/NORESTART")}))
-        setState(QStringLiteral("error"), QStringLiteral("não deu para abrir o instalador"));
+        setState(QStringLiteral("error"), tr("não deu para abrir o instalador"));
 }

@@ -2,6 +2,7 @@
 #include "shell/launch.h"
 #include "shell/autostart.h"
 #include "config/config.h"
+#include "config/language.h"
 #include "diag/diag.h"
 #include "shell/shell.h"
 #include "shell/pins.h"
@@ -359,6 +360,8 @@ int main(int argc, char *argv[])
     uploader.start();
 
     Config config(nullptr);
+    // Antes do resto: os textos montados em C++ já saem no idioma escolhido.
+    Language language(nullptr);
     Shell shell(nullptr);
     TrayHost tray(nullptr);
     MediaService media(nullptr);
@@ -372,6 +375,7 @@ int main(int argc, char *argv[])
     spawnWatchdog();
 
     QQmlApplicationEngine engine;
+    language.setEngine(&engine);
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.addImageProvider(QStringLiteral("trayicon"), new TrayIconProvider);
     engine.addImageProvider(QStringLiteral("mediacover"), new MediaCoverProvider);
