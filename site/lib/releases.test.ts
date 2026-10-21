@@ -9,7 +9,7 @@ beforeEach(() => {
 describe('RELEASES_QUERY', () => {
   it('nunca pede a url do instalador', () => {
     expect(RELEASES_QUERY).toBe(
-      'select=version,notes,published_at,release_media(path,kind,legenda,item,posicao)&order=published_at.desc&release_media.order=posicao.asc',
+      'select=version,notes,published_at,release_media(path,kind,legenda,item)&order=published_at.desc&release_media.order=posicao.asc,id.asc',
     );
     expect(RELEASES_QUERY).not.toMatch(/url|sha256|\*/);
   });
@@ -40,12 +40,12 @@ describe('toRelease / formatDate', () => {
     expect(formatDate(r.publishedAt)).toBe('14 de out. de 2026');
     expect(r.media).toEqual([]);
   });
-  it('mídia vem em ordem, com a URL pública do bucket', () => {
+  it('mídia na ordem do banco, com a URL pública do bucket', () => {
     const r = toRelease({
       version: '0.5.0', notes: 'a\nb', published_at: '2026-10-21T12:00:00Z',
       release_media: [
-        { path: '7/b.mp4', kind: 'video', legenda: 'Vídeo', item: 2, posicao: 1 },
-        { path: '7/a.png', kind: 'imagem', legenda: '', item: null, posicao: 0 },
+        { path: '7/a.png', kind: 'imagem', legenda: '', item: null },
+        { path: '7/b.mp4', kind: 'video', legenda: 'Vídeo', item: 2 },
       ],
     }, 'https://x.supabase.co');
     expect(r.media).toEqual([

@@ -42,11 +42,9 @@ export function ReleaseGaleria({ notes, media }: { notes: string[]; media: Midia
                   <button type="button" onClick={() => setAtual(i)} aria-current={i === atual ? 'true' : undefined}
                     aria-label={x.legenda || `${x.kind === 'video' ? 'Vídeo' : 'Imagem'} ${i + 1}`}
                     className={`relative block h-14 w-24 overflow-hidden rounded-key border-2 ${i === atual ? 'border-accent' : 'border-transparent opacity-70 hover:opacity-100'}`}>
+                    {/* Vídeo na faixa é só um quadrado com ícone: não baixa nada até ser aberto. */}
                     {x.kind === 'video' ? (
-                      <>
-                        <video src={`${x.src}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full bg-surface object-cover" />
-                        <span aria-hidden className="absolute inset-0 grid place-items-center text-small text-fg drop-shadow">▶</span>
-                      </>
+                      <span aria-hidden className="grid h-full w-full place-items-center bg-surface text-small text-fg">▶</span>
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={x.src} alt="" loading="lazy" className="h-full w-full bg-surface object-cover" />

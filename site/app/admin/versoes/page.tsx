@@ -2,9 +2,9 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin/guard';
 import { supabaseEnv } from '@/lib/supabase';
 import { formatDate, mediaUrl, splitNotes } from '@/lib/releases';
-import { EnviarMidia, MidiaItem } from '@/components/admin/MidiaRelease';
+import { EnviarMidia, LimparSoltos, MidiaItem } from '@/components/admin/MidiaRelease';
 
-type Midia = { id: number; path: string; kind: string; legenda: string; item: number | null; posicao: number };
+type Midia = { id: number; path: string; kind: string; legenda: string; item: number | null };
 type Linha = { id: number; version: string; notes: string; published_at: string; release_media: Midia[] | null };
 type Params = { versao?: string | string[] };
 
@@ -17,9 +17,10 @@ export default async function VersoesAdminPage({ searchParams }: { searchParams:
 
   const { data, error } = await supabase
     .from('releases')
-    .select('id,version,notes,published_at,release_media(id,path,kind,legenda,item,posicao)')
+    .select('id,version,notes,published_at,release_media(id,path,kind,legenda,item)')
     .order('published_at', { ascending: false })
     .order('posicao', { referencedTable: 'release_media', ascending: true })
+    .order('id', { referencedTable: 'release_media', ascending: true })
     .limit(100);
   const releases = (data ?? []) as Linha[];
   const base = supabaseEnv()?.url ?? '';
@@ -29,7 +30,7 @@ export default async function VersoesAdminPage({ searchParams }: { searchParams:
 
   const atual = releases.find((r) => r.version === pedida) ?? releases[0];
   const notas = splitNotes(atual.notes ?? '');
-  const midias = [...(atual.release_media ?? [])].sort((a, b) => a.posicao - b.posicao || a.id - b.id);
+  const midias = atual.release_media ?? [];
 
   return (
     <div className="grid gap-10 lg:grid-cols-[12rem_1fr]">
@@ -60,13 +61,14 @@ export default async function VersoesAdminPage({ searchParams }: { searchParams:
         </header>
 
         <EnviarMidia releaseId={atual.id} notas={notas} />
+        <LimparSoltos releaseId={atual.id} />
 
         {midias.length === 0 ? (
           <p className="text-small text-muted">Essa versão ainda não tem imagens nem vídeos.</p>
         ) : (
           <ul className="grid gap-6 sm:grid-cols-2">
             {midias.map((m, i) => (
-              <MidiaItem key={m.id} id={m.id} src={mediaUrl(base, m.path)} kind={m.kind === 'video' ? 'video' : 'imagem'}
+              <MidiaItem key={`${m.id}:${m.legenda}:${m.item}`} id={m.id} src={mediaUrl(base, m.path)} kind={m.kind === 'video' ? 'video' : 'imagem'}
                 legenda={m.legenda} item={m.item} notas={notas} primeira={i === 0} ultima={i === midias.length - 1} />
             ))}
           </ul>

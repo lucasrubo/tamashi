@@ -5,6 +5,8 @@ export const MIDIA_TIPOS: Record<string, string> = {
 };
 export const MIDIA_MAX = 50 * 1024 * 1024;
 export const LEGENDA_MAX = 280;
+// Arquivo sem linha só conta como solto depois disso: o link assinado vale 2 h.
+export const SOLTO_MIN_MS = 3 * 60 * 60 * 1000;
 
 const CAMINHO = /^[0-9]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp|gif|mp4|webm)$/;
 

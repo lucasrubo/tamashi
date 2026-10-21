@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { adicionarMidia, editarMidia, moverMidia, prepararEnvio, removerMidia } from '@/app/admin/versoes/actions';
+import { adicionarMidia, descartarEnvio, editarMidia, limparSoltos, moverMidia, prepararEnvio, removerMidia } from '@/app/admin/versoes/actions';
 import { LEGENDA_MAX, MIDIA_TIPOS, midiaErro } from '@/lib/admin/midia';
 
 type Aviso = { ok: boolean; message: string } | null;
@@ -41,21 +41,27 @@ export function EnviarMidia({ releaseId, notas }: { releaseId: number; notas: st
     if (erro) return setAviso({ ok: false, message: erro });
 
     setAviso(null);
+    let enviado = '';
     try {
       setEtapa('Preparando…');
       const envio = await prepararEnvio(releaseId, arquivo.type, arquivo.size);
       if (!envio.ok) return setAviso(envio);
 
       setEtapa('Enviando…');
+      enviado = envio.caminho;
       const res = await fetch(envio.url, {
         method: 'PUT',
         headers: { apikey: envio.chave, 'content-type': arquivo.type, 'cache-control': 'max-age=31536000', 'x-upsert': 'false' },
         body: arquivo,
       });
-      if (!res.ok) return setAviso({ ok: false, message: 'O Storage recusou o arquivo.' });
+      if (!res.ok) {
+        enviado = '';
+        return setAviso({ ok: false, message: 'O Storage recusou o arquivo.' });
+      }
 
       setEtapa('Salvando…');
       const r = await adicionarMidia(releaseId, envio.caminho, legenda, item);
+      enviado = '';
       setAviso(r);
       if (r.ok) {
         form.current?.reset();
@@ -65,6 +71,8 @@ export function EnviarMidia({ releaseId, notas }: { releaseId: number; notas: st
       }
     } catch {
       setAviso({ ok: false, message: 'Não deu para enviar agora.' });
+      // O arquivo pode ter chegado sem ser ligado à release: tenta tirar.
+      if (enviado) descartarEnvio(releaseId, enviado).catch(() => {});
     } finally {
       setEtapa('');
     }
@@ -91,6 +99,28 @@ export function EnviarMidia({ releaseId, notas }: { releaseId: number; notas: st
   );
 }
 
+// Apaga os arquivos da pasta da release que não estão ligados a nenhuma mídia.
+export function LimparSoltos({ releaseId }: { releaseId: number }) {
+  const [aviso, setAviso] = useState<Aviso>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button type="button" disabled={pending} className={botao}
+        onClick={() => startTransition(async () => {
+          try {
+            setAviso(await limparSoltos(releaseId));
+          } catch {
+            setAviso({ ok: false, message: 'Não deu para limpar agora.' });
+          }
+        })}>
+        {pending ? 'Limpando…' : 'Limpar arquivos soltos'}
+      </button>
+      {aviso && <span role={aviso.ok ? 'status' : 'alert'} className={`text-small ${aviso.ok ? 'text-muted' : 'text-danger'}`}>{aviso.message}</span>}
+    </span>
+  );
+}
+
+// O pai usa legenda e item na key: depois de salvar, o estado recomeça do que o banco gravou.
 export function MidiaItem({ id, src, kind, legenda, item, notas, primeira, ultima }: {
   id: number; src: string; kind: 'imagem' | 'video'; legenda: string; item: number | null;
   notas: string[]; primeira: boolean; ultima: boolean;
@@ -101,7 +131,7 @@ export function MidiaItem({ id, src, kind, legenda, item, notas, primeira, ultim
   const [confirmando, setConfirmando] = useState(false);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [pending, startTransition] = useTransition();
-  const mudou = texto !== legenda || citado !== item;
+  const mudou = texto.trim() !== legenda || citado !== item;
 
   function rodar(acao: () => Promise<{ ok: boolean; message: string }>) {
     setAviso(null);

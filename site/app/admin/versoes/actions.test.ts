@@ -4,20 +4,47 @@ const { requireAdmin, adminRpc } = vi.hoisted(() => ({ requireAdmin: vi.fn(), ad
 vi.mock('@/lib/admin/guard', () => ({ requireAdmin, adminRpc }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-const { prepararEnvio, adicionarMidia, editarMidia, moverMidia, removerMidia } = await import('./actions');
+const { prepararEnvio, adicionarMidia, descartarEnvio, limparSoltos, editarMidia, moverMidia, removerMidia } = await import('./actions');
 const UUID = '0b6f2c1e-6a1b-4f7e-9c1d-2a3b4c5d6e7f';
+const UUID2 = '1b6f2c1e-6a1b-4f7e-9c1d-2a3b4c5d6e7f';
+const VELHO = '2026-01-01T00:00:00Z';
 
-// Cliente falso: só o que as ações usam (releases por id e o bucket).
-function cliente({ release = true } = {}) {
+type Opcoes = {
+  release?: boolean;           // a release 7 existe
+  notas?: string;              // notas da release
+  linha?: boolean | 'erro';    // a linha de release_media pelo path existe
+  linhas?: { path: string }[]; // linhas da release, para limparSoltos
+  arquivos?: { id: string | null; name: string; created_at: string }[];
+  removeFalha?: boolean;
+};
+
+// Cliente falso: só o que as ações usam (consultas por tabela e o bucket).
+function cliente(o: Opcoes = {}) {
+  const { release = true, notas = 'a\nb\nc', linha = false, linhas = [], arquivos = [], removeFalha = false } = o;
   const bucket = {
     createSignedUploadUrl: vi.fn(async (path: string) => ({
       data: { signedUrl: `https://x.supabase.co/storage/v1/object/upload/sign/release-media/${path}?token=t`, path, token: 't' },
       error: null,
     })),
-    remove: vi.fn(async () => ({ data: [], error: null })),
+    remove: vi.fn(async () => (removeFalha ? { data: null, error: new Error('x') } : { data: [], error: null })),
+    list: vi.fn(async () => ({ data: arquivos, error: null })),
   };
-  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: release ? { id: 7 } : null, error: null }) };
-  return { bucket, from: () => query, storage: { from: vi.fn(() => bucket) } };
+  const from = vi.fn((tabela: string) => {
+    let campos = '';
+    const q = {
+      select: (c: string) => { campos = c; return q; },
+      eq: () => q,
+      maybeSingle: async () => {
+        if (tabela === 'releases') return { data: release ? { id: 7, notes: notas } : null, error: null };
+        if (campos === 'releases(notes)') return { data: release ? { releases: { notes: notas } } : null, error: null };
+        if (linha === 'erro') return { data: null, error: new Error('x') };
+        return { data: linha ? { id: 1 } : null, error: null };
+      },
+      then: (ok: (v: unknown) => void) => ok({ data: linhas, error: null }),
+    };
+    return q;
+  });
+  return { bucket, from, storage: { from: vi.fn(() => bucket) } };
 }
 
 beforeEach(() => {
@@ -57,11 +84,12 @@ describe('prepararEnvio', () => {
 });
 
 describe('adicionarMidia', () => {
-  it('caminho de outra release, legenda longa ou item torto não vão ao banco', async () => {
-    requireAdmin.mockResolvedValue(cliente());
+  it('caminho de outra release, legenda longa ou item fora das notas não vão ao banco', async () => {
+    requireAdmin.mockResolvedValue(cliente({ notas: 'a\nb' }));
     expect((await adicionarMidia(7, `8/${UUID}.png`, '', null)).message).toBe('Arquivo inválido.');
     expect((await adicionarMidia(7, `7/${UUID}.png`, 'a'.repeat(281), null)).message).toBe('A legenda pode ter até 280 caracteres.');
     expect((await adicionarMidia(7, `7/${UUID}.png`, '', 0)).message).toBe('Esse item não existe nas notas.');
+    expect((await adicionarMidia(7, `7/${UUID}.png`, '', 3)).message).toBe('Esse item não existe nas notas.');
     expect(adminRpc).not.toHaveBeenCalled();
   });
 
@@ -76,21 +104,87 @@ describe('adicionarMidia', () => {
     expect(c.bucket.remove).not.toHaveBeenCalled();
   });
 
-  it('banco recusou ou caiu: o arquivo sai do bucket', async () => {
+  it('recusa do banco tira o arquivo do bucket', async () => {
     const c = cliente();
     requireAdmin.mockResolvedValue(c);
-    adminRpc.mockResolvedValueOnce('sem_arquivo').mockRejectedValueOnce(new Error('x'));
+    adminRpc.mockResolvedValue('sem_arquivo');
     expect((await adicionarMidia(7, `7/${UUID}.png`, '', null)).message).toBe('O arquivo não chegou ao Storage.');
-    expect((await adicionarMidia(7, `7/${UUID}.png`, '', null)).message).toBe('Não deu para salvar agora.');
-    expect(c.bucket.remove).toHaveBeenCalledTimes(2);
     expect(c.bucket.remove).toHaveBeenCalledWith([`7/${UUID}.png`]);
+  });
+
+  it('recusa com o arquivo preso no Storage avisa', async () => {
+    requireAdmin.mockResolvedValue(cliente({ removeFalha: true }));
+    adminRpc.mockResolvedValue('inexistente');
+    expect((await adicionarMidia(7, `7/${UUID}.png`, '', null)).message).toMatch(/ficou no Storage/);
+  });
+
+  it('erro sem resposta: se a linha foi gravada, deu certo e o arquivo fica', async () => {
+    const c = cliente({ linha: true });
+    requireAdmin.mockResolvedValue(c);
+    adminRpc.mockRejectedValue(new Error('timeout'));
+    expect(await adicionarMidia(7, `7/${UUID}.png`, '', null)).toEqual({ ok: true, message: 'Salvo.' });
+    expect(c.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it('erro sem resposta e sem linha: tira o arquivo', async () => {
+    const c = cliente({ linha: false });
+    requireAdmin.mockResolvedValue(c);
+    adminRpc.mockRejectedValue(new Error('timeout'));
+    expect((await adicionarMidia(7, `7/${UUID}.png`, '', null)).message).toBe('Não deu para salvar agora.');
+    expect(c.bucket.remove).toHaveBeenCalledWith([`7/${UUID}.png`]);
+  });
+
+  it('erro sem resposta e sem como conferir: não apaga nada', async () => {
+    const c = cliente({ linha: 'erro' });
+    requireAdmin.mockResolvedValue(c);
+    adminRpc.mockRejectedValue(new Error('timeout'));
+    expect((await adicionarMidia(7, `7/${UUID}.png`, '', null)).ok).toBe(false);
+    expect(c.bucket.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('descartarEnvio e limparSoltos', () => {
+  it('descartar só apaga arquivo sem linha', async () => {
+    const usado = cliente({ linha: true });
+    requireAdmin.mockResolvedValue(usado);
+    expect((await descartarEnvio(7, `7/${UUID}.png`)).ok).toBe(true);
+    expect(usado.bucket.remove).not.toHaveBeenCalled();
+
+    const solto = cliente({ linha: false });
+    requireAdmin.mockResolvedValue(solto);
+    expect(await descartarEnvio(7, `7/${UUID}.png`)).toEqual({ ok: true, message: 'Descartado.' });
+    expect(solto.bucket.remove).toHaveBeenCalledWith([`7/${UUID}.png`]);
+    expect((await descartarEnvio(7, `8/${UUID}.png`)).message).toBe('Arquivo inválido.');
+  });
+
+  it('limpar apaga só os antigos sem linha', async () => {
+    const c = cliente({
+      linhas: [{ path: `7/${UUID}.png` }],
+      arquivos: [
+        { id: 'a', name: `${UUID}.png`, created_at: VELHO },
+        { id: 'b', name: `${UUID2}.mp4`, created_at: VELHO },
+        { id: 'c', name: `${UUID2}.png`, created_at: new Date().toISOString() },
+      ],
+    });
+    requireAdmin.mockResolvedValue(c);
+    expect(await limparSoltos(7)).toEqual({ ok: true, message: '1 arquivo solto apagado.' });
+    expect(c.bucket.list).toHaveBeenCalledWith('7', { limit: 1000 });
+    expect(c.bucket.remove).toHaveBeenCalledWith([`7/${UUID2}.mp4`]);
+  });
+
+  it('limpar sem soltos não apaga nada', async () => {
+    const c = cliente({ arquivos: [] });
+    requireAdmin.mockResolvedValue(c);
+    expect((await limparSoltos(7)).message).toBe('Nenhum arquivo solto.');
+    expect(c.bucket.remove).not.toHaveBeenCalled();
   });
 });
 
 describe('editar, mover e remover', () => {
   it('validam antes do banco', async () => {
-    requireAdmin.mockResolvedValue(cliente());
+    requireAdmin.mockResolvedValue(cliente({ notas: 'a' }));
     expect((await editarMidia(0, '', null)).message).toBe('Não encontrado.');
+    expect((await editarMidia(3, '', 2)).message).toBe('Esse item não existe nas notas.');
     expect((await moverMidia(1, 2)).message).toBe('Não deu para mover.');
     expect((await removerMidia(1.5)).message).toBe('Não encontrado.');
     expect(adminRpc).not.toHaveBeenCalled();
@@ -100,8 +194,8 @@ describe('editar, mover e remover', () => {
     const c = cliente();
     requireAdmin.mockResolvedValue(c);
     adminRpc.mockResolvedValue('ok');
-    expect((await editarMidia(3, ' x ', null)).ok).toBe(true);
-    expect(adminRpc).toHaveBeenCalledWith(c, 'admin_release_midia_editar', { p_id: 3, p_legenda: 'x', p_item: null });
+    expect((await editarMidia(3, ' x ', 3)).ok).toBe(true);
+    expect(adminRpc).toHaveBeenCalledWith(c, 'admin_release_midia_editar', { p_id: 3, p_legenda: 'x', p_item: 3 });
     expect((await moverMidia(3, -1)).ok).toBe(true);
     expect(adminRpc).toHaveBeenCalledWith(c, 'admin_release_midia_mover', { p_id: 3, p_direcao: -1 });
   });
@@ -114,5 +208,13 @@ describe('editar, mover e remover', () => {
     expect(c.bucket.remove).toHaveBeenCalledWith([`7/${UUID}.mp4`]);
     expect((await removerMidia(3)).message).toBe('Não encontrado.');
     expect(c.bucket.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('remover avisa quando o arquivo não sai do Storage', async () => {
+    requireAdmin.mockResolvedValue(cliente({ removeFalha: true }));
+    adminRpc.mockResolvedValue(`7/${UUID}.mp4`);
+    const r = await removerMidia(3);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/ficou no Storage/);
   });
 });

@@ -2,7 +2,7 @@ begin;
 
 -- uma release de teste e dois usuários: um comum e um admin
 insert into public.releases (version, url, sha256, notes)
-values ('0.0.0-teste-midia', 'https://example.com/x.exe', repeat('0', 64), '- Item um\n- Item dois');
+values ('0.0.0-teste-midia', 'https://example.com/x.exe', repeat('0', 64), E'- Item um\n- Item dois');
 select set_config('teste.release', (select id::text from public.releases where version = '0.0.0-teste-midia'), true);
 
 insert into auth.users (id, email, raw_user_meta_data, aud, role, email_confirmed_at) values
@@ -126,6 +126,28 @@ begin
 end $$;
 reset role;
 
+-- 3b) empate de posições (linhas antigas): mover renumera a release toda,
+-- sem colidir com uma terceira (como postgres; o jwt do admin continua valendo)
+insert into storage.objects (bucket_id, name, owner_id) values
+  ('release-media', current_setting('teste.release') || '/00000000-0000-4000-8000-000000000004.png', '00000000-0000-0000-0000-0000000000e2');
+insert into public.release_media (release_id, path, kind, posicao)
+values (current_setting('teste.release')::bigint, current_setting('teste.release') || '/00000000-0000-4000-8000-000000000004.png', 'imagem', 0);
+update public.release_media set posicao = 0 where release_id = current_setting('teste.release')::bigint;
+do $$
+declare
+  r bigint := current_setting('teste.release')::bigint;
+  antes bigint[];
+  depois bigint[];
+begin
+  select array_agg(id order by posicao, id) into antes from public.release_media where release_id = r;
+  if public.admin_release_midia_mover(antes[3], -1) <> 'ok' then raise exception 'mover no empate'; end if;
+  select array_agg(id order by posicao, id) into depois from public.release_media where release_id = r;
+  if depois is distinct from array[antes[1], antes[3], antes[2]] then raise exception 'ordem depois do empate'; end if;
+  if (select array_agg(posicao order by posicao) from public.release_media where release_id = r) is distinct from array[0, 1, 2] then
+    raise exception 'posições não renumeradas';
+  end if;
+end $$;
+
 do $$ begin
   if (select count(*) from public.admin_log
       where admin = '00000000-0000-0000-0000-0000000000e2' and acao = 'midia') <> 4 then
@@ -137,7 +159,7 @@ end $$;
 set local role anon;
 do $$ begin
   if (select count(*) from public.release_media m join public.releases r on r.id = m.release_id
-      where r.version = '0.0.0-teste-midia') <> 2 then
+      where r.version = '0.0.0-teste-midia') <> 3 then
     raise exception 'anon não leu a mídia';
   end if;
   begin
