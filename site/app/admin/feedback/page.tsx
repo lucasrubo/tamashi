@@ -9,7 +9,8 @@ type Linha = { dimensao: string; valor: string; total: number | string };
 type Feedback = {
   id: number | string; created_at: string; kind: string; message: string; app_version: string | null;
   os_version: string | null; status: string; fixed_in: string; public: boolean;
-  autor_username: string | null; autor_avatar: string | null; autor_email: string | null; total: number | string;
+  autor_username: string | null; autor_avatar: string | null; autor_email: string | null; print: string | null;
+  total: number | string;
 };
 type Params = { status?: string | string[]; pagina?: string | string[] };
 
@@ -51,6 +52,13 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
   if (resumo.status === 'fulfilled')
     linhas = (resumo.value ?? []).map((l) => ({ dimensao: l.dimensao, valor: l.valor, total: Number(l.total) }));
   if (itens.status === 'fulfilled') lista = itens.value ?? [];
+  // Prints ficam no bucket privado: link temporário só para esta página.
+  const prints = new Map<string, string>();
+  const caminhos = (lista ?? []).flatMap((x) => (x.print ? [x.print] : []));
+  if (caminhos.length > 0) {
+    const { data } = await supabase.storage.from('feedback-prints').createSignedUrls(caminhos, 60 * 60);
+    for (const d of data ?? []) if (d.path && d.signedUrl) prints.set(d.path, d.signedUrl);
+  }
   if (rels.status === 'fulfilled') versoes = (rels.value ?? []).map((r) => r.version);
 
   const tipo = linhas ? fatiasPizza(linhas, 'tipo') : [];
@@ -127,6 +135,13 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
                     {x.public && <span>no mural</span>}
                   </p>
                   <p className="mt-2 whitespace-pre-wrap break-words">{x.message}</p>
+                  {x.print && prints.has(x.print) && (
+                    <a href={prints.get(x.print)} target="_blank" rel="noreferrer" className="mt-3 inline-block">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- link assinado e temporário do Supabase */}
+                      <img src={prints.get(x.print)} alt="Print enviado com o feedback"
+                        className="max-h-48 max-w-full rounded-md border border-line object-contain hover:border-accent" />
+                    </a>
+                  )}
                 </div>
                 <div className="shrink-0">
                   {isStatusFeedback(x.status) && (

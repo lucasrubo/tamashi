@@ -69,13 +69,68 @@ ConfigSection {
                         if (cursorRectangle.y + cursorRectangle.height > feedbackFlick.contentY + feedbackFlick.height)
                             feedbackFlick.contentY = cursorRectangle.y + cursorRectangle.height - feedbackFlick.height
                     }
+                    // Ctrl+V com imagem (Win+Shift+S) vira o print; com texto, cola normal.
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier) && Feedback.pasteImage())
+                            event.accepted = true
+                    }
                     Keys.onEscapePressed: sec.tab.feedbackOpen = false
                 }
                 Text {
                     visible: feedbackInput.text.length === 0
-                    text: sec.tab.feedbackKind === "bug" ? "O que aconteceu? Como reproduzir?" : "Conta a sua ideia"
+                    width: feedbackFlick.width
+                    wrapMode: Text.Wrap
+                    text: (sec.tab.feedbackKind === "bug" ? "O que aconteceu? Como reproduzir?" : "Conta a sua ideia")
+                        + "
+Ctrl+V cola um print."
                     color: sec.text.secondary
                     font.pixelSize: 13
+                }
+            }
+        }
+        // Print colado: miniatura e ✕ para tirar.
+        Item {
+            visible: Feedback.state !== "sent" && Feedback.print.toString() !== ""
+            width: printThumb.paintedWidth
+            height: 72
+            Image {
+                id: printThumb
+                height: parent.height
+                width: sec.width
+                horizontalAlignment: Image.AlignLeft
+                fillMode: Image.PreserveAspectFit
+                source: Feedback.print
+                sourceSize.height: 144
+                asynchronous: true
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: "transparent"
+                radius: 4
+                border.width: 1
+                border.color: Qt.alpha(sec.text.primary, 0.12)
+            }
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 4
+                width: 18
+                height: 18
+                radius: 9
+                color: Qt.alpha("black", removeArea.containsMouse ? 0.8 : 0.6)
+                visible: Feedback.state !== "sending"
+                Text {
+                    anchors.centerIn: parent
+                    text: "✕"
+                    color: "white"
+                    font.pixelSize: 10
+                }
+                MouseArea {
+                    id: removeArea
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    onClicked: Feedback.clearPrint()
                 }
             }
         }
