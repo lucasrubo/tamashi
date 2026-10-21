@@ -23,7 +23,7 @@ export const PAGES = [
 
 export type PagePath = (typeof PAGES)[number]['path'];
 
-export const OG_IMAGE = { url: '/media/hero.jpg', width: 1600, height: 900, alt: 'A ilha do Tamashi aberta no topo da tela do Windows' };
+export const OG_IMAGE = { url: '/media/hero.jpg', width: 1600, height: 900, alt: 'A Tama ao lado da frase "A barra do Windows virou uma ilha viva.", com a ilha do Tamashi no topo da tela' };
 
 // O openGraph da página substitui o do layout inteiro, então repete imagem e nome do site.
 export function pageMeta(path: PagePath) {

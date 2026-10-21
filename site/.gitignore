@@ -43,3 +43,8 @@ next-env.d.ts
 
 # gravações brutas do pipeline de mídia
 media-src/raw/
+
+# filmes: prints com dados pessoais e renders
+/videos/ref/
+/videos/out/
+/videos/node_modules/

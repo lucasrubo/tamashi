@@ -134,7 +134,10 @@ export function SiteHeader() {
           style={{ paddingTop: T + 8 }}
         >
           <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(0)}>
-            <Link href="/" className="block px-2 font-semibold">Tamashi</Link>
+            {/* A Tama viva, como no menu do celular. */}
+            <Link href="/" aria-label="Tamashi, página inicial" className="flex items-center px-1.5">
+              <Soul budget="tiny" label="" className="h-7 w-4" />
+            </Link>
           </motion.div>
           <nav aria-label="Principal" className="hidden flex-wrap items-center justify-center gap-1.5 text-small sm:flex">
             {NAV.map((n, i) => {

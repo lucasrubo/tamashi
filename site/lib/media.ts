@@ -1,7 +1,8 @@
 // Manifesto dos takes gravados (site/media-src/takes.json gera os arquivos).
 // ready=false → a página mostra a animação recriada no lugar do vídeo.
 export const MEDIA = {
-  hero:         { ready: true, alt: 'A ilha do Tamashi abrindo: apps, pesquisa e controles com música tocando' },
+  // O hero é o filme de site/videos (Remotion), não mais a montagem de media-src: rodar montage.ts sobrescreve.
+  hero:         { ready: true, alt: 'A Tama apresenta a ilha do Tamashi: pesquisa, apps, controles, o Claude pedindo permissão, temas de cor e um painel enviado para a borda da tela' },
   pesquisa:     { ready: true, alt: 'Pesquisa da ilha filtrando enquanto se digita, com clique direito para executar como administrador' },
   apps:         { ready: true, alt: 'Arrastando a Calculadora para outra posição entre os apps da ilha' },
   jumplist:     { ready: true, alt: 'Clique direito num app abre o menu com as ações da janela' },

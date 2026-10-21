@@ -1,15 +1,31 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { mediaFor, type TakeId } from '@/lib/media';
 
 // priority (hero): toca sozinho em loop. Os demais começam parados na capa com um
 // botão de play: a ilha recolhida quase não mexe, e tocar sozinho parecia imagem parada.
-export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; fallback: ReactNode; priority?: boolean }) {
+// Abaixo do sm (640px) a página usa a versão estreita, quando o vídeo tem uma.
+const NARROW = '(max-width: 639.98px)';
+const WIDE = '(min-width: 640px)';
+
+type Variant = { webm: string; mp4: string; poster: string };
+
+function subscribeNarrow(onChange: () => void) {
+  const q = window.matchMedia(NARROW);
+  q.addEventListener('change', onChange);
+  return () => q.removeEventListener('change', onChange);
+}
+
+// narrow: outra versão para telas estreitas (o filme do hero em 4:5, de site/videos).
+export function DemoVideo({ take, fallback, priority = false, narrow, className = 'aspect-video w-full rounded-island bg-surface object-cover' }: { take: TakeId; fallback: ReactNode; priority?: boolean; narrow?: Variant; className?: string }) {
   const media = mediaFor(take);
   const reduced = useReducedMotionSafe();
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  // A capa não tem atributo media: no celular troca para a da versão estreita depois de
+  // hidratar (no servidor é sempre a larga, para o HTML bater).
+  const narrowPoster = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
 
   useEffect(() => {
     const v = ref.current;
@@ -28,14 +44,17 @@ export function DemoVideo({ take, fallback, priority = false }: { take: TakeId; 
     return (
       <video
         ref={ref}
-        className="aspect-video w-full rounded-island bg-surface object-cover"
-        poster={media.poster}
+        className={className}
+        poster={narrow && narrowPoster ? narrow.poster : media.poster}
         aria-label={media.alt}
         autoPlay={!reduced} loop={!reduced} controls={reduced} muted playsInline
         preload="auto"
       >
-        <source src={media.webm} type="video/webm" />
-        <source src={media.mp4} type="video/mp4" />
+        {/* Com versão estreita, a larga vem primeiro: navegador que ignora media fica com ela. */}
+        <source src={media.webm} type="video/webm" media={narrow ? WIDE : undefined} />
+        <source src={media.mp4} type="video/mp4" media={narrow ? WIDE : undefined} />
+        {narrow && <source src={narrow.webm} type="video/webm" />}
+        {narrow && <source src={narrow.mp4} type="video/mp4" />}
       </video>
     );
   }

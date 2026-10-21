@@ -3,7 +3,7 @@ import { FAQ } from '@/content/faq';
 // Acordeão nativo (<details>): abre sem JavaScript e o texto fica no HTML para os buscadores.
 export function Faq() {
   return (
-    <div className="mt-block divide-y divide-line border-y border-line">
+    <div className="divide-y divide-line border-y border-line">
       {FAQ.map((f) => (
         <details key={f.q} className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-medium [&::-webkit-details-marker]:hidden">

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Os filmes (Remotion) são um pacote à parte.
+    "videos/**",
   ]),
 ]);
 
