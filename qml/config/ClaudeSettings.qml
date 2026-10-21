@@ -47,6 +47,15 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: "Bolha do Claude ao lado da ilha enquanto ele trabalha"
+        section: "Funcionalidades · Claude"
+        keywords: "claude bolha asterisco rodando esperando sessões agora"
+        Toggle {
+            checked: sec.value("claude.bubble", true)
+            onToggled: value => sec.set("claude.bubble", value)
+        }
+    }
+    SettingRow {
         label: "Limites de 5 h e da semana"
         section: "Funcionalidades · Claude"
         keywords: "claude limite plano sessão semana login anthropic api"

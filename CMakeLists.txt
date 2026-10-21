@@ -43,6 +43,7 @@ qt_add_qml_module(tamashi
         qml/island/AlertBubble.qml
         qml/island/AudioOrb.qml
         qml/island/AudioWave.qml
+        qml/island/ClaudeBubble.qml
         qml/island/ClaudeCard.qml
         qml/island/ClaudeGlyph.qml
         qml/island/EdgeWidget.qml

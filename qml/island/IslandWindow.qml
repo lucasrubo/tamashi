@@ -293,7 +293,14 @@ Window {
     function bubbleJoin(n) {
         return 12
     }
-    readonly property var rightBubbles: [alerting ? "alert" : "", soundBubbleOn ? "sound" : ""].filter(k => k !== "")
+    // Claude trabalhando, esperando ou com tarefa em segundo plano (Config >
+    // Claude > Bolha); quantas sessões e se alguma espera você.
+    readonly property var claudeBusy: (ClaudeSessions.sessions || []).filter(s => !s.hidden
+        && (s.status === "working" || s.status === "waiting" || (s.background || []).length > 0))
+    readonly property bool claudeBubbleOn: claudeCfg.bubble !== false && claudeBusy.length > 0
+    // Da pílula para fora: Claude, som, notificação.
+    readonly property var rightBubbles: [claudeBubbleOn ? "claude" : "", soundBubbleOn ? "sound" : "",
+        alerting ? "alert" : ""].filter(k => k !== "")
     // Centro da bolha na vaga n (pode ser fracionária, deslizando) do lado
     // side, com a ilha do tamanho w × h.
     function bubbleCenter(side, n, w, h) {
@@ -316,8 +323,8 @@ Window {
     onLeftKeyChanged: syncLeft()
     function syncLeft() {
         const list = JSON.parse(leftKey)
-        // O shader tem 10 vagas; as da direita usam até 2.
-        leftModel = Array.isArray(list) ? list.slice(0, 8) : []
+        // O shader tem 10 vagas; as da direita usam até 3.
+        leftModel = Array.isArray(list) ? list.slice(0, 7) : []
     }
     function leftSlot(i) {
         return i + (corner ? rightBubbles.length : 0)
@@ -343,7 +350,7 @@ Window {
         expanded = true
         islandItem.extraTab = entry.target === "battery" ? "Energia" : "Controles"
     }
-    readonly property var bubbleItems: [alertBubble, soundBubble].concat(leftItems)
+    readonly property var bubbleItems: [alertBubble, soundBubble, claudeBubble].concat(leftItems)
     function bubbleCircle(i) {
         return i < bubbleItems.length && bubbleItems[i] ? bubbleItems[i].circle : Qt.vector4d(0, 0, 0, 0)
     }
@@ -1024,6 +1031,27 @@ Window {
             slot: root.rightBubbles.indexOf("alert")
             onClicked: if (!root.openDocked("notifications")) root.expanded = true
             onRightClicked: (x, y) => root.openSendMenu("notifications", x, y)
+        }
+
+        // Claude trabalhando: clicar abre a aba do Claude (o "Agora" no topo).
+        ClaudeBubble {
+            id: claudeBubble
+            host: root
+            side: 1
+            slot: root.rightBubbles.indexOf("claude")
+            count: root.claudeBusy.length
+            waiting: root.claudeBusy.some(s => s.status === "waiting")
+            tint: root.claudeTint
+            glyph: root.claudeCfg.glyph === "tama" ? "tama" : "asterisk"
+            tip: root.claudeBusy.length === 1 ? (root.claudeBusy[0].project + " · " + (root.claudeBusy[0].activity || "Claude"))
+                : root.claudeBusy.length + " sessões do Claude"
+            onClicked: {
+                if (root.openDocked("claude"))
+                    return
+                root.expanded = true
+                islandItem.extraTab = "Claude"
+            }
+            onRightClicked: (x, y) => root.openSendMenu("claude", x, y)
         }
 
         // Painéis desacoplados, um por lugar da borda.
