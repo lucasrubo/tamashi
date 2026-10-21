@@ -4,7 +4,7 @@ project(tamashi VERSION 0.3.9 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Quick Network ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick Network ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(tamashi WIN32
@@ -97,6 +97,7 @@ qt_add_qml_module(tamashi
         src/notes/mcpserver.cpp src/notes/mcpserver.h
         src/system/stats.cpp src/system/stats.h
         src/claude/claudeusage.cpp src/claude/claudeusage.h
+        src/claude/hookevent.cpp src/claude/hookevent.h
         src/windows/windowlist.cpp src/windows/windowlist.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
@@ -135,3 +136,8 @@ add_custom_command(TARGET tamashi POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tamashi>/assets
 )
+
+# Testes do núcleo dos hooks do Claude (console, só QtCore): build\claude_tests.exe
+qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent.cpp src/claude/hookevent.h)
+target_include_directories(claude_tests PRIVATE src)
+target_link_libraries(claude_tests PRIVATE Qt6::Core)
