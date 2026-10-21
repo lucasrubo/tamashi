@@ -1,6 +1,7 @@
 // Testes do núcleo dos hooks do Claude (só QtCore).
 #include "claude/contextusage.h"
 #include "claude/hookevent.h"
+#include "claude/hookinstaller.h"
 #include "claude/sessiontracker.h"
 
 #include <QCoreApplication>
@@ -315,6 +316,74 @@ int main(int argc, char *argv[])
             tr.prune();
             CHECK(tr.sessions().isEmpty());
         }
+    }
+
+    {
+        // instalar/remover hooks
+        using namespace claude;
+        const QString exe = "C:/Program Files/Tamashi/tamashi-hook.exe";
+        const QJsonObject s0;
+        const QJsonObject inst = installHooks(s0, exe);
+        CHECK(inst.value("hooks").toObject().size() == 10);
+        CHECK(installState(inst, exe) == InstallState::Installed);
+        CHECK(installState(s0, exe) == InstallState::Missing);
+        CHECK(removeHooks(inst) == s0);
+        const auto firstGroup = [](const QJsonObject &s, const char *ev) { return g(s, {"hooks", ev}).toArray().first().toObject(); };
+        const auto firstHook = [&](const QJsonObject &s, const char *ev) { return firstGroup(s, ev).value("hooks").toArray().first().toObject(); };
+        CHECK(firstHook(inst, "PreToolUse").value("timeout").toInt() == 150);
+        CHECK(firstHook(inst, "PermissionRequest").value("timeout").toInt() == 150);
+        CHECK(firstHook(inst, "Stop").value("timeout").toInt() == 150);
+        CHECK(firstHook(inst, "PostToolUse").value("timeout").toInt() == 5);
+        CHECK(firstGroup(inst, "Stop").value("matcher").isUndefined());
+        CHECK(firstGroup(inst, "PostToolUse").value("matcher").toString() == "*");
+        CHECK(firstHook(inst, "SessionEnd").value("command").toString() == "\"" + exe + "\"");
+
+        const QJsonObject foreign{{"statusLine", QJsonObject{{"type", "command"}, {"command", "node s.js"}}},
+                                  {"hooks", QJsonObject{{"PreToolUse", QJsonArray{QJsonObject{{"matcher", "Bash"},
+                                      {"hooks", QJsonArray{QJsonObject{{"type", "command"}, {"command", "node x.js"}}}}}}}}}};
+        const QJsonObject withT = installHooks(foreign, exe);
+        CHECK(withT.value("statusLine") == foreign.value("statusLine"));
+        CHECK(g(withT, {"hooks", "PreToolUse"}).toArray().size() == 2);
+        CHECK(firstGroup(withT, "PreToolUse") == firstGroup(foreign, "PreToolUse"));
+        CHECK(removeHooks(withT) == foreign);
+        CHECK(installHooks(withT, exe) == withT); // idempotente
+
+        const QString exe2 = "D:/outro/tamashi-hook.exe";
+        CHECK(installState(withT, exe2) == InstallState::Outdated);
+        const QJsonObject re = installHooks(withT, exe2);
+        CHECK(installState(re, exe2) == InstallState::Installed);
+        CHECK(g(re, {"hooks", "PreToolUse"}).toArray().size() == 2 && g(re, {"hooks", "Stop"}).toArray().size() == 1);
+
+        QTemporaryDir dir;
+        const QString p = dir.filePath("sub/settings.json");
+        bool ok = false;
+        CHECK(readSettings(p, &ok).isEmpty() && ok);
+        CHECK(writeSettings(p, foreign)); // cria a pasta; sem arquivo anterior, sem backup
+        CHECK(!QFileInfo::exists(p + ".tamashi-bak"));
+        QFile fr(p);
+        CHECK(fr.open(QIODevice::ReadOnly));
+        const QByteArray first = fr.readAll();
+        fr.close();
+        CHECK(!first.startsWith("\xEF\xBB\xBF") && first.contains("\n  "));
+        CHECK(writeSettings(p, withT));
+        QFile bak(p + ".tamashi-bak");
+        CHECK(bak.open(QIODevice::ReadOnly) && bak.readAll() == first);
+        CHECK(readSettings(p, &ok) == withT && ok);
+
+        QFile e(dir.filePath("vazio.json"));
+        e.open(QIODevice::WriteOnly);
+        e.close();
+        CHECK(readSettings(e.fileName(), &ok).isEmpty() && ok);
+        QFile b(dir.filePath("bom.json"));
+        b.open(QIODevice::WriteOnly);
+        b.write("\xEF\xBB\xBF{\"a\":1}");
+        b.close();
+        CHECK(readSettings(b.fileName(), &ok).value("a").toInt() == 1 && ok);
+        QFile bad(dir.filePath("ruim.json"));
+        bad.open(QIODevice::WriteOnly);
+        bad.write("{ nao e json");
+        bad.close();
+        CHECK(readSettings(bad.fileName(), &ok).isEmpty() && !ok);
     }
 
     std::printf("%d falhas\n", failures);
