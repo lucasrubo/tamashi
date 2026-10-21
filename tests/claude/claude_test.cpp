@@ -190,6 +190,20 @@ int main(int argc, char *argv[])
             return e;
         };
         {
+            // abrir um chat antigo (SessionStart sem prompt) não vira "trabalhando"
+            SessionTracker tr([&] { return t; });
+            t = 50;
+            tr.apply(ev(Kind::SessionStart, "R"));
+            CHECK(tr.sessions().size() == 1 && tr.sessions().first().status == Status::Idle);
+            HookEvent p = ev(Kind::Prompt, "R");
+            p.prompt = "oi";
+            tr.apply(p);
+            CHECK(tr.sessions().first().status == Status::Working);
+            tr.apply(ev(Kind::Stop, "R"));
+            tr.apply(ev(Kind::SessionStart, "R")); // retomar uma conhecida mantém o estado
+            CHECK(tr.sessions().first().status == Status::Done);
+        }
+        {
             SessionTracker tr([&] { return t; });
             t = 100;
             HookEvent p = ev(Kind::Prompt, "A");

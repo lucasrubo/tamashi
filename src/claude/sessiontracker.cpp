@@ -89,10 +89,17 @@ void SessionTracker::apply(const HookEvent &e)
         return;
     }
     const qint64 t = m_now();
+    const bool known = std::any_of(m_sessions.cbegin(), m_sessions.cend(),
+                                   [&](const Session &x) { return x.id == e.sessionId; });
     Session &s = touch(e);
     const bool inSubagent = !e.agentId.isEmpty();
 
     switch (e.kind) {
+    case Kind::SessionStart:
+        // abrir/retomar um chat (ex.: chat antigo no Claude desktop) não é trabalho: só o prompt é
+        if (!known)
+            s.status = Status::Idle;
+        break;
     case Kind::Prompt: {
         s.status = Status::Working;
         const QString p = e.prompt.trimmed();
