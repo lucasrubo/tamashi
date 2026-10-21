@@ -98,6 +98,8 @@ QJsonObject permissionReply(const QString &choice, const HookEvent &e)
     QJsonObject decision;
     if (choice == "deny") {
         decision = {{"behavior", "deny"}, {"message", "Negado pela ilha do Tamashi"}};
+    } else if (choice != "allow" && choice != "always") {
+        return {}; // escolha desconhecida: sem decisão (nunca libera por engano)
     } else {
         decision = {{"behavior", "allow"}};
         if (choice == "always") {
@@ -110,13 +112,15 @@ QJsonObject permissionReply(const QString &choice, const HookEvent &e)
                 QString content = e.toolInput.value("command").toString();
                 if (content.isEmpty())
                     content = e.toolInput.value("file_path").toString();
-                QJsonObject rule{{"toolName", e.toolName}};
-                if (!content.isEmpty())
-                    rule.insert("ruleContent", content);
-                updates.append(QJsonObject{{"type", "addRules"}, {"rules", QJsonArray{rule}},
-                                           {"behavior", "allow"}, {"destination", "localSettings"}});
+                // sem conteúdo (WebFetch, MCP...) a regra liberaria a ferramenta inteira: só allow
+                if (!content.isEmpty()) {
+                    const QJsonObject rule{{"toolName", e.toolName}, {"ruleContent", content}};
+                    updates.append(QJsonObject{{"type", "addRules"}, {"rules", QJsonArray{rule}},
+                                               {"behavior", "allow"}, {"destination", "localSettings"}});
+                }
             }
-            decision.insert("updatedPermissions", updates);
+            if (!updates.isEmpty())
+                decision.insert("updatedPermissions", updates);
         }
     }
     return {{"hookSpecificOutput", QJsonObject{{"hookEventName", "PermissionRequest"}, {"decision", decision}}}};

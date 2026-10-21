@@ -62,6 +62,12 @@ int main(int argc, char *argv[])
     auto up3 = g(claude::permissionReply("always", p3), {"hookSpecificOutput", "decision", "updatedPermissions"}).toArray();
     CHECK(up3.at(0).toObject().value("rules").toArray().at(0).toObject().value("ruleContent") == "E:/a.txt");
 
+    // escolha desconhecida não libera; "always" sem conteúdo vira allow simples
+    CHECK(claude::permissionReply("", p).isEmpty() && claude::permissionReply("alow", p).isEmpty());
+    auto p4 = claude::parseHook(R"({"tool_name":"WebFetch","tool_input":{"url":"https://x"}})", "PermissionRequest");
+    auto d4 = g(claude::permissionReply("always", p4), {"hookSpecificOutput", "decision"}).toObject();
+    CHECK(d4.value("behavior") == "allow" && !d4.contains("updatedPermissions"));
+
     // pergunta com duas questões
     auto q = claude::parseHook(R"({"session_id":"s1","tool_name":"AskUserQuestion","tool_input":{"questions":[
         {"question":"Cor?","options":[{"label":"Laranja"}]},{"question":"Tamanho?","options":[{"label":"P"}]}]}})", "PreToolUse");
