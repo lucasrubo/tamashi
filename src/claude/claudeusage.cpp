@@ -1,4 +1,5 @@
 #include "claudeusage.h"
+#include "claude/oauthrefresh.h"
 #include "config/config.h"
 
 #include <QDir>
@@ -9,6 +10,8 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QThreadPool>
 
 #include <algorithm>
@@ -29,6 +32,11 @@ qint64 isoMs(const QString &text)
     return t.isValid() ? t.toMSecsSinceEpoch() : 0;
 }
 
+QString credentialsPath()
+{
+    return claudeDir() + QStringLiteral("/.credentials.json");
+}
+
 QVariantMap claudeConfig()
 {
     return Config::instance() ? Config::instance()->shell().value(QStringLiteral("claude")).toMap() : QVariantMap();
@@ -41,6 +49,10 @@ ClaudeUsage::ClaudeUsage(QObject *parent)
 {
     m_timer.setInterval(60 * 1000);
     m_timer.callOnTimeout(this, [this] { poll(false); });
+    // Os últimos limites que deram certo aparecem (como antigos) até a
+    // primeira consulta.
+    loadLastLimits();
+    m_hasLimits = m_stale = m_limitsAt > 0 && limitsOn();
 }
 
 ClaudeUsage::~ClaudeUsage()
@@ -211,7 +223,7 @@ void ClaudeUsage::fetchLimits()
 {
     if (!limitsOn()) {
         if (m_hasLimits || !m_limitsError.isEmpty()) {
-            m_hasLimits = false;
+            m_hasLimits = m_stale = false;
             m_limitsError.clear();
             emit changed();
         }
@@ -222,25 +234,22 @@ void ClaudeUsage::fetchLimits()
     if (m_fetching || now - m_lastFetch < 30 * 1000)
         return;
 
-    auto fail = [this](const QString &why) {
-        m_hasLimits = false;
-        m_limitsError = why;
-        emit changed();
-    };
+    auto fail = [this](const QString &why) { limitsFailed(why); };
 
-    QFile f(claudeDir() + QStringLiteral("/.credentials.json"));
-    if (!f.open(QIODevice::ReadOnly))
-        return fail(QStringLiteral("Sem login do Claude neste PC"));
-    const QJsonObject oauth = QJsonDocument::fromJson(f.readAll()).object()
+    const QJsonObject oauth = claude::readCredentials(credentialsPath())
                                   .value(QStringLiteral("claudeAiOauth")).toObject();
     const QString token = oauth.value(QStringLiteral("accessToken")).toString();
     const qint64 expires = qint64(oauth.value(QStringLiteral("expiresAt")).toDouble());
     m_plan = oauth.value(QStringLiteral("subscriptionType")).toString();
     if (token.isEmpty())
         return fail(QStringLiteral("Sem login do Claude neste PC"));
-    // O Tamashi não renova o login (isso é do Claude): só avisa.
-    if (expires > 0 && expires < now)
-        return fail(QStringLiteral("Login do Claude expirou: abra o Claude para renovar"));
+    // Vencido (só o Claude Code do terminal renova o arquivo): renova aqui.
+    // Com folga de 1 min para não mandar um token que vence no caminho.
+    if (expires > 0 && expires < now + 60 * 1000) {
+        if (m_renewing || renewLogin(oauth))
+            return;
+        return fail(QStringLiteral("Login do Claude expirou: rode o Claude Code no terminal para renovar"));
+    }
 
     QNetworkRequest req(QUrl(QStringLiteral("https://api.anthropic.com/api/oauth/usage")));
     req.setRawHeader("Authorization", "Bearer " + token.toUtf8());
@@ -258,12 +267,10 @@ void ClaudeUsage::fetchLimits()
         emit loadingChanged();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
-            m_hasLimits = false;
-            m_limitsError = status == 401 || status == 403
-                ? QStringLiteral("Login recusado: abra o Claude para renovar")
+            limitsFailed(status == 401 || status == 403
+                ? QStringLiteral("Login recusado: rode o Claude Code no terminal para renovar")
                 : status > 0 ? QStringLiteral("A consulta falhou (%1)").arg(status)
-                             : QStringLiteral("Sem conexão com a Anthropic");
-            emit changed();
+                             : QStringLiteral("Sem conexão com a Anthropic"));
             return;
         }
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
@@ -279,8 +286,102 @@ void ClaudeUsage::fetchLimits()
         };
         const bool five = read("five_hour", m_session, m_sessionResets);
         const bool seven = read("seven_day", m_week, m_weekResets);
-        m_hasLimits = five || seven;
-        m_limitsError = m_hasLimits ? QString() : QStringLiteral("A resposta não trouxe os limites");
+        if (!(five || seven))
+            return limitsFailed(QStringLiteral("A resposta não trouxe os limites"));
+        m_hasLimits = true;
+        m_stale = false;
+        m_limitsError.clear();
+        m_limitsAt = QDateTime::currentMSecsSinceEpoch();
+        saveLastLimits();
         emit changed();
     });
+}
+
+void ClaudeUsage::limitsFailed(const QString &why)
+{
+    m_limitsError = why;
+    // Com um valor que já deu certo, ele continua na tela, marcado como antigo.
+    m_hasLimits = m_limitsAt > 0;
+    m_stale = m_hasLimits;
+    emit changed();
+}
+
+bool ClaudeUsage::renewLogin(const QJsonObject &oauth)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    // Uma tentativa a cada 5 min: falhando, não fica batendo no servidor.
+    if (!claude::canRefresh(oauth, now) || now - m_lastRenew < 5 * 60 * 1000)
+        return false;
+    m_lastRenew = now;
+    m_renewing = true;
+    m_fetching = true;
+    emit loadingChanged();
+    const QString sent = oauth.value(QStringLiteral("refreshToken")).toString();
+    QNetworkRequest req(QUrl(QString::fromLatin1(claude::kTokenUrl)));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Tamashi"));
+    req.setTransferTimeout(30000);
+    QNetworkReply *reply = m_net.post(req, QJsonDocument(claude::refreshBody(oauth)).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, sent] {
+        reply->deleteLater();
+        m_renewing = false;
+        m_fetching = false;
+        emit loadingChanged();
+        if (reply->error() != QNetworkReply::NoError)
+            return limitsFailed(QStringLiteral("Não deu para renovar o login: rode o Claude Code no terminal"));
+        const QJsonObject response = QJsonDocument::fromJson(reply->readAll()).object();
+        // Relê antes de gravar: se o Claude Code renovou no meio, o arquivo
+        // dele vale e a nossa resposta fica de lado.
+        bool ok = false;
+        QJsonObject root = claude::readCredentials(credentialsPath(), &ok);
+        if (!ok)
+            return limitsFailed(QStringLiteral("Não deu para ler o login do Claude"));
+        const QJsonObject current = root.value(QStringLiteral("claudeAiOauth")).toObject();
+        if (current.value(QStringLiteral("refreshToken")).toString() == sent) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (!claude::applyRefresh(root, response, now) || !claude::writeCredentials(credentialsPath(), root))
+                return limitsFailed(QStringLiteral("Não deu para renovar o login: rode o Claude Code no terminal"));
+        }
+        m_lastFetch = 0;
+        fetchLimits();
+    });
+    return true;
+}
+
+namespace {
+
+QString lastLimitsPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/claude-limits.json");
+}
+
+} // namespace
+
+void ClaudeUsage::loadLastLimits()
+{
+    QFile f(lastLimitsPath());
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    m_limitsAt = qint64(o.value(QStringLiteral("at")).toDouble());
+    m_session = o.value(QStringLiteral("session")).toDouble();
+    m_week = o.value(QStringLiteral("week")).toDouble();
+    m_sessionResets = qint64(o.value(QStringLiteral("sessionResets")).toDouble());
+    m_weekResets = qint64(o.value(QStringLiteral("weekResets")).toDouble());
+}
+
+void ClaudeUsage::saveLastLimits()
+{
+    QDir().mkpath(QFileInfo(lastLimitsPath()).path());
+    QSaveFile f(lastLimitsPath());
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(QJsonObject{
+        {QStringLiteral("at"), double(m_limitsAt)},
+        {QStringLiteral("session"), m_session},
+        {QStringLiteral("week"), m_week},
+        {QStringLiteral("sessionResets"), double(m_sessionResets)},
+        {QStringLiteral("weekResets"), double(m_weekResets)},
+    }).toJson(QJsonDocument::Compact));
+    f.commit();
 }

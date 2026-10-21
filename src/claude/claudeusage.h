@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QJsonObject>
 #include <QMutex>
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -16,8 +17,10 @@
 //    Code e o Claude Desktop gravam em ~/.claude/projects;
 //  - limites do plano (sessão de 5 h e semana), pela mesma consulta do
 //    /usage do Claude Code, com o login de ~/.claude/.credentials.json. Só
-//    com Config > Claude > Limites ligado; o token só vai para
-//    api.anthropic.com.
+//    com Config > Claude > Limites ligado; o token só vai para a Anthropic.
+//    O Claude Desktop não renova esse arquivo: com o token vencido, o
+//    Tamashi renova como o Claude Code faz. Falhando, mostra os últimos
+//    limites que deram certo.
 // Só lê enquanto active (a cada minuto); refresh() lê na hora.
 class ClaudeUsage : public QObject
 {
@@ -39,6 +42,10 @@ class ClaudeUsage : public QObject
     Q_PROPERTY(qint64 weekResetsAt READ weekResetsAt NOTIFY changed)
     Q_PROPERTY(QString plan READ plan NOTIFY changed)
     Q_PROPERTY(QString limitsError READ limitsError NOTIFY changed)
+    // Os limites mostrados são os últimos que deram certo (a consulta de
+    // agora falhou): limitsAt diz de quando (epoch ms).
+    Q_PROPERTY(bool limitsStale READ limitsStale NOTIFY changed)
+    Q_PROPERTY(qint64 limitsAt READ limitsAt NOTIFY changed)
 
     // Tokens (entrada + saída + cache lido + cache escrito) e respostas.
     Q_PROPERTY(qreal tokensToday READ tokensToday NOTIFY changed)
@@ -71,6 +78,8 @@ public:
     qint64 weekResetsAt() const { return m_weekResets; }
     QString plan() const { return m_plan; }
     QString limitsError() const { return m_limitsError; }
+    bool limitsStale() const { return m_stale; }
+    qint64 limitsAt() const { return m_limitsAt; }
 
     qreal tokensToday() const { return m_today.total(); }
     int responsesToday() const { return m_today.responses; }
@@ -106,6 +115,12 @@ private:
     void scan();
     void applyScan(const QHash<QString, Usage> &records);
     void fetchLimits();
+    // Falhou: mostra os últimos limites (marcados como antigos) ou o motivo.
+    void limitsFailed(const QString &why);
+    // Token vencido: renova pelo refreshToken, como o Claude Code faz.
+    bool renewLogin(const QJsonObject &oauth);
+    void loadLastLimits();
+    void saveLastLimits();
 
     bool m_active = false;
     QTimer m_timer;
@@ -126,6 +141,10 @@ private:
     qint64 m_sessionResets = 0, m_weekResets = 0;
     QString m_plan;
     QString m_limitsError;
+    bool m_stale = false;
+    qint64 m_limitsAt = 0;
+    bool m_renewing = false;
+    qint64 m_lastRenew = 0;
 
     Totals m_today;
     qreal m_tokens5h = 0, m_tokens7d = 0;

@@ -72,7 +72,9 @@ ConfigSection {
         section: "Funcionalidades · Claude"
         text: "Os tokens vêm do histórico que o Claude grava neste PC. Os limites usam o login do Claude "
             + "(~/.claude/.credentials.json) numa consulta só para api.anthropic.com, a mesma do /usage, "
-            + "no máximo uma vez por minuto com a ilha aberta. O Tamashi não guarda nem renova o login."
+            + "no máximo uma vez por minuto com a ilha aberta. O Claude Desktop não renova esse login: quando ele "
+            + "vence, o Tamashi renova do mesmo jeito que o Claude Code (só com a Anthropic) e grava de volta "
+            + "no mesmo arquivo. Se não der, mostra os últimos limites com a hora em que foram lidos."
     }
 
     // Claude Code ao vivo na ilha.

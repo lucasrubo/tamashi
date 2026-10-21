@@ -21,7 +21,13 @@ Item {
     implicitWidth: panelWidth
     // Com a lista Agora o painel pode passar da altura da ilha: rola.
     property real maxHeight: 100000
-    readonly property real contentH: cards.height + 14 + history.height + (sessionList.shown ? sessionList.height + 14 : 0)
+    // Uso (limites, tokens, gráfico) minimizado: fica só o ícone do gráfico.
+    readonly property bool usageCollapsed: (Config.shell.claude || {}).usageCollapsed === true
+    function setUsageCollapsed(on) {
+        Config.setValue("shell", "claude.usageCollapsed", on)
+    }
+    readonly property real contentH: (sessionList.shown ? sessionList.height + 14 : 0) + usageBar.height
+        + (usageCollapsed ? 0 : 8 + cards.height + 14 + history.height)
     implicitHeight: Math.min(maxHeight, contentH)
 
     function abbrev(n) {
@@ -38,6 +44,16 @@ Item {
         if (m >= 1440) return "reinicia em " + Math.floor(m / 1440) + "d " + Math.floor((m % 1440) / 60) + "h"
         if (m >= 60) return "reinicia em " + Math.floor(m / 60) + "h " + (m % 60) + "m"
         return "reinicia em " + m + " min"
+    }
+    // "às 21:40" hoje, "ontem às 21:40", senão a data.
+    function staleWhen(ms) {
+        if (!ms) return ""
+        const d = new Date(ms), now = new Date(tab.now)
+        const hm = Qt.formatTime(d, "hh:mm")
+        if (d.toDateString() === now.toDateString()) return "às " + hm
+        const y = new Date(now); y.setDate(now.getDate() - 1)
+        if (d.toDateString() === y.toDateString()) return "ontem às " + hm
+        return "em " + Qt.formatDate(d, "dd/MM") + " às " + hm
     }
     readonly property var dayNames: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"]
 
@@ -107,10 +123,75 @@ Item {
             x: Math.max(0, (flick.width - width) / 2)
             width: tab.panelWidth
             height: tab.contentH
-        Grid {
-            id: cards
+        // "USO" com o botão de minimizar; minimizado, só o ícone do gráfico.
+        Item {
+            id: usageBar
             anchors.top: sessionList.shown ? sessionList.bottom : parent.top
             anchors.topMargin: sessionList.shown ? 14 : 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: tab.panelWidth
+            height: 24
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !tab.usageCollapsed
+                text: "USO"
+                color: tab.text.secondary
+                font.pixelSize: 10
+                font.letterSpacing: 0.8
+            }
+            Rectangle {
+                id: usageBtn
+                anchors.verticalCenter: parent.verticalCenter
+                // Minimizado fica no meio, como um botão; aberto, no canto.
+                x: tab.usageCollapsed ? (parent.width - width) / 2 : parent.width - width
+                width: tab.usageCollapsed ? 40 : 24
+                height: 24
+                radius: height / 2
+                color: usageArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, tab.usageCollapsed ? 0.05 : 0)
+                Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                // Ícone do gráfico: três barras.
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 2
+                    visible: tab.usageCollapsed
+                    Repeater {
+                        model: [6, 11, 8]
+                        Rectangle {
+                            required property int modelData
+                            anchors.bottom: parent.bottom
+                            width: 3
+                            height: modelData
+                            radius: 1
+                            color: tab.claude
+                        }
+                    }
+                }
+                // Minimizar: um traço.
+                Rectangle {
+                    anchors.centerIn: parent
+                    visible: !tab.usageCollapsed
+                    width: 10
+                    height: 1.5
+                    radius: 1
+                    color: tab.text.secondary
+                }
+                MouseArea {
+                    id: usageArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: tab.setUsageCollapsed(!tab.usageCollapsed)
+                }
+                IconTip { text: tab.usageCollapsed ? "Mostrar o uso" : "Minimizar o uso"; hovered: usageArea.containsMouse; tokens: tab.tokens }
+            }
+        }
+
+        Grid {
+            id: cards
+            visible: !tab.usageCollapsed
+            anchors.top: usageBar.bottom
+            anchors.topMargin: 8
             anchors.horizontalCenter: parent.horizontalCenter
             columns: tab.compact ? 1 : 2
             spacing: 12
@@ -205,6 +286,18 @@ Item {
                     visible: ClaudeUsage.hasLimits
                     LimitBar { label: "Sessão · 5h"; value: ClaudeUsage.session; resetsAt: ClaudeUsage.sessionResetsAt }
                     LimitBar { label: "Semana · 7d"; value: ClaudeUsage.week; resetsAt: ClaudeUsage.weekResetsAt }
+                    // A consulta de agora falhou: estes são os últimos que deram certo.
+                    Text {
+                        visible: ClaudeUsage.limitsStale
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        text: "Atualizado " + tab.staleWhen(ClaudeUsage.limitsAt)
+                            + (ClaudeUsage.limitsError !== "" ? " · " + ClaudeUsage.limitsError : "")
+                        color: tab.text.secondary
+                        font.pixelSize: 10
+                    }
                 }
                 // Sem limites: por que (desligado na Config, login, erro).
                 Text {
@@ -279,6 +372,7 @@ Item {
         // 7 dias, últimas 5 h e o gráfico por dia.
         Item {
             id: history
+            visible: !tab.usageCollapsed
             anchors.top: cards.bottom
             anchors.topMargin: 14
             anchors.horizontalCenter: parent.horizontalCenter

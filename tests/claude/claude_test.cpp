@@ -2,6 +2,7 @@
 #include "claude/contextusage.h"
 #include "claude/hookevent.h"
 #include "claude/holdpolicy.h"
+#include "claude/oauthrefresh.h"
 #include "claude/hookinstaller.h"
 #include "claude/sessiontracker.h"
 
@@ -575,6 +576,51 @@ int main(int argc, char *argv[])
         CHECK(!sessionFocused(99, anc, paths));
         CHECK(!sessionFocused(0, anc, paths));
         CHECK(sessionFocused(20, anc, {}));     // sem caminhos: pelo pid
+    }
+
+    // renovar o login do Claude Code
+    {
+        using namespace claude;
+        const QJsonObject oauth{{"accessToken", "velho"}, {"refreshToken", "r1"}, {"expiresAt", 1000.0},
+                                {"refreshTokenExpiresAt", 9000.0}, {"scopes", QJsonArray{"user:inference", "user:profile"}},
+                                {"subscriptionType", "pro"}};
+        CHECK(canRefresh(oauth, 5000));
+        CHECK(!canRefresh(oauth, 9500));                                  // refresh vencido
+        CHECK(!canRefresh(QJsonObject{{"accessToken", "x"}}, 0));         // sem refresh
+        CHECK(canRefresh(QJsonObject{{"refreshToken", "r"}}, 5000));      // sem data: tenta
+        const QJsonObject body = refreshBody(oauth);
+        CHECK(body.value("grant_type") == "refresh_token" && body.value("refresh_token") == "r1");
+        CHECK(body.value("client_id") == QString::fromLatin1(kClientId));
+        CHECK(body.value("scope") == "user:inference user:profile");
+
+        QJsonObject root{{"mcpOAuth", QJsonObject{{"supabase", QJsonObject{{"t", "m"}}}}}, {"claudeAiOauth", oauth}};
+        CHECK(!applyRefresh(root, QJsonObject{{"expires_in", 3600}}, 0));  // sem access_token: nada
+        CHECK(root.value("claudeAiOauth").toObject().value("accessToken") == "velho");
+        CHECK(applyRefresh(root, QJsonObject{{"access_token", "novo"}, {"refresh_token", "r2"}, {"expires_in", 28800},
+                                             {"refresh_token_expires_in", 100}, {"scope", "user:inference"}}, 10000));
+        const QJsonObject n = root.value("claudeAiOauth").toObject();
+        CHECK(n.value("accessToken") == "novo" && n.value("refreshToken") == "r2");
+        CHECK(qint64(n.value("expiresAt").toDouble()) == 10000 + 28800000LL);
+        CHECK(qint64(n.value("refreshTokenExpiresAt").toDouble()) == 10000 + 100000LL);
+        CHECK(n.value("scopes").toArray().size() == 1);
+        CHECK(n.value("subscriptionType") == "pro");                       // o resto fica
+        CHECK(root.value("mcpOAuth").toObject().contains("supabase"));     // outros logins ficam
+        // sem refresh_token novo: mantém o de antes
+        CHECK(applyRefresh(root, QJsonObject{{"access_token", "a3"}, {"expires_in", 60}}, 0));
+        CHECK(root.value("claudeAiOauth").toObject().value("refreshToken") == "r2");
+
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/.credentials.json";
+        bool ok = true;
+        CHECK(readCredentials(path, &ok).isEmpty() && !ok);               // não existe
+        CHECK(writeCredentials(path, root));
+        CHECK(readCredentials(path, &ok) == root && ok);
+        QFile bad(dir.path() + "/ruim.json");
+        bad.open(QIODevice::WriteOnly);
+        bad.write("{quebrado");
+        bad.close();
+        readCredentials(bad.fileName(), &ok);
+        CHECK(!ok);
     }
 
     std::printf("%d falhas\n", failures);
