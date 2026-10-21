@@ -147,7 +147,10 @@ FocusScope {
 
     implicitHeight: body.implicitHeight
 
+    // Teclado só com o foco que a pessoa deu clicando no card (nunca tomado por ele): Enter = Permitir, Esc = soltar.
     Keys.onEscapePressed: card.release()
+    Keys.onReturnPressed: if (card.kind === "permission") card.permission("allow")
+    Keys.onEnterPressed: if (card.kind === "permission") card.permission("allow")
 
     Column {
         id: body
@@ -181,14 +184,22 @@ FocusScope {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (card.pending.project || "")
-                          + (card.kind === "question" && card.questions.length > 1 ? "  ·  " + (card.qi + 1) + " de " + card.questions.length : "")
-                          + ((card.pending.queued || 0) > 0 ? "  ·  +" + card.pending.queued : "")
+                    text: card.pending.project || ""
                     color: card.text.secondary
                     font.pixelSize: 12
-                    // Estreito (laterais): o projeto encurta, o título não.
-                    width: Math.max(0, Math.min(implicitWidth, headRow.width - 14 - titleText.implicitWidth - 2 * headRow.spacing))
+                    // Estreito (laterais): só o projeto encurta; título, "k de N" e "+N" ficam inteiros.
+                    width: Math.max(0, Math.min(implicitWidth, headRow.width - 14 - titleText.implicitWidth
+                                                - extraText.implicitWidth - 3 * headRow.spacing))
                     elide: Text.ElideRight
+                }
+                Text {
+                    id: extraText
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: [card.kind === "question" && card.questions.length > 1 ? (card.qi + 1) + " de " + card.questions.length : "",
+                           (card.pending.queued || 0) > 0 ? "+" + card.pending.queued : ""].filter(t => t !== "").map(t => "·  " + t).join("  ")
+                    visible: text !== ""
+                    color: card.text.secondary
+                    font.pixelSize: 12
                 }
             }
             Text {

@@ -125,8 +125,11 @@ Item {
     onCardOpenChanged: {
         cardArmed = cardOpen && hover.hovered
         // Fechou sob o mouse (respondeu): o hover não reabre nada até sair.
-        if (!cardOpen)
+        if (!cardOpen) {
             hoverSuppressed = hover.hovered
+            // Reabrir pelo ponto não volta digitando (nem pega o foco sem clique).
+            claudeCardItem.typing = false
+        }
         cardAnim.stop()
         cardAnim.to = cardOpen ? cardTotal : 0
         cardAnim.duration = cardOpen ? cardTotal : 90 * anim.durationScale

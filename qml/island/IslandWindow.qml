@@ -224,13 +224,20 @@ Window {
         interval: 4000
         onTriggered: root.claudeGone = null
     }
+    property var claudeGoneLater: null
     function syncCard() {
         const id = claudePending.id || 0
         if (id === cardId)
             return
-        if (cardId && cardId !== answeredId && cardState !== "" && cardKind !== "done" && cardHere && visible && !expanded) {
-            claudeGone = { sessionId: cardSession, kind: cardKind, project: cardProject }
-            claudeGoneTimer.restart()
+        if (cardId && cardId !== answeredId && cardState !== "" && cardKind !== "done" && cardHere) {
+            const gone = { sessionId: cardSession, kind: cardKind, project: cardProject }
+            // Ilha aberta (ou escondida): o aviso aparece quando ela recolher.
+            if (visible && !expanded) {
+                claudeGone = gone
+                claudeGoneTimer.restart()
+            } else {
+                claudeGoneLater = gone
+            }
         }
         cardId = id
         cardKind = claudePending.kind || ""
@@ -241,6 +248,7 @@ Window {
         if (cardState !== "") {
             claudeGoneTimer.stop()
             claudeGone = null
+            claudeGoneLater = null
             if (claudeDone && claudeDone.sessionId === cardSession) {
                 claudeDoneTimer.stop()
                 claudeDone = null
@@ -259,6 +267,7 @@ Window {
     function openChatOf(sessionId) {
         claudeGoneTimer.stop()
         claudeGone = null
+        claudeGoneLater = null
         Shell.handOffForeground()
         Qt.callLater(() => ClaudeSessions.openChat(sessionId))
     }
@@ -610,6 +619,12 @@ Window {
         if (!expanded) {
             openedByKeyboard = false
             Shell.islandCollapsed()
+            // Soltou enquanto a ilha estava aberta: "Pendente no app" agora.
+            if (claudeGoneLater) {
+                claudeGone = claudeGoneLater
+                claudeGoneLater = null
+                claudeGoneTimer.restart()
+            }
         }
         contentAnim.stop()
         contentAnim.to = expanded ? contentTotal : 0
