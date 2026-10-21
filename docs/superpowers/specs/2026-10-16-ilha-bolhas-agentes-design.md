@@ -1,6 +1,6 @@
 # Ilha com bolhas, Claude Code, estilo flutuante e widgets nas bordas — plano
 
-Data: 2026-10-16 · Status: alinhado · Fases 0 a 5 e 7 feitas (4 só os gráficos) · **Fase 6: mídia num canto da tela feita** · próximos widgets de borda a combinar
+Data: 2026-10-16 · Status: alinhado · Fases 0 a 5 e 7 feitas (4 só os gráficos) · **Fases 4 e 4b feitas na v0.4.0** (ver [2026-10-20-claude-na-ilha-design.md](2026-10-20-claude-na-ilha-design.md)) · **Fase 6: mídia num canto da tela feita** · próximos widgets de borda a combinar
 
 Inspiração: [heyyczer/windows-dynamic-island](https://github.com/heyyczer/windows-dynamic-island)
 (prints colados na conversa: pílula "Waiting for you", painel AI Agents, estilos Dynamic/Windows Island).
@@ -108,7 +108,7 @@ Tipos:
   build). Timeout e sem rodar com tela cheia.
 - Config > Ilha: "Bolha da esquerda" com escolher app (lista da Pesquisa), comando, ou widget.
 
-## Fase 4 — Claude Code na ilha
+## Fase 4 — Claude Code na ilha (4 e 4b feitas na v0.4.0, ver [2026-10-20-claude-na-ilha-design.md](2026-10-20-claude-na-ilha-design.md))
 
 ### Claude Desktop: o que funciona
 
