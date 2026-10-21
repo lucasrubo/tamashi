@@ -94,6 +94,7 @@ Item {
     }
 
     Flickable {
+        id: flick
         anchors.fill: parent
         contentWidth: width
         contentHeight: tab.contentH
@@ -102,10 +103,14 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         Item {
             id: content
+            // Tudo centrado na ilha ou no widget.
+            x: Math.max(0, (flick.width - width) / 2)
             width: tab.panelWidth
             height: tab.contentH
         Grid {
             id: cards
+            anchors.top: sessionList.shown ? sessionList.bottom : parent.top
+            anchors.topMargin: sessionList.shown ? 14 : 0
             anchors.horizontalCenter: parent.horizontalCenter
             columns: tab.compact ? 1 : 2
             spacing: 12
@@ -264,8 +269,7 @@ Item {
         // Sessões do Claude Code agora.
         ClaudeSessionList {
             id: sessionList
-            anchors.top: cards.bottom
-            anchors.topMargin: shown ? 14 : 0
+            anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             tokens: tab.tokens
             panelWidth: tab.panelWidth
@@ -274,7 +278,7 @@ Item {
         // 7 dias, últimas 5 h e o gráfico por dia.
         Item {
             id: history
-            anchors.top: sessionList.shown ? sessionList.bottom : cards.bottom
+            anchors.top: cards.bottom
             anchors.topMargin: 14
             anchors.horizontalCenter: parent.horizontalCenter
             width: tab.panelWidth

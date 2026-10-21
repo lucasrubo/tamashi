@@ -14,6 +14,15 @@ ConfigSection {
                                          { label: "Desligado", value: "off" }]
     readonly property int installState: ClaudeSessions.installState
 
+    // O valor permitido mais perto (empate: o menor), como o clamp do C++.
+    function nearestHold(v) {
+        let best = 0
+        for (const o of [0, 10, 20, 30, 60, 120])
+            if (Math.abs(o - v) < Math.abs(best - v))
+                best = o
+        return best
+    }
+
     // Lista de textos vinda da config (lista do C++: só tem length).
     function list(v) {
         const out = []
@@ -111,7 +120,7 @@ ConfigSection {
         keywords: "claude segurar tempo espera permissão pergunta segundos"
         Segmented {
             options: sec.holdOptions
-            current: sec.value("claude.holdAsk", 20)
+            current: sec.nearestHold(sec.value("claude.holdAsk", 20))
             onPicked: value => sec.set("claude.holdAsk", value)
         }
     }
@@ -121,7 +130,7 @@ ConfigSection {
         keywords: "claude segurar tempo pronto segundos"
         Segmented {
             options: sec.holdOptions
-            current: sec.value("claude.holdDone", 30)
+            current: sec.nearestHold(sec.value("claude.holdDone", 30))
             onPicked: value => sec.set("claude.holdDone", value)
         }
     }
@@ -222,7 +231,8 @@ ConfigSection {
             const seen = ClaudeSessions.sessions
             for (let i = 0; i < seen.length; ++i) {
                 const p = seen[i].project
-                if (p && out.indexOf(p) < 0 && hidden.indexOf(p) < 0)
+                if (p && !out.some(o => o.toLowerCase() === p.toLowerCase())
+                    && !hidden.some(h => h.toLowerCase() === p.toLowerCase()))
                     out.push(p)
             }
             return out

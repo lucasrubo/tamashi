@@ -21,8 +21,37 @@ Item {
     readonly property string glyphKind: cfg.glyph === "tama" ? "tama" : "asterisk"
     readonly property color tint: cfg.color === "theme" ? text.accent : claude
 
+    // Sessões à vista (não escondidas) e por id; o modelo da lista só guarda ids e é
+    // sincronizado no lugar: linha que já existe não é refeita (sem piscar nem reanimar).
     readonly property var rows: ClaudeSessions.sessions.filter(s => !s.hidden)
+    readonly property var byId: {
+        const m = {}
+        for (const s of rows)
+            m[s.id] = s
+        return m
+    }
     readonly property bool shown: showSessions && rows.length > 0
+
+    ListModel { id: rowModel }
+    function syncRows() {
+        const ids = rows.map(s => s.id)
+        for (let i = rowModel.count - 1; i >= 0; --i)
+            if (ids.indexOf(rowModel.get(i).sid) < 0)
+                rowModel.remove(i)
+        for (let i = 0; i < ids.length; ++i) {
+            if (i < rowModel.count && rowModel.get(i).sid === ids[i])
+                continue
+            let from = -1
+            for (let j = i + 1; j < rowModel.count; ++j)
+                if (rowModel.get(j).sid === ids[i]) { from = j; break }
+            if (from >= 0)
+                rowModel.move(from, i, 1)
+            else
+                rowModel.insert(i, { sid: ids[i] })
+        }
+    }
+    onRowsChanged: syncRows()
+    Component.onCompleted: syncRows()
 
     visible: shown
     width: panelWidth
@@ -67,12 +96,12 @@ Item {
             font.letterSpacing: 0.8
         }
         Repeater {
-            model: list.rows
+            model: rowModel
             delegate: Rectangle {
                 id: row
-                required property var modelData
+                required property string sid
                 required property int index
-                readonly property var s: modelData
+                readonly property var s: list.byId[sid] || ({ id: sid, project: "", status: "idle", background: [] })
                 readonly property bool live: s.status === "working" || s.status === "waiting"
                 readonly property var tasks: list.showBackground ? (s.background || []) : []
                 width: body.width
@@ -121,7 +150,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: list.showTime
                         text: list.timeText(row.s)
-                        color: row.live ? list.claude : list.text.secondary
+                        color: row.live ? list.tint : list.text.secondary
                         font.pixelSize: 11
                         font.features: { "tnum": 1 }
                     }
@@ -164,7 +193,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         text: row.s.activity || ""
-                        color: row.s.status === "waiting" ? list.claude : list.text.secondary
+                        color: row.s.status === "waiting" ? list.tint : list.text.secondary
                         font.pixelSize: 12
                     }
                 }
@@ -177,9 +206,11 @@ Item {
                     spacing: 0
                     visible: row.tasks.length > 0
                     Repeater {
-                        model: row.tasks
+                        // Só a contagem: as linhas ficam, os dados mudam no lugar.
+                        model: row.tasks.length
                         delegate: Item {
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: row.tasks[index] || ({ label: "", startedAt: 0 })
                             width: parent.width
                             height: 16
                             Text {
