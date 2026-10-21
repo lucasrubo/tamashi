@@ -243,6 +243,26 @@ int main(int argc, char *argv[])
             CHECK(tr.sessions().first().status == Status::Waiting && tr.sessions().first().activity == "preciso de você");
         }
         {
+            // Stop pendente não segura Waiting
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            tr.apply(ev(Kind::Prompt, "A"));
+            tr.apply(ev(Kind::Stop, "A"));
+            tr.enqueue(ev(Kind::Stop, "A"), 5);
+            tr.apply(ev(Kind::Prompt, "A"));
+            HookEvent pt = ev(Kind::PreTool, "A");
+            pt.toolName = "Edit";
+            tr.apply(pt);
+            CHECK(tr.sessions().first().status == Status::Working);
+            tr.apply(ev(Kind::Prompt, "B"));
+            const quint64 perm = tr.enqueue(ev(Kind::Permission, "B"), 20);
+            tr.enqueue(ev(Kind::Stop, "B"), 5);
+            tr.resolve(perm);
+            for (const Session &s : tr.sessions())
+                if (s.id == "B")
+                    CHECK(s.status == Status::Working);
+        }
+        {
             // background: bash em background, task-notification, subagente, Stop com backgroundTasks
             SessionTracker tr([&] { return t; });
             t = 10;
@@ -274,7 +294,15 @@ int main(int argc, char *argv[])
                                             QJsonObject{{"id", "b2"}, {"status", "completed"}, {"command", "x"}}};
             tr.apply(st);
             CHECK(tr.sessions().first().background.size() == 1 && tr.sessions().first().background.first().label == "servidor");
-            CHECK(tr.sessions().first().activity == "Esperando 1 tarefas" && tr.sessions().first().status == Status::Done);
+            CHECK(tr.sessions().first().activity == "Esperando 1 tarefa" && tr.sessions().first().status == Status::Done);
+            HookEvent st2 = ev(Kind::Stop, "A");
+            st2.backgroundTasks = QJsonArray{QJsonObject{{"id", "b2"}, {"status", "completed"}}};
+            tr.apply(st2);
+            CHECK(tr.sessions().first().activity.isEmpty() && tr.sessions().first().background.isEmpty());
+            st2.backgroundTasks = QJsonArray{QJsonObject{{"id", "b3"}, {"status", "running"}, {"command", "a"}},
+                                             QJsonObject{{"id", "b4"}, {"status", "running"}, {"command", "b"}}};
+            tr.apply(st2);
+            CHECK(tr.sessions().first().activity == "Esperando 2 tarefas");
         }
         {
             SessionTracker tr([&] { return t; });

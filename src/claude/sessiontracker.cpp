@@ -63,6 +63,15 @@ Session &SessionTracker::touch(const HookEvent &e)
     return m_sessions.last();
 }
 
+// só Permission e Question seguram a sessão em Waiting (Stop não)
+bool SessionTracker::hasBlocking(const QString &sessionId) const
+{
+    for (const Pending &p : m_pending)
+        if (p.sessionId == sessionId && p.kind != Kind::Stop)
+            return true;
+    return false;
+}
+
 bool SessionTracker::hasPending(const QString &sessionId) const
 {
     for (const Pending &p : m_pending)
@@ -102,13 +111,13 @@ void SessionTracker::apply(const HookEvent &e)
     }
     case Kind::PreTool:
         if (!inSubagent) {
-            s.status = hasPending(s.id) ? Status::Waiting : Status::Working;
+            s.status = hasBlocking(s.id) ? Status::Waiting : Status::Working;
             s.activity = activityText(e.toolName, e.toolInput);
         }
         break;
     case Kind::PostTool:
         if (!inSubagent) {
-            s.status = hasPending(s.id) ? Status::Waiting : Status::Working;
+            s.status = hasBlocking(s.id) ? Status::Waiting : Status::Working;
             const QString bid = e.toolResponse.value("backgroundTaskId").toString();
             if (!bid.isEmpty()) {
                 closeBg(s, bid);
@@ -152,7 +161,11 @@ void SessionTracker::apply(const HookEvent &e)
                 list.append(b);
             }
             s.background = list;
-            s.activity = QStringLiteral("Esperando %1 tarefas").arg(list.size());
+            if (list.isEmpty())
+                s.activity.clear();
+            else
+                s.activity = list.size() == 1 ? QStringLiteral("Esperando 1 tarefa")
+                                              : QStringLiteral("Esperando %1 tarefas").arg(list.size());
         } else {
             s.activity.clear();
         }
@@ -213,7 +226,7 @@ void SessionTracker::resolve(quint64 id)
         if (m_pending.at(i).id != id)
             continue;
         const Pending p = m_pending.takeAt(i);
-        if (!hasPending(p.sessionId))
+        if (!hasBlocking(p.sessionId))
             for (Session &s : m_sessions)
                 if (s.id == p.sessionId && s.status == Status::Waiting && p.kind != Kind::Stop)
                     s.status = Status::Working;

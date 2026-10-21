@@ -52,6 +52,7 @@ public:
 private:
     Session &touch(const HookEvent &e);
     bool hasPending(const QString &sessionId) const;
+    bool hasBlocking(const QString &sessionId) const;
 
     std::function<qint64()> m_now;
     QList<Session> m_sessions;
