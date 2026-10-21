@@ -47,8 +47,13 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool current: index === Desktops.current
-                readonly property var icons: modelData.icons || []
-                readonly property int extra: (modelData.apps || 0) - icons.length
+                // Até seis lugares em duas fileiras de três: com mais apps,
+                // cinco ícones e o "+N" no sexto (numa terceira fileira ele
+                // saía da mini tela).
+                readonly property int apps: modelData.apps || 0
+                readonly property var allIcons: modelData.icons || []
+                readonly property var icons: apps > 6 ? allIcons.slice(0, 5) : allIcons.slice(0, 6)
+                readonly property int extra: apps - icons.length
                 width: tab.screenW
                 height: tab.cardH
 
@@ -63,7 +68,6 @@ Item {
                     border.color: card.current ? tab.text.accent : Qt.alpha(tab.text.primary, cardArea.containsMouse ? 0.25 : 0.1)
                     Behavior on color { ColorAnimation { duration: 120 } }
 
-                    // Até seis ícones, em três colunas; o resto vira "+N".
                     Grid {
                         anchors.centerIn: parent
                         columns: Math.min(3, Math.max(1, card.icons.length + (card.extra > 0 ? 1 : 0)))
@@ -122,6 +126,33 @@ Item {
                             return
                         tab.done()
                         Desktops.switchTo(card.index)
+                    }
+                }
+                // Fechar a área (os apps dela vão para a vizinha, como no
+                // Windows). Só com mais de uma.
+                Rectangle {
+                    id: closeButton
+                    visible: Desktops.count > 1 && (cardArea.containsMouse || closeArea.containsMouse)
+                    anchors.top: screen.top
+                    anchors.right: screen.right
+                    anchors.margins: 4
+                    width: 18
+                    height: 18
+                    radius: 9
+                    color: closeArea.containsMouse ? Qt.alpha(tab.text.primary, 0.2) : Qt.alpha(tab.text.primary, 0.1)
+                    Text {
+                        anchors.centerIn: parent
+                        text: ""
+                        font.family: tab.iconFont
+                        font.pixelSize: 8
+                        color: tab.text.primary
+                    }
+                    MouseArea {
+                        id: closeArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Desktops.remove(card.index)
                     }
                 }
             }

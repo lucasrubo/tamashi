@@ -259,3 +259,29 @@ void Desktops::add()
     sendCtrlWin('D', 1);
     QTimer::singleShot(400, this, &Desktops::refresh);
 }
+
+void Desktops::remove(int index)
+{
+    if (index < 0 || index >= m_list.size() || m_list.size() < 2 || m_current < 0)
+        return;
+    if (index == m_current) {
+        sendCtrlWin(VK_F4, 1);
+        QTimer::singleShot(400, this, &Desktops::refresh);
+        return;
+    }
+    // Vai até ela, fecha e volta: a atual perde uma posição se estava depois.
+    // O Windows cai na vizinha da esquerda (ou na da direita, que vira a
+    // primeira, se era a primeira).
+    const int back = m_current > index ? m_current - 1 : m_current;
+    const int landed = index > 0 ? index - 1 : 0;
+    sendCtrlWin(index > m_current ? VK_RIGHT : VK_LEFT, qAbs(index - m_current));
+    QTimer::singleShot(400, this, [this, back, landed] {
+        sendCtrlWin(VK_F4, 1);
+        QTimer::singleShot(400, this, [this, back, landed] {
+            refresh();
+            if (back != landed)
+                sendCtrlWin(back > landed ? VK_RIGHT : VK_LEFT, qAbs(back - landed));
+            QTimer::singleShot(400, this, &Desktops::refresh);
+        });
+    });
+}

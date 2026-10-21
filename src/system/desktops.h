@@ -40,6 +40,10 @@ public:
     Q_INVOKABLE void switchTo(int index);
     // Cria uma área nova e vai para ela (Ctrl+Win+D).
     Q_INVOKABLE void add();
+    // Fecha a área `index` (Ctrl+Win+F4 nela); os apps dela vão para a
+    // vizinha, como no Windows. Fechando outra que não a atual, volta para
+    // a atual no fim.
+    Q_INVOKABLE void remove(int index);
 
 signals:
     void changed();
