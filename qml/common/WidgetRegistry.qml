@@ -141,8 +141,10 @@ QtObject {
             return where === "island"
         if (where === "island" || where === "off")
             return true
+        // Na dock: os painéis, as bolhas e a Pesquisa (vira botão); Apps
+        // não, as janelas abertas já são a dock das janelas.
         if (where === "dock")
-            return docksAvailable && (w.kind === "panel" || w.kind === "tabpanel")
+            return docksAvailable && (w.kind === "panel" || w.kind === "tabpanel" || w.kind === "bubble" || id === "search")
         return where === "edge" && (w.kind === "panel" || w.kind === "tabpanel")
     }
     // Texto curto de onde está, para a lista.
@@ -219,6 +221,11 @@ QtObject {
             }
             Config.setValue("shell", "widgets.corners", m)
         } else if (where === "dock") {
+            // A forma da ilha sai: a dock mostra o botão dele.
+            if (w.kind === "tab")
+                Config.setValue("shell", "tabs", Array.from(shell.tabs || []).filter(t => t !== w.tab))
+            if (w.kind === "bubble" && bubbleIndex(id) >= 0)
+                Pins.remove(bubbleIndex(id))
             Docks.placeWidget(id, arg, -1)
         }
         console.info("organizar:", id, "->", where, JSON.stringify(arg || ""))

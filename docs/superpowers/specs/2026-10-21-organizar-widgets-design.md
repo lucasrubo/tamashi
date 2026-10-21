@@ -60,8 +60,10 @@ Sucesso: o usuário abre uma tela, vê a tela dele em miniatura com a ilha, as d
 
 Lugares que cada um aceita (o mapa só acende as zonas válidas para o widget arrastado):
 - painéis (media, notifications, tray, calendar, power, controls, notes, desktops): ilha, borda, dock — a borda já sabe mostrá-los (`EdgeWidget`) e a spec das docks aceita só estes.
-- apps e search: ilha ou desligado (a borda não hospeda essas abas e a Pesquisa precisa de teclado; com docks, as janelas abertas já vivem na dock das janelas). *Minha decisão.*
-- cpu, ram, battery: ilha (bolha) ou desligado (não têm painel para abrir; a spec das docks não os aceita). *Minha decisão.*
+- search: ilha ou dock (na dock vira botão que abre a Pesquisa da ilha); não borda (precisa de teclado).
+- apps: ilha ou desligado (com docks, as janelas abertas já são a dock das janelas).
+- cpu, ram, battery: ilha (bolha) ou dock; não borda (não têm painel para abrir).
+- Indo para a dock, a forma da ilha sai (aba da Pesquisa, bolha); voltando, ela volta.
 
 Os ids são os de `IslandWindow.panelNames` mais `apps`, `search`, `cpu`, `ram`, `battery`. Nomes e glifos que hoje estão duplicados em `IslandWindow.qml` e `BubbleSettings.qml` passam a vir do registro.
 
@@ -92,7 +94,7 @@ Fonte: `docs/superpowers/specs/2026-10-21-docks-design.md` (branch `claude/docks
 
 - `shell.docks = { enabled, windowsDock, list: [{ id, name, screen, edge, offset, attach, behavior, style, shape, iconSize, group, pinned, widgets }] }`.
 - Toda escrita passa pelo singleton C++ `Docks`: `Docks.list`, `Docks.enabled`, `Docks.windowsDock`, `Docks.add(init) → id`, `Docks.remove(id)`, `Docks.set(id, key, value)`, `Docks.setWindowsDock(id)`, `Docks.placeWidget(panel, dockId, index)`, `Docks.widgetDock(panel)`.
-- Nas docks só entram os **painéis** (media, notifications, tray, calendar, power, controls, notes, desktops); `claude` nunca. Então apps, search, cpu, ram e battery ficam entre ilha e desligado (ver catálogo).
+- Nas docks entram os painéis (media, notifications, tray, calendar, power, controls, notes, desktops) mais cpu, ram, battery e search; `claude`, `config` e `apps` nunca (confirmado pela sessão das docks).
 - Um painel numa dock sai de `widgets.corners`; `placeWidget` cuida disso.
 
 Como `Docks` ainda não está na `master` (e não existe nesta branch), o registro testa `typeof Docks !== "undefined"`. Sem ele, o mapa mostra só ilha + bordas e o "+ nova dock" fica escondido; com ele (depois do merge das duas branches), as docks aparecem no mapa e as opções delas abrem ao clicar. Isso só dá para verificar de verdade depois do merge.
