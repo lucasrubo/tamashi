@@ -1,5 +1,7 @@
 #include "holdpolicy.h"
 
+#include <cstdlib>
+
 namespace claude {
 
 QString alertType(Kind kind)
@@ -20,6 +22,21 @@ int holdSeconds(Kind kind, int holdAsk, int holdDone)
     case Kind::Stop: return holdDone;
     default: return 0;
     }
+}
+
+int clampHold(int sec)
+{
+    static const int allowed[] = {0, 10, 20, 30, 60, 120};
+    int best = 0;
+    for (int a : allowed)
+        if (std::abs(a - sec) < std::abs(best - sec))
+            best = a;
+    return best;
+}
+
+bool isLoud(const HoldInput &in)
+{
+    return !in.sessionFocused && !(in.quiet && in.fullscreenApp);
 }
 
 bool shouldHold(const HoldInput &in)

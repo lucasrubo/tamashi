@@ -184,7 +184,9 @@ quint64 SessionTracker::enqueue(const HookEvent &e, int holdSec)
     p.kind = e.kind;
     p.event = e;
     p.holdSec = holdSec;
+    p.queuedAt = m_now();
     m_pending.append(p);
+    syncCurrent();
     for (Session &s : m_sessions)
         if (s.id == e.sessionId && e.kind != Kind::Stop) {
             s.status = Status::Waiting;
@@ -214,10 +216,31 @@ QList<quint64> SessionTracker::expired() const
 {
     QList<quint64> out;
     const qint64 t = m_now();
-    for (const Pending &p : m_pending)
-        if (p.shownAt != 0 && p.shownAt + qint64(p.holdSec) * 1000 <= t)
+    const Pending *cur = current();
+    for (const Pending &p : m_pending) {
+        const qint64 cap = qint64(std::min(p.holdSec + 30, 120)) * 1000;
+        const bool timedOut = p.shownAt != 0 && p.shownAt + qint64(p.holdSec) * 1000 <= t;
+        const bool notShown = cur && cur->id == p.id && p.shownAt == 0 && p.id == m_currentId
+            && t - std::max(p.queuedAt, m_currentSince) >= kShowGraceMs;
+        if (timedOut || notShown || t - p.queuedAt >= cap)
             out.append(p.id);
+    }
     return out;
+}
+
+bool SessionTracker::releaseNow(Kind kind) const
+{
+    return kind == Kind::Stop && current() != nullptr;
+}
+
+void SessionTracker::syncCurrent()
+{
+    const Pending *cur = current();
+    const quint64 id = cur ? cur->id : 0;
+    if (id != m_currentId) {
+        m_currentId = id;
+        m_currentSince = m_now();
+    }
 }
 
 void SessionTracker::resolve(quint64 id)
@@ -226,6 +249,7 @@ void SessionTracker::resolve(quint64 id)
         if (m_pending.at(i).id != id)
             continue;
         const Pending p = m_pending.takeAt(i);
+        syncCurrent();
         if (!hasBlocking(p.sessionId))
             for (Session &s : m_sessions)
                 if (s.id == p.sessionId && s.status == Status::Waiting && p.kind != Kind::Stop)
@@ -239,6 +263,7 @@ void SessionTracker::dropSession(const QString &sessionId)
     m_pending.erase(std::remove_if(m_pending.begin(), m_pending.end(),
                                    [&](const Pending &p) { return p.sessionId == sessionId; }),
                     m_pending.end());
+    syncCurrent();
     m_sessions.erase(std::remove_if(m_sessions.begin(), m_sessions.end(),
                                     [&](const Session &s) { return s.id == sessionId; }),
                      m_sessions.end());

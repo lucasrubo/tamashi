@@ -206,7 +206,62 @@ int main(int argc, char *argv[])
             CHECK(tr.expired() == QList<quint64>({a}));
             tr.resolve(a);
             CHECK(tr.current() && tr.current()->id == b);
+            CHECK(tr.expired().isEmpty()); // b virou o atual agora: tem a folga pra aparecer
+        }
+        {
+            // a ilha não mostrou o atual em 3 s: solta
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            const quint64 a = tr.enqueue(ev(Kind::Permission, "A"), 20);
+            CHECK(tr.current()->queuedAt == 0);
+            t = 2999;
             CHECK(tr.expired().isEmpty());
+            t = 3000;
+            CHECK(tr.expired() == QList<quint64>({a}));
+            tr.markShown(a); // mostrado: volta a valer o hold
+            CHECK(tr.expired().isEmpty());
+        }
+        {
+            // a folga conta de quando virou o atual, não de quando entrou na fila
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            const quint64 a = tr.enqueue(ev(Kind::Permission, "A"), 20);
+            const quint64 b = tr.enqueue(ev(Kind::Permission, "B"), 20);
+            tr.markShown(a);
+            CHECK(tr.expired().isEmpty()); // b não é o atual
+            t = 2500;
+            tr.resolve(a);
+            t = 5499;
+            CHECK(tr.expired().isEmpty());
+            t = 5500;
+            CHECK(tr.expired() == QList<quint64>({b}));
+        }
+        {
+            // teto: min(hold + 30, 120) s na fila, mesmo atrás de outro
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            const quint64 a = tr.enqueue(ev(Kind::Permission, "A"), 120);
+            const quint64 b = tr.enqueue(ev(Kind::Permission, "B"), 20);
+            const quint64 c = tr.enqueue(ev(Kind::Question, "C"), 120);
+            tr.markShown(a);
+            t = 49999;
+            CHECK(tr.expired().isEmpty());
+            t = 50000;
+            CHECK(tr.expired() == QList<quint64>({b}));
+            tr.resolve(b);
+            t = 119999;
+            CHECK(tr.expired().isEmpty());
+            t = 120000;
+            CHECK(tr.expired() == QList<quint64>({a, c})); // a pelo hold, c pelo teto de 120 s
+        }
+        {
+            // "pronto" com outro aviso na ilha sai na hora
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            CHECK(!tr.releaseNow(Kind::Stop));
+            tr.enqueue(ev(Kind::Permission, "A"), 20);
+            CHECK(tr.releaseNow(Kind::Stop));
+            CHECK(!tr.releaseNow(Kind::Permission) && !tr.releaseNow(Kind::Question));
         }
         {
             SessionTracker tr([&] { return t; });
@@ -426,6 +481,22 @@ int main(int argc, char *argv[])
         CHECK(!shouldHold(h)); // evita laço
         h = base; h.kind = Kind::Question;
         CHECK(shouldHold(h));
+
+        CHECK(isLoud(base));
+        h = base; h.sessionFocused = true;
+        CHECK(!isLoud(h));
+        h = base; h.fullscreenApp = true;
+        CHECK(!isLoud(h));
+        h.quiet = false;
+        CHECK(isLoud(h));
+        h = base; h.desktop = true; // Desktop solta mas ainda avisa
+        CHECK(!shouldHold(h) && isLoud(h));
+
+        CHECK(clampHold(0) == 0 && clampHold(10) == 10 && clampHold(20) == 20 && clampHold(30) == 30);
+        CHECK(clampHold(60) == 60 && clampHold(120) == 120);
+        CHECK(clampHold(-5) == 0 && clampHold(4) == 0 && clampHold(6) == 10 && clampHold(15) == 10);
+        CHECK(clampHold(25) == 20 && clampHold(45) == 30 && clampHold(50) == 60 && clampHold(90) == 60);
+        CHECK(clampHold(100) == 120 && clampHold(500) == 120);
 
         const QString desk = "C:\\Program Files\\WindowsApps\\Claude_3.1623.0.0_x64__pzs8sxrjxfjjc\\app\\claude.exe";
         const QString bundled = "C:\\Users\\u\\AppData\\Local\\Claude-Data\\claude_x\\claude-code\\2.1\\a\\claude.exe";

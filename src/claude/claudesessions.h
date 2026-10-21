@@ -63,7 +63,10 @@ signals:
     void liveChanged();
     void pendingChanged();
     void installStateChanged();
-    void attention(const QString &sessionId, const QString &kind);
+    // todo aviso que espera (permission|question|done), mesmo solto na hora, menos modo "off" e
+    // projeto escondido; loud = false com a janela da sessão em foco ou Silêncio + tela cheia
+    // (aí sem som nem pulso)
+    void attention(const QString &sessionId, const QString &kind, bool loud);
 
 private:
     struct Waiter {

@@ -244,8 +244,8 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
     claude::HoldInput in;
     in.kind = e.kind;
     in.mode = cfg.value(QStringLiteral("alerts")).toMap().value(type, QStringLiteral("open")).toString();
-    in.holdSec = claude::holdSeconds(e.kind, cfg.value(QStringLiteral("holdAsk"), 20).toInt(),
-                                     cfg.value(QStringLiteral("holdDone"), 30).toInt());
+    in.holdSec = claude::holdSeconds(e.kind, claude::clampHold(cfg.value(QStringLiteral("holdAsk"), 20).toInt()),
+                                     claude::clampHold(cfg.value(QStringLiteral("holdDone"), 30).toInt()));
     in.quiet = cfg.value(QStringLiteral("quiet"), true).toBool();
     in.fullscreenApp = Shell::instance() && Shell::instance()->fullscreenApp();
     in.hiddenProject = hiddenProject(cfg, claude::projectName(e.cwd));
@@ -256,9 +256,9 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
     in.stopHookActive = e.stopHookActive;
 
     if (in.mode != QLatin1String("off") && !in.hiddenProject)
-        emit attention(e.sessionId, type);
+        emit attention(e.sessionId, type, claude::isLoud(in));
 
-    if (!claude::shouldHold(in)) {
+    if (!claude::shouldHold(in) || m_tracker.releaseNow(e.kind)) {
         writeOutput(socket, {});
         publish();
         return;
@@ -374,7 +374,8 @@ void ClaudeSessions::openChat(const QString &sessionId)
         return;
     // fora do handler do QML: trocar o foco roda um laço de mensagens
     QTimer::singleShot(0, this, [ancestors] {
-        WindowSearch f{ancestors, exePaths(ancestors)};
+        const QList<qint64> chain = fullChain(ancestors);
+        WindowSearch f{chain, exePaths(chain)};
         EnumWindows(findSessionWindow, reinterpret_cast<LPARAM>(&f));
         if (f.found)
             WindowList::bringToFront(f.found);

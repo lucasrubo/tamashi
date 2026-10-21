@@ -13,6 +13,8 @@ namespace claude {
 QString alertType(Kind kind);
 // Permissão/pergunta → holdAsk, Stop → holdDone, resto 0.
 int holdSeconds(Kind kind, int holdAsk, int holdDone);
+// holdAsk/holdDone da config no conjunto {0, 10, 20, 30, 60, 120}: o mais perto (empate → o menor).
+int clampHold(int sec);
 
 struct HoldInput {
     Kind kind = Kind::Unknown;
@@ -29,6 +31,8 @@ struct HoldInput {
 
 // false = soltar na hora (sem decisão).
 bool shouldHold(const HoldInput &in);
+// Pulso/som fazem sentido: false com a janela da sessão em foco ou Silêncio + tela cheia.
+bool isLoud(const HoldInput &in);
 
 // Caminhos dos exes dos ancestrais, do pai à raiz. Desktop = um claude.exe da pasta do
 // app (WindowsApps\Claude_ / AnthropicClaude) ou um claude.exe acima do primeiro
