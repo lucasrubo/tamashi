@@ -39,17 +39,20 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                const c = width / 2, r = width / 2, w = r * 0.17
+                const c = width / 2, r = width / 2
+                // Ponta: uma bolinha de raio b no fim de um cabo que afina até o centro.
+                const b = r * 0.2, cy = -r + b, a = 0.45
                 ctx.fillStyle = g.tint
                 for (let k = 0; k < 8; ++k) {
                     ctx.save()
                     ctx.translate(c, c)
                     ctx.rotate(k * Math.PI / 4)
                     ctx.beginPath()
-                    // Gota: fina no centro, redonda na ponta.
-                    ctx.moveTo(0, -r * 0.1)
-                    ctx.bezierCurveTo(w * 0.5, -r * 0.4, w * 1.25, -r * 0.88, 0, -r)
-                    ctx.bezierCurveTo(-w * 1.25, -r * 0.88, -w * 0.5, -r * 0.4, 0, -r * 0.1)
+                    // Gota: fina no centro, gordinha e redonda na ponta.
+                    ctx.moveTo(0, -r * 0.08)
+                    ctx.quadraticCurveTo(b * 0.25, -r * 0.4, b * Math.cos(a), cy + b * Math.sin(a))
+                    ctx.arc(0, cy, b, a, Math.PI - a, true)
+                    ctx.quadraticCurveTo(-b * 0.25, -r * 0.4, 0, -r * 0.08)
                     ctx.fill()
                     ctx.restore()
                 }
