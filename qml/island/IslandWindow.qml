@@ -405,7 +405,8 @@ Window {
         const seen = []
         for (const sp of spots) {
             // Versão anterior: um painel por lugar (texto, não lista).
-            const list = nameList(m[sp]).filter(p => panelNames[p] && seen.indexOf(p) < 0)
+            // Desligados (Organizar widgets) não aparecem em lugar nenhum.
+            const list = nameList(m[sp]).filter(p => panelNames[p] && seen.indexOf(p) < 0 && WidgetRegistry.offList.indexOf(p) < 0)
             seen.push(...list)
             if (list.length > 0)
                 out[sp] = list
@@ -462,24 +463,9 @@ Window {
     // `screen` (Estender; vazio = a desta janela). Se já há painéis lá,
     // ele entra embaixo deles (empilha).
     function dock(panel, spot, screen) {
-        if (besideList.indexOf(panel) >= 0)
-            Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
-        const m = {}
-        for (const sp in allCorners) {
-            const list = allCorners[sp].filter(p => p !== panel)
-            if (list.length > 0)
-                m[sp] = list
-        }
-        if (spot !== "")
-            m[spot] = (m[spot] || []).concat([panel])
         const where = extend && spot !== "" ? (screen || homeScreen) : ""
-        console.info("enviar:", panel, "->", spot === "" ? "ilha" : spot, where, JSON.stringify(m))
-        if (where !== "") {
-            const sc = Object.assign({}, panelScreens)
-            sc[panel] = where
-            Config.setValue("shell", "widgets.screens", sc)
-        }
-        Config.setValue("shell", "widgets.corners", m)
+        if (!WidgetRegistry.moveTo(panel, spot === "" ? "island" : "edge", { spot: spot, screen: where }))
+            return
         // Mostra onde ficou: o painel abre lá por um instante, e a pílula diz.
         const names = sendMenu.cornerNames
         peek("", panelNames[panel] + (spot === "" ? " voltou para a ilha" : " → " + names[spot].toLowerCase()), "", "")
@@ -497,6 +483,9 @@ Window {
         return family ? family.windowList() : [root]
     }
     function openSendMenu(panel, x, y) {
+        // Claude fica sempre na ilha: só tem menu se uma config antiga o pôs na borda.
+        if (!WidgetRegistry.movable(panel) && cornerOf(panel) === "")
+            return
         sendMenu.openFor(panel, x, y)
     }
     readonly property bool sendMenuOpen: sendMenu.visible
@@ -706,6 +695,14 @@ Window {
     }
     NotesWindow {
         id: notesWindow
+        host: root
+    }
+    // Organizar widgets: janela própria por cima da ilha (a ilha não muda).
+    function openOrganize() {
+        organizeWindow.openOver()
+    }
+    OrganizeWindow {
+        id: organizeWindow
         host: root
     }
     // Abre a ilha na aba Notas (a janela de tela cheia minimizou de volta).
@@ -985,6 +982,8 @@ Window {
                                                && !(t === "Notas" && root.dockedPanels.indexOf("notes") >= 0)
                                                && !(t === "Áreas de trabalho" && root.dockedPanels.indexOf("desktops") >= 0))
             onNotesPopOut: path => root.openNotesWindow(path, "")
+            onOrganizeRequested: Qt.callLater(root.openOrganize)
+            organizeOpen: organizeWindow.visible
             shell: Config.shell
             expanded: root.expanded
             contentT: root.contentT
@@ -995,7 +994,8 @@ Window {
             clockSeconds: root.clockSeconds
             notifyOn: root.notifyOn
             edgeInset: root.floating ? root.floatGap : root.islandSideT
-            docked: root.dockedPanels
+            // Fora da ilha ou desligado: o botão some daqui.
+            docked: root.dockedPanels.concat(WidgetRegistry.offList)
             onSendRequested: (panel, x, y) => root.openSendMenu(panel, x, y)
             onDockedOpenRequested: panel => root.openDocked(panel, false)
             // Notificações fora da ilha: o resumo não abre a ilha no hover

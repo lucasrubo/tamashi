@@ -42,10 +42,10 @@ Window {
         "bottom-left": "Canto inferior esquerdo", "bottom": "Embaixo, no meio", "bottom-right": "Canto inferior direito"
     })
     // Abaixo da mini tela, já fora da ilha: virar botão e voltar para ela.
-    readonly property var actions: current === "" ? [] : [
+    readonly property var actions: (current === "" ? [] : [
         { corner: "#button", label: isButton ? "Virar painel" : "Virar botão", glyph: isButton ? "" : "" },
         { corner: "", label: "Voltar para a ilha", glyph: "\uE80F" }
-    ]
+    ]).concat([{ corner: "#organize", label: "Organizar widgets…", glyph: "" }])
     // Casa sob o mouse na mini tela ("" = nenhuma): a linha de baixo diz
     // que lugar é e quem já está lá (o painel entra junto, empilhado).
     property string hoverSpot: ""
@@ -249,7 +249,9 @@ Window {
                         hoverEnabled: true
                         onClicked: {
                             menu.visible = false
-                            if (parent.modelData.corner === "#button")
+                            if (parent.modelData.corner === "#organize")
+                                Qt.callLater(menu.host.openOrganize)
+                            else if (parent.modelData.corner === "#button")
                                 menu.host.setButton(menu.panel, !menu.isButton)
                             else
                                 menu.host.dock(menu.panel, parent.modelData.corner)

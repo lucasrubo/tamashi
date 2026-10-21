@@ -65,6 +65,9 @@ Item {
         return v === undefined ? fallback : v
     }
 
+    // Botão "Organizar widgets": a janela própria abre por cima da ilha.
+    signal organizeRequested()
+
     // Feedback aberto: a ilha aceita teclado (ver Island.interactive).
     property bool feedbackOpen: false
     property string feedbackKind: "bug"
