@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
 import { pageMeta } from '@/lib/site';
 import { RECURSOS } from '@/content/recursos';
-import { DemoVideo } from '@/components/DemoVideo';
-import { IslandDemo } from '@/components/IslandDemo';
 
 export const metadata: Metadata = pageMeta('/recursos');
 
@@ -21,29 +19,19 @@ export default function RecursosPage() {
       </nav>
 
       <div className="mt-block">
-        {RECURSOS.map((r) => {
-          const stage = (
-            <div className="rounded-island bg-surface p-4 sm:p-8">
-              <IslandDemo scene={{ expanded: true, tab: r.tab }} />
+        {RECURSOS.map((r) => (
+          <section key={r.id} id={r.id} aria-labelledby={`${r.id}-titulo`} className="grid scroll-mt-24 gap-x-12 gap-y-4 border-t border-line py-12 md:grid-cols-4">
+            <h2 id={`${r.id}-titulo`} className="text-title font-semibold">{r.title}</h2>
+            <div className="md:col-span-3">
+              <p className="max-w-text text-muted">{r.text}</p>
+              {r.bullets.length > 0 && (
+                <ul className="mt-4 max-w-text list-disc space-y-1.5 pl-5 marker:text-accent">
+                  {r.bullets.map((b) => <li key={b}>{b}</li>)}
+                </ul>
+              )}
             </div>
-          );
-          return (
-            <section key={r.id} id={r.id} aria-labelledby={`${r.id}-titulo`} className="grid scroll-mt-24 gap-x-12 gap-y-4 border-t border-line py-12 md:grid-cols-4">
-              <h2 id={`${r.id}-titulo`} className="text-title font-semibold">{r.title}</h2>
-              <div className="md:col-span-3">
-                <p className="max-w-text text-muted">{r.text}</p>
-                {r.bullets.length > 0 && (
-                  <ul className="mt-4 max-w-text list-disc space-y-1.5 pl-5 marker:text-accent">
-                    {r.bullets.map((b) => <li key={b}>{b}</li>)}
-                  </ul>
-                )}
-                {(r.take || r.tab) && (
-                  <div className="mt-8">{r.take ? <DemoVideo take={r.take} fallback={stage} /> : stage}</div>
-                )}
-              </div>
-            </section>
-          );
-        })}
+          </section>
+        ))}
       </div>
     </div>
   );
