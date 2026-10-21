@@ -4,7 +4,7 @@ const { requireAdmin, adminRpc } = vi.hoisted(() => ({ requireAdmin: vi.fn(), ad
 vi.mock('@/lib/admin/guard', () => ({ requireAdmin, adminRpc }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-const { liberarUsuario, atualizarFeedback } = await import('./actions');
+const { liberarUsuario, atualizarFeedback, criarBacklog, atualizarBacklog } = await import('./actions');
 const ID = '0b6f2c1e-6a1b-4f7e-9c1d-2a3b4c5d6e7f';
 
 describe('liberarUsuario', () => {
@@ -72,5 +72,40 @@ describe('atualizarFeedback', () => {
     expect((await atualizarFeedback(1, 'resolvido', '9.9.9')).message).toBe('Essa versão não foi publicada.');
     expect((await atualizarFeedback(1, 'lido', '')).message).toBe('Feedback não encontrado.');
     expect((await atualizarFeedback(1, 'lido', '')).message).toBe('Não deu para salvar agora.');
+  });
+});
+
+describe('backlog', () => {
+  beforeEach(() => {
+    requireAdmin.mockReset();
+    adminRpc.mockReset();
+  });
+
+  it('quem não é admin não cria nem muda item', async () => {
+    requireAdmin.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;404'));
+    await expect(criarBacklog('x', '', 'tarefa', null)).rejects.toThrow();
+    await expect(atualizarBacklog(1, 'feito', '')).rejects.toThrow();
+    expect(adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('entrada inválida não vai ao banco', async () => {
+    requireAdmin.mockResolvedValue({});
+    expect((await criarBacklog('  ', '', 'tarefa', null)).message).toBe('Dê um título de até 200 caracteres.');
+    expect((await criarBacklog('x', 'n'.repeat(4001), 'tarefa', null)).message).toBe('As notas passam de 4000 caracteres.');
+    expect((await criarBacklog('x', '', 'outro', null)).message).toBe('Tipo inválido.');
+    expect((await criarBacklog('x', '', 'bug', 0)).message).toBe('Feedback não encontrado.');
+    expect((await atualizarBacklog(1, 'resolvido', '')).message).toBe('Status inválido.');
+    expect(adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('cria do feedback e a versão só vai junto com feito', async () => {
+    requireAdmin.mockResolvedValue({});
+    adminRpc.mockResolvedValueOnce('ja_no_backlog').mockResolvedValue('ok');
+    expect((await criarBacklog('a ilha some', '', 'bug', 7)).message).toBe('Esse feedback já está no backlog.');
+    expect(adminRpc).toHaveBeenCalledWith({}, 'admin_backlog_criar', { p_titulo: 'a ilha some', p_notas: '', p_tipo: 'bug', p_feedback: 7 });
+    expect((await atualizarBacklog(3, 'fazendo', '0.4.3')).ok).toBe(true);
+    expect(adminRpc).toHaveBeenLastCalledWith({}, 'admin_backlog_status', { p_id: 3, p_status: 'fazendo', p_versao: '' });
+    await atualizarBacklog(3, 'feito', ' 0.4.3 ');
+    expect(adminRpc).toHaveBeenLastCalledWith({}, 'admin_backlog_status', { p_id: 3, p_status: 'feito', p_versao: '0.4.3' });
   });
 });

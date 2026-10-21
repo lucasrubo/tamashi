@@ -118,7 +118,7 @@ export default async function AdminPage() {
         )}
       </Bloco>
 
-      <Bloco titulo="Feedback" href="/admin/feedback"
+      <Bloco titulo="Feedback" href="/admin/backlog/feedback"
         nota={fbTotal > 0 ? `${fbTotal.toLocaleString('pt-BR')} ${fbTotal === 1 ? 'feedback enviado' : 'feedbacks enviados'}.` : undefined}>
         {feedback === null ? (
           <p role="alert" className="text-danger">{ERRO}</p>

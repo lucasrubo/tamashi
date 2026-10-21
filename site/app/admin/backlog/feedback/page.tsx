@@ -4,6 +4,9 @@ import { fatiasPizza } from '@/lib/admin/periodos';
 import { isStatusFeedback, NOME_STATUS, STATUS_FEEDBACK } from '@/lib/admin/feedback';
 import { Pizza } from '@/components/admin/Pizza';
 import { FeedbackStatus } from '@/components/admin/FeedbackStatus';
+import { BacklogAbas } from '@/components/admin/BacklogAbas';
+import { BacklogNovo } from '@/components/admin/BacklogNovo';
+import { isStatusBacklog, NOME_STATUS_BACKLOG, tituloDoFeedback } from '@/lib/admin/backlog';
 
 type Linha = { dimensao: string; valor: string; total: number | string };
 type Feedback = {
@@ -21,6 +24,7 @@ const FILTROS: { valor: string; nome: string }[] = [
   { valor: 'todos', nome: 'Todos' },
   ...STATUS_FEEDBACK.map((s) => ({ valor: s, nome: NOME_STATUS[s] })),
 ];
+const nomeBacklog = (s: string | undefined) => (isStatusBacklog(s) ? NOME_STATUS_BACKLOG[s] : s);
 const um = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
 const diaBr = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
@@ -29,7 +33,7 @@ function linkPagina(filtro: string, pagina: number): string {
   if (filtro !== 'abertos') q.set('status', filtro);
   if (pagina > 1) q.set('pagina', String(pagina));
   const s = q.toString();
-  return s ? `/admin/feedback?${s}` : '/admin/feedback';
+  return s ? `/admin/backlog/feedback?${s}` : '/admin/backlog/feedback';
 }
 
 export default async function FeedbackPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -42,13 +46,18 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
   let linhas: { dimensao: string; valor: string; total: number }[] | null = null;
   let lista: Feedback[] | null = null;
   let versoes: string[] = [];
-  const [resumo, itens, rels] = await Promise.allSettled([
+  // feedback que já virou item: o status do item no lugar do botão
+  const noBacklog = new Map<number, string>();
+  const [resumo, itens, rels, backlog] = await Promise.allSettled([
     adminRpc<Linha[] | null>(supabase, 'admin_feedback_resumo'),
     adminRpc<Feedback[] | null>(supabase, 'admin_feedback_lista', {
       p_status: filtro, p_limite: POR_PAGINA, p_offset: (pagina - 1) * POR_PAGINA,
     }),
     adminRpc<{ version: string }[] | null>(supabase, 'admin_feedback_versoes'),
+    adminRpc<{ feedback_id: number | string | null; status: string }[] | null>(supabase, 'admin_backlog_lista', { p_status: 'todos' }),
   ]);
+  if (backlog.status === 'fulfilled')
+    for (const b of backlog.value ?? []) if (b.feedback_id !== null) noBacklog.set(Number(b.feedback_id), b.status);
   if (resumo.status === 'fulfilled')
     linhas = (resumo.value ?? []).map((l) => ({ dimensao: l.dimensao, valor: l.valor, total: Number(l.total) }));
   if (itens.status === 'fulfilled') lista = itens.value ?? [];
@@ -69,8 +78,9 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
+      <BacklogAbas atual="/admin/backlog/feedback" />
       <div>
-        <h2 className="text-title font-semibold">Feedback</h2>
+        <h2 className="text-title font-semibold">Feedbacks</h2>
         {linhas !== null && total > 0 && (
           <p className="mt-1 text-small text-muted">
             {total.toLocaleString('pt-BR')} {total === 1 ? 'feedback enviado' : 'feedbacks enviados'}
@@ -143,9 +153,16 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
                     </a>
                   )}
                 </div>
-                <div className="shrink-0">
+                <div className="flex shrink-0 flex-col items-end gap-2">
                   {isStatusFeedback(x.status) && (
                     <FeedbackStatus id={Number(x.id)} status={x.status} versao={x.fixed_in ?? ''} versoes={versoes} />
+                  )}
+                  {noBacklog.has(Number(x.id)) ? (
+                    <Link href="/admin/backlog?status=todos" className="text-small text-muted hover:text-accent">
+                      No backlog: {nomeBacklog(noBacklog.get(Number(x.id)))}
+                    </Link>
+                  ) : backlog.status === 'fulfilled' && (
+                    <BacklogNovo feedbackId={Number(x.id)} titulo={tituloDoFeedback(x.message)} tipo={x.kind === 'bug' ? 'bug' : 'ideia'} />
                   )}
                 </div>
               </li>
