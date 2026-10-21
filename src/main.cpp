@@ -7,6 +7,7 @@
 #include "shell/pins.h"
 #include "account/account.h"
 #include "claude/claudesessions.h"
+#include "claude/hookinstaller.h"
 #include "notes/mcpserver.h"
 #include "notes/notes.h"
 #include "media/mediaservice.h"
@@ -18,6 +19,7 @@
 #include "shell/watchdog.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QGuiApplication>
 #include <QImage>
 #include <QQmlApplicationEngine>
@@ -243,6 +245,18 @@ int main(int argc, char *argv[])
         Config config(nullptr);
         Pins::toggle(path);
         return 0;
+    }
+    // --claude-hooks off [settings.json]: o desinstalador tira os hooks do Tamashi do
+    // ~/.claude/settings.json (senão o Claude roda um exe que não existe mais). Arquivo
+    // ilegível não é tocado (código 1). O caminho opcional é para testar sem o arquivo real.
+    if (argc >= 3 && qstrcmp(argv[1], "--claude-hooks") == 0) {
+        if (qstrcmp(argv[2], "off") != 0)
+            return 1;
+        QCoreApplication app(argc, argv);
+        const QString path = argc >= 4 ? QString::fromLocal8Bit(argv[3])
+                                       : QDir::homePath() + QStringLiteral("/.claude/settings.json");
+        const claude::RemoveResult r = claude::removeHooksFile(path);
+        return r == claude::RemoveResult::Removed || r == claude::RemoveResult::Unchanged ? 0 : 1;
     }
     // --autostart on|off: liga ou desliga o Iniciar com o Windows.
     if (argc >= 3 && qstrcmp(argv[1], "--autostart") == 0) {

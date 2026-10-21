@@ -21,6 +21,7 @@
 
 #include <iterator>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -143,21 +144,27 @@ ClaudeSessions::ClaudeSessions(QObject *parent)
     if (!m_server.listen(QStringLiteral("tamashi-claude")))
         qWarning() << "claude: pipe não abriu:" << m_server.errorString();
 
+    // só roda com sessões ou avisos (ensureTimer no handleLine; o tick para quando esvazia)
     m_timer.setInterval(500);
     m_timer.callOnTimeout(this, &ClaudeSessions::tick);
-    m_timer.start();
     refreshInstallState();
 }
 
 ClaudeSessions::~ClaudeSessions()
 {
     m_timer.stop();
-    for (auto it = m_waiters.begin(); it != m_waiters.end(); ++it) {
-        writeOutput(it->socket, {});
-        for (void *h : std::as_const(it->watch))
+    // Nenhum sinal volta pra cá daqui em diante: o disconnectFromServer do writeOutput emite
+    // disconnected na hora, e o handler apagaria o waiter em uso (e fecharia os handles de novo).
+    // Os sockets são filhos do servidor e morrem com ele, depois deste corpo.
+    m_server.disconnect(this);
+    for (QLocalSocket *socket : m_server.findChildren<QLocalSocket *>())
+        socket->disconnect(this);
+    const QHash<quint64, Waiter> waiters = std::exchange(m_waiters, {});
+    for (const Waiter &w : waiters) {
+        for (void *h : w.watch)
             CloseHandle(h);
+        writeOutput(w.socket, {}); // sem decisão: o Claude mostra o diálogo dele
     }
-    m_waiters.clear();
     m_server.close();
     m_pool.waitForDone(2000);
     if (s_instance == this)
@@ -214,6 +221,11 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
     QJsonObject payload = msg.value(QStringLiteral("payload")).toObject();
     payload.insert(QStringLiteral("ancestors"), msg.value(QStringLiteral("ancestors")));
     const bool wait = msg.value(QStringLiteral("wait")).toBool();
+    // recibo na hora: o cliente só espera a resposta longa se o Tamashi não está travado
+    if (wait) {
+        socket->write("+");
+        socket->flush();
+    }
     const claude::HookEvent e =
         claude::parseHook(QJsonDocument(payload).toJson(QJsonDocument::Compact), msg.value(QStringLiteral("event")).toString());
 
@@ -225,6 +237,7 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
         return;
     }
 
+    ensureTimer();
     const bool desktop = desktopFor(e);
     m_tracker.apply(e);
     if (e.kind == claude::Kind::SessionEnd)
@@ -250,7 +263,8 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
     in.fullscreenApp = Shell::instance() && Shell::instance()->fullscreenApp();
     in.hiddenProject = hiddenProject(cfg, claude::projectName(e.cwd));
     const QList<qint64> chain = fullChain(e.ancestors);
-    in.sessionFocused = claude::sessionFocused(foregroundPid(), chain, exePaths(chain));
+    const QStringList paths = exePaths(chain);
+    in.sessionFocused = claude::sessionFocused(foregroundPid(), chain, paths);
     in.desktop = desktop;
     in.interactiveDesktop = cfg.value(QStringLiteral("interactiveDesktop"), false).toBool();
     in.stopHookActive = e.stopHookActive;
@@ -274,6 +288,8 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
     w.socket = socket;
     w.sessionId = e.sessionId;
     w.event = e;
+    w.chain = chain;
+    w.paths = paths;
     for (int i = 0; i < e.ancestors.size() && i < kWatchAncestors; ++i) {
         HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, DWORD(e.ancestors.at(i)));
         if (!h)
@@ -397,30 +413,58 @@ QString ClaudeSessions::settingsPath() const
     return QDir::homePath() + QStringLiteral("/.claude/settings.json");
 }
 
+namespace {
+const char kUnreadable[] = "Não deu para ler o ~/.claude/settings.json (JSON inválido ou arquivo bloqueado). "
+                           "Nada foi alterado.";
+const char kUnwritable[] = "Não deu para gravar o ~/.claude/settings.json.";
+}
+
 void ClaudeSessions::install()
 {
     bool ok = false;
     const QJsonObject settings = claude::readSettings(settingsPath(), &ok);
     if (!ok) {
-        qWarning() << "claude: settings.json inválido, hooks não instalados";
-        return;
-    }
-    if (!claude::writeSettings(settingsPath(), claude::installHooks(settings, hookExe())))
+        qWarning() << "claude: settings.json ilegível, hooks não instalados";
+        setInstallError(QString::fromUtf8(kUnreadable));
+    } else if (!claude::writeSettings(settingsPath(), claude::installHooks(settings, hookExe()))) {
         qWarning() << "claude: não gravou o settings.json";
+        setInstallError(QString::fromUtf8(kUnwritable));
+    } else {
+        setInstallError({});
+    }
     refreshInstallState();
 }
 
 void ClaudeSessions::uninstall()
 {
-    bool ok = false;
-    const QJsonObject settings = claude::readSettings(settingsPath(), &ok);
-    if (!ok) {
-        qWarning() << "claude: settings.json inválido, hooks não removidos";
-        return;
-    }
-    if (!claude::writeSettings(settingsPath(), claude::removeHooks(settings)))
+    switch (claude::removeHooksFile(settingsPath())) {
+    case claude::RemoveResult::Unreadable:
+        qWarning() << "claude: settings.json ilegível, hooks não removidos";
+        setInstallError(QString::fromUtf8(kUnreadable));
+        break;
+    case claude::RemoveResult::WriteFailed:
         qWarning() << "claude: não gravou o settings.json";
+        setInstallError(QString::fromUtf8(kUnwritable));
+        break;
+    default:
+        setInstallError({});
+        break;
+    }
     refreshInstallState();
+}
+
+void ClaudeSessions::setInstallError(const QString &error)
+{
+    if (error == m_installError)
+        return;
+    m_installError = error;
+    emit installErrorChanged();
+}
+
+void ClaudeSessions::ensureTimer()
+{
+    if (!m_timer.isActive())
+        m_timer.start();
 }
 
 void ClaudeSessions::refreshInstallState()
@@ -441,6 +485,17 @@ void ClaudeSessions::tick()
 {
     for (quint64 id : m_tracker.expired())
         reply(id, {});
+
+    // a pessoa foi pra janela da sessão com o aviso na ilha: solta (o Claude mostra o dele)
+    if (!m_waiters.isEmpty()) {
+        const qint64 fg = foregroundPid();
+        QList<quint64> focused;
+        for (auto it = m_waiters.cbegin(); it != m_waiters.cend(); ++it)
+            if (claude::sessionFocused(fg, it->chain, it->paths))
+                focused.append(it.key());
+        for (quint64 id : std::as_const(focused))
+            reply(id, {});
+    }
 
     // processo da sessão morreu com um aviso pendente: solta e tira a sessão
     QStringList dead;
@@ -469,6 +524,8 @@ void ClaudeSessions::tick()
 
     refreshContext();
     publish();
+    if (m_waiters.isEmpty() && m_tracker.sessions().isEmpty())
+        m_timer.stop();
 }
 
 void ClaudeSessions::refreshContext()

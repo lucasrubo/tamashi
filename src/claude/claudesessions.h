@@ -34,6 +34,8 @@ class ClaudeSessions : public QObject
     //  command, file, questions, summary, holdSec, shownAt, queued}
     Q_PROPERTY(QVariantMap pending READ pending NOTIFY pendingChanged)
     Q_PROPERTY(InstallState installState READ installState NOTIFY installStateChanged)
+    // por que o último Instalar/Remover falhou (vazio = deu certo)
+    Q_PROPERTY(QString installError READ installError NOTIFY installErrorChanged)
 
 public:
     enum InstallState { Missing, Installed, Outdated };
@@ -49,6 +51,7 @@ public:
     QVariantMap live() const { return m_live; }
     QVariantMap pending() const { return m_pending; }
     InstallState installState() const { return m_installState; }
+    QString installError() const { return m_installError; }
 
     Q_INVOKABLE void shown(quint64 id);
     Q_INVOKABLE void answerPermission(quint64 id, const QString &choice); // allow|always|deny
@@ -58,12 +61,14 @@ public:
     Q_INVOKABLE void openChat(const QString &sessionId);
     Q_INVOKABLE void install();
     Q_INVOKABLE void uninstall();
+    Q_INVOKABLE void refreshInstallState(); // relê o settings.json (Config > Claude aberta)
 
 signals:
     void sessionsChanged();
     void liveChanged();
     void pendingChanged();
     void installStateChanged();
+    void installErrorChanged();
     // todo aviso que espera (permission|question|done), mesmo solto na hora, menos modo "off" e
     // projeto escondido; loud = false com a janela da sessão em foco ou Silêncio + tela cheia
     // (aí sem som nem pulso)
@@ -77,6 +82,8 @@ private:
         QString sessionId;
         claude::HookEvent event;
         QList<void *> watch; // handles dos ancestrais próximos: um morreu = sessão caiu
+        QList<qint64> chain;  // cadeia de processos da sessão e os exes dela: janela em foco = solta
+        QStringList paths;
     };
     struct Context {
         double ratio = 0;
@@ -92,7 +99,8 @@ private:
     void tick();
     void refreshContext();
     void publish();
-    void refreshInstallState();
+    void setInstallError(const QString &error);
+    void ensureTimer();
     bool desktopFor(const claude::HookEvent &e);
     QString hookExe() const;
     QString settingsPath() const;
@@ -109,6 +117,7 @@ private:
     QVariantList m_sessionsList;
     QVariantMap m_live, m_pending;
     InstallState m_installState = Missing;
+    QString m_installError;
 
     static ClaudeSessions *s_instance;
 };

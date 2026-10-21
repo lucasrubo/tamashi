@@ -6,6 +6,7 @@
 #include "claude/sessiontracker.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -264,6 +265,35 @@ int main(int argc, char *argv[])
             CHECK(!tr.releaseNow(Kind::Permission) && !tr.releaseNow(Kind::Question));
         }
         {
+            // card na tela é fixo: Pergunta mostrada, chega Permissão -> segue a Pergunta
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            const quint64 q = tr.enqueue(ev(Kind::Question, "A"), 20);
+            tr.markShown(q);
+            t = 1000;
+            const quint64 perm = tr.enqueue(ev(Kind::Permission, "B"), 20);
+            CHECK(tr.current() && tr.current()->id == q);
+            tr.markShown(perm); // não é o atual: ignorado
+            CHECK(tr.current()->id == q);
+            CHECK(tr.current()->shownAt == 1);
+            t = 5000;
+            CHECK(tr.expired().isEmpty()); // a Permissão espera sem a folga de 3 s correr
+            tr.resolve(q);
+            CHECK(tr.current() && tr.current()->id == perm && tr.current()->shownAt == 0);
+            t = 7999;
+            CHECK(tr.expired().isEmpty());
+            t = 8000;
+            CHECK(tr.expired() == QList<quint64>({perm}));
+        }
+        {
+            // sem nada mostrado, a prioridade manda (Permissão passa a Pergunta da fila)
+            SessionTracker tr([&] { return t; });
+            t = 0;
+            tr.enqueue(ev(Kind::Question, "A"), 20);
+            const quint64 perm = tr.enqueue(ev(Kind::Permission, "B"), 20);
+            CHECK(tr.current()->id == perm);
+        }
+        {
             SessionTracker tr([&] { return t; });
             t = 0;
             tr.enqueue(ev(Kind::Stop, "B"), 5);
@@ -360,6 +390,15 @@ int main(int argc, char *argv[])
                                              QJsonObject{{"id", "b4"}, {"status", "running"}, {"command", "b"}}};
             tr.apply(st2);
             CHECK(tr.sessions().first().activity == "Esperando 2 tarefas");
+            // Stop sem background_tasks: limpa (sem linhas velhas no "Agora")
+            tr.apply(ev(Kind::Stop, "A"));
+            CHECK(tr.sessions().first().background.isEmpty() && tr.sessions().first().activity.isEmpty());
+            st2.backgroundTasks = QJsonArray{QJsonObject{{"id", "b5"}, {"status", "running"}, {"command", "a"}}};
+            tr.apply(st2);
+            CHECK(tr.sessions().first().background.size() == 1);
+            st2.backgroundTasks = QJsonArray{};
+            tr.apply(st2);
+            CHECK(tr.sessions().first().background.isEmpty());
         }
         {
             SessionTracker tr([&] { return t; });
@@ -440,6 +479,24 @@ int main(int argc, char *argv[])
         bad.write("{ nao e json");
         bad.close();
         CHECK(readSettings(bad.fileName(), &ok).isEmpty() && !ok);
+        // existe e não abre (aqui: uma pasta) -> não é "vazio"
+        CHECK(QDir().mkpath(dir.filePath("pasta.json")));
+        CHECK(readSettings(dir.filePath("pasta.json"), &ok).isEmpty() && !ok);
+
+        // --claude-hooks off / Remover: só as entradas do Tamashi; nada a tirar não grava
+        const QString rp = dir.filePath("rm/settings.json");
+        CHECK(removeHooksFile(rp) == RemoveResult::Unchanged && !QFileInfo::exists(rp));
+        CHECK(writeSettings(rp, withT));
+        QFile::remove(rp + ".tamashi-bak");
+        CHECK(removeHooksFile(rp) == RemoveResult::Removed);
+        CHECK(readSettings(rp, &ok) == foreign && ok);
+        CHECK(QFileInfo::exists(rp + ".tamashi-bak"));
+        QFile::remove(rp + ".tamashi-bak");
+        CHECK(removeHooksFile(rp) == RemoveResult::Unchanged && !QFileInfo::exists(rp + ".tamashi-bak"));
+        CHECK(removeHooksFile(bad.fileName()) == RemoveResult::Unreadable);
+        QFile badAfter(bad.fileName());
+        CHECK(badAfter.open(QIODevice::ReadOnly) && badAfter.readAll() == "{ nao e json");
+        CHECK(removeHooksFile(dir.filePath("pasta.json")) == RemoveResult::Unreadable);
     }
 
     // quando a ilha segura

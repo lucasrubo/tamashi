@@ -42,8 +42,8 @@ public:
 
     void apply(const HookEvent &e);                   // atualiza sessões/background
     quint64 enqueue(const HookEvent &e, int holdSec); // aviso que espera; devolve id
-    const Pending *current() const;                   // o que está na ilha agora (prioridade)
-    void markShown(quint64 id);                       // começa o timer deste
+    const Pending *current() const;                   // o já mostrado; senão o de maior prioridade
+    void markShown(quint64 id);                       // começa o timer deste (só o atual)
     // shownAt + holdSec*1000 <= now; o atual que a ilha não mostrou em kShowGraceMs desde que virou
     // o atual; e qualquer um com min(holdSec + 30, 120) s na fila (corta antes dos 150 s do cliente)
     QList<quint64> expired() const;

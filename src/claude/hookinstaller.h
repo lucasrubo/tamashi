@@ -17,8 +17,13 @@ InstallState installState(const QJsonObject &settings, const QString &hookExe);
 
 // Grava <path>.tamashi-bak com o conteúdo anterior (se havia), cria a pasta, UTF-8 sem BOM.
 bool writeSettings(const QString &path, const QJsonObject &settings);
-// Ausente/vazio/BOM → {}. *ok = false só se o arquivo não vazio não for um objeto JSON válido
-// (quem chama não deve sobrescrever nesse caso).
+// Ausente/vazio/BOM → {}. *ok = false se o arquivo existe e não abre, ou não vazio e não é um
+// objeto JSON válido (quem chama não deve sobrescrever nesse caso).
 QJsonObject readSettings(const QString &path, bool *ok = nullptr);
+
+// Tira as entradas do Tamashi do arquivo (Config > Remover e o desinstalador, --claude-hooks off).
+// Sem entradas do Tamashi não grava nada; arquivo ilegível não é tocado.
+enum class RemoveResult { Removed, Unchanged, Unreadable, WriteFailed };
+RemoveResult removeHooksFile(const QString &path);
 
 }

@@ -145,30 +145,27 @@ void SessionTracker::apply(const HookEvent &e)
     case Kind::Stop: {
         s.status = Status::Done;
         s.doneAt = t;
-        if (!e.backgroundTasks.isEmpty()) {
-            QList<BgTask> list;
-            for (const QJsonValue &v : e.backgroundTasks) {
-                const QJsonObject o = v.toObject();
-                if (o.value("status").toString() != QLatin1String("running"))
-                    continue;
-                BgTask b;
-                b.id = o.value("id").toString();
-                b.label = bgLabel(o);
-                b.startedAt = t;
-                for (const BgTask &old : std::as_const(s.background))
-                    if (old.id == b.id)
-                        b.startedAt = old.startedAt;
-                list.append(b);
-            }
-            s.background = list;
-            if (list.isEmpty())
-                s.activity.clear();
-            else
-                s.activity = list.size() == 1 ? QStringLiteral("Esperando 1 tarefa")
-                                              : QStringLiteral("Esperando %1 tarefas").arg(list.size());
-        } else {
-            s.activity.clear();
+        // a lista do Stop é a verdade: sem background_tasks (vazia ou ausente) não sobra nada
+        QList<BgTask> list;
+        for (const QJsonValue &v : e.backgroundTasks) {
+            const QJsonObject o = v.toObject();
+            if (o.value("status").toString() != QLatin1String("running"))
+                continue;
+            BgTask b;
+            b.id = o.value("id").toString();
+            b.label = bgLabel(o);
+            b.startedAt = t;
+            for (const BgTask &old : std::as_const(s.background))
+                if (old.id == b.id)
+                    b.startedAt = old.startedAt;
+            list.append(b);
         }
+        s.background = list;
+        if (list.isEmpty())
+            s.activity.clear();
+        else
+            s.activity = list.size() == 1 ? QStringLiteral("Esperando 1 tarefa")
+                                          : QStringLiteral("Esperando %1 tarefas").arg(list.size());
         break;
     }
     default:
@@ -198,6 +195,10 @@ quint64 SessionTracker::enqueue(const HookEvent &e, int holdSec)
 
 const Pending *SessionTracker::current() const
 {
+    // o card já na tela fica até ser resolvido; a prioridade só ordena os que ainda não apareceram
+    for (const Pending &p : m_pending)
+        if (p.shownAt != 0)
+            return &p;
     const Pending *best = nullptr;
     for (const Pending &p : m_pending)
         if (!best || priority(p.kind) < priority(best->kind))
@@ -207,6 +208,10 @@ const Pending *SessionTracker::current() const
 
 void SessionTracker::markShown(quint64 id)
 {
+    // só o atual: marcar outro o tornaria o atual (fixo) e trocaria o card na tela
+    const Pending *cur = current();
+    if (!cur || cur->id != id)
+        return;
     for (Pending &p : m_pending)
         if (p.id == id && p.shownAt == 0)
             p.shownAt = std::max<qint64>(m_now(), 1);

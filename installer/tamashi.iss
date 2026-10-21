@@ -81,6 +81,8 @@ Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitTamashi"
 Filename: "{app}\{#AppExe}"; Parameters: "--autostart off"; Flags: runhidden waituntilterminated; RunOnceId: "AutostartOff"
+; Tira os hooks do Claude Code que apontam para o tamashi-hook.exe que vai sumir.
+Filename: "{app}\{#AppExe}"; Parameters: "--claude-hooks off"; Flags: runhidden waituntilterminated; RunOnceId: "ClaudeHooksOff"
 
 [Code]
 // Atualizando por cima: fecha a cópia aberta antes de copiar os arquivos.

@@ -122,8 +122,12 @@ QJsonObject readSettings(const QString &path, bool *ok)
     if (ok)
         *ok = true;
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
+    if (!f.open(QIODevice::ReadOnly)) {
+        // existe mas não abre (travado, sem permissão, é pasta): não é "vazio", não sobrescrever
+        if (ok && QFileInfo::exists(path))
+            *ok = false;
         return {};
+    }
     QByteArray data = f.readAll();
     f.close();
     if (data.startsWith("\xEF\xBB\xBF"))
@@ -156,6 +160,18 @@ bool writeSettings(const QString &path, const QJsonObject &settings)
         return false;
     out.write(QJsonDocument(settings).toJson(QJsonDocument::Indented));
     return out.commit();
+}
+
+RemoveResult removeHooksFile(const QString &path)
+{
+    bool ok = false;
+    const QJsonObject settings = readSettings(path, &ok);
+    if (!ok)
+        return RemoveResult::Unreadable;
+    const QJsonObject cleaned = removeHooks(settings);
+    if (cleaned == settings)
+        return RemoveResult::Unchanged;
+    return writeSettings(path, cleaned) ? RemoveResult::Removed : RemoveResult::WriteFailed;
 }
 
 }

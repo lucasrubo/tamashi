@@ -4,6 +4,7 @@
 #include "ancestors.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -59,8 +60,21 @@ int main(int argc, char *argv[])
     if (!wait)
         return 0;
 
-    // Espera a resposta de uma linha; fechou ou estourou = sem saída.
+    // O Tamashi manda um recibo ("+") assim que lê a linha. Sem recibo em 300 ms ele está
+    // travado: sai sem saída e o Claude segue com o diálogo dele.
     QByteArray reply;
+    QElapsedTimer acked;
+    acked.start();
+    while (reply.isEmpty()) {
+        const qint64 left = 300 - acked.elapsed();
+        if (left <= 0 || !socket.waitForReadyRead(int(left)))
+            return 0;
+        reply += socket.readAll();
+    }
+    if (reply.startsWith('+'))
+        reply.remove(0, 1);
+
+    // Espera a resposta de uma linha; fechou ou estourou = sem saída.
     while (!reply.contains('\n')) {
         if (!socket.waitForReadyRead(150000))
             return 0;
