@@ -54,6 +54,10 @@ public:
     void takeOver(const std::vector<Target> &targets);
     void restore();
     bool isActive() const { return m_active; }
+    // Tela bloqueada ou monitor desligado: o Windows mexe nos monitores e na
+    // área de trabalho sozinho; refazer as AppBars nessa hora virava um laço
+    // (cada refeita mexia nas janelas maximizadas). Na volta, confere de novo.
+    void setPaused(bool paused);
 
     UINT taskbarCreatedMessage() const { return m_taskbarCreatedMsg; }
 
@@ -74,4 +78,14 @@ private:
     std::vector<HWND> m_bars;
     HWND m_explorerTray = nullptr;
     QTimer m_reapply;
+    bool m_paused = false;
+    // Alvos trocados durante a pausa: refaz as AppBars na volta.
+    bool m_pendingRebuild = false;
+    // O que cada AppBar recebeu no último ABM_SETPOS (monitor e espessura):
+    // repetir o mesmo faz o Explorer recalcular a área e mexer nas janelas.
+    struct Placed {
+        RECT monitor;
+        int thickness;
+    };
+    std::vector<Placed> m_placed;
 };

@@ -7,6 +7,7 @@
 #include <shellapi.h>
 
 #include <functional>
+#include <utility>
 
 namespace {
 
@@ -166,6 +167,8 @@ TaskbarController::TaskbarController(QObject *parent)
     m_reapply.setInterval(500);
     QTimer::singleShot(20000, this, [this] { m_reapply.setInterval(3000); });
     connect(&m_reapply, &QTimer::timeout, this, [this] {
+        if (m_paused)
+            return;
         taskbar::setVisible(false);
         ensureWorkArea();
     });
@@ -185,6 +188,11 @@ void TaskbarController::takeOver(const std::vector<Target> &targets)
             sameMonitors = MonitorFromWindow(targets[i].monitorOf, MONITOR_DEFAULTTONEAREST)
                            == MonitorFromWindow(m_targets[i].monitorOf, MONITOR_DEFAULTTONEAREST);
         m_targets = targets;
+        if (m_paused) {
+            // Monitores indo e vindo com a tela bloqueada: só na volta.
+            m_pendingRebuild = m_pendingRebuild || !sameMonitors;
+            return;
+        }
         if (!sameMonitors) {
             destroyAppBars();
             createAppBars();
@@ -208,6 +216,21 @@ void TaskbarController::takeOver(const std::vector<Target> &targets)
 
     m_reapply.start();
     m_active = true;
+}
+
+void TaskbarController::setPaused(bool paused)
+{
+    if (m_paused == paused)
+        return;
+    m_paused = paused;
+    if (!paused && m_active) {
+        if (std::exchange(m_pendingRebuild, false)) {
+            destroyAppBars();
+            createAppBars();
+        }
+        positionAppBars();
+        ensureWorkArea();
+    }
 }
 
 void TaskbarController::restore()
@@ -250,6 +273,7 @@ void TaskbarController::destroyAppBars()
     for (HWND h : m_bars)
         DestroyWindow(h);
     m_bars.clear();
+    m_placed.clear();
 }
 
 void TaskbarController::reregister()
@@ -274,7 +298,7 @@ void TaskbarController::reregister()
 // baixo dela. Sem reserva nenhuma no monitor, registra tudo outra vez.
 void TaskbarController::ensureWorkArea()
 {
-    if (!m_active)
+    if (!m_active || m_paused)
         return;
     bool lost = false;
     for (const Target &t : m_targets) {
@@ -302,6 +326,7 @@ void TaskbarController::positionAppBars()
 {
     if (m_bars.size() != 4 * m_targets.size())
         return;
+    m_placed.resize(m_bars.size(), Placed{{0, 0, 0, 0}, -1});
 
     // m_bars: quatro por monitor, na ordem de kEdges.
     for (size_t k = 0; k < m_bars.size(); ++k) {
@@ -312,6 +337,11 @@ void TaskbarController::positionAppBars()
         const RECT m = mi.rcMonitor;
         // Borda sem moldura: a AppBar fica com espessura 0 (não reserva nada).
         const int t = target.edges[k % 4];
+        // Nada mudou desde o último SETPOS: não mexe (o Explorer
+        // recalcularia a área e as janelas maximizadas dançavam).
+        if (m_placed[k].thickness == t && EqualRect(&m_placed[k].monitor, &m))
+            continue;
+        m_placed[k] = {m, t};
 
         APPBARDATA abd{sizeof(abd)};
         abd.hWnd = m_bars[k];

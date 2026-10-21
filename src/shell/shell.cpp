@@ -100,13 +100,20 @@ LRESULT CALLBACK shellHookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             const auto *ps = reinterpret_cast<const POWERBROADCAST_SETTING *>(lp);
             // GUID_CONSOLE_DISPLAY_STATE: 0 desligado, 1 ligado, 2 escurecido.
             if (ps && IsEqualGUID(ps->PowerSetting, kConsoleDisplayState)
-                && ps->DataLength >= sizeof(DWORD) && *reinterpret_cast<const DWORD *>(ps->Data) == 1)
-                recover = true;
+                && ps->DataLength >= sizeof(DWORD)) {
+                const DWORD state = *reinterpret_cast<const DWORD *>(ps->Data);
+                if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
+                    self->setDisplayOff(state == 0);
+                if (state == 1)
+                    recover = true;
+            }
         }
     }
     if (msg == WM_WTSSESSION_CHANGE && (wp == WTS_SESSION_LOCK || wp == WTS_SESSION_UNLOCK)) {
         if (const DWORD hookThread = g_hookThreadId.load())
             PostThreadMessageW(hookThread, kResetKeys, 0, 0);
+        if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
+            self->setLocked(wp == WTS_SESSION_LOCK);
     }
     // Acesso remoto conectando (ou voltando para o console): a resolução e
     // a escala costumam mudar junto.
@@ -865,6 +872,11 @@ void Shell::applyTaskbar()
         m_taskbar.takeOver(targets);
     else
         m_taskbar.restore();
+    // Trocou entre tomar e manter a barra: as janelas mudam de tamanho
+    // (monitor inteiro ou só a área de trabalho).
+    if (m_tookOver >= 0 && m_tookOver != int(takeOver))
+        scheduleRecover();
+    m_tookOver = int(takeOver);
     setTaskman(takeOver && !targets.empty());
 }
 
@@ -913,6 +925,26 @@ static QScreen *targetScreenOf(QQuickWindow *window)
     return nullptr;
 }
 
+// Com a barra do Windows tomada, a janela cobre o monitor inteiro; com ela
+// mantida, só a área de trabalho: cobrindo a faixa da barra, a borda da
+// moldura (com o degradê de dentro) aparecia por cima dela sempre que a
+// ilha subia para o topo, e sumia ao clicar na barra.
+static bool takingOverTaskbar()
+{
+    return Config::instance()->shell().value(QStringLiteral("taskbar")).toMap()
+        .value(QStringLiteral("takeOver"), true).toBool();
+}
+
+static QRect frameGeometry(QScreen *screen)
+{
+    return takingOverTaskbar() ? screen->geometry() : screen->availableGeometry();
+}
+
+static RECT frameRect(const MONITORINFO &info)
+{
+    return takingOverTaskbar() ? info.rcMonitor : info.rcWork;
+}
+
 void Shell::fitToScreen(QQuickWindow *window)
 {
     QScreen *screen = targetScreenOf(window);
@@ -920,12 +952,18 @@ void Shell::fitToScreen(QQuickWindow *window)
         screen = window->screen() ? window->screen() : QGuiApplication::primaryScreen();
     if (window->screen() != screen)
         window->setScreen(screen);
-    window->setGeometry(screen->geometry());
+    window->setGeometry(frameGeometry(screen));
     // Resolução ou escala mudou: a janela acompanha e a reserva se refaz.
     // (Chamado uma vez por janela, no attach; a conexão morre com a janela.)
     connect(screen, &QScreen::geometryChanged, window, [this, window, screen] {
-        window->setGeometry(screen->geometry());
+        window->setGeometry(frameGeometry(screen));
         applyTaskbar();
+    });
+    // Com a barra mantida: ela mudou de tamanho, de lado ou se escondeu.
+    // (Tomada, quem muda a área são as nossas AppBars: não mexe.)
+    connect(screen, &QScreen::availableGeometryChanged, window, [window, screen] {
+        if (!takingOverTaskbar())
+            window->setGeometry(screen->availableGeometry());
     });
     // No standby o monitor some e o Qt joga a janela num monitor provisório;
     // quando o de verdade volta, ela ficava lá (fora do lugar, no tamanho
@@ -942,6 +980,9 @@ void Shell::fitToScreen(QQuickWindow *window)
 // (retângulo do monitor contra o da janela) e reencaixa se não bater.
 void Shell::ensureFitted()
 {
+    if (idle() || m_fitAttempts >= 3)
+        return;
+    bool refitted = false;
     for (QQuickWindow *w : std::as_const(m_windows)) {
         if (!w || !w->isVisible())
             continue;
@@ -954,28 +995,64 @@ void Shell::ensureFitted()
         const HWND hwnd = hwndOf(w);
         if (!GetMonitorInfoW(native->handle(), &info) || !GetWindowRect(hwnd, &rect))
             continue;
-        if (EqualRect(&rect, &info.rcMonitor))
+        const RECT want = frameRect(info);
+        if (EqualRect(&rect, &want))
             continue;
         if (w->screen() != screen)
             w->setScreen(screen);
-        w->setGeometry(screen->geometry());
+        w->setGeometry(frameGeometry(screen));
         // O Qt ainda com a geometria velha do monitor: vai direto pelo Windows.
-        if (GetWindowRect(hwnd, &rect) && !EqualRect(&rect, &info.rcMonitor)) {
-            const RECT &m = info.rcMonitor;
+        if (GetWindowRect(hwnd, &rect) && !EqualRect(&rect, &want)) {
+            const RECT &m = want;
             SetWindowPos(hwnd, nullptr, m.left, m.top, m.right - m.left, m.bottom - m.top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
         }
-        applyTaskbar();
+        refitted = true;
     }
+    if (!refitted) {
+        m_fitAttempts = 0;
+        return;
+    }
+    // A janela não para no tamanho do monitor (o Windows e o Qt discordando
+    // dele): sem limite, reencaixava e refazia a reserva a cada meio segundo.
+    if (++m_fitAttempts >= 3)
+        qWarning() << "shell: a janela não encaixa no monitor; parando de reencaixar até o próximo aviso";
+    applyTaskbar();
+}
+
+void Shell::setLocked(bool locked)
+{
+    if (m_locked == locked)
+        return;
+    m_locked = locked;
+    qInfo() << "shell: tela" << (locked ? "bloqueada" : "desbloqueada");
+    m_taskbar.setPaused(idle());
+    if (!idle())
+        scheduleRecover();
+}
+
+void Shell::setDisplayOff(bool off)
+{
+    if (m_displayOff == off)
+        return;
+    m_displayOff = off;
+    m_taskbar.setPaused(idle());
+    if (!idle())
+        scheduleRecover();
 }
 
 void Shell::scheduleRecover()
 {
+    m_fitAttempts = 0;
     m_recoverTimer.start();
 }
 
 void Shell::recoverWindows()
 {
+    // Ainda bloqueada ou com o monitor desligado: recompõe só na volta
+    // (setLocked/setDisplayOff chamam de novo).
+    if (idle())
+        return;
     for (QQuickWindow *w : std::as_const(m_windows)) {
         if (!w)
             continue;
@@ -988,7 +1065,7 @@ void Shell::recoverWindows()
         w->releaseResources();
         if (w->screen() != screen)
             w->setScreen(screen);
-        w->setGeometry(screen->geometry());
+        w->setGeometry(frameGeometry(screen));
     }
     // Mostra de volta (menos onde houver app em tela cheia), já no topo.
     checkFullscreen();

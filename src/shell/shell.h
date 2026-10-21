@@ -178,6 +178,17 @@ private:
     // Volta do standby / monitor religado: recompõe as janelas da ilha.
     QTimer m_recoverTimer;
     void *m_displayNotify = nullptr;
+    // Tela bloqueada ou monitor desligado: nada de reencaixar janelas nem
+    // refazer a reserva (o Windows mexe nos monitores sozinho e virava um
+    // laço com as janelas dançando). Ao voltar, recompõe uma vez.
+    bool m_locked = false;
+    bool m_displayOff = false;
+    bool idle() const { return m_locked || m_displayOff; }
+    // Reencaixes seguidos sem a janela ficar no lugar: depois de uns
+    // poucos, desiste até o próximo aviso de monitor.
+    int m_fitAttempts = 0;
+    // Última config de tomar a barra (-1 = ainda não aplicada).
+    int m_tookOver = -1;
 
     // Papel de parede, tema ou cor de destaque trocados: o Explorer refaz a
     // área de trabalho e a ilha podia ficar atrás das janelas sem trocar o
@@ -187,6 +198,8 @@ private:
     void raiseIslands();
 
 public:
+    void setLocked(bool locked);
+    void setDisplayOff(bool off);
     void scheduleRecover();
     void scheduleRaise();
     void ensureTopmost();
