@@ -11,3 +11,5 @@ tools/icon/soul-1024.png
 # Build separado para rodar com o shell aberto, e config local do Claude
 build-dump/
 .claude/
+
+.superpowers/

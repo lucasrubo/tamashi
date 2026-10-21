@@ -1,0 +1,95 @@
+<style>
+  .stage{background:#15151c;border-radius:14px;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .frame{width:100%;height:10px;background:#0e0e12;border-radius:0 0 6px 6px;margin-top:-28px}
+  .isl{background:#000;color:#eee;font-family:Segoe UI,system-ui,sans-serif;border-radius:0 0 22px 22px;padding:10px 18px;box-sizing:border-box}
+  .pill{display:flex;align-items:center;gap:10px;min-width:300px;height:40px;font-size:14px;font-weight:600}
+  .pill .t{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+  .star{color:#d97757;font-size:18px;line-height:1}
+  .ok{width:16px;height:16px;border-radius:50%;background:#3ccf6e;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#000}
+  .card{width:500px;padding:16px 20px 18px}
+  .head{display:flex;align-items:baseline;gap:8px;font-weight:600;font-size:15px}
+  .head .proj{color:#777;font-weight:500;font-size:13px}
+  .head .t{margin-left:auto;color:#d97757;font-size:13px}
+  .ctx{color:#aaa;font-size:12.5px;margin:6px 0 10px}
+  .code{background:#141414;border-radius:10px;padding:10px 12px;font-family:Consolas,monospace;font-size:13px;color:#ddd}
+  .btns{display:flex;gap:8px;margin-top:12px}
+  .b{flex:1;text-align:center;padding:9px 0;border-radius:999px;background:#1a1a1a;font-size:12.5px;font-weight:600}
+  .b.p{background:#f3f3f5;color:#000}
+  .opt{background:#141414;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:6px;display:flex;gap:10px}
+  .opt .k{color:#777;font-family:Consolas,monospace}
+  .opt small{color:#888;display:block;font-size:11.5px}
+  .inp{display:flex;gap:8px;margin-top:10px}
+  .inp div:first-child{flex:1;background:#141414;border-radius:999px;padding:9px 14px;color:#666;font-size:13px}
+  .link{color:#888;font-size:12px;margin-top:10px;text-align:right}
+  .grid{display:grid;grid-template-columns:1fr;gap:18px}
+  .lbl{font-size:12px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px}
+</style>
+
+<h2>Os momentos da ilha com o Claude</h2>
+<p class="subtitle">Do trabalho ao vivo até o "pronto". Clica nos que estão certos; o que estiver faltando ou sobrando, me fala no chat.</p>
+
+<div class="options grid" data-multiselect>
+
+  <div class="option" data-choice="vivo" onclick="toggleSelect(this)">
+    <div class="letter">1</div>
+    <div class="content" style="width:100%">
+      <h3>Ao vivo (no lugar da hora, opcional em Config)</h3>
+      <p>Glifo girando + o que ele está fazendo agora + tempo do turno. Várias sessões: mostra a mais recente e um "+2".</p>
+      <div class="stage"><div class="frame"></div>
+        <div class="isl pill"><span class="star">✳</span>Editando Island.qml<span class="t" style="color:#d97757">0:02</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="permissao" onclick="toggleSelect(this)">
+    <div class="letter">2</div>
+    <div class="content" style="width:100%">
+      <h3>Permissão — resolve num clique</h3>
+      <p>A ilha abre sozinha. Uma linha de contexto (o último pedido seu), o comando e os 3 botões. Ninguém clica? Volta pra pílula com ponto amarelo e o Claude continua esperando no app.</p>
+      <div class="stage"><div class="frame"></div>
+        <div class="isl card">
+          <div class="head"><span class="star">✳</span>Claude quer executar <span class="proj">tamashi</span><span class="t">aguardando 0:12</span></div>
+          <div class="ctx">Pra "rodar os testes da ilha depois da mudança no shader"</div>
+          <div class="code">cmake --build build --target tamashi_tests</div>
+          <div class="btns"><div class="b p">Permitir</div><div class="b">Sempre permitir</div><div class="b">Negar</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="pergunta" onclick="toggleSelect(this)">
+    <div class="letter">3</div>
+    <div class="content" style="width:100%">
+      <h3>Pergunta com opções</h3>
+      <p>Quando o Claude pergunta algo (AskUserQuestion): as opções viram botões, e dá pra escrever outra resposta.</p>
+      <div class="stage"><div class="frame"></div>
+        <div class="isl card">
+          <div class="head"><span class="star">✳</span>Claude pergunta <span class="proj">tamashi</span></div>
+          <div class="ctx">Qual cor pro aro no modo flutuante?</div>
+          <div class="opt"><span class="k">1</span><div>Preset "claude"<small>laranja com degradê</small></div></div>
+          <div class="opt"><span class="k">2</span><div>Cor do tema<small>segue o accent atual</small></div></div>
+          <div class="inp"><div>Outra resposta…</div><div class="b p" style="flex:0 0 80px">Enviar</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="pronto" onclick="toggleSelect(this)">
+    <div class="letter">4</div>
+    <div class="content" style="width:100%">
+      <h3>Pronto — com mensagem rápida</h3>
+      <p>Primeiro a pílula verde (~4 s). Passando o mouse ou clicando, abre o card: resumo do que ele fez + campo pra mandar a próxima instrução sem abrir o app.</p>
+      <div class="stage"><div class="frame"></div>
+        <div class="isl pill"><span class="ok">✓</span>Pronto · tamashi<span class="t" style="color:#888">0:43</span></div>
+        <div style="height:10px"></div>
+        <div class="isl card">
+          <div class="head"><span class="ok">✓</span>Pronto <span class="proj">tamashi</span><span class="t" style="color:#888">0:43</span></div>
+          <div class="ctx">"Build passou e os 12 testes estão verdes. Quer que eu faça o commit?"</div>
+          <div class="inp"><div>Responder ao Claude…</div><div class="b p" style="flex:0 0 80px">Enviar</div></div>
+          <div class="link">Abrir chat ↗</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
