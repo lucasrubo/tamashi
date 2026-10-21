@@ -9,6 +9,7 @@ const ABAS = [
   { href: '/admin/crashes', label: 'Crashes' },
   { href: '/admin/feedback', label: 'Feedback' },
   { href: '/admin/usuarios', label: 'Usuários' },
+  { href: '/admin/versoes', label: 'Versões' },
 ];
 
 export function AdminNav() {

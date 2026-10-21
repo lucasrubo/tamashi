@@ -44,6 +44,7 @@ function descreve(a: Acao): string {
   const alvo = a.alvo_username ? ` @${a.alvo_username}` : '';
   if (a.acao === 'liberar') return `${admin} liberou${alvo}`;
   if (a.acao === 'feedback') return `${admin} atualizou um feedback`;
+  if (a.acao === 'midia') return `${admin} mexeu na mídia de uma versão`;
   return `${admin} ${a.acao}${alvo}`;
 }
 
