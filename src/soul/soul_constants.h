@@ -15,6 +15,8 @@ inline constexpr PaletteDef kPalettes[] = {
     {"red", {1.0f, 0.86f, 0.72f}, {1.0f, 0.28f, 0.18f}, {0.55f, 0.04f, 0.08f}},
     {"purple", {1.0f, 0.86f, 1.0f}, {0.88f, 0.3f, 1.0f}, {0.4f, 0.08f, 0.75f}},
     {"white", {1.0f, 1.0f, 1.0f}, {0.72f, 0.9f, 1.0f}, {0.35f, 0.55f, 0.85f}},
+    // Só no app: o laranja do Claude (#d97757) para a Tama no lugar do asterisco.
+    {"orange", {1.0f, 0.9f, 0.8f}, {0.85f, 0.47f, 0.34f}, {0.6f, 0.24f, 0.14f}},
 };
 
 

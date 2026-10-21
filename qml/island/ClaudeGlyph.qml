@@ -41,7 +41,9 @@ Item {
                 antialiasing: true
             }
         }
-        RotationAnimator on rotation {
+        // NumberAnimation, não RotationAnimator: o Animator roda na thread
+        // de render e não andava dentro da bolha (desenhada junto do shader).
+        NumberAnimation on rotation {
             from: 0
             to: 360
             duration: 1600
@@ -57,7 +59,7 @@ Item {
         visible: g.glyph === "tama" && opacity > 0
         opacity: g.starOn ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: g.fadeMs; easing.type: Easing.OutCubic } }
-        state: "thinking"
+        state: "claude"
         quality: "tiny"
         running: visible && g.active && g.status === "working"
     }

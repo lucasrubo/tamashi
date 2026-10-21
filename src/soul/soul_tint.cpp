@@ -55,6 +55,7 @@ AvatarStates builtInStates()
     states["thinking"] = {"purple", 0.2f, 1.5f};
     states["alert"] = {"red", 0.65f, 1.9f};
     states["happy"] = {"blue", 0.35f, 1.2f};
+    states["claude"] = {"orange", 0.2f, 1.5f};
     return states;
 }
 
