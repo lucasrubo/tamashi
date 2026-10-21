@@ -1,0 +1,87 @@
+#pragma once
+
+#include <QHash>
+#include <QObject>
+#include <QStringList>
+#include <QTimer>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+class QQmlEngine;
+class QJSEngine;
+
+// Docks: faixas de ícones de janelas e widgets. Lê `docks` da config (já normalizada pelo
+// dockcore), é o único lugar que escreve nela, detecta telas com janela maximizada e guarda
+// as áreas reservadas pelas docks coladas (usadas pelas AppBars).
+class Docks : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(bool enabled READ enabled NOTIFY changed)
+    Q_PROPERTY(QVariantList list READ list NOTIFY changed)
+    Q_PROPERTY(QString windowsDock READ windowsDock NOTIFY changed)
+    // Nomes das telas que têm uma janela de app maximizada.
+    Q_PROPERTY(QStringList maximizedScreens READ maximizedScreens NOTIFY maximizedChanged)
+
+public:
+    // Sem construtor padrão: o QML usa create() e não cria uma segunda instância.
+    explicit Docks(QObject *parent);
+    ~Docks() override;
+
+    static Docks *instance() { return s_instance; }
+    static Docks *create(QQmlEngine *, QJSEngine *);
+
+    bool enabled() const { return m_enabled; }
+    QVariantList list() const { return m_list; }
+    QString windowsDock() const { return m_windowsDock; }
+    QStringList maximizedScreens() const { return m_maximized; }
+
+    // Cria uma dock (campos que faltam ficam no padrão) e devolve o id.
+    Q_INVOKABLE QString add(const QVariantMap &init);
+    // Recusa a última dock; widgets dela voltam para a ilha.
+    Q_INVOKABLE void remove(const QString &id);
+    // Troca um campo (edge, offset, attach, behavior, style, shape, iconSize, group, name, screen,
+    // pinned); valor inválido cai no padrão.
+    Q_INVOKABLE void set(const QString &id, const QString &key, const QVariant &value);
+    Q_INVOKABLE void setWindowsDock(const QString &id);
+    Q_INVOKABLE void setEnabled(bool on);
+    // Põe o painel na dock (dockId vazio = tira das docks); index fora da faixa = no fim.
+    Q_INVOKABLE void placeWidget(const QString &panel, const QString &dockId, int index);
+    // Id da dock que tem o painel, ou "".
+    Q_INVOKABLE QString widgetDock(const QString &panel) const;
+    // widgets.corners sem os painéis que moram em docks.
+    Q_INVOKABLE QVariantMap corners() const;
+
+    // Área reservada (px lógicos) por uma dock colada naquela borda daquela tela.
+    Q_INVOKABLE void setReserve(const QString &screen, const QString &edge, qreal px);
+    Q_INVOKABLE int reserveFor(const QString &screen, const QString &edge) const;
+
+    // Chamado pelos hooks de janela: agenda a releitura das maximizadas (debounce).
+    void scheduleMaximizedRefresh();
+
+signals:
+    void changed();
+    void maximizedChanged();
+    void reservesChanged();
+    // A dock saiu: o WindowList solta as janelas dela.
+    void removed(QString id);
+
+private:
+    void reload();
+    QVariantMap docksMap() const;
+    void writeList(const QVariantList &list);
+    void refreshMaximized();
+    void installHooks();
+
+    static Docks *s_instance;
+    bool m_enabled = true;
+    QVariantList m_list;
+    QString m_windowsDock;
+    bool m_loaded = false;
+    QStringList m_maximized;
+    QHash<QString, int> m_reserves;
+    QTimer m_maxTimer;
+    QList<void *> m_hooks;
+};

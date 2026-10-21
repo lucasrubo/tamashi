@@ -7,6 +7,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QStyleHints>
 #include <QJSEngine>
@@ -192,6 +193,11 @@ void Config::setValue(const QString &file, const QString &path, const QVariant &
     }
     // Aplica já; o watcher relê o mesmo conteúdo logo depois.
     reload();
+}
+
+bool Config::userShellExists() const
+{
+    return QFileInfo::exists(m_userDir + QStringLiteral("/shell.json"));
 }
 
 void Config::resetUser()

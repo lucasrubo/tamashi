@@ -15,32 +15,6 @@ WindowList *WindowList::s_self = nullptr;
 
 namespace {
 
-bool isAppWindow(HWND hwnd)
-{
-    if (!IsWindowVisible(hwnd))
-        return false;
-    const LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-    const bool forced = ex & WS_EX_APPWINDOW;
-    if (!forced && (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))
-        return false;
-    if (!forced && GetWindow(hwnd, GW_OWNER))
-        return false;
-    // Ocultas pelo DWM: outras áreas de trabalho virtuais, apps da Store suspensos.
-    BOOL cloaked = FALSE;
-    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-    if (cloaked)
-        return false;
-    if (GetWindowTextLengthW(hwnd) == 0)
-        return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == GetCurrentProcessId())
-        return false;
-    wchar_t cls[64];
-    GetClassNameW(hwnd, cls, 64);
-    return wcscmp(cls, L"Progman") != 0 && wcscmp(cls, L"WorkerW") != 0;
-}
-
 QString titleOf(HWND hwnd)
 {
     wchar_t buf[512];
@@ -416,7 +390,7 @@ QList<WindowList::Entry> WindowList::enumerate()
 {
     QList<HWND> handles;
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
-        if (isAppWindow(hwnd))
+        if (appwin::isAppWindow(hwnd))
             reinterpret_cast<QList<HWND> *>(lp)->append(hwnd);
         return TRUE;
     }, reinterpret_cast<LPARAM>(&handles));

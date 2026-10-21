@@ -2,11 +2,19 @@
 
 #include <QImage>
 #include <QString>
+#include <QtGlobal>
 
 #include <windows.h>
 
 // Utilidades de janela compartilhadas pela lista de apps e pelo provedor de ícones.
 namespace appwin {
+
+// Janela "de app": visível, sem ser ferramenta/dona/oculta pelo DWM, com título, de outro processo
+// e que não é a área de trabalho.
+bool isAppWindow(HWND hwnd);
+
+// Id do processo dono da janela.
+quint32 processId(HWND hwnd);
 
 // Executável dono da janela. Para apps da Store (ApplicationFrameHost),
 // devolve o do processo real dentro do quadro.

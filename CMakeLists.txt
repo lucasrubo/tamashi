@@ -112,6 +112,7 @@ qt_add_qml_module(tamashi
         src/claude/ancestors.cpp src/claude/ancestors.h
         src/windows/windowlist.cpp src/windows/windowlist.h
         src/windows/dockcore.cpp src/windows/dockcore.h
+        src/windows/docks.cpp src/windows/docks.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
         src/system/controls.cpp src/system/controls.h

@@ -7,6 +7,7 @@
 #include <QMutex>
 #include <QStringList>
 
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <winioctl.h>
 #include <shlobj.h>
@@ -356,6 +357,41 @@ QImage fileIcon(const QString &path, int size)
         item->Release();
     }
     return img;
+}
+
+} // namespace appwin
+
+namespace appwin {
+
+bool isAppWindow(HWND hwnd)
+{
+    if (!IsWindowVisible(hwnd))
+        return false;
+    const LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+    const bool forced = ex & WS_EX_APPWINDOW;
+    if (!forced && (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))
+        return false;
+    if (!forced && GetWindow(hwnd, GW_OWNER))
+        return false;
+    // Ocultas pelo DWM: outras áreas de trabalho virtuais, apps da Store suspensos.
+    BOOL cloaked = FALSE;
+    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    if (cloaked)
+        return false;
+    if (GetWindowTextLengthW(hwnd) == 0)
+        return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == GetCurrentProcessId())
+        return false;
+    wchar_t cls[64];
+    GetClassNameW(hwnd, cls, 64);
+    return wcscmp(cls, L"Progman") != 0 && wcscmp(cls, L"WorkerW") != 0;
+}
+
+quint32 processId(HWND hwnd)
+{
+    return quint32(processOf(hwnd));
 }
 
 } // namespace appwin
