@@ -1,7 +1,7 @@
 # Organizar widgets — design
 
 Data: 2026-10-21 · Backlog #4 · Branch `claude/organizar-widgets-e393af`
-Depende de: docks (`docs/superpowers/specs/2026-10-21-docks-design.md`, sessão irmã; ainda não escrita quando este doc foi feito — ver "Modelo das docks").
+Depende de: docks (`docs/superpowers/specs/2026-10-21-docks-design.md`, sessão irmã) — ver "Modelo das docks". Aprovado pelo usuário em 2026-10-21.
 
 ## Por quê
 
@@ -59,9 +59,9 @@ Sucesso: o usuário abre uma tela, vê a tela dele em miniatura com a ilha, as d
 | cpu, ram, battery | CPU, Memória, Bateria | bolha à esquerda | sim | sim |
 
 Lugares que cada um aceita (o mapa só acende as zonas válidas para o widget arrastado):
-- painéis (media, notifications, tray, calendar, power, controls, notes, desktops): ilha, borda, dock — a borda já sabe mostrá-los (`EdgeWidget`).
-- apps e search: ilha e dock; na borda só se o `EdgeWidget` passar a hospedar essas abas (search precisa de teclado). *Minha decisão: v1 sem borda para esses dois.*
-- cpu, ram, battery: ilha (bolha) e dock; não borda (não têm painel para abrir). *Minha decisão.*
+- painéis (media, notifications, tray, calendar, power, controls, notes, desktops): ilha, borda, dock — a borda já sabe mostrá-los (`EdgeWidget`) e a spec das docks aceita só estes.
+- apps e search: ilha ou desligado (a borda não hospeda essas abas e a Pesquisa precisa de teclado; com docks, as janelas abertas já vivem na dock das janelas). *Minha decisão.*
+- cpu, ram, battery: ilha (bolha) ou desligado (não têm painel para abrir; a spec das docks não os aceita). *Minha decisão.*
 
 Os ids são os de `IslandWindow.panelNames` mais `apps`, `search`, `cpu`, `ram`, `battery`. Nomes e glifos que hoje estão duplicados em `IslandWindow.qml` e `BubbleSettings.qml` passam a vir do registro.
 
@@ -79,24 +79,25 @@ O registro **não cria uma chave nova de verdade**: lê e grava as chaves que j�
 | ilha (bolhas cpu/ram/battery) | `island.bubbles.left` tem `{type:"widget", target}` (via `Pins`) |
 | ilha (painéis) | não está em nenhum outro lugar e não está desligado |
 | borda | `widgets.corners[spot]` (+ `widgets.screens[id]`), exatamente como `IslandWindow.dock()` faz hoje |
-| dock | `docks[i].widgets` (modelo das docks, abaixo) |
+| dock | `docks.list[i].widgets`, via `Docks.placeWidget` |
 | desligado | nova lista `widgets.off` (painéis); abas: fora de `shell.tabs`; notificações: `notifications.enabled=false`; bolhas: removida de `island.bubbles.left` |
 
 API do registro: `widgets` (lista), `placeOf(id)`, `moveTo(id, place)`, `turnOff(id)`. `moveTo` tira o id de onde estava e põe no novo lugar — a lógica de `IslandWindow.dock()` sai de lá e passa a ser chamada daqui (o `SendMenu` também usa a do registro).
 
 A ilha e a borda passam a respeitar `widgets.off` (um painel desligado não aparece em lugar nenhum).
 
-## Modelo das docks (a alinhar com a sessão docks)
+## Modelo das docks (segue a spec das docks)
 
-A spec das docks não existia quando este doc foi escrito. Proposta mandada para a sessão docks (nota em `side-session-notes/.../organizar-widgets-modelo-docks.md`):
+Fonte: `docs/superpowers/specs/2026-10-21-docks-design.md` (branch `claude/docks-ac7ff5`, rascunho). O modal usa o contrato de lá, não um modelo próprio:
 
-```json
-"docks": [{ "id": "d1", "kind": "windows|launcher", "edge": "bottom", "offset": 0.5,
-            "screen": "", "glued": true, "behavior": "...", "style": "...",
-            "widgets": ["media", "cpu"] }]
-```
+- `shell.docks = { enabled, windowsDock, list: [{ id, name, screen, edge, offset, attach, behavior, style, shape, iconSize, group, pinned, widgets }] }`.
+- Toda escrita passa pelo singleton C++ `Docks`: `Docks.list`, `Docks.enabled`, `Docks.windowsDock`, `Docks.add(init) → id`, `Docks.remove(id)`, `Docks.set(id, key, value)`, `Docks.setWindowsDock(id)`, `Docks.placeWidget(panel, dockId, index)`, `Docks.widgetDock(panel)`.
+- Nas docks só entram os **painéis** (media, notifications, tray, calendar, power, controls, notes, desktops); `claude` nunca. Então apps, search, cpu, ram e battery ficam entre ilha e desligado (ver catálogo).
+- Um painel numa dock sai de `widgets.corners`; `placeWidget` cuida disso.
 
-O modal precisa só de: `id`, `edge`, `offset` (desenhar no mapa), `widgets` (mover), e os campos de opção para o painel de opções da dock. **Se a spec das docks sair diferente, este doc segue a de lá.** Enquanto as docks não estiverem na `master`, o mapa mostra só ilha + bordas e o "+ nova dock" fica escondido — o modal funciona sem docks.
+Como `Docks` ainda não está na `master` (e não existe nesta branch), o registro testa `typeof Docks !== "undefined"`. Sem ele, o mapa mostra só ilha + bordas e o "+ nova dock" fica escondido; com ele (depois do merge das duas branches), as docks aparecem no mapa e as opções delas abrem ao clicar. Isso só dá para verificar de verdade depois do merge.
+
+Opções da dock no modal (clique na dock): tipo ("Esta é a dock das janelas" → `setWindowsDock`), presa/solta (`attach`), comportamento (`always`/`autohide`/`maximized`), estilo (`frame`/`dark`/`light`/`glass`), forma (`pill`/`full`) e "Apagar dock" (`remove`; não aparece na última). Tudo via `Docks.set`.
 
 ## O modal
 
@@ -108,7 +109,7 @@ Cabeçalho: título, X.
 - a ilha na posição dela (`island.position`), pílula — zona de soltar "Ilha";
 - os 8 lugares da borda (cantos e meio das laterais) como pontos/zonas, mais fortes se ocupados, com os ícones dos widgets que estão lá;
 - cada dock na `edge`/`offset`, como barra com os ícones dela; clicar abre as opções dela;
-- "+ nova dock": ao arrastar um widget, aparecem alvos ao longo de cada borda; soltar cria uma dock ali com aquele widget (`kind:"launcher"`).
+- "+ nova dock": ao arrastar um widget, aparecem alvos ao longo de cada borda; soltar cria uma dock lançadora ali (`Docks.add({ edge, offset })`) e põe o widget nela (`Docks.placeWidget`). Só para painéis, e só com `Docks` presente.
 - Em Estender (várias telas), um mapa por tela lado a lado, como o `SendMenu` já faz.
 Ao passar o mouse arrastando: a zona acende e uma linha embaixo diz "Canto superior direito · com Mídia".
 
