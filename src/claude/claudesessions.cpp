@@ -255,8 +255,13 @@ void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
     in.interactiveDesktop = cfg.value(QStringLiteral("interactiveDesktop"), false).toBool();
     in.stopHookActive = e.stopHookActive;
 
-    if (in.mode != QLatin1String("off") && !in.hiddenProject)
-        emit attention(e.sessionId, type, claude::isLoud(in));
+    if (in.mode != QLatin1String("off") && !in.hiddenProject) {
+        const bool loud = claude::isLoud(in);
+        // som de aviso do sistema (Config > Claude), fora daqui: o MessageBeep pode demorar
+        if (loud && cfg.value(QStringLiteral("sound")).toBool())
+            QTimer::singleShot(0, this, [] { MessageBeep(MB_ICONASTERISK); });
+        emit attention(e.sessionId, type, loud);
+    }
 
     if (!claude::shouldHold(in) || m_tracker.releaseNow(e.kind)) {
         writeOutput(socket, {});
@@ -581,6 +586,7 @@ void ClaudeSessions::publish()
             {QStringLiteral("project"), project},
             {QStringLiteral("context"), QVariantMap{{QStringLiteral("prompt"), prompt},
                                                      {QStringLiteral("reason"), e.toolInput.value(QStringLiteral("description")).toString()}}},
+            {QStringLiteral("tool"), e.toolName},
             {QStringLiteral("command"), e.toolInput.value(QStringLiteral("command")).toString()},
             {QStringLiteral("file"), e.toolInput.value(QStringLiteral("file_path")).toString()},
             {QStringLiteral("questions"), questions},

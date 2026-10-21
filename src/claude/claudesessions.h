@@ -30,7 +30,8 @@ class ClaudeSessions : public QObject
     Q_PROPERTY(QVariantList sessions READ sessions NOTIFY sessionsChanged)
     // sessão working/waiting mais recente (não escondida) + more, ou {}
     Q_PROPERTY(QVariantMap live READ live NOTIFY liveChanged)
-    // o aviso da ilha agora, ou {}
+    // o aviso da ilha agora, ou {}: {id, sessionId, kind, project, context{prompt, reason}, tool,
+    //  command, file, questions, summary, holdSec, shownAt, queued}
     Q_PROPERTY(QVariantMap pending READ pending NOTIFY pendingChanged)
     Q_PROPERTY(InstallState installState READ installState NOTIFY installStateChanged)
 

@@ -106,7 +106,7 @@ Window {
     property string peekIcon: ""
     property int peekMore: 0
     readonly property bool peekOn: (Config.shell.notifications || {}).summary !== false
-    readonly property bool peeking: peekText !== "" && !expanded && !fleeing && !vertical
+    readonly property bool peeking: peekText !== "" && !expanded && !fleeing && !vertical && !cardOpen
     readonly property real peekLong: Math.max(pillLong, islandItem.peekWidth - edgeGapW)
     function peek(app, title, body, icon) {
         const what = title !== "" ? title : body
@@ -134,7 +134,12 @@ Window {
     readonly property bool claudeLiveOn: claudeCfg.live !== false
                                          && (claudeLive.status === "working" || claudeLive.status === "waiting")
     property var claudeDone: null
-    readonly property string claudeMode: expanded || fleeing || !hasIsland || hiddenIsland ? ""
+    // Cadeia, do mais forte: card aberto, "Pendente no app", ponto amarelo
+    // (card recolhido), pulso, pronto, ao vivo.
+    readonly property string claudeMode: expanded || fleeing || !hasIsland ? ""
+                                       : cardOpen ? "card"
+                                       : hiddenIsland ? ""
+                                       : claudeGone ? "gone" : cardDot ? "pending" : claudePulse ? "pulse"
                                        : claudeDone ? "done" : claudeLiveOn ? "live" : ""
     readonly property bool claudeShown: claudeMode !== "" && !peeking
     readonly property string claudeShow: ["icon", "activity", "full"].indexOf(claudeCfg.liveShow) >= 0 ? claudeCfg.liveShow : "full"
@@ -144,6 +149,9 @@ Window {
                                                 islandItem.claudeWidth - edgeGapW)
     // Nas laterais, só o glifo.
     readonly property real claudeTall: 44
+    // Card: largura fixa (360 nas laterais), altura pelo conteúdo.
+    readonly property real cardW: islandItem.cardW - edgeGapW
+    readonly property real cardH: Math.min(islandItem.cardH - edgeGapH, height - 40)
     Timer {
         id: claudeDoneTimer
         interval: peekTimer.interval
@@ -154,12 +162,105 @@ Window {
         function onFinished(sessionId) {
             if ((root.claudeCfg.alerts || {}).done === "off" || !root.hasIsland || !root.visible || root.expanded)
                 return
+            // O card do "pronto" dessa sessão já está na ilha.
+            if (root.cardState !== "" && root.cardSession === sessionId)
+                return
             const s = ClaudeSessions.sessions.find(x => x.id === sessionId)
             if (!s || s.hidden)
                 return
-            root.claudeDone = { project: s.project, ms: s.turnStartedAt > 0 ? s.doneAt - s.turnStartedAt : 0 }
+            root.claudeDone = { sessionId: s.id, project: s.project, ms: s.turnStartedAt > 0 ? s.doneAt - s.turnStartedAt : 0 }
             claudeDoneTimer.restart()
         }
+        // A sessão do "pronto" voltou a trabalhar: sai antes do tempo.
+        function onSessionsChanged() {
+            if (!root.claudeDone)
+                return
+            const s = ClaudeSessions.sessions.find(x => x.id === root.claudeDone.sessionId)
+            if (s && s.status === "working") {
+                claudeDoneTimer.stop()
+                root.claudeDone = null
+            }
+        }
+        function onPendingChanged() { root.syncCard() }
+        // claude.alerts.<tipo> = "pulse": a pílula pulsa em laranja, sem card.
+        function onAttention(sessionId, kind, loud) {
+            const mode = (root.claudeCfg.alerts || {})[kind] || "open"
+            if (mode !== "pulse" || !loud || !root.cardHere || !root.visible || root.expanded)
+                return
+            const s = ClaudeSessions.sessions.find(x => x.id === sessionId)
+            if (s && s.hidden)
+                return
+            root.claudePulse = { kind: kind, project: s ? s.project : "" }
+            claudePulseTimer.restart()
+        }
+    }
+    property var claudePulse: null
+    Timer {
+        id: claudePulseTimer
+        interval: 3000
+        onTriggered: root.claudePulse = null
+    }
+
+    // Card do Claude (permissão, pergunta, pronto): um estado da ilha, só na
+    // tela principal. cardState "card" aberto, "dot" recolhido no ponto
+    // amarelo (o timer do aviso continua), "" nada. Aberta pela pessoa, a
+    // ilha não é tomada: o card espera ela recolher (o servidor solta em 3 s
+    // se ninguém mostrou).
+    readonly property var claudePending: ClaudeSessions.pending
+    readonly property bool cardHere: isPrimary && hasIsland
+    property real cardId: 0
+    property string cardKind: ""
+    property string cardSession: ""
+    property string cardProject: ""
+    property string cardState: ""
+    property real shownId: 0
+    property real answeredId: 0
+    readonly property bool cardOpen: cardState === "card" && cardHere && visible && !expanded && !fleeing
+    readonly property bool cardDot: cardState === "dot" && cardHere && visible && !expanded && !fleeing
+    // Soltou ou expirou sem resposta: "Pendente no app" por 4 s; clique abre a conversa.
+    property var claudeGone: null
+    Timer {
+        id: claudeGoneTimer
+        interval: 4000
+        onTriggered: root.claudeGone = null
+    }
+    function syncCard() {
+        const id = claudePending.id || 0
+        if (id === cardId)
+            return
+        if (cardId && cardId !== answeredId && cardState !== "" && cardKind !== "done" && cardHere && visible && !expanded) {
+            claudeGone = { sessionId: cardSession, kind: cardKind, project: cardProject }
+            claudeGoneTimer.restart()
+        }
+        cardId = id
+        cardKind = claudePending.kind || ""
+        cardSession = claudePending.sessionId || ""
+        cardProject = claudePending.project || ""
+        const opens = id > 0 && ((claudeCfg.alerts || {})[cardKind] || "open") === "open"
+        cardState = opens && cardHere ? "card" : ""
+        if (cardState !== "") {
+            claudeGoneTimer.stop()
+            claudeGone = null
+            if (claudeDone && claudeDone.sessionId === cardSession) {
+                claudeDoneTimer.stop()
+                claudeDone = null
+            }
+        }
+    }
+    // Na tela: avisa o servidor, que começa a contar o tempo do aviso.
+    Timer {
+        interval: Math.min(900, 360 * root.scale)
+        running: root.cardOpen && root.cardId > 0 && root.cardId !== root.shownId
+        onTriggered: {
+            root.shownId = root.cardId
+            ClaudeSessions.shown(root.cardId)
+        }
+    }
+    function openChatOf(sessionId) {
+        claudeGoneTimer.stop()
+        claudeGone = null
+        Shell.handOffForeground()
+        Qt.callLater(() => ClaudeSessions.openChat(sessionId))
     }
 
     // Bolhas ao lado da ilha, recolhida ou aberta: discos na linha da pílula
@@ -433,11 +534,13 @@ Window {
     readonly property real span: t.island.collapsed.width
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
     readonly property real targetW: fleeing || !hasIsland ? 0 : expanded ? openW
+                                  : cardOpen ? cardW
                                   : peeking ? peekLong
                                   : claudeShown ? (vertical ? pillDeep : claudeLong)
                                   : clockPill ? (vertical ? pillDeep : pillLong)
                                   : (vertical || corner ? 0 : span)
     readonly property real targetH: fleeing || !hasIsland ? 0 : expanded ? openH
+                                  : cardOpen ? cardH
                                   : peeking ? pillDeep
                                   : claudeShown ? (vertical ? claudeTall : pillDeep)
                                   : clockPill ? (vertical ? pillTall : pillDeep)
@@ -498,6 +601,11 @@ Window {
             peekMore = 0
             claudeDoneTimer.stop()
             claudeDone = null
+            claudeGoneTimer.stop()
+            claudeGone = null
+            // A pessoa abriu a ilha com o card na tela: ele vira o ponto.
+            if (cardState === "card" && shownId === cardId)
+                cardState = "dot"
         }
         if (!expanded) {
             openedByKeyboard = false
@@ -590,7 +698,12 @@ Window {
 
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
     onActiveChanged: {
-        if (!active && islandItem.interactive) expanded = false
+        if (!active && islandItem.interactive) {
+            expanded = false
+            // Digitando no card e clicou fora: recolhe pro ponto.
+            if (cardOpen)
+                cardState = "dot"
+        }
     }
     onWidthChanged: applyMask(expanded)
     onHeightChanged: applyMask(expanded)
@@ -878,6 +991,14 @@ Window {
             claudeTint: root.claudeTint
             claudeGlyph: root.claudeCfg.glyph === "tama" ? "tama" : "asterisk"
             claudeActive: root.visible && !Shell.fullscreenApp
+            claudePending: root.claudePending
+            claudeGone: root.claudeGone
+            claudePulse: root.claudePulse
+            claudeCfg: root.claudeCfg
+            onCardRequested: if (root.cardState === "dot") root.cardState = "card"
+            onCardCollapseRequested: if (root.cardState === "card") root.cardState = "dot"
+            onCardDismissed: root.answeredId = root.cardId
+            onClaudeChatRequested: if (root.claudeGone) root.openChatOf(root.claudeGone.sessionId)
         }
 
         // Notificação não vista (ou app pedindo atenção): a Tama vermelha.

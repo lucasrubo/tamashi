@@ -66,22 +66,79 @@ Item {
     readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
 
     // Claude na pílula (quem decide é a janela): "live" com a sessão
-    // trabalhando ou esperando, "done" pronto por uns segundos, "" a hora.
+    // trabalhando ou esperando, "done" pronto por uns segundos, "pending"
+    // o ponto amarelo de um card recolhido, "gone" pendente no app (soltou),
+    // "pulse" aviso só pulsando, "card" o card aberto, "" a hora.
     property string claudeMode: ""
     property var claudeLive: ({})
     property var claudeDone: null
+    // O aviso atual (ClaudeSessions.pending), o "Pendente no app" e o pulso ({kind, project}).
+    property var claudePending: ({})
+    property var claudeGone: null
+    property var claudePulse: null
+    property var claudeCfg: ({})
+    signal cardRequested()
+    signal cardCollapseRequested()
+    signal cardDismissed()
+    signal claudeChatRequested()
     property string claudeShow: "full"
     property color claudeTint: "#d97757"
     property string claudeGlyph: "asterisk"
     property bool claudeActive: false
     // O último estado continua desenhado enquanto some.
     property string claudeShownMode: ""
-    onClaudeModeChanged: if (claudeMode !== "") claudeShownMode = claudeMode
+    onClaudeModeChanged: if (claudeMode !== "" && claudeMode !== "card") claudeShownMode = claudeMode
     property var claudeDoneShown: null
     onClaudeDoneChanged: if (claudeDone) claudeDoneShown = claudeDone
-    property real claudeT: claudeMode !== "" ? 1 : 0
+    // Só sessões ativas entram: some sem piscar "Claude" e a estrela parada.
+    property var claudeLiveShown: ({})
+    onClaudeLiveChanged: if (claudeLive.status === "working" || claudeLive.status === "waiting") claudeLiveShown = claudeLive
+    property var claudePendingShown: ({})
+    onClaudePendingChanged: if (claudePending.id) claudePendingShown = claudePending
+    property var claudeGoneShown: null
+    onClaudeGoneChanged: if (claudeGone) claudeGoneShown = claudeGone
+    property var claudePulseShown: null
+    onClaudePulseChanged: {
+        if (!claudePulse)
+            return
+        claudePulseShown = claudePulse
+        if (claudeActive)
+            pulseAnim.restart()
+    }
+    property real claudeT: claudeMode !== "" && claudeMode !== "card" ? 1 : 0
     Behavior on claudeT { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     readonly property bool claudeIsDone: claudeShownMode === "done"
+    function claudeKindName(kind) {
+        return kind === "done" ? "Pronto" : kind === "question" ? "Pergunta" : "Permissão"
+    }
+
+    // Card do Claude: a ilha cresce da pílula até ele (a janela põe o tamanho
+    // na mola) e o conteúdo entra como o das abas.
+    readonly property bool cardOpen: claudeMode === "card"
+    readonly property real cardW: insetLeft + insetRight + (vertical ? 360 : 500)
+    readonly property real cardH: insetTop + insetBottom + 16 + claudeCardItem.implicitHeight + 18
+    property real cardT: 0
+    readonly property real cardTotal: (anim.contentDelayMs + anim.contentFadeMs) * anim.durationScale
+    NumberAnimation { id: cardAnim; target: island; property: "cardT" }
+    // Entrou no card: sair dele por collapseDelayMs recolhe pro ponto.
+    property bool cardArmed: false
+    onCardOpenChanged: {
+        cardArmed = cardOpen && hover.hovered
+        // Fechou sob o mouse (respondeu): o hover não reabre nada até sair.
+        if (!cardOpen)
+            hoverSuppressed = hover.hovered
+        cardAnim.stop()
+        cardAnim.to = cardOpen ? cardTotal : 0
+        cardAnim.duration = cardOpen ? cardTotal : 90 * anim.durationScale
+        cardAnim.start()
+    }
+    Timer {
+        interval: island.tokens.island.collapseDelayMs
+        running: island.cardOpen && island.cardArmed && !hover.hovered && !claudeCardItem.wantsKeyboard
+        onTriggered: island.cardCollapseRequested()
+    }
+    // A pílula recolhida some com a ilha aberta ou com o card.
+    readonly property real pillHide: Math.min(1, Math.max(contentT, cardT) / (60 * anim.durationScale))
     readonly property real claudeWidth: insetLeft + insetRight + 32 + claudeRow.implicitWidth
     readonly property real claudeFit: vertical ? 1 : Math.max(0, Math.min(1, (width - 0.9 * claudeWidth) / (0.1 * claudeWidth)))
     // m:ss (h:mm:ss passada 1 h).
@@ -282,11 +339,16 @@ Item {
     // Teclado: a Pesquisa, ou uma aba que esteja pedindo (texto do feedback).
     readonly property bool interactive: searchActive
         || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
+        || (cardOpen && claudeCardItem.wantsKeyboard)
     // O teclado da janela (Shell.setInteractive) fica com a IslandWindow,
     // que soma a ilha e os painéis da borda (Notas na borda digita).
     onInteractiveChanged: {
         if (interactive)
             Qt.callLater(() => {
+                if (island.cardOpen) {
+                    claudeCardItem.focusInput()
+                    return
+                }
                 if (tabLoader.item && tabLoader.item.focusInput)
                     tabLoader.item.focusInput()
                 // Letras digitadas antes de a Pesquisa pegar o foco.
@@ -397,13 +459,16 @@ Item {
         id: hover
         onHoveredChanged: {
             if (hovered && island.expanded) island.hoverArmed = true
+            if (hovered && island.cardOpen) island.cardArmed = true
             if (!hovered) island.hoverSuppressed = false
         }
     }
     Timer {
         interval: island.tokens.island.hoverDelayMs
         running: island.openOnHover && hover.hovered && !island.expanded && !island.hoverSuppressed && !island.peekToDock
-        onTriggered: island.expandRequested()
+                 && !island.cardOpen && island.claudeMode !== "gone"
+        // Card recolhido no ponto: o hover reabre o mesmo card.
+        onTriggered: island.claudeMode === "pending" ? island.cardRequested() : island.expandRequested()
     }
     Timer {
         interval: island.tokens.island.collapseDelayMs
@@ -443,8 +508,14 @@ Item {
     // abre; nem o hover nem a roda.
     readonly property bool openOnHover: (shell.island || {}).mode !== "click"
     TapHandler {
-        enabled: !island.expanded && !island.openOnHover && !island.peekToDock
+        enabled: !island.expanded && !island.openOnHover && !island.peekToDock && !island.cardOpen
+                 && island.claudeMode !== "pending" && island.claudeMode !== "gone"
         onTapped: island.expandRequested()
+    }
+    // Ponto amarelo: reabre o card; "Pendente no app": abre a conversa.
+    TapHandler {
+        enabled: !island.expanded && (island.claudeMode === "pending" || island.claudeMode === "gone")
+        onTapped: island.claudeMode === "pending" ? island.cardRequested() : island.claudeChatRequested()
     }
     TapHandler {
         enabled: island.peekToDock
@@ -452,7 +523,7 @@ Item {
     }
 
     WheelHandler {
-        enabled: !island.expanded && island.openOnHover
+        enabled: !island.expanded && island.openOnHover && !island.cardOpen
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: island.expandRequested()
     }
@@ -462,7 +533,7 @@ Item {
     // borda fechava a ilha.
     DragHandler {
         target: null
-        enabled: !island.expanded
+        enabled: !island.expanded && !island.cardOpen
         onActiveTranslationChanged: {
             const t = activeTranslation
             if (-island.ax * t.x - island.ay * t.y > island.tokens.island.dragThreshold)
@@ -477,7 +548,7 @@ Item {
         spacing: 7
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
-        opacity: island.peekT * island.peekFit * (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale)))
+        opacity: island.peekT * island.peekFit * (1 - island.pillHide)
         visible: opacity > 0
         Image {
             anchors.verticalCenter: parent.verticalCenter
@@ -513,18 +584,26 @@ Item {
     Row {
         id: claudeRow
         readonly property bool texts: !island.vertical
-        readonly property bool live: !island.claudeIsDone
+        readonly property string mode: island.claudeShownMode
+        readonly property bool live: mode === "live"
         readonly property var done: island.claudeDoneShown || ({})
+        readonly property var pend: island.claudePendingShown || ({})
+        readonly property var gone: island.claudeGoneShown || ({})
+        readonly property var pulse: island.claudePulseShown || ({})
+        // Ponto amarelo: quanto falta pro card soltar.
+        readonly property real pendLeft: Math.min((pend.holdSec || 0) * 1000 - 999,
+                                                  (pend.shownAt > 0 ? pend.shownAt : turnTick.now) + (pend.holdSec || 0) * 1000 - turnTick.now)
         spacing: 7
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
-        opacity: island.claudeT * island.claudeFit * (1 - island.peekT)
-                 * (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale)))
+        opacity: island.claudeT * island.claudeFit * (1 - island.peekT) * (1 - island.pillHide)
         visible: opacity > 0
         ClaudeGlyph {
             anchors.verticalCenter: parent.verticalCenter
             size: 13
-            status: claudeRow.live ? (island.claudeLive.status || "idle") : "done"
+            status: claudeRow.live ? (island.claudeLiveShown.status || "idle")
+                  : claudeRow.mode === "done" || (claudeRow.mode === "pending" && claudeRow.pend.kind === "done") ? "done"
+                  : claudeRow.mode === "pulse" ? "idle" : "waiting"
             tint: island.claudeTint
             glyph: island.claudeGlyph
             fadeMs: island.anim.contentFadeMs * island.anim.durationScale
@@ -535,8 +614,11 @@ Item {
             visible: claudeRow.texts && (!claudeRow.live || island.claudeShow !== "icon")
             width: Math.min(implicitWidth, 260)
             elide: Text.ElideRight
-            text: claudeRow.live ? (island.claudeLive.activity || island.claudeLive.project || "Claude")
-                                 : "Pronto · " + (claudeRow.done.project || "Claude")
+            text: claudeRow.live ? (island.claudeLiveShown.activity || island.claudeLiveShown.project || "Claude")
+                : claudeRow.mode === "pending" ? island.claudeKindName(claudeRow.pend.kind) + " · " + (claudeRow.pend.project || "Claude")
+                : claudeRow.mode === "gone" ? "Pendente no app · " + (claudeRow.gone.project || "Claude")
+                : claudeRow.mode === "pulse" ? island.claudeKindName(claudeRow.pulse.kind) + " · " + (claudeRow.pulse.project || "Claude")
+                : "Pronto · " + (claudeRow.done.project || "Claude")
             color: island.text.primary
             font.pixelSize: 12
             font.weight: Font.DemiBold
@@ -545,9 +627,12 @@ Item {
             id: turnText
             anchors.verticalCenter: parent.verticalCenter
             visible: claudeRow.texts && (!claudeRow.live || island.claudeShow === "full")
-                     && (claudeRow.live ? island.claudeLive.turnStartedAt > 0 : claudeRow.done.ms > 0)
-            text: island.turnClock(claudeRow.live ? turnTick.now - island.claudeLive.turnStartedAt : claudeRow.done.ms)
-            color: claudeRow.live ? island.claudeTint : island.text.secondary
+                     && (claudeRow.live ? island.claudeLiveShown.turnStartedAt > 0
+                         : claudeRow.mode === "pending" ? true
+                         : claudeRow.mode === "done" ? claudeRow.done.ms > 0 : false)
+            text: island.turnClock(claudeRow.live ? turnTick.now - island.claudeLiveShown.turnStartedAt
+                                   : claudeRow.mode === "pending" ? claudeRow.pendLeft + 999 : claudeRow.done.ms)
+            color: claudeRow.live || claudeRow.mode === "pending" ? island.claudeTint : island.text.secondary
             font.pixelSize: 12
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
@@ -557,17 +642,57 @@ Item {
                 interval: 1000
                 repeat: true
                 triggeredOnStart: true
-                running: turnText.visible && claudeRow.visible && claudeRow.live && island.claudeActive
+                running: turnText.visible && claudeRow.visible && (claudeRow.live || claudeRow.mode === "pending") && island.claudeActive
                 onTriggered: turnTick.now = Date.now()
             }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            visible: claudeRow.texts && claudeRow.live && (island.claudeLive.more || 0) > 0
-            text: "+" + island.claudeLive.more
+            visible: claudeRow.texts && claudeRow.live && (island.claudeLiveShown.more || 0) > 0
+            text: "+" + island.claudeLiveShown.more
             color: island.text.secondary
             font.pixelSize: 11
         }
+    }
+
+    // Aviso só pulsando (claude.alerts.<tipo> = "pulse"): a pílula acende em
+    // laranja três vezes, sem card.
+    Rectangle {
+        id: pulseGlow
+        x: island.insetLeft
+        y: island.insetTop
+        width: island.width - island.insetLeft - island.insetRight
+        height: island.height - island.insetTop - island.insetBottom
+        radius: Math.min(height / 2, island.tokens.island.radius)
+        color: island.claudeTint
+        opacity: 0
+        visible: opacity > 0
+        SequentialAnimation {
+            id: pulseAnim
+            loops: 3
+            NumberAnimation { target: pulseGlow; property: "opacity"; to: 0.32; duration: 260; easing.type: Easing.OutCubic }
+            NumberAnimation { target: pulseGlow; property: "opacity"; to: 0; duration: 420; easing.type: Easing.InOutQuad }
+        }
+    }
+
+    ClaudeCard {
+        id: claudeCardItem
+        z: 2
+        x: island.insetLeft + 20
+        y: island.insetTop + 16
+        width: island.cardW - island.insetLeft - island.insetRight - 40
+        visible: island.cardT > 0
+        enabled: island.cardOpen
+        opacity: Math.max(0, Math.min(1, (island.cardT - island.anim.contentDelayMs * island.anim.durationScale)
+                                          / (island.anim.contentFadeMs * island.anim.durationScale)))
+        transform: Translate { y: (1 - claudeCardItem.opacity) * -6 }
+        pending: island.claudePendingShown
+        tokens: island.tokens
+        cfg: island.claudeCfg
+        tint: island.claudeTint
+        glyph: island.claudeGlyph
+        active: island.claudeActive
+        onDismissed: island.cardDismissed()
     }
 
     // Recolhida: um traço curto na cor do tema no meio da faixa da moldura,
@@ -594,7 +719,7 @@ Item {
         radius: thick / 2
         color: island.notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) ? "#ff4730" : island.text.accent
         Behavior on color { ColorAnimation { duration: 160 } }
-        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT) * (1 - island.claudeT)
+        opacity: (1 - island.pillHide) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT) * (1 - island.claudeT)
         visible: opacity > 0 && !island.clockPill && !island.hiddenIsland
         scale: inCorner && ((hover.hovered && !island.expanded) || Updater.state === "available") ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -609,7 +734,7 @@ Item {
         lineHeight: 0.92
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
-        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (1 - island.peekT) * (1 - island.claudeT)
+        opacity: (1 - island.pillHide) * (1 - island.peekT) * (1 - island.claudeT)
         visible: island.clockPill && opacity > 0
         color: island.text.primary
         font.pixelSize: 13
