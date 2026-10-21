@@ -147,10 +147,7 @@ FocusScope {
 
     implicitHeight: body.implicitHeight
 
-    // Teclado só com o foco que a pessoa deu clicando no card (nunca tomado por ele): Enter = Permitir, Esc = soltar.
-    Keys.onEscapePressed: card.release()
-    Keys.onReturnPressed: if (card.kind === "permission") card.permission("allow")
-    Keys.onEnterPressed: if (card.kind === "permission") card.permission("allow")
+    // Permissão só com o mouse (o card nunca tem foco de teclado; Enter/Esc ficam com o campo de texto).
 
     Column {
         id: body

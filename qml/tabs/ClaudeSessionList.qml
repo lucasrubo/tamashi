@@ -9,6 +9,8 @@ Item {
 
     required property var tokens
     required property real panelWidth
+    // clicou numa linha: a aba fecha a ilha (o foco vai pra janela da sessão)
+    signal chatOpened()
 
     readonly property var text: tokens.text
     readonly property color claude: "#d97757"
@@ -125,7 +127,14 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ClaudeSessions.openChat(row.s.id)
+                    // Como o openChat do card: o foco fica com a janela da sessão, a ilha fecha,
+                    // e o openChat roda fora do handler (laço aninhado).
+                    onClicked: {
+                        const sid = row.s.id
+                        Shell.handOffForeground()
+                        list.chatOpened()
+                        Qt.callLater(() => ClaudeSessions.openChat(sid))
+                    }
                 }
 
                 Item {

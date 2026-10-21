@@ -13,6 +13,10 @@ ConfigSection {
     readonly property var alertOptions: [{ label: "Abrir", value: "open" }, { label: "Só pulsar", value: "pulse" },
                                          { label: "Desligado", value: "off" }]
     readonly property int installState: ClaudeSessions.installState
+    // Página à vista: relê o settings.json (alguém pode ter mexido nele por fora).
+    readonly property bool pageShown: tab.visible && tab.section === sectionName
+    onPageShownChanged: if (pageShown) Qt.callLater(() => ClaudeSessions.refreshInstallState())
+    Component.onCompleted: if (pageShown) Qt.callLater(() => ClaudeSessions.refreshInstallState())
 
     // O valor permitido mais perto (empate: o menor), como o clamp do C++.
     function nearestHold(v) {
@@ -337,10 +341,22 @@ ConfigSection {
             }
         }
     }
+    // Por que o último Instalar/Remover falhou, logo embaixo da linha.
+    Text {
+        visible: ClaudeSessions.installError !== "" && !sec.tab.filtering && sec.tab.section === sec.sectionName
+                 && !sec.tab.feedbackOpen
+        width: sec.tab.listWidth
+        wrapMode: Text.WordWrap
+        text: ClaudeSessions.installError
+        color: "#ff6b6b"
+        font.pixelSize: 11
+        bottomPadding: 6
+    }
     SettingNote {
         section: sec.sectionName
         text: "Instalar acrescenta hooks do Tamashi em ~/.claude/settings.json, com cópia em "
-            + "~/.claude/settings.json.tamashi-bak. Só as entradas do Tamashi são tocadas; hooks e statusline "
+            + "~/.claude/settings.json.tamashi-bak. O Tamashi regrava o arquivo formatado (chaves em ordem "
+            + "alfabética); o original fica nessa cópia. Só as entradas do Tamashi são tocadas; hooks e statusline "
             + "seus ficam como estão, e Remover tira só as nossas. Se o Tamashi estiver fechado, o Claude Code "
             + "segue normal. O Claude Code também avisa por conta própria: para não avisar duas vezes, desligue "
             + "as notificações dele no próprio Claude Code com /config (notifications)."

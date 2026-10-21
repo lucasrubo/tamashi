@@ -273,6 +273,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             tokens: tab.tokens
             panelWidth: tab.panelWidth
+            onChatOpened: tab.done()
         }
 
         // 7 dias, últimas 5 h e o gráfico por dia.
