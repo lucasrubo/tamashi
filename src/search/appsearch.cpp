@@ -459,12 +459,19 @@ bool AppSearch::launch(int row)
             windows->activate(r.target.toULongLong());
         return true;
     }
-    if (r.kind == u"setting")
-        return launch::shellExecute(r.target);
-    if (r.kind == u"app")
-        return launch::shellExecute(QStringLiteral("shell:AppsFolder\\") + r.target);
-    if (r.kind == u"file")
-        return launch::shellExecute(QDir::toNativeSeparators(r.target));
+    // Fora do clique (launch::openLater): a ilha fecha na hora, sem esperar.
+    if (r.kind == u"setting") {
+        launch::openLater(r.target);
+        return true;
+    }
+    if (r.kind == u"app") {
+        launch::openLater(QStringLiteral("shell:AppsFolder\\") + r.target);
+        return true;
+    }
+    if (r.kind == u"file") {
+        launch::openLater(QDir::toNativeSeparators(r.target));
+        return true;
+    }
     if (r.kind == u"web") {
         QUrl url(QStringLiteral("https://www.google.com/search"));
         url.setQuery(QStringLiteral("q=") + QString::fromLatin1(QUrl::toPercentEncoding(r.target)));

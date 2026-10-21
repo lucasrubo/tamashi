@@ -42,6 +42,8 @@ QMutex g_logMutex;
 FILE *g_log = nullptr;
 QtMessageHandler g_previous = nullptr;
 
+void fatalReport(const QString &message, const QMessageLogContext &context);
+
 void openLog()
 {
     const QString path = logPath();
@@ -77,6 +79,10 @@ void onMessage(QtMsgType type, const QMessageLogContext &context, const QString 
             }
         }
     }
+    // O qFatal termina no __fastfail, que pula o SetUnhandledExceptionFilter e
+    // o SIGABRT: o relatório chegava sem exceção nem local. Grava aqui.
+    if (type == QtFatalMsg)
+        fatalReport(message, context);
     if (g_previous)
         g_previous(type, context, message);
 }
@@ -129,7 +135,10 @@ int walk(const CONTEXT &start, DWORD64 *frames, int max)
     return n;
 }
 
-void writePending(const char *exception, const CONTEXT *context, DWORD64 address)
+// locationText: o local já escrito (qFatal: a mensagem e a linha do QML);
+// sem ele, o módulo+deslocamento do endereço.
+void writePending(const char *exception, const CONTEXT *context, DWORD64 address,
+                  const char *locationText = nullptr)
 {
     // Só o primeiro conta (o abort de depois de um parâmetro inválido, etc.).
     if (InterlockedExchange(&g_written, 1))
@@ -137,7 +146,8 @@ void writePending(const char *exception, const CONTEXT *context, DWORD64 address
     char buffer[8192];
     char where[300];
     describe(address, where, sizeof(where));
-    int len = snprintf(buffer, sizeof(buffer), "exception=%s\nlocation=%s\nstack=", exception, address ? where : "");
+    int len = snprintf(buffer, sizeof(buffer), "exception=%s\nlocation=%s\nstack=", exception,
+                       locationText ? locationText : address ? where : "");
     if (context) {
         DWORD64 frames[40];
         const int n = walk(*context, frames, 40);
@@ -174,6 +184,25 @@ void currentStack(const char *exception)
 }
 
 void onAbort(int) { currentStack("abort"); }
+
+void fatalReport(const QString &message, const QMessageLogContext &context)
+{
+    // "Object ... destroyed while one of its QML signal handlers is in
+    // progress." + "NotificationsTab.qml:155": a primeira linha e o arquivo
+    // do QML (ou do C++) que o Qt cita, numa linha só (sem quebras: o
+    // pending.txt é chave=valor).
+    QString first = message.section(u'\n', 0, 0).trimmed();
+    first.replace(QRegularExpression(QStringLiteral("0x[0-9a-fA-F]+")), QStringLiteral("0x…"));
+    const QRegularExpressionMatch qml = QRegularExpression(QStringLiteral("([\\w-]+\\.qml:\\d+)")).match(message);
+    QString where = qml.hasMatch() ? qml.captured(1)
+                  : context.file ? QStringLiteral("%1:%2").arg(QFileInfo(QString::fromUtf8(context.file)).fileName())
+                                                         .arg(context.line)
+                                 : QString();
+    const QByteArray location = (where.isEmpty() ? first : where + QStringLiteral(" · ") + first).left(290).toUtf8();
+    CONTEXT ctx{};
+    RtlCaptureContext(&ctx);
+    writePending("qFatal", &ctx, ctx.Rip, location.constData());
+}
 
 void onInvalidParameter(const wchar_t *, const wchar_t *, const wchar_t *, unsigned, uintptr_t)
 {

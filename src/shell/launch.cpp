@@ -11,6 +11,7 @@
 
 #include "launch.h"
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDesktopServices>
 #include <QDir>
@@ -127,6 +128,14 @@ bool shellExecute(const QString &file, const QString &args, const QString &dir, 
     return direct(file, args, dir, verb);
 }
 
+void openLater(const QString &file, const QString &args, const QString &dir, const QString &verb)
+{
+    QMetaObject::invokeMethod(QCoreApplication::instance(), [file, args, dir, verb] {
+        if (!shellExecute(file, args, dir, verb))
+            qWarning() << "launch: não abriu" << file;
+    }, Qt::QueuedConnection);
+}
+
 void allowMessages(void *hwnd, std::initializer_list<unsigned> messages)
 {
     for (const unsigned msg : messages)
@@ -135,7 +144,7 @@ void allowMessages(void *hwnd, std::initializer_list<unsigned> messages)
 
 void UrlOpener::open(const QUrl &url)
 {
-    shellExecute(url.isLocalFile() ? QDir::toNativeSeparators(url.toLocalFile()) : url.toString(QUrl::FullyEncoded));
+    openLater(url.isLocalFile() ? QDir::toNativeSeparators(url.toLocalFile()) : url.toString(QUrl::FullyEncoded));
 }
 
 void installUrlHandlers()

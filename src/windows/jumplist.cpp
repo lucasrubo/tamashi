@@ -205,7 +205,8 @@ QList<Item> forExe(const QString &exePath)
 
 bool open(const Item &item)
 {
-    return launch::shellExecute(item.target, item.args, item.workingDir);
+    launch::openLater(item.target, item.args, item.workingDir);
+    return true;
 }
 
 } // namespace jumplist

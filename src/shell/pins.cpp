@@ -194,7 +194,7 @@ void Pins::open(const QVariantMap &entry)
         p.startDetached();
         return;
     }
-    launch::shellExecute(target);
+    launch::openLater(target);
 }
 
 void Pins::remove(int index)

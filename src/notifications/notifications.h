@@ -55,6 +55,7 @@ signals:
     void arrived(const QString &app, const QString &title, const QString &body);
 
 private:
+    void openNow(uint id);
     void run();
     void apply(const QVariantList &items, const QString &access);
 

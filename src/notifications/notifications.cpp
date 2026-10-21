@@ -441,6 +441,14 @@ void NotificationService::clear()
 
 void NotificationService::open(uint id)
 {
+    // Chamado do clique no cartão: abrir (o ShellExecute roda um laço de
+    // mensagens) e tirar da lista destruíam o cartão com o onClicked dele
+    // ainda rodando, e o Qt abortava o Tamashi. Tudo na próxima volta.
+    QMetaObject::invokeMethod(this, [this, id] { openNow(id); }, Qt::QueuedConnection);
+}
+
+void NotificationService::openNow(uint id)
+{
     for (const QVariant &v : std::as_const(m_items)) {
         const QVariantMap m = v.toMap();
         if (m.value(QStringLiteral("id")).toUInt() != id)

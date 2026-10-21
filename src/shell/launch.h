@@ -20,6 +20,15 @@ bool isElevated();
 bool shellExecute(const QString &file, const QString &args = {}, const QString &dir = {},
                   const QString &verb = {});
 
+// O mesmo, na próxima volta do laço de eventos. Para o que um clique da ilha
+// abre: o ShellExecute (e, elevado, a chamada COM ao Explorer) roda um laço
+// de mensagens próprio, e nele a ilha recolhia (o app aberto pega o foco) e
+// destruía o item cujo onClicked ainda estava rodando: o Qt aborta o
+// processo (qFatal "destroyed while one of its QML signal handlers is in
+// progress"). Sem resultado: falha só vai para o log.
+void openLater(const QString &file, const QString &args = {}, const QString &dir = {},
+               const QString &verb = {});
+
 // Elevado, o Windows barra as mensagens que apps comuns mandam para as nossas
 // janelas (UIPI): os ícones da bandeja, o "Fixar no Tamashi" do Explorer, o
 // login do site. Libera só estas, nesta janela.
