@@ -190,11 +190,11 @@ int main(int argc, char *argv[])
             return e;
         };
         {
-            // abrir um chat antigo (SessionStart sem prompt) não vira "trabalhando"
+            // abrir um chat antigo (SessionStart sem prompt) não entra na lista
             SessionTracker tr([&] { return t; });
             t = 50;
             tr.apply(ev(Kind::SessionStart, "R"));
-            CHECK(tr.sessions().size() == 1 && tr.sessions().first().status == Status::Idle);
+            CHECK(tr.sessions().isEmpty());
             HookEvent p = ev(Kind::Prompt, "R");
             p.prompt = "oi";
             tr.apply(p);
