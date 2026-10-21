@@ -577,6 +577,13 @@ void WindowList::activate(quintptr id)
         ShowWindow(hwnd, SW_MINIMIZE);
         return;
     }
+    bringToFront(hwnd);
+}
+
+void WindowList::bringToFront(HWND hwnd)
+{
+    if (!IsWindow(hwnd))
+        return;
     if (IsIconic(hwnd))
         ShowWindow(hwnd, SW_RESTORE);
     if (SetForegroundWindow(hwnd))

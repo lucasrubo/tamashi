@@ -44,6 +44,7 @@ public:
     ~Shell() override;
 
     static Shell *create(QQmlEngine *, QJSEngine *);
+    static Shell *instance() { return s_instance; }
 
     // Cobre o monitor principal, mostra a janela e assume a barra de tarefas.
     Q_INVOKABLE void attach(QQuickWindow *window);

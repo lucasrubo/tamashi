@@ -1,6 +1,7 @@
 // Testes do núcleo dos hooks do Claude (só QtCore).
 #include "claude/contextusage.h"
 #include "claude/hookevent.h"
+#include "claude/holdpolicy.h"
 #include "claude/hookinstaller.h"
 #include "claude/sessiontracker.h"
 
@@ -384,6 +385,68 @@ int main(int argc, char *argv[])
         bad.write("{ nao e json");
         bad.close();
         CHECK(readSettings(bad.fileName(), &ok).isEmpty() && !ok);
+    }
+
+    // quando a ilha segura
+    {
+        using namespace claude;
+        CHECK(alertType(Kind::Permission) == "permission" && alertType(Kind::Question) == "question");
+        CHECK(alertType(Kind::Stop) == "done" && alertType(Kind::PreTool).isEmpty());
+        CHECK(holdSeconds(Kind::Permission, 20, 30) == 20 && holdSeconds(Kind::Question, 20, 30) == 20);
+        CHECK(holdSeconds(Kind::Stop, 20, 30) == 30 && holdSeconds(Kind::PreTool, 20, 30) == 0);
+
+        HoldInput base;
+        base.kind = Kind::Permission;
+        base.holdSec = 20;
+        CHECK(shouldHold(base));
+        HoldInput h = base;
+        h.kind = Kind::PreTool;
+        CHECK(!shouldHold(h)); // não espera resposta
+        h = base; h.holdSec = 0;
+        CHECK(!shouldHold(h)); // hold desligado
+        h = base; h.mode = "pulse";
+        CHECK(!shouldHold(h));
+        h = base; h.mode = "off";
+        CHECK(!shouldHold(h));
+        h = base; h.hiddenProject = true;
+        CHECK(!shouldHold(h));
+        h = base; h.sessionFocused = true;
+        CHECK(!shouldHold(h));
+        h = base; h.fullscreenApp = true;
+        CHECK(!shouldHold(h)); // Silêncio + tela cheia de outro app
+        h.quiet = false;
+        CHECK(shouldHold(h));  // sem Silêncio a ilha aparece por cima
+        h = base; h.desktop = true;
+        CHECK(!shouldHold(h)); // plano B: Desktop solta
+        h.interactiveDesktop = true;
+        CHECK(shouldHold(h));
+        h = base; h.kind = Kind::Stop; h.holdSec = 30;
+        CHECK(shouldHold(h));
+        h.stopHookActive = true;
+        CHECK(!shouldHold(h)); // evita laço
+        h = base; h.kind = Kind::Question;
+        CHECK(shouldHold(h));
+
+        const QString desk = "C:\\Program Files\\WindowsApps\\Claude_3.1623.0.0_x64__pzs8sxrjxfjjc\\app\\claude.exe";
+        const QString bundled = "C:\\Users\\u\\AppData\\Local\\Claude-Data\\claude_x\\claude-code\\2.1\\a\\claude.exe";
+        CHECK(isDesktopChain({"C:\\Windows\\System32\\cmd.exe", bundled, desk, "C:\\Windows\\sihost.exe"}));
+        CHECK(isDesktopChain({"C:/x/bash.exe", "C:/Users/u/AppData/Local/AnthropicClaude/app-1.0/Claude.exe"}));
+        CHECK(isDesktopChain({"C:\\x\\cmd.exe", "C:\\Users\\u\\.local\\bin\\claude.exe", "C:\\y\\CLAUDE.EXE"}));
+        CHECK(!isDesktopChain({"C:\\x\\cmd.exe", "C:\\Users\\u\\.local\\bin\\claude.exe", "C:\\w\\pwsh.exe",
+                               "C:\\w\\WindowsTerminal.exe"}));
+        CHECK(!isDesktopChain({"C:\\nodejs\\node.exe", "C:\\w\\pwsh.exe", "C:\\Windows\\explorer.exe"}));
+        CHECK(!isDesktopChain({}));
+
+        CHECK(isShellHost("C:\\Windows\\explorer.exe") && isShellHost("C:/Windows/System32/SIHOST.EXE"));
+        CHECK(!isShellHost("C:\\w\\WindowsTerminal.exe"));
+        const QList<qint64> anc{10, 20, 30, 40};
+        const QStringList paths{"C:\\g\\bash.exe", "C:\\n\\node.exe", "C:\\w\\WindowsTerminal.exe",
+                                "C:\\Windows\\explorer.exe"};
+        CHECK(sessionFocused(30, anc, paths));  // o terminal da sessão
+        CHECK(!sessionFocused(40, anc, paths)); // explorer (área de trabalho) não conta
+        CHECK(!sessionFocused(99, anc, paths));
+        CHECK(!sessionFocused(0, anc, paths));
+        CHECK(sessionFocused(20, anc, {}));     // sem caminhos: pelo pid
     }
 
     std::printf("%d falhas\n", failures);

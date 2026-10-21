@@ -1,0 +1,599 @@
+#include "claudesessions.h"
+#include "ancestors.h"
+#include "contextusage.h"
+#include "holdpolicy.h"
+#include "hookinstaller.h"
+#include "config/config.h"
+#include "shell/shell.h"
+#include "windows/windowlist.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLocalSocket>
+#include <QQmlEngine>
+#include <QSet>
+
+#include <windows.h>
+
+#include <iterator>
+#include <memory>
+
+namespace {
+
+// shell do hook (o bash do Git tem até 3 níveis), o claude e quem o abriu
+constexpr int kWatchAncestors = 6;
+constexpr qint64 kContextEveryMs = 5000;
+constexpr qsizetype kMaxLine = 8 * 1024 * 1024;
+
+qint64 nowMs()
+{
+    return QDateTime::currentMSecsSinceEpoch();
+}
+
+QVariantMap claudeConfig()
+{
+    return Config::instance() ? Config::instance()->shell().value(QStringLiteral("claude")).toMap() : QVariantMap();
+}
+
+QString exePath(qint64 pid)
+{
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(pid));
+    if (!h)
+        return {};
+    wchar_t buf[MAX_PATH * 2];
+    DWORD n = DWORD(std::size(buf));
+    QString out;
+    if (QueryFullProcessImageNameW(h, 0, buf, &n))
+        out = QString::fromWCharArray(buf, int(n));
+    CloseHandle(h);
+    return out;
+}
+
+QStringList exePaths(const QList<qint64> &pids)
+{
+    QStringList out;
+    for (qint64 pid : pids)
+        out.append(exePath(pid));
+    return out;
+}
+
+// O cliente manda até 12 ancestrais; cadeia longa (CLI dentro do shell de outro) segue daqui.
+QList<qint64> fullChain(const QList<qint64> &ancestors)
+{
+    QList<qint64> out = ancestors;
+    if (ancestors.size() >= 12)
+        for (qint64 pid : claude::processAncestors(ancestors.last(), 12))
+            if (!out.contains(pid))
+                out.append(pid);
+    return out;
+}
+
+qint64 foregroundPid()
+{
+    DWORD pid = 0;
+    if (HWND fg = GetForegroundWindow())
+        GetWindowThreadProcessId(fg, &pid);
+    return qint64(pid);
+}
+
+bool hiddenProject(const QVariantMap &cfg, const QString &project)
+{
+    for (const QVariant &v : cfg.value(QStringLiteral("hiddenProjects")).toList())
+        if (v.toString().compare(project, Qt::CaseInsensitive) == 0)
+            return true;
+    return false;
+}
+
+QString statusName(claude::Status s)
+{
+    switch (s) {
+    case claude::Status::Working: return QStringLiteral("working");
+    case claude::Status::Waiting: return QStringLiteral("waiting");
+    case claude::Status::Done: return QStringLiteral("done");
+    default: return QStringLiteral("idle");
+    }
+}
+
+void writeOutput(QLocalSocket *socket, const QJsonObject &output)
+{
+    if (!socket)
+        return;
+    const QJsonValue v = output.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(output);
+    socket->write(QJsonDocument(QJsonObject{{QStringLiteral("output"), v}}).toJson(QJsonDocument::Compact) + '\n');
+    socket->flush();
+    socket->disconnectFromServer();
+}
+
+struct WindowSearch {
+    QList<qint64> pids;
+    QStringList paths;
+    HWND found = nullptr;
+};
+
+BOOL CALLBACK findSessionWindow(HWND hwnd, LPARAM lp)
+{
+    auto *f = reinterpret_cast<WindowSearch *>(lp);
+    if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER))
+        return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!claude::sessionFocused(qint64(pid), f->pids, f->paths))
+        return TRUE;
+    f->found = hwnd;
+    return FALSE;
+}
+
+}
+
+ClaudeSessions *ClaudeSessions::s_instance = nullptr;
+
+ClaudeSessions::ClaudeSessions(QObject *parent)
+    : QObject(parent), m_tracker(&nowMs)
+{
+    s_instance = this;
+    m_pool.setMaxThreadCount(1);
+
+    QLocalServer::removeServer(QStringLiteral("tamashi-claude"));
+    m_server.setSocketOptions(QLocalServer::UserAccessOption);
+    connect(&m_server, &QLocalServer::newConnection, this, &ClaudeSessions::onConnection);
+    if (!m_server.listen(QStringLiteral("tamashi-claude")))
+        qWarning() << "claude: pipe não abriu:" << m_server.errorString();
+
+    m_timer.setInterval(500);
+    m_timer.callOnTimeout(this, &ClaudeSessions::tick);
+    m_timer.start();
+    refreshInstallState();
+}
+
+ClaudeSessions::~ClaudeSessions()
+{
+    m_timer.stop();
+    for (auto it = m_waiters.begin(); it != m_waiters.end(); ++it) {
+        writeOutput(it->socket, {});
+        for (void *h : std::as_const(it->watch))
+            CloseHandle(h);
+    }
+    m_waiters.clear();
+    m_server.close();
+    m_pool.waitForDone(2000);
+    if (s_instance == this)
+        s_instance = nullptr;
+}
+
+ClaudeSessions *ClaudeSessions::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(s_instance, QJSEngine::CppOwnership);
+    return s_instance;
+}
+
+void ClaudeSessions::onConnection()
+{
+    while (QLocalSocket *socket = m_server.nextPendingConnection()) {
+        auto buf = std::make_shared<QByteArray>();
+        auto done = std::make_shared<bool>(false);
+        connect(socket, &QLocalSocket::readyRead, this, [this, socket, buf, done] {
+            if (*done)
+                return;
+            buf->append(socket->readAll());
+            const qsizetype nl = buf->indexOf('\n');
+            if (nl < 0) {
+                if (buf->size() > kMaxLine)
+                    socket->abort();
+                return;
+            }
+            *done = true;
+            handleLine(socket, buf->left(nl));
+        });
+        connect(socket, &QLocalSocket::disconnected, this, [this, socket] {
+            // cliente caiu antes da resposta: o aviso sai da ilha
+            for (auto it = m_waiters.begin(); it != m_waiters.end(); ++it)
+                if (it->socket == socket) {
+                    const quint64 id = it.key();
+                    dropWaiter(id);
+                    m_tracker.resolve(id);
+                    publish();
+                    break;
+                }
+            socket->deleteLater();
+        });
+        // uma linha só, e logo: quem não manda nada em 5 s é largado
+        QTimer::singleShot(5000, socket, [socket, done] {
+            if (!*done)
+                socket->abort();
+        });
+    }
+}
+
+void ClaudeSessions::handleLine(QLocalSocket *socket, const QByteArray &line)
+{
+    const QJsonObject msg = QJsonDocument::fromJson(line).object();
+    QJsonObject payload = msg.value(QStringLiteral("payload")).toObject();
+    payload.insert(QStringLiteral("ancestors"), msg.value(QStringLiteral("ancestors")));
+    const bool wait = msg.value(QStringLiteral("wait")).toBool();
+    const claude::HookEvent e =
+        claude::parseHook(QJsonDocument(payload).toJson(QJsonDocument::Compact), msg.value(QStringLiteral("event")).toString());
+
+    if (e.sessionId.isEmpty()) {
+        if (wait)
+            writeOutput(socket, {});
+        else
+            socket->disconnectFromServer();
+        return;
+    }
+
+    const bool desktop = desktopFor(e);
+    m_tracker.apply(e);
+    if (e.kind == claude::Kind::SessionEnd)
+        releaseSession(e.sessionId);
+
+    if (!wait || !claude::waitsForAnswer(e.kind)) {
+        if (wait)
+            writeOutput(socket, {});
+        else
+            socket->disconnectFromServer();
+        publish();
+        return;
+    }
+
+    const QVariantMap cfg = claudeConfig();
+    const QString type = claude::alertType(e.kind);
+    claude::HoldInput in;
+    in.kind = e.kind;
+    in.mode = cfg.value(QStringLiteral("alerts")).toMap().value(type, QStringLiteral("open")).toString();
+    in.holdSec = claude::holdSeconds(e.kind, cfg.value(QStringLiteral("holdAsk"), 20).toInt(),
+                                     cfg.value(QStringLiteral("holdDone"), 30).toInt());
+    in.quiet = cfg.value(QStringLiteral("quiet"), true).toBool();
+    in.fullscreenApp = Shell::instance() && Shell::instance()->fullscreenApp();
+    in.hiddenProject = hiddenProject(cfg, claude::projectName(e.cwd));
+    const QList<qint64> chain = fullChain(e.ancestors);
+    in.sessionFocused = claude::sessionFocused(foregroundPid(), chain, exePaths(chain));
+    in.desktop = desktop;
+    in.interactiveDesktop = cfg.value(QStringLiteral("interactiveDesktop"), false).toBool();
+    in.stopHookActive = e.stopHookActive;
+
+    if (in.mode != QLatin1String("off") && !in.hiddenProject)
+        emit attention(e.sessionId, type);
+
+    if (!claude::shouldHold(in)) {
+        writeOutput(socket, {});
+        publish();
+        return;
+    }
+
+    const quint64 id = m_tracker.enqueue(e, in.holdSec);
+    Waiter w;
+    w.socket = socket;
+    w.sessionId = e.sessionId;
+    w.event = e;
+    for (int i = 0; i < e.ancestors.size() && i < kWatchAncestors; ++i) {
+        HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, DWORD(e.ancestors.at(i)));
+        if (!h)
+            break;
+        // já saiu (stub do fork do MSYS): dali pra cima a cadeia é velha
+        if (WaitForSingleObject(h, 0) == WAIT_OBJECT_0) {
+            CloseHandle(h);
+            break;
+        }
+        w.watch.append(h);
+    }
+    m_waiters.insert(id, w);
+    publish();
+}
+
+bool ClaudeSessions::desktopFor(const claude::HookEvent &e)
+{
+    auto it = m_desktop.find(e.sessionId);
+    if (it != m_desktop.end())
+        return *it;
+    if (e.ancestors.isEmpty())
+        return false;
+    const bool d = claude::isDesktopChain(exePaths(fullChain(e.ancestors)));
+    m_desktop.insert(e.sessionId, d);
+    return d;
+}
+
+void ClaudeSessions::dropWaiter(quint64 id)
+{
+    auto it = m_waiters.find(id);
+    if (it == m_waiters.end())
+        return;
+    for (void *h : std::as_const(it->watch))
+        CloseHandle(h);
+    m_waiters.erase(it);
+}
+
+void ClaudeSessions::reply(quint64 id, const QJsonObject &output)
+{
+    auto it = m_waiters.find(id);
+    if (it == m_waiters.end())
+        return;
+    QPointer<QLocalSocket> socket = it->socket;
+    dropWaiter(id); // antes de escrever: o disconnected não resolve de novo
+    m_tracker.resolve(id);
+    writeOutput(socket, output);
+    publish();
+}
+
+void ClaudeSessions::releaseSession(const QString &sessionId)
+{
+    QList<quint64> ids;
+    for (auto it = m_waiters.cbegin(); it != m_waiters.cend(); ++it)
+        if (it->sessionId == sessionId)
+            ids.append(it.key());
+    for (quint64 id : std::as_const(ids))
+        reply(id, {});
+}
+
+void ClaudeSessions::shown(quint64 id)
+{
+    m_tracker.markShown(id);
+    publish();
+}
+
+void ClaudeSessions::answerPermission(quint64 id, const QString &choice)
+{
+    auto it = m_waiters.find(id);
+    if (it == m_waiters.end() || it->event.kind != claude::Kind::Permission)
+        return;
+    reply(id, claude::permissionReply(choice, it->event));
+}
+
+void ClaudeSessions::answerQuestion(quint64 id, const QStringList &answers)
+{
+    auto it = m_waiters.find(id);
+    if (it == m_waiters.end() || it->event.kind != claude::Kind::Question)
+        return;
+    reply(id, claude::questionReply(answers, it->event));
+}
+
+void ClaudeSessions::sendMessage(quint64 id, const QString &text)
+{
+    auto it = m_waiters.find(id);
+    if (it == m_waiters.end() || it->event.kind != claude::Kind::Stop)
+        return;
+    reply(id, claude::stopReply(text.trimmed()));
+}
+
+void ClaudeSessions::release(quint64 id)
+{
+    reply(id, {});
+}
+
+void ClaudeSessions::openChat(const QString &sessionId)
+{
+    QList<qint64> ancestors;
+    for (const claude::Session &s : m_tracker.sessions())
+        if (s.id == sessionId)
+            ancestors = s.ancestors;
+    releaseSession(sessionId);
+    if (ancestors.isEmpty())
+        return;
+    // fora do handler do QML: trocar o foco roda um laço de mensagens
+    QTimer::singleShot(0, this, [ancestors] {
+        WindowSearch f{ancestors, exePaths(ancestors)};
+        EnumWindows(findSessionWindow, reinterpret_cast<LPARAM>(&f));
+        if (f.found)
+            WindowList::bringToFront(f.found);
+    });
+}
+
+QString ClaudeSessions::hookExe() const
+{
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/tamashi-hook.exe");
+}
+
+QString ClaudeSessions::settingsPath() const
+{
+    return QDir::homePath() + QStringLiteral("/.claude/settings.json");
+}
+
+void ClaudeSessions::install()
+{
+    bool ok = false;
+    const QJsonObject settings = claude::readSettings(settingsPath(), &ok);
+    if (!ok) {
+        qWarning() << "claude: settings.json inválido, hooks não instalados";
+        return;
+    }
+    if (!claude::writeSettings(settingsPath(), claude::installHooks(settings, hookExe())))
+        qWarning() << "claude: não gravou o settings.json";
+    refreshInstallState();
+}
+
+void ClaudeSessions::uninstall()
+{
+    bool ok = false;
+    const QJsonObject settings = claude::readSettings(settingsPath(), &ok);
+    if (!ok) {
+        qWarning() << "claude: settings.json inválido, hooks não removidos";
+        return;
+    }
+    if (!claude::writeSettings(settingsPath(), claude::removeHooks(settings)))
+        qWarning() << "claude: não gravou o settings.json";
+    refreshInstallState();
+}
+
+void ClaudeSessions::refreshInstallState()
+{
+    InstallState state = Missing;
+    switch (claude::installState(claude::readSettings(settingsPath()), hookExe())) {
+    case claude::InstallState::Installed: state = Installed; break;
+    case claude::InstallState::Outdated: state = Outdated; break;
+    default: break;
+    }
+    if (state != m_installState) {
+        m_installState = state;
+        emit installStateChanged();
+    }
+}
+
+void ClaudeSessions::tick()
+{
+    for (quint64 id : m_tracker.expired())
+        reply(id, {});
+
+    // processo da sessão morreu com um aviso pendente: solta e tira a sessão
+    QStringList dead;
+    for (auto it = m_waiters.cbegin(); it != m_waiters.cend(); ++it)
+        for (void *h : it->watch)
+            if (WaitForSingleObject(h, 0) == WAIT_OBJECT_0) {
+                dead.append(it->sessionId);
+                break;
+            }
+    for (const QString &sid : std::as_const(dead)) {
+        releaseSession(sid);
+        m_tracker.dropSession(sid);
+    }
+
+    m_tracker.prune();
+    // sessão que sumiu (prune/SessionEnd) leva os avisos junto
+    QSet<QString> alive;
+    for (const claude::Session &s : m_tracker.sessions())
+        alive.insert(s.id);
+    QStringList orphan;
+    for (auto it = m_waiters.cbegin(); it != m_waiters.cend(); ++it)
+        if (!alive.contains(it->sessionId))
+            orphan.append(it->sessionId);
+    for (const QString &sid : std::as_const(orphan))
+        releaseSession(sid);
+
+    refreshContext();
+    publish();
+}
+
+void ClaudeSessions::refreshContext()
+{
+    const qint64 t = nowMs();
+    for (const claude::Session &s : m_tracker.sessions()) {
+        if (s.transcriptPath.isEmpty())
+            continue;
+        Context &c = m_context[s.id];
+        if (c.busy || t - c.readAt < kContextEveryMs)
+            continue;
+        c.readAt = t;
+        const QFileInfo info(s.transcriptPath);
+        const qint64 size = info.size(), modified = info.lastModified().toMSecsSinceEpoch();
+        if (size == c.size && modified == c.modified)
+            continue;
+        c.size = size;
+        c.modified = modified;
+        c.busy = true;
+        const QString id = s.id, path = s.transcriptPath;
+        m_pool.start([this, id, path] {
+            const double ratio = claude::readContextUsage(path).ratio();
+            QMetaObject::invokeMethod(this, [this, id, ratio] {
+                auto it = m_context.find(id);
+                if (it == m_context.end())
+                    return;
+                it->ratio = ratio;
+                it->busy = false;
+                publish();
+            }, Qt::QueuedConnection);
+        });
+    }
+}
+
+void ClaudeSessions::publish()
+{
+    const QVariantMap cfg = claudeConfig();
+    const QList<claude::Session> list = m_tracker.sessions();
+
+    QVariantList sessions;
+    QVariantMap live;
+    int active = 0;
+    QSet<QString> ids;
+    for (const claude::Session &s : list) {
+        ids.insert(s.id);
+        QVariantList bg;
+        for (const claude::BgTask &b : s.background)
+            bg.append(QVariantMap{{QStringLiteral("id"), b.id}, {QStringLiteral("label"), b.label},
+                                  {QStringLiteral("startedAt"), b.startedAt}});
+        const bool hidden = hiddenProject(cfg, s.project);
+        const QVariantMap m{
+            {QStringLiteral("id"), s.id},
+            {QStringLiteral("project"), s.project},
+            {QStringLiteral("activity"), s.activity},
+            {QStringLiteral("status"), statusName(s.status)},
+            {QStringLiteral("turnStartedAt"), s.turnStartedAt},
+            {QStringLiteral("doneAt"), s.doneAt},
+            {QStringLiteral("contextRatio"), m_context.value(s.id).ratio},
+            {QStringLiteral("background"), bg},
+            {QStringLiteral("hidden"), hidden},
+            {QStringLiteral("isDesktop"), m_desktop.value(s.id, false)},
+        };
+        sessions.append(m);
+        if (hidden || (s.status != claude::Status::Working && s.status != claude::Status::Waiting))
+            continue;
+        if (active++ == 0)
+            live = QVariantMap{{QStringLiteral("id"), s.id},
+                               {QStringLiteral("project"), s.project},
+                               {QStringLiteral("activity"), s.activity},
+                               {QStringLiteral("status"), m.value(QStringLiteral("status"))},
+                               {QStringLiteral("turnStartedAt"), s.turnStartedAt}};
+    }
+    if (!live.isEmpty())
+        live.insert(QStringLiteral("more"), active - 1);
+
+    // o que saiu do rastreador não fica no cache
+    for (auto it = m_desktop.begin(); it != m_desktop.end();)
+        it = ids.contains(it.key()) ? std::next(it) : m_desktop.erase(it);
+    for (auto it = m_context.begin(); it != m_context.end();)
+        it = ids.contains(it.key()) || it->busy ? std::next(it) : m_context.erase(it);
+
+    QVariantMap pending;
+    if (const claude::Pending *p = m_tracker.current()) {
+        const claude::HookEvent &e = p->event;
+        QString prompt, project = claude::projectName(e.cwd);
+        for (const claude::Session &s : list)
+            if (s.id == p->sessionId) {
+                prompt = s.lastPrompt;
+                project = s.project;
+            }
+        QVariantList questions;
+        for (const QJsonValue &qv : e.toolInput.value(QStringLiteral("questions")).toArray()) {
+            const QJsonObject q = qv.toObject();
+            QVariantList options;
+            for (const QJsonValue &ov : q.value(QStringLiteral("options")).toArray()) {
+                const QJsonObject o = ov.toObject();
+                options.append(QVariantMap{{QStringLiteral("label"), o.value(QStringLiteral("label")).toString()},
+                                           {QStringLiteral("description"), o.value(QStringLiteral("description")).toString()}});
+            }
+            questions.append(QVariantMap{{QStringLiteral("question"), q.value(QStringLiteral("question")).toString()},
+                                         {QStringLiteral("header"), q.value(QStringLiteral("header")).toString()},
+                                         {QStringLiteral("options"), options},
+                                         {QStringLiteral("multiSelect"), q.value(QStringLiteral("multiSelect")).toBool()}});
+        }
+        pending = QVariantMap{
+            {QStringLiteral("id"), p->id},
+            {QStringLiteral("sessionId"), p->sessionId},
+            {QStringLiteral("kind"), claude::alertType(p->kind)},
+            {QStringLiteral("project"), project},
+            {QStringLiteral("context"), QVariantMap{{QStringLiteral("prompt"), prompt},
+                                                     {QStringLiteral("reason"), e.toolInput.value(QStringLiteral("description")).toString()}}},
+            {QStringLiteral("command"), e.toolInput.value(QStringLiteral("command")).toString()},
+            {QStringLiteral("file"), e.toolInput.value(QStringLiteral("file_path")).toString()},
+            {QStringLiteral("questions"), questions},
+            {QStringLiteral("summary"), p->kind == claude::Kind::Stop ? e.lastAssistantMessage : QString()},
+            {QStringLiteral("holdSec"), p->holdSec},
+            {QStringLiteral("shownAt"), p->shownAt},
+            {QStringLiteral("queued"), qMax(0, int(m_waiters.size()) - 1)},
+        };
+    }
+
+    if (sessions != m_sessionsList) {
+        m_sessionsList = sessions;
+        emit sessionsChanged();
+    }
+    if (live != m_live) {
+        m_live = live;
+        emit liveChanged();
+    }
+    if (pending != m_pending) {
+        m_pending = pending;
+        emit pendingChanged();
+    }
+}

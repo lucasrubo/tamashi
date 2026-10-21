@@ -41,6 +41,8 @@ public:
 
     // Clique: traz para frente; se já está em foco, minimiza.
     Q_INVOKABLE void activate(quintptr hwnd);
+    // Restaura e traz para frente (sem o minimizar de activate).
+    static void bringToFront(HWND hwnd);
 
     // Janelas abertas agora, para a Pesquisa (vazio se a lista ainda não
     // foi criada).

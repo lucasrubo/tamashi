@@ -101,6 +101,9 @@ qt_add_qml_module(tamashi
         src/claude/sessiontracker.cpp src/claude/sessiontracker.h
         src/claude/hookinstaller.cpp src/claude/hookinstaller.h
         src/claude/contextusage.cpp src/claude/contextusage.h
+        src/claude/holdpolicy.cpp src/claude/holdpolicy.h
+        src/claude/claudesessions.cpp src/claude/claudesessions.h
+        src/claude/ancestors.cpp src/claude/ancestors.h
         src/windows/windowlist.cpp src/windows/windowlist.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
@@ -144,7 +147,8 @@ add_custom_command(TARGET tamashi POST_BUILD
 qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent.cpp src/claude/hookevent.h
     src/claude/contextusage.cpp src/claude/contextusage.h
     src/claude/sessiontracker.cpp src/claude/sessiontracker.h
-    src/claude/hookinstaller.cpp src/claude/hookinstaller.h)
+    src/claude/hookinstaller.cpp src/claude/hookinstaller.h
+    src/claude/holdpolicy.cpp src/claude/holdpolicy.h)
 target_include_directories(claude_tests PRIVATE src)
 target_link_libraries(claude_tests PRIVATE Qt6::Core)
 

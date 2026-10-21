@@ -6,6 +6,7 @@
 #include "shell/shell.h"
 #include "shell/pins.h"
 #include "account/account.h"
+#include "claude/claudesessions.h"
 #include "notes/mcpserver.h"
 #include "notes/notes.h"
 #include "media/mediaservice.h"
@@ -349,6 +350,7 @@ int main(int argc, char *argv[])
     MediaService media(nullptr);
     NotificationService notifications(nullptr);
     Pins pins(nullptr);
+    ClaudeSessions claudeSessions(nullptr);
     Account account(nullptr);
     Notes notes(nullptr);
     if (!loginUrl.isEmpty())
