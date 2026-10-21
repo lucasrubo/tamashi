@@ -48,7 +48,7 @@ Item {
         const ss = Qt.application.screens
         for (let i = 0; i < ss.length; i++) {
             const s = ss[i]
-            if (x >= s.virtualX && x < s.virtualX + s.width && y >= s.virtualY && y < s.virtualY + s.height)
+            if (s && x >= s.virtualX && x < s.virtualX + s.width && y >= s.virtualY && y < s.virtualY + s.height)
                 return s
         }
         return popup ? popup.screen : Qt.application.screens[0]

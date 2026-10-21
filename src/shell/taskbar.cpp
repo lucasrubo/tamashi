@@ -181,6 +181,7 @@ TaskbarController::~TaskbarController()
 
 void TaskbarController::takeOver(const std::vector<Target> &targets)
 {
+    m_excessRebuilt = false;
     if (m_active) {
         // Monitor entrou ou saiu: refaz as AppBars; só espessura: reposiciona.
         bool sameMonitors = targets.size() == m_targets.size();
@@ -228,6 +229,12 @@ void TaskbarController::setPaused(bool paused)
             destroyAppBars();
             createAppBars();
         }
+        // Bloqueada, o Windows refaz os monitores e recalcula a área de
+        // trabalho por conta própria, às vezes com as nossas AppBars num
+        // monitor provisório: o que o Explorer guardou delas não é mais o
+        // último SETPOS. Reposiciona todas, mesmo sem nada mudar do nosso lado.
+        m_placed.clear();
+        m_excessRebuilt = false;
         positionAppBars();
         ensureWorkArea();
     }
@@ -296,26 +303,58 @@ void TaskbarController::reregister()
 // de as AppBars já terem sido registradas de novo (ou antes de estar pronto
 // para elas): a reserva da moldura sumia e janelas maximizadas ficavam por
 // baixo dela. Sem reserva nenhuma no monitor, registra tudo outra vez.
+// O contrário também: depois de bloquear e desbloquear a tela sobrava uma
+// faixa vazia (~180 px) embaixo das janelas maximizadas; reserva a mais
+// numa borda também refaz.
 void TaskbarController::ensureWorkArea()
 {
     if (!m_active || m_paused)
         return;
-    bool lost = false;
+    // A barra do Explorer, escondida mas ainda reservando a faixa dela (o
+    // autohide às vezes é ignorado): a nossa AppBar fica do lado de dentro.
+    APPBARDATA tray{sizeof(tray)};
+    const bool hasTray = taskbar::appBar(ABM_GETTASKBARPOS, &tray) != 0;
+    bool lost = false, excess = false;
     for (const Target &t : m_targets) {
         if (t.edges[0] + t.edges[1] + t.edges[2] + t.edges[3] <= 0)
             continue;
+        const HMONITOR mon = MonitorFromWindow(t.monitorOf, MONITOR_DEFAULTTONEAREST);
         MONITORINFO mi{sizeof(mi)};
-        GetMonitorInfoW(MonitorFromWindow(t.monitorOf, MONITOR_DEFAULTTONEAREST), &mi);
+        GetMonitorInfoW(mon, &mi);
         // As AppBars reservam a espessura de cada borda com moldura: uma borda
         // mais perto que isso do monitor perdeu a reserva (o Explorer
         // recalcula a área só com a barra dele, e aí ela nem é igual ao monitor).
         const RECT &w = mi.rcWork, &m = mi.rcMonitor;
         lost = lost || w.left < m.left + t.edges[0] || w.top < m.top + t.edges[1]
                     || w.right > m.right - t.edges[2] || w.bottom > m.bottom - t.edges[3];
+        // Máximo esperado em cada borda: a moldura, mais a barra do Explorer
+        // se ela está naquela borda deste monitor.
+        int most[4] = {t.edges[0], t.edges[1], t.edges[2], t.edges[3]};
+        if (hasTray && MonitorFromRect(&tray.rc, MONITOR_DEFAULTTONULL) == mon) {
+            for (int i = 0; i < 4; ++i) {
+                if (kEdges[i] == tray.uEdge)
+                    most[i] += (i % 2 ? tray.rc.bottom - tray.rc.top : tray.rc.right - tray.rc.left);
+            }
+        }
+        const bool over = w.left > m.left + most[0] || w.top > m.top + most[1]
+                          || w.right < m.right - most[2] || w.bottom < m.bottom - most[3];
+        if (over && !m_excessRebuilt)
+            qWarning() << "taskbar: reserva a mais na área de trabalho: monitor"
+                       << m.left << m.top << m.right << m.bottom << "área" << w.left << w.top << w.right << w.bottom;
+        excess = excess || over;
     }
-    if (!lost)
+    // Reserva a mais que não sai refazendo as AppBars é de outro app (uma
+    // AppBar dele): tenta uma vez só, senão as janelas maximizadas dançavam
+    // a cada conferida. Volta a tentar quando o Shell reaplica a reserva
+    // (desbloqueio, monitor mudou).
+    if (excess && m_excessRebuilt)
+        excess = false;
+    if (!lost && !excess)
         return;
-    qWarning() << "taskbar: a área de trabalho perdeu a reserva da moldura; refazendo as AppBars";
+    if (excess)
+        m_excessRebuilt = true;
+    else
+        qWarning() << "taskbar: a área de trabalho perdeu a reserva da moldura; refazendo as AppBars";
     m_explorerTray = nullptr;
     destroyAppBars();
     createAppBars();

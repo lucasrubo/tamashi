@@ -81,6 +81,8 @@ private:
     bool m_paused = false;
     // Alvos trocados durante a pausa: refaz as AppBars na volta.
     bool m_pendingRebuild = false;
+    // Já refez as AppBars por reserva a mais desde a última volta da pausa.
+    bool m_excessRebuilt = false;
     // O que cada AppBar recebeu no último ABM_SETPOS (monitor e espessura):
     // repetir o mesmo faz o Explorer recalcular a área e mexer nas janelas.
     struct Placed {

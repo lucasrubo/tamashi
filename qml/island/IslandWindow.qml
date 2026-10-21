@@ -18,14 +18,14 @@ Window {
     readonly property string homeScreen: targetScreen ? targetScreen.name : ""
     // A principal some por um instante (troca de monitor): todas contam como ela.
     readonly property bool isPrimary: homeScreen === Shell.primaryScreen
-                                      || !Qt.application.screens.some(s => s.name === Shell.primaryScreen)
+                                      || !Qt.application.screens.some(s => s && s.name === Shell.primaryScreen)
     readonly property bool hasIsland: screensCfg.island !== "primary" || isPrimary
     // Tela de um painel (Estender): a gravada, ou a principal se não há ou
     // se ela está desligada.
     readonly property var panelScreens: (Config.shell.widgets || {}).screens || {}
     function screenOf(panel) {
         const n = panelScreens[panel]
-        return n && Qt.application.screens.some(s => s.name === n) ? n : Shell.primaryScreen
+        return n && Qt.application.screens.some(s => s && s.name === n) ? n : Shell.primaryScreen
     }
     function panelHere(panel) {
         return !extend || screenOf(panel) === homeScreen

@@ -22,7 +22,7 @@ Window {
     readonly property var screenList: {
         if (!host.extend)
             return [{ name: "", label: "", primary: true }]
-        const list = Qt.application.screens.slice().sort((a, b) => a.virtualX - b.virtualX || a.virtualY - b.virtualY)
+        const list = Qt.application.screens.filter(s => s).sort((a, b) => a.virtualX - b.virtualX || a.virtualY - b.virtualY)
         return list.map((sc, i) => ({ name: sc.name, label: "Tela " + (i + 1), primary: sc.name === Shell.primaryScreen }))
     }
     readonly property bool multi: screenList.length > 1

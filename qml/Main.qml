@@ -13,11 +13,13 @@ QtObject {
     // do monitor que mudou; tamanho e lugar o Shell acerta.
     property ListModel screens: ListModel {}
 
+    // Ao bloquear ou desbloquear a tela o Windows refaz os monitores e a
+    // lista vem por um instante com itens null: todo uso dela pula esses.
     function screenNamed(name) {
-        return Qt.application.screens.find(s => s.name === name) || null
+        return Qt.application.screens.find(s => s && s.name === name) || null
     }
     function syncScreens() {
-        const now = Qt.application.screens.map(s => s.name)
+        const now = Qt.application.screens.filter(s => s).map(s => s.name)
         for (let i = screens.count - 1; i >= 0; --i) {
             if (now.indexOf(screens.get(i).screenName) < 0)
                 screens.remove(i)
