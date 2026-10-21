@@ -507,8 +507,11 @@ void ClaudeSessions::publish()
     QVariantMap live;
     int active = 0;
     QSet<QString> ids;
+    QStringList justDone;
+    QHash<QString, claude::Status> statuses;
     for (const claude::Session &s : list) {
         ids.insert(s.id);
+        statuses.insert(s.id, s.status);
         QVariantList bg;
         for (const claude::BgTask &b : s.background)
             bg.append(QVariantMap{{QStringLiteral("id"), b.id}, {QStringLiteral("label"), b.label},
@@ -527,6 +530,9 @@ void ClaudeSessions::publish()
             {QStringLiteral("isDesktop"), m_desktop.value(s.id, false)},
         };
         sessions.append(m);
+        if (s.status == claude::Status::Done && m_lastStatus.value(s.id, claude::Status::Idle) != claude::Status::Done
+            && !hidden)
+            justDone.append(s.id);
         if (hidden || (s.status != claude::Status::Working && s.status != claude::Status::Waiting))
             continue;
         if (active++ == 0)
@@ -597,4 +603,7 @@ void ClaudeSessions::publish()
         m_pending = pending;
         emit pendingChanged();
     }
+    m_lastStatus = statuses;
+    for (const QString &id : std::as_const(justDone))
+        emit finished(id);
 }

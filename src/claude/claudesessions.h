@@ -67,6 +67,8 @@ signals:
     // projeto escondido; loud = false com a janela da sessão em foco ou Silêncio + tela cheia
     // (aí sem som nem pulso)
     void attention(const QString &sessionId, const QString &kind, bool loud);
+    // a sessão acabou de virar "done" (projeto escondido não conta); sai depois do sessionsChanged
+    void finished(const QString &sessionId);
 
 private:
     struct Waiter {
@@ -99,6 +101,7 @@ private:
     QHash<quint64, Waiter> m_waiters;
     QHash<QString, bool> m_desktop; // sessão → Desktop
     QHash<QString, Context> m_context;
+    QHash<QString, claude::Status> m_lastStatus; // pra achar a virada pra Done
     QTimer m_timer;
     QThreadPool m_pool;
 

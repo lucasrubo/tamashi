@@ -124,6 +124,44 @@ Window {
         onTriggered: { root.peekText = ""; root.peekMore = 0 }
     }
 
+    // Claude ao vivo na pílula (Config > Claude): no lugar da hora, o ícone,
+    // o que ele está fazendo e o tempo do turno; terminou, "Pronto" verde
+    // pelo mesmo tempo do resumo. O resumo da notificação ganha enquanto dura.
+    // Estados da pílula, do mais forte: aberta, resumo, Claude ("done",
+    // "live"), hora.
+    readonly property var claudeCfg: Config.shell.claude || {}
+    readonly property var claudeLive: ClaudeSessions.live
+    readonly property bool claudeLiveOn: claudeCfg.live !== false
+                                         && (claudeLive.status === "working" || claudeLive.status === "waiting")
+    property var claudeDone: null
+    readonly property string claudeMode: expanded || fleeing || !hasIsland || hiddenIsland ? ""
+                                       : claudeDone ? "done" : claudeLiveOn ? "live" : ""
+    readonly property bool claudeShown: claudeMode !== "" && !peeking
+    readonly property string claudeShow: ["icon", "activity", "full"].indexOf(claudeCfg.liveShow) >= 0 ? claudeCfg.liveShow : "full"
+    readonly property color claudeTint: claudeCfg.color === "theme" ? t.text.accent : "#d97757"
+    // Só o ícone ("icon") pode ficar mais curto que a hora.
+    readonly property real claudeLong: Math.max(claudeShow === "icon" && claudeMode === "live" ? 56 : pillLong,
+                                                islandItem.claudeWidth - edgeGapW)
+    // Nas laterais, só o glifo.
+    readonly property real claudeTall: 44
+    Timer {
+        id: claudeDoneTimer
+        interval: peekTimer.interval
+        onTriggered: root.claudeDone = null
+    }
+    Connections {
+        target: ClaudeSessions
+        function onFinished(sessionId) {
+            if ((root.claudeCfg.alerts || {}).done === "off" || !root.hasIsland || !root.visible || root.expanded)
+                return
+            const s = ClaudeSessions.sessions.find(x => x.id === sessionId)
+            if (!s || s.hidden)
+                return
+            root.claudeDone = { project: s.project, ms: s.turnStartedAt > 0 ? s.doneAt - s.turnStartedAt : 0 }
+            claudeDoneTimer.restart()
+        }
+    }
+
     // Bolhas ao lado da ilha, recolhida ou aberta: discos na linha da pílula
     // (ao longo da borda; nas laterais, em cima e embaixo), empilhando para
     // fora. Nos cantos todas vão para o lado aberto. Ordem à direita:
@@ -396,10 +434,12 @@ Window {
     // Fugindo (Alt): a ilha encolhe até sumir na moldura, com a mesma mola.
     readonly property real targetW: fleeing || !hasIsland ? 0 : expanded ? openW
                                   : peeking ? peekLong
+                                  : claudeShown ? (vertical ? pillDeep : claudeLong)
                                   : clockPill ? (vertical ? pillDeep : pillLong)
                                   : (vertical || corner ? 0 : span)
     readonly property real targetH: fleeing || !hasIsland ? 0 : expanded ? openH
                                   : peeking ? pillDeep
+                                  : claudeShown ? (vertical ? claudeTall : pillDeep)
                                   : clockPill ? (vertical ? pillTall : pillDeep)
                                   : (vertical ? span : 0)
     property real iw: targetW
@@ -456,6 +496,8 @@ Window {
             peekTimer.stop()
             peekText = ""
             peekMore = 0
+            claudeDoneTimer.stop()
+            claudeDone = null
         }
         if (!expanded) {
             openedByKeyboard = false
@@ -829,6 +871,13 @@ Window {
             peekText: root.peeking ? root.peekText : ""
             peekIcon: root.peekIcon
             peekMore: root.peekMore
+            claudeMode: root.claudeShown ? root.claudeMode : ""
+            claudeLive: root.claudeLive
+            claudeDone: root.claudeDone
+            claudeShow: root.claudeShow
+            claudeTint: root.claudeTint
+            claudeGlyph: root.claudeCfg.glyph === "tama" ? "tama" : "asterisk"
+            claudeActive: root.visible && !Shell.fullscreenApp
         }
 
         // Notificação não vista (ou app pedindo atenção): a Tama vermelha.

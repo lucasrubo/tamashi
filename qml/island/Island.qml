@@ -65,6 +65,33 @@ Item {
     readonly property real peekFit: Math.max(0, Math.min(1, (width - 0.9 * peekWidth) / (0.1 * peekWidth)))
     readonly property string clockFormat: clockSeconds ? "HH:mm:ss" : "HH:mm"
 
+    // Claude na pílula (quem decide é a janela): "live" com a sessão
+    // trabalhando ou esperando, "done" pronto por uns segundos, "" a hora.
+    property string claudeMode: ""
+    property var claudeLive: ({})
+    property var claudeDone: null
+    property string claudeShow: "full"
+    property color claudeTint: "#d97757"
+    property string claudeGlyph: "asterisk"
+    property bool claudeActive: false
+    // O último estado continua desenhado enquanto some.
+    property string claudeShownMode: ""
+    onClaudeModeChanged: if (claudeMode !== "") claudeShownMode = claudeMode
+    property var claudeDoneShown: null
+    onClaudeDoneChanged: if (claudeDone) claudeDoneShown = claudeDone
+    property real claudeT: claudeMode !== "" ? 1 : 0
+    Behavior on claudeT { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    readonly property bool claudeIsDone: claudeShownMode === "done"
+    readonly property real claudeWidth: insetLeft + insetRight + 32 + claudeRow.implicitWidth
+    readonly property real claudeFit: vertical ? 1 : Math.max(0, Math.min(1, (width - 0.9 * claudeWidth) / (0.1 * claudeWidth)))
+    // m:ss (h:mm:ss passada 1 h).
+    function turnClock(ms) {
+        const s = Math.max(0, Math.floor(ms / 1000))
+        const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60
+        const two = n => (n < 10 ? "0" : "") + n
+        return h > 0 ? h + ":" + two(m) + ":" + two(ss) : m + ":" + two(ss)
+    }
+
     readonly property var anim: tokens.anim
 
     readonly property real frameT: tokens.frame.thickness
@@ -480,6 +507,69 @@ Item {
         }
     }
 
+    // Claude ao vivo: glifo, atividade e tempo do turno (Config > Claude >
+    // "icon" | "activity" | "full"), +N com mais sessões; pronto: check verde,
+    // "Pronto · projeto" e quanto o turno levou. Nas laterais só o glifo.
+    Row {
+        id: claudeRow
+        readonly property bool texts: !island.vertical
+        readonly property bool live: !island.claudeIsDone
+        readonly property var done: island.claudeDoneShown || ({})
+        spacing: 7
+        x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
+        y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
+        opacity: island.claudeT * island.claudeFit * (1 - island.peekT)
+                 * (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale)))
+        visible: opacity > 0
+        ClaudeGlyph {
+            anchors.verticalCenter: parent.verticalCenter
+            size: 13
+            status: claudeRow.live ? (island.claudeLive.status || "idle") : "done"
+            tint: island.claudeTint
+            glyph: island.claudeGlyph
+            fadeMs: island.anim.contentFadeMs * island.anim.durationScale
+            active: claudeRow.visible && island.claudeActive
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: claudeRow.texts && (!claudeRow.live || island.claudeShow !== "icon")
+            width: Math.min(implicitWidth, 260)
+            elide: Text.ElideRight
+            text: claudeRow.live ? (island.claudeLive.activity || island.claudeLive.project || "Claude")
+                                 : "Pronto · " + (claudeRow.done.project || "Claude")
+            color: island.text.primary
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+        }
+        Text {
+            id: turnText
+            anchors.verticalCenter: parent.verticalCenter
+            visible: claudeRow.texts && (!claudeRow.live || island.claudeShow === "full")
+                     && (claudeRow.live ? island.claudeLive.turnStartedAt > 0 : claudeRow.done.ms > 0)
+            text: island.turnClock(claudeRow.live ? turnTick.now - island.claudeLive.turnStartedAt : claudeRow.done.ms)
+            color: claudeRow.live ? island.claudeTint : island.text.secondary
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+
+            QtObject { id: turnTick; property real now: Date.now() }
+            Timer {
+                interval: 1000
+                repeat: true
+                triggeredOnStart: true
+                running: turnText.visible && claudeRow.visible && claudeRow.live && island.claudeActive
+                onTriggered: turnTick.now = Date.now()
+            }
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: claudeRow.texts && claudeRow.live && (island.claudeLive.more || 0) > 0
+            text: "+" + island.claudeLive.more
+            color: island.text.secondary
+            font.pixelSize: 11
+        }
+    }
+
     // Recolhida: um traço curto na cor do tema no meio da faixa da moldura,
     // como o dos painéis da borda (no canto, que não tem reta, um ponto).
     // Notificação não vista ou app pedindo atenção: vermelho (recolhida
@@ -504,7 +594,7 @@ Item {
         radius: thick / 2
         color: island.notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) ? "#ff4730" : island.text.accent
         Behavior on color { ColorAnimation { duration: 160 } }
-        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT)
+        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT) * (1 - island.claudeT)
         visible: opacity > 0 && !island.clockPill && !island.hiddenIsland
         scale: inCorner && ((hover.hovered && !island.expanded) || Updater.state === "available") ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -519,7 +609,7 @@ Item {
         lineHeight: 0.92
         x: island.insetLeft + (island.width - island.insetLeft - island.insetRight - width) / 2
         y: island.insetTop + (island.height - island.insetTop - island.insetBottom - height) / 2
-        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (1 - island.peekT)
+        opacity: (1 - Math.min(1, island.contentT / (60 * island.anim.durationScale))) * (1 - island.peekT) * (1 - island.claudeT)
         visible: island.clockPill && opacity > 0
         color: island.text.primary
         font.pixelSize: 13
