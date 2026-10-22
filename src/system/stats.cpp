@@ -24,7 +24,33 @@ void SystemStats::setActive(bool active)
         return;
     m_active = active;
     emit activeChanged();
-    if (active) {
+    updateRunning();
+}
+
+void SystemStats::hold(QObject *who, bool on)
+{
+    if (!who || m_holders.contains(who) == on)
+        return;
+    if (on) {
+        m_holders.insert(who);
+        // Leitor apagado sem soltar: sai sozinho.
+        connect(who, &QObject::destroyed, this, [this, who] {
+            m_holders.remove(who);
+            updateRunning();
+        });
+    } else {
+        m_holders.remove(who);
+        disconnect(who, &QObject::destroyed, this, nullptr);
+    }
+    updateRunning();
+}
+
+void SystemStats::updateRunning()
+{
+    const bool run = m_active || !m_holders.isEmpty();
+    if (run == m_timer.isActive())
+        return;
+    if (run) {
         // A primeira leitura de CPU só guarda a base; a segunda já mede.
         m_total = 0;
         sample();

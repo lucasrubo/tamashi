@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
@@ -24,6 +25,9 @@ public:
 
     bool active() const { return m_active; }
     void setActive(bool active);
+    // Outros leitores além das bolhas da ilha (botões da dock): enquanto algum
+    // segura, lê também, sem brigar com o active da ilha.
+    Q_INVOKABLE void hold(QObject *who, bool on);
     qreal cpu() const { return m_cpu; }
     qreal ram() const { return m_ram; }
     int battery() const { return m_battery; }
@@ -35,8 +39,10 @@ signals:
 
 private:
     void sample();
+    void updateRunning();
 
     bool m_active = false;
+    QSet<QObject *> m_holders;
     qreal m_cpu = 0;
     qreal m_ram = 0;
     int m_battery = -1;

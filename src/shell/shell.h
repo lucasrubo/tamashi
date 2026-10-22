@@ -85,6 +85,9 @@ public:
     Q_INVOKABLE QPointF cursorIn(QQuickWindow *window) const;
     // A tecla Win e os atalhos abrem a ilha do monitor onde está o mouse.
     Q_INVOKABLE bool isTargetWindow(QQuickWindow *window) const;
+    // Abre a Pesquisa da ilha do monitor do mouse (o botão da dock), como o
+    // atalho: o sinal sai depois do clique, fora do handler.
+    Q_INVOKABLE void requestSearch();
     // Alt dado como segurado, mas solto no teclado (o soltar se perdeu):
     // zera e emite altHeldChanged(false). Devolve se soltou.
     Q_INVOKABLE bool releaseStuckAlt();

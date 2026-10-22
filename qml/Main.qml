@@ -84,6 +84,15 @@ QtObject {
         function onChanged() { app.syncDocks() }
     }
 
+    // As janelas das docks (a ilha abre o popover de um painel que mora numa dock).
+    function dockWindowList() {
+        const out = []
+        for (let i = 0; i < dockWindows.count; ++i)
+            if (dockWindows.objectAt(i))
+                out.push(dockWindows.objectAt(i))
+        return out
+    }
+
     property Instantiator dockWindows: Instantiator {
         model: app.docks
         // family: as ilhas (soltar a dock em cima da ilha, abrir a Config).

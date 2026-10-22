@@ -92,7 +92,12 @@ Window {
     readonly property real limitStart: sideT(vertical ? "top" : "left") + t.frame.radius
     readonly property real limitEnd: screenLong - sideT(vertical ? "bottom" : "right") - t.frame.radius
     readonly property real usable: Math.max(depth, limitEnd - limitStart - 2 * fillet)
-    readonly property real contentLong: Math.max(1, apps.count) * cell + 2 * pad
+    // Widgets desta dock, depois dos apps (a mídia só com algo tocando ou
+    // pausado), com um separador fino entre os dois quando há os dois.
+    readonly property var widgetIds: Array.from(cfg.widgets || []).filter(p => p !== "media" || Media.available)
+    readonly property real sepLong: apps.count > 0 && widgetIds.length > 0 ? 13 : 0
+    readonly property real stripLong: widgetIds.length * cell + sepLong
+    readonly property real contentLong: Math.max(cell, apps.count * cell + stripLong) + 2 * pad
     // Pílula: o tamanho dos apps; cheia: a borda toda.
     readonly property real bodyLong: full ? usable : Math.min(usable, Math.max(depth, contentLong))
     // Centro pelo offset, preso para a dock (e as curvas) caber entre os cantos.
@@ -164,8 +169,8 @@ Window {
     // fora do recorte do vidro contam).
     property bool near: false
     readonly property bool hovered: hoverZone.hovered || near
-    // Segura à mostra: menus abertos, arraste da dock ou de um bloco.
-    readonly property bool held: menuOpen || moving || dragItem !== null
+    // Segura à mostra: menus e popover abertos, arraste da dock ou de um bloco.
+    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== ""
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
@@ -279,9 +284,10 @@ Window {
             applyMask()
             applyGlass()
         } else {
-            // Saiu de cena (tela cheia): menus e arraste junto.
+            // Saiu de cena (tela cheia): menus, popover e arraste junto.
             itemMenu.visible = false
             dockMenu.visible = false
+            closePopover()
             moving = false
         }
     }
@@ -289,6 +295,7 @@ Window {
         contentGone = !shown
         applyMask()
         applyGlass()
+        SystemStats.hold(root, needsStats)
     }
 
     // Apps desta dock (janelas dela e os fixados dela).
@@ -301,6 +308,7 @@ Window {
     readonly property bool menuOpen: itemMenu.visible || dockMenu.visible
     function openMenu(tile, windowsOnly) {
         dockMenu.visible = false
+        closePopover()
         itemMenu.openFor(tile, windowsOnly)
     }
     // Casa da lista sob o ponto (coordenadas do conteúdo da lista), ou -1.
@@ -399,16 +407,69 @@ Window {
         return o
     }
 
-    // Abre a ilha na Config: a desta tela, senão a da principal, senão qualquer uma.
-    function openConfig() {
+    // A janela da ilha desta tela, senão a da principal, senão qualquer uma.
+    function islandWindow() {
         const ws = family ? family.windowList() : []
         const here = targetScreen ? targetScreen.name : ""
-        const w = ws.find(x => x && x.hasIsland && x.homeScreen === here)
-                  || ws.find(x => x && x.hasIsland && x.isPrimary)
-                  || ws.find(x => x && x.hasIsland)
+        return ws.find(x => x && x.hasIsland && x.homeScreen === here)
+               || ws.find(x => x && x.hasIsland && x.isPrimary)
+               || ws.find(x => x && x.hasIsland) || null
+    }
+    // Abre a ilha na Config.
+    function openConfig() {
+        const w = islandWindow()
         if (w)
             w.showConfig()
     }
+    // Notas em tela cheia (do popover): minimizar devolve para a ilha.
+    function openNotesWindow(path) {
+        const w = islandWindow()
+        if (w)
+            w.openNotesWindow(path, "")
+    }
+
+    // Popover dos widgets: o painel aberto e o botão que abriu (a bateria
+    // abre a Energia). Só estado: abrir e fechar não chama nada de fora.
+    property string popoverPanel: ""
+    property string popoverButton: ""
+    // Botão de widget sob o mouse (o clique nele não conta como fora do popover).
+    property Item hoveredWidget: null
+    function togglePopover(panel, button) {
+        if (popoverPanel !== "" && popoverButton === button) {
+            closePopover()
+        } else {
+            itemMenu.visible = false
+            dockMenu.visible = false
+            popoverButton = button
+            popoverPanel = panel
+        }
+    }
+    // Pela ilha (openDocked): o painel no botão dele.
+    function openPopover(panel) {
+        itemMenu.visible = false
+        dockMenu.visible = false
+        popoverButton = panel
+        popoverPanel = panel
+    }
+    function closePopover() {
+        popoverPanel = ""
+        popoverButton = ""
+    }
+    // O botão saiu da dock (Config, outra dock): o popover dele fecha.
+    onCfgChanged: if (popoverButton !== "" && Array.from(cfg.widgets || []).indexOf(popoverButton) < 0) closePopover()
+    // Centro do botão do widget na tela (px lógicos); sem o botão, o do corpo.
+    function widgetCenter(id) {
+        const i = widgetIds.indexOf(id)
+        const b = bodyGlobal
+        if (i < 0)
+            return Qt.point(b.x + b.width / 2, b.y + b.height / 2)
+        const along = sepLong + i * cell + cell / 2
+        return vertical ? Qt.point(winX + strip.x + depth / 2, winY + strip.y + along)
+                        : Qt.point(winX + strip.x + along, winY + strip.y + depth / 2)
+    }
+    // CPU, memória e bateria na dock: o SystemStats lê enquanto ela está na tela.
+    readonly property bool needsStats: visible && widgetIds.some(p => p === "cpu" || p === "ram" || p === "battery")
+    onNeedsStatsChanged: SystemStats.hold(root, needsStats)
 
     // Fundo da dock: arrastar move, botão direito abre o menu da dock. Os
     // blocos ficam por cima e pegam o clique deles.
@@ -436,6 +497,7 @@ Window {
             if (mouse.button !== Qt.RightButton)
                 return
             itemMenu.visible = false
+            root.closePopover()
             const g = mapToGlobal(mouse.x, mouse.y)
             dockMenu.openAt(Qt.point(g.x, g.y))
         }
@@ -524,10 +586,12 @@ Window {
         // Na cheia, o conteúdo fica centrado no offset dentro do corpo.
         ListView {
             id: list
-            readonly property real span: Math.min(count * root.cell, root.bodyLong - 2 * root.pad)
+            // Os widgets vêm logo depois (strip): centra os dois juntos.
+            readonly property real span: Math.min(count * root.cell, Math.max(0, root.bodyLong - 2 * root.pad - root.stripLong))
             readonly property real lead: {
-                const room = root.bodyLong - 2 * root.pad - span
-                return root.pad + (root.full ? Math.max(0, Math.min(room, root.offset * root.bodyLong - root.pad - span / 2)) : room / 2)
+                const total = span + root.stripLong
+                const room = root.bodyLong - 2 * root.pad - total
+                return root.pad + (root.full ? Math.max(0, Math.min(room, root.offset * root.bodyLong - root.pad - total / 2)) : room / 2)
             }
             x: root.vertical ? root.bodyRect.x : root.bodyRect.x + lead
             y: root.vertical ? root.bodyRect.y + lead : root.bodyRect.y
@@ -563,6 +627,36 @@ Window {
                 dock: root
             }
         }
+
+        // Os widgets: separador fino (com apps antes) e um botão por widget.
+        Item {
+            id: strip
+            visible: root.widgetIds.length > 0
+            x: root.vertical ? root.bodyRect.x : list.x + list.width
+            y: root.vertical ? list.y + list.height : root.bodyRect.y
+            width: root.vertical ? root.depth : root.stripLong
+            height: root.vertical ? root.stripLong : root.depth
+
+            Rectangle {
+                visible: root.sepLong > 0
+                width: root.vertical ? Math.round(root.iconSize * 0.6) : 1
+                height: root.vertical ? 1 : Math.round(root.iconSize * 0.6)
+                x: Math.round(root.vertical ? (root.depth - width) / 2 : (root.sepLong - width) / 2)
+                y: Math.round(root.vertical ? (root.sepLong - height) / 2 : (root.depth - height) / 2)
+                color: Qt.alpha(root.fg, 0.2)
+            }
+            Repeater {
+                model: root.widgetIds
+                delegate: DockWidgetButton {
+                    required property string modelData
+                    required property int index
+                    panel: modelData
+                    dock: root
+                    x: root.vertical ? 0 : root.sepLong + index * root.cell
+                    y: root.vertical ? root.sepLong + index * root.cell : 0
+                }
+            }
+        }
     }
 
     DockMenu {
@@ -572,6 +666,10 @@ Window {
 
     DockItemMenu {
         id: itemMenu
+        dock: root
+    }
+
+    DockPopover {
         dock: root
     }
 }

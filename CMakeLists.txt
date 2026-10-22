@@ -35,6 +35,9 @@ if(QT_KNOWN_POLICY_QTP0004)
     qt_policy(SET QTP0004 NEW)
 endif()
 
+# Nomes e glifos dos painéis (ilha, borda e docks): um objeto só.
+set_source_files_properties(qml/common/Panels.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(tamashi
     URI Tamashi
     VERSION 1.0
@@ -91,10 +94,14 @@ qt_add_qml_module(tamashi
         qml/config/SystemSettings.qml
         qml/config/Toggle.qml
         qml/common/IconTip.qml
+        qml/common/PanelContent.qml
+        qml/common/Panels.qml
         qml/common/UpdateBar.qml
         qml/dock/DockItemMenu.qml
         qml/dock/DockMenu.qml
+        qml/dock/DockPopover.qml
         qml/dock/DockTile.qml
+        qml/dock/DockWidgetButton.qml
         qml/dock/DockWindow.qml
     SOURCES
         src/config/config.cpp src/config/config.h

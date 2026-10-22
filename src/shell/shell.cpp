@@ -1205,6 +1205,11 @@ bool Shell::isTargetWindow(QQuickWindow *window) const
     return window == (here ? here : onPrimary ? onPrimary : first);
 }
 
+void Shell::requestSearch()
+{
+    QMetaObject::invokeMethod(this, &Shell::searchRequested, Qt::QueuedConnection);
+}
+
 void Shell::setInputRegion(QQuickWindow *window, const QRectF &insets, qreal radius, const QRectF &island,
                            const QVariantList &bubbles)
 {

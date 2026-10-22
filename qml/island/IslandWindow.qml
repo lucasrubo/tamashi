@@ -370,12 +370,9 @@ Window {
     // Config: widgets.corners = { "right": ["claude", "notifications"], "bottom-right": ["media"] }:
     // num mesmo lugar os painéis se empilham.
     readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
-    readonly property var panelNames: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
-                                         calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas",
-                                         desktops: "Áreas de trabalho" })
-    readonly property var panelGlyphs: ({ media: "\uE8D6", notifications: "\uEA8F", tray: "\uE712",
-                                          calendar: "\uE787", power: "\uE7E8", controls: "\uE9E9", notes: "\uE70B",
-                                          desktops: "\uE8A9" })
+    // Nomes e glifos: os mesmos da borda e das docks (Panels).
+    readonly property var panelNames: Panels.names
+    readonly property var panelGlyphs: Panels.glyphs
     // Lista de nomes vinda da config: lista, texto ou (gravado com o bug de
     // antes) listas dentro de listas. Listas do C++ não passam no
     // Array.isArray, por isso o length.
@@ -394,11 +391,12 @@ Window {
         return out
     }
     // Todos os lugares, de todas as telas: { "right": ["claude", "media"] }.
+    // Docks ligadas: sem os painéis que moram numa dock (Docks.corners).
     readonly property var allCorners: {
         const w = Config.shell.widgets || {}
-        const m = Object.assign({}, w.corners || {})
+        const m = Object.assign({}, Docks.enabled ? Docks.corners() : (w.corners || {}))
         // Versão anterior: só a mídia, em widgets.media.
-        if (!w.corners && w.media && w.media !== "off")
+        if (!w.corners && w.media && w.media !== "off" && Panels.inDocks.indexOf("media") < 0)
             m[w.media] = "media"
         const out = {}
         // Um painel mora num lugar só (o primeiro, se a config repetir).
@@ -427,8 +425,9 @@ Window {
         }
         return out
     }
-    // Fora da ilha em qualquer tela: o botão deles some da ilha.
+    // Fora da ilha em qualquer tela (na borda ou numa dock): o botão deles some da ilha.
     readonly property var dockedPanels: Object.keys(allCorners).reduce((all, k) => all.concat(allCorners[k].filter(p => shownAt(k, p))), [])
+                                        .concat(Panels.inDocks)
     function cornerOf(panel) {
         for (const sp in allCorners)
             if (allCorners[sp].indexOf(panel) >= 0 && shownAt(sp, panel))
@@ -504,6 +503,16 @@ Window {
     // De uma bolha (collapse): a ilha pode ter aberto no caminho, fecha.
     // De dentro da ilha aberta (a hora, um atalho), ela fica como está.
     function openDocked(panel, collapse) {
+        // Numa dock: abre o popover dela.
+        const dockId = Docks.enabled ? Docks.widgetDock(panel) : ""
+        const dw = dockId !== "" && family && family.dockWindowList
+                   ? family.dockWindowList().find(d => d && d.dockId === dockId) : null
+        if (dw && dw.visible) {
+            if (collapse !== false)
+                expanded = false
+            dw.openPopover(panel)
+            return true
+        }
         if (openDockedHere(panel, collapse))
             return true
         // Mandado para outra tela (Estender): abre lá.

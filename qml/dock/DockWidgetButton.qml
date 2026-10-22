@@ -1,0 +1,115 @@
+import QtQuick
+import Tamashi
+
+// Botão redondo de um widget na dock, depois dos apps: o glifo do painel (a
+// mídia mostra a capa com algo tocando), o número da CPU, memória ou bateria
+// (como as bolhas) ou a lupa da Pesquisa. Clique abre o painel no popover
+// grudado na dock (de novo, fecha); a Pesquisa abre a da ilha.
+Item {
+    id: button
+
+    required property string panel
+    // A DockWindow: cores, tamanho e o popover.
+    required property var dock
+
+    readonly property bool isStat: panel === "cpu" || panel === "ram" || panel === "battery"
+    readonly property bool open: dock.popoverButton === panel
+    readonly property bool hovered: area.containsMouse
+    // Mouse no botão: um clique fora do popover aqui não fecha (o botão decide).
+    onHoveredChanged: {
+        if (hovered)
+            dock.hoveredWidget = button
+        else if (dock.hoveredWidget === button)
+            dock.hoveredWidget = null
+    }
+    Component.onDestruction: if (dock.hoveredWidget === button) dock.hoveredWidget = null
+
+    width: dock.vertical ? dock.depth : dock.cell
+    height: dock.vertical ? dock.cell : dock.depth
+
+    Rectangle {
+        id: disc
+        anchors.centerIn: parent
+        width: button.dock.iconSize
+        height: width
+        radius: width / 2
+        color: button.open ? Qt.alpha(button.dock.accent, 0.25)
+             : area.containsMouse ? Qt.alpha(button.dock.fg, 0.16) : Qt.alpha(button.dock.fg, 0.08)
+        border.width: button.open ? 1 : 0
+        border.color: Qt.alpha(button.dock.accent, 0.8)
+        Behavior on color { ColorAnimation { duration: 120 } }
+
+        // Mídia tocando: a capa.
+        readonly property bool showCover: button.panel === "media" && Media.playing && Media.cover !== ""
+        Rectangle {
+            anchors.centerIn: parent
+            visible: disc.showCover
+            width: Math.round(disc.width * 0.62)
+            height: width
+            radius: 6
+            color: "transparent"
+            clip: true
+            Image {
+                anchors.fill: parent
+                source: disc.showCover ? Media.cover : ""
+                fillMode: Image.PreserveAspectCrop
+                smooth: true
+                mipmap: true
+            }
+        }
+        // CPU, memória e bateria: o número, na cor de destaque (bateria baixa
+        // em vermelho, carregando em verde).
+        Text {
+            anchors.centerIn: parent
+            visible: button.isStat
+            readonly property int value: button.panel === "cpu" ? Math.round(SystemStats.cpu * 100)
+                                       : button.panel === "ram" ? Math.round(SystemStats.ram * 100)
+                                       : SystemStats.battery
+            text: value < 0 ? "—" : value
+            color: button.panel === "battery" && SystemStats.charging ? "#88e7c0"
+                 : button.panel === "battery" && value >= 0 && value <= 15 ? "#ff4730" : button.dock.accent
+            font.pixelSize: Math.round(button.dock.iconSize * (value >= 100 ? 0.28 : 0.34))
+            font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+        }
+        Text {
+            anchors.centerIn: parent
+            visible: !disc.showCover && !button.isStat
+            text: Panels.glyphs[button.panel] || Panels.dockGlyphs[button.panel] || ""
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: Math.round(button.dock.iconSize * 0.42)
+            color: button.open ? button.dock.accent : button.dock.fg
+        }
+    }
+
+    // Só o esquerdo: o direito passa para o fundo (menu da dock).
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton
+        // Nada que abra programa aqui dentro: Pesquisa e Gerenciador de
+        // Tarefas saem depois do clique (sinal enfileirado, openLater).
+        onClicked: {
+            if (button.panel === "search") {
+                button.dock.closePopover()
+                Shell.requestSearch()
+            } else if (button.panel === "cpu" || button.panel === "ram") {
+                button.dock.closePopover()
+                Pins.open({ type: "app", target: "taskmgr.exe" })
+            } else if (button.panel === "battery") {
+                // Bateria: o painel de Energia.
+                button.dock.togglePopover("power", button.panel)
+            } else {
+                button.dock.togglePopover(button.panel, button.panel)
+            }
+        }
+    }
+
+    IconTip {
+        text: qsTranslate("Names", Panels.nameOf(button.panel))
+        hovered: area.containsMouse && !button.open && !button.dock.menuOpen
+        above: button.dock.edge === "bottom"
+        tokens: button.dock.t
+    }
+}
