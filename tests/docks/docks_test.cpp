@@ -194,6 +194,20 @@ int main(int argc, char *argv[])
         CHECK(ownerAfterRestart("e:nada", one, "main").isEmpty());
     }
 
+    // showsIn
+    {
+        const QVariantList l = normalize(docksOf({dock("main"), dock("a")}, "main"));
+        CHECK(showsIn("", "a", l, "main"));
+        CHECK(showsIn("", "", l, "main"));
+        CHECK(showsIn("a", "a", l, "main"));
+        CHECK(!showsIn("a", "", l, "main"));
+        CHECK(!showsIn("a", "b", l, "main"));
+        CHECK(showsIn("main", "", l, "main"));
+        CHECK(showsIn("main", "main", l, "main"));
+        CHECK(!showsIn("main", "a", l, "main"));
+        CHECK(showsIn("main", "dsumiu", l, "main")); // dock que não existe mais
+    }
+
     if (failures == 0)
         std::puts("docks_tests: OK");
     return failures ? 1 : 0;

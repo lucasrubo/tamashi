@@ -6,6 +6,7 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
+#include "dockcore.h"
 #include "jumplist.h"
 
 #include <windows.h>
@@ -14,6 +15,8 @@
 // escolhida (aberto = as janelas dele; fechado = um atalho que abre), depois
 // as outras janelas que apareceriam no Alt+Tab, na ordem em que surgiram.
 // Os fixados ficam em shell.json (apps.pinned). Atualiza por eventos.
+// Com `dock` (as DockApps), só as janelas daquela dock e os fixados dela; o
+// dono de cada janela é guardado aqui, compartilhado por todas as listas.
 class WindowList : public QAbstractListModel
 {
     Q_OBJECT
@@ -22,6 +25,8 @@ class WindowList : public QAbstractListModel
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // Janelas pedindo atenção (piscando na barra, FlashWindowEx).
     Q_PROPERTY(int flashingCount READ flashingCount NOTIFY flashingChanged)
+    // Id da dock mostrada; "" = visão global (a aba Apps, com apps.pinned).
+    Q_PROPERTY(QString dock READ dock WRITE setDock NOTIFY dockChanged)
 
 public:
     enum Role { HwndRole = Qt::UserRole + 1, TitleRole, AppRole, IconRole, ActiveRole, MinimizedRole,
@@ -35,6 +40,8 @@ public:
     QHash<int, QByteArray> roleNames() const override;
     int count() const { return int(m_rows.size()); }
     int flashingCount() const { return int(m_flashing.size()); }
+    QString dock() const { return m_dock; }
+    void setDock(const QString &dock);
     // Janela começou a piscar (HSHELL_FLASH do gancho do shell); para
     // quando ganha o foco ou fecha.
     void setFlashing(HWND hwnd);
@@ -85,10 +92,18 @@ public:
     Q_INVOKABLE void activateRow(int row);
     Q_INVOKABLE QVariantList groupWindows(int row) const;
     Q_INVOKABLE void closeGroup(int row);
+    // "Mover para ▸ dock": as janelas da linha passam a ser da dock (a dock
+    // das janelas = sem dono) e todas as listas se refazem.
+    Q_INVOKABLE void moveToDock(int row, const QString &dockId);
 
 signals:
     void countChanged();
     void flashingChanged();
+    void dockChanged();
+
+protected:
+    // global = o singleton Windows (o único que vira instance()).
+    WindowList(QObject *parent, bool global);
 
 private:
     struct Entry {
@@ -115,7 +130,14 @@ private:
 
     static void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                                     LONG idChild, DWORD, DWORD);
+    void init();
     void refresh();
+    // Anota "abri pela dock" (só numa DockApps): a próxima janela do app é dela.
+    void noteLaunch(const QString &appKey);
+    // Dono das janelas que ainda não têm um decidido (uma vez por HWND).
+    void decideOwners(const QList<HWND> &handles);
+    // A janela passa no filtro da dock desta lista.
+    bool shown(HWND hwnd) const;
     void loadPins();
     void savePins();
     void rebuildRows();
@@ -128,6 +150,18 @@ private:
     QList<int> membersOf(int row) const;
 
     static WindowList *s_self;
+    // Estado compartilhado: as listas vivas (os eventos agendam o refresh de
+    // todas), os ganchos, o dono e o app de cada janela, as anotações de
+    // lançamento e a janela em foco no fim do último refresh (regra 2).
+    static QList<WindowList *> s_instances;
+    static QList<HWINEVENTHOOK> s_hooks;
+    static QHash<HWND, QString> s_owner;
+    static QHash<HWND, QString> s_appKey;
+    static QList<dockcore::Launch> s_pending;
+    static bool s_restartDone;
+    static HWND s_lastForeground;
+    QString m_dock;
+    QString m_jumpApp;
     QList<Entry> m_items;
     QHash<HWND, QString> m_appNames;
     QHash<HWND, QString> m_exes;
@@ -136,8 +170,19 @@ private:
     bool m_group = false;
     QList<Row> m_rows;
     QStringList m_rowKeys;
-    QList<HWINEVENTHOOK> m_hooks;
     QSet<HWND> m_flashing;
     QList<jumplist::Item> m_jump;
     QTimer m_debounce;
+};
+
+// Janelas de uma dock (Task 4: DockWindow.qml). Instanciável no QML:
+// DockApps { dock: "<id>" }. Abrir pelos fixados/Jump List/"Nova janela"
+// anota o lançamento, e a janela nova passa a ser da dock.
+class DockApps : public WindowList
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(DockApps)
+
+public:
+    explicit DockApps(QObject *parent = nullptr) : WindowList(parent, false) {}
 };

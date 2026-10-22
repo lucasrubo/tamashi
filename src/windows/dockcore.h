@@ -56,6 +56,10 @@ QString decideOwner(QList<Launch> &pending, const NewWindow &w, const Foreground
 // Depois de reiniciar: a única dock lançadora que tem o app fixado, senão "".
 QString ownerAfterRestart(const QString &app, const QVariantList &normalized, const QString &windowsDock);
 
+// A janela de dono `owner` aparece na visão `dock`? "" = visão global (todas); dock das janelas =
+// sem dono ou dono que não é dock lançadora existente; dock lançadora = só as dela.
+bool showsIn(const QString &dock, const QString &owner, const QVariantList &normalized, const QString &windowsDock);
+
 // "a:" + aumid minúsculo, ou "e:" + caminho normalizado do exe.
 QString appKeyOf(const QString &aumid, const QString &exe);
 

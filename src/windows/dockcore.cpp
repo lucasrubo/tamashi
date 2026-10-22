@@ -267,6 +267,20 @@ QString ownerAfterRestart(const QString &app, const QVariantList &normalized, co
     return found;
 }
 
+bool showsIn(const QString &dock, const QString &owner, const QVariantList &normalized, const QString &windowsDock)
+{
+    if (dock.isEmpty())
+        return true;
+    if (dock != windowsDock)
+        return owner == dock;
+    if (owner.isEmpty() || owner == windowsDock)
+        return true;
+    for (const QVariant &dv : normalized)
+        if (dv.toMap().value("id").toString() == owner)
+            return false; // é de uma dock lançadora
+    return true;
+}
+
 QString appKeyOf(const QString &aumid, const QString &exe)
 {
     if (!aumid.isEmpty())
