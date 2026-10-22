@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QJSValue>
+#include <QQuickWindow>
 #include <QScreen>
 
 #include <windows.h>
@@ -285,4 +286,45 @@ void Docks::installHooks()
                                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS))
             m_hooks << h;
     }
+}
+
+namespace {
+
+// API não documentada do user32 (a mesma que a barra do Windows usa para o acrílico).
+struct AccentPolicy
+{
+    int state;
+    int flags;
+    DWORD gradient; // AABBGGRR
+    int animation;
+};
+struct CompositionData
+{
+    int attribute; // WCA_ACCENT_POLICY = 19
+    void *data;
+    SIZE_T size;
+};
+using SetCompositionFn = BOOL(WINAPI *)(HWND, CompositionData *);
+
+} // namespace
+
+bool Docks::setGlass(QQuickWindow *window, bool on)
+{
+    if (!window)
+        return false;
+    static const auto fn = reinterpret_cast<SetCompositionFn>(
+        reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute")));
+    if (!fn)
+        return false;
+    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    // 4 = ACCENT_ENABLE_ACRYLICBLURBEHIND; 0 = desligado.
+    AccentPolicy accent{on ? 4 : 0, 0, on ? DWORD(0x99202020) : 0, 0};
+    CompositionData data{19, &accent, sizeof(accent)};
+    const bool ok = fn(hwnd, &data) != FALSE;
+    if (on && !ok) {
+        AccentPolicy off{0, 0, 0, 0};
+        CompositionData reset{19, &off, sizeof(off)};
+        fn(hwnd, &reset);
+    }
+    return on && ok;
 }

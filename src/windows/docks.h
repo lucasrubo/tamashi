@@ -10,6 +10,7 @@
 
 class QQmlEngine;
 class QJSEngine;
+class QQuickWindow;
 
 // Docks: faixas de ícones de janelas e widgets. Lê `docks` da config (já normalizada pelo
 // dockcore), é o único lugar que escreve nela, detecta telas com janela maximizada e guarda
@@ -57,6 +58,10 @@ public:
     // Área reservada (px lógicos) por uma dock colada naquela borda daquela tela.
     Q_INVOKABLE void setReserve(const QString &screen, const QString &edge, qreal px);
     Q_INVOKABLE int reserveFor(const QString &screen, const QString &edge) const;
+
+    // Estilo "glass": desfoque acrílico do DWM atrás da janela da dock. Devolve se pegou
+    // (senão a dock fica só com a cor translúcida); off desliga.
+    Q_INVOKABLE bool setGlass(QQuickWindow *window, bool on);
 
     // Chamado pelos hooks de janela: agenda a releitura das maximizadas (debounce).
     void scheduleMaximizedRefresh();

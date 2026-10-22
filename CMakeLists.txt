@@ -28,7 +28,7 @@ qt_add_executable(tamashi WIN32
     src/soul/soul_constants.h
 )
 
-# QML em subpastas (island/, tabs/, config/, common/): cada uma ganha um
+# QML em subpastas (island/, tabs/, config/, common/, dock/): cada uma ganha um
 # qmldir próprio, e os tipos de uma pasta enxergam os das outras pelo
 # import Tamashi.
 if(QT_KNOWN_POLICY_QTP0004)
@@ -92,6 +92,9 @@ qt_add_qml_module(tamashi
         qml/config/Toggle.qml
         qml/common/IconTip.qml
         qml/common/UpdateBar.qml
+        qml/dock/DockItemMenu.qml
+        qml/dock/DockTile.qml
+        qml/dock/DockWindow.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h
