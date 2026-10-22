@@ -168,10 +168,7 @@ Window {
     readonly property bool held: menuOpen || moving || dragItem !== null
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
-    onHidesChanged: {
-        revealed = hides && hovered
-        applyMask()
-    }
+    onHidesChanged: revealed = hides && hovered
     onRevealedChanged: if (!revealed) near = false
 
     HoverHandler {
@@ -203,7 +200,9 @@ Window {
     property real slide: shown ? 0 : winDeep
     Behavior on slide {
         // Já fora: mudar a profundidade (ícones, presa/solta, moldura) só
-        // acompanha, sem a mola trazer o corpo de volta à tela.
+        // acompanha, sem a mola trazer o corpo de volta à tela. O shown entra
+        // aqui porque, ao mostrar, este binding pode rodar antes do
+        // onShownChanged limpar o contentGone: a mola sempre anima a volta.
         enabled: root.shown || !root.contentGone
         SpringAnimation {
             id: slideSpring
@@ -232,6 +231,7 @@ Window {
             contentGone = false
         else
             Qt.callLater(checkGone)
+        applyMask()
     }
     // Corpo no recorte (à mostra ou ainda saindo); senão só a faixa.
     readonly property bool solid: shown || !contentGone
@@ -239,8 +239,9 @@ Window {
 
     // Área de clique. À mostra: o desenho (corpo, curvas e faixa coberta; o
     // recorte também corta o desenho, então não pode ser menor que ele) e,
-    // se ela esconde, a faixa da borda (sem esconder, a faixa da moldura sob
-    // ela fica livre para o resto). Escondida: só a faixa.
+    // saindo, a faixa da borda. À mostra (sempre ou trazida pelo mouse) a
+    // faixa da moldura sob ela fica livre para o resto; o mouse nela ainda
+    // conta pelo near. Escondida: só a faixa.
     // Vidro: o desfoque do DWM cobre a região inteira da janela, então a
     // região tem o formato da dock (sem curvas de encaixe nem faixa no vidro,
     // o recorte não corta nada do desenho): cantos de dentro redondos na
@@ -255,7 +256,7 @@ Window {
         else if (style === "glass")
             Docks.setGlassRegion(root, bodyRect, radius, roundCorners)
         else
-            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, hides ? [stripRect] : [])
+            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, shown ? [] : [stripRect])
     }
     onWidthChanged: applyMask()
     onHeightChanged: applyMask()
