@@ -461,6 +461,9 @@ Window {
     // `screen` (Estender; vazio = a desta janela). Se já há painéis lá,
     // ele entra embaixo deles (empilha).
     function dock(panel, spot, screen) {
+        // Mora numa dock: sai dela antes de ir para o canto (ou de volta para a ilha).
+        if (Docks.enabled && Docks.widgetDock(panel) !== "")
+            Docks.placeWidget(panel, "", -1)
         if (besideList.indexOf(panel) >= 0)
             Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
         const m = {}
@@ -727,10 +730,11 @@ Window {
         }
     }
 
-    // Abre a ilha na Config (o menu do fundo de uma dock: "Config de docks…").
-    function showConfig() {
+    // Abre a ilha na Config; com `section` ("Grupo · Item"), direto nela (o menu do fundo
+    // de uma dock: "Config de docks…" abre em Funcionalidades · Docks).
+    function showConfig(section) {
         expanded = true
-        islandItem.extraTab = "Config"
+        islandItem.showConfig(section || "")
     }
 
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.

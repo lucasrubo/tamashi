@@ -296,6 +296,21 @@ Window {
         applyMask()
         applyGlass()
         SystemStats.hold(root, needsStats)
+        applyReserve()
+    }
+    Component.onDestruction: Docks.setReserve(dockId, "", "", 0)
+
+    // Reserva da área (AppBar da borda, no Shell): só a "sempre aberta" colada e à mostra
+    // (fora da tela cheia) segura a faixa dela; as janelas maximizadas terminam antes da dock.
+    // Borda e tela gravadas (não as do arraste); uma reserva por dock, então trocar de borda
+    // ou de tela já zera a anterior.
+    readonly property string reserveScreen: targetScreen ? targetScreen.name : ""
+    readonly property string reserveEdge: cfg.edge || "bottom"
+    readonly property real reservePx: behavior === "always" && glued && visible && reserveScreen !== "" ? depth : 0
+    readonly property string reserveKey: reserveScreen + "|" + reserveEdge + "|" + reservePx
+    onReserveKeyChanged: applyReserve()
+    function applyReserve() {
+        Docks.setReserve(dockId, reserveScreen, reserveEdge, reservePx)
     }
 
     // Apps desta dock (janelas dela e os fixados dela).
@@ -415,11 +430,11 @@ Window {
                || ws.find(x => x && x.hasIsland && x.isPrimary)
                || ws.find(x => x && x.hasIsland) || null
     }
-    // Abre a ilha na Config.
+    // Abre a ilha na Config, na seção das docks.
     function openConfig() {
         const w = islandWindow()
         if (w)
-            w.showConfig()
+            w.showConfig("Funcionalidades · Docks")
     }
     // Notas em tela cheia (do popover): minimizar devolve para a ilha.
     function openNotesWindow(path) {

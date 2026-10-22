@@ -8,6 +8,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include "dockcore.h"
+
 class QQmlEngine;
 class QJSEngine;
 class QQuickWindow;
@@ -55,8 +57,11 @@ public:
     // widgets.corners sem os painéis que moram em docks.
     Q_INVOKABLE QVariantMap corners() const;
 
-    // Área reservada (px lógicos) por uma dock colada naquela borda daquela tela.
-    Q_INVOKABLE void setReserve(const QString &screen, const QString &edge, qreal px);
+    // Área reservada (px lógicos) pela dock `dock`, colada naquela borda daquela tela; uma
+    // reserva por dock (a nova substitui a anterior, então trocar borda/tela já zera a velha);
+    // px 0 = não reserva.
+    Q_INVOKABLE void setReserve(const QString &dock, const QString &screen, const QString &edge, qreal px);
+    // A maior reserva entre as docks daquela borda daquela tela.
     Q_INVOKABLE int reserveFor(const QString &screen, const QString &edge) const;
 
     // Estilo "glass": desfoque acrílico do DWM atrás da janela da dock. Devolve se pegou
@@ -90,7 +95,7 @@ private:
     bool m_loaded = false;
     bool m_persisting = false;
     QStringList m_maximized;
-    QHash<QString, int> m_reserves;
+    QHash<QString, dockcore::Reserve> m_reserves; // por id de dock
     QTimer m_maxTimer;
     QList<void *> m_hooks;
 };

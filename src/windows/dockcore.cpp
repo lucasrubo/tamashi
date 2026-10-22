@@ -288,4 +288,13 @@ QString appKeyOf(const QString &aumid, const QString &exe)
     return QStringLiteral("e:") + normalizedPath(exe);
 }
 
+int maxReserve(const QList<Reserve> &reserves, const QString &screen, const QString &edge)
+{
+    int best = 0;
+    for (const Reserve &r : reserves)
+        if (r.screen == screen && r.edge == edge)
+            best = qMax(best, r.px);
+    return best;
+}
+
 } // namespace dockcore

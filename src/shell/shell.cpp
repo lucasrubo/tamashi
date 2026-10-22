@@ -5,6 +5,7 @@
 #include "account/account.h"
 #include "config/config.h"
 #include "windows/windowlist.h"
+#include "windows/docks.h"
 #include "windows/appwindows.h"
 
 #include <QCoreApplication>
@@ -678,6 +679,20 @@ void Shell::attach(QQuickWindow *window)
     fitToScreen(window);
     window->show();
     applyTaskbar();
+    if (!m_docksHooked) {
+        if (Docks *docks = Docks::instance()) {
+            m_docksHooked = true;
+            connect(docks, &Docks::reservesChanged, this, [this] {
+                if (m_reservePending)
+                    return;
+                m_reservePending = true;
+                QTimer::singleShot(0, this, [this] {
+                    m_reservePending = false;
+                    applyTaskbar();
+                });
+            });
+        }
+    }
     // Monitor desligado: a janela some (Instantiator) e a reserva dele sai.
     connect(window, &QObject::destroyed, this, [this, window] {
         m_typeToSearch.remove(window);
@@ -869,7 +884,16 @@ void Shell::applyTaskbar()
         const QVariantMap sides = Config::instance()->shell().value(QStringLiteral("frame")).toMap()
                                       .value(QStringLiteral("sides")).toMap();
         const int th = thicknessPx(w);
-        auto on = [&](const char *side) { return sides.value(QLatin1StringView(side), true).toBool() ? th : 0; };
+        // Dock "sempre aberta" colada nesta borda desta tela: a faixa dela entra na reserva
+        // (com ou sem moldura no lado), em px físicos.
+        const Docks *docks = Docks::instance();
+        const QString screenName = w->screen() ? w->screen()->name() : QString();
+        const qreal dpr = w->devicePixelRatio();
+        auto on = [&](const char *side) {
+            const QString edge = QString::fromLatin1(side);
+            const int dock = docks ? qRound(docks->reserveFor(screenName, edge) * dpr) : 0;
+            return (sides.value(edge, true).toBool() ? th : 0) + dock;
+        };
         targets.push_back({hwndOf(w), {on("left"), on("top"), on("right"), on("bottom")}});
     }
     if (takeOver && !targets.empty())

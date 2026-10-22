@@ -60,6 +60,16 @@ QString ownerAfterRestart(const QString &app, const QVariantList &normalized, co
 // sem dono ou dono que não é dock lançadora existente; dock lançadora = só as dela.
 bool showsIn(const QString &dock, const QString &owner, const QVariantList &normalized, const QString &windowsDock);
 
+// Área que uma dock colada pede para reservar numa borda de uma tela (px lógicos).
+struct Reserve {
+    QString screen;
+    QString edge;
+    int px = 0;
+};
+// Maior reserva entre as docks naquela tela e borda (duas docks na mesma borda não somam:
+// ficam lado a lado na mesma faixa); 0 se nenhuma.
+int maxReserve(const QList<Reserve> &reserves, const QString &screen, const QString &edge);
+
 // "a:" + aumid minúsculo, ou "e:" + caminho normalizado do exe.
 QString appKeyOf(const QString &aumid, const QString &exe);
 

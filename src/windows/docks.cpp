@@ -36,11 +36,6 @@ QVariant plain(const QVariant &v)
     return v;
 }
 
-QString reserveKey(const QString &screen, const QString &edge)
-{
-    return screen + u'|' + edge;
-}
-
 void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD)
 {
     // Só eventos da janela em si, não de filhos, menus, cursor etc.
@@ -211,22 +206,25 @@ QVariantMap Docks::corners() const
     return dockcore::effectiveCorners(c, m_list, m_enabled);
 }
 
-void Docks::setReserve(const QString &screen, const QString &edge, qreal px)
+void Docks::setReserve(const QString &dock, const QString &screen, const QString &edge, qreal px)
 {
     const int v = qMax(0, qRound(px));
-    const QString key = reserveKey(screen, edge);
-    if (m_reserves.value(key, 0) == v)
-        return;
-    if (v == 0)
-        m_reserves.remove(key);
-    else
-        m_reserves.insert(key, v);
+    const auto it = m_reserves.constFind(dock);
+    if (v == 0) {
+        if (it == m_reserves.cend())
+            return;
+        m_reserves.erase(it);
+    } else {
+        if (it != m_reserves.cend() && it->screen == screen && it->edge == edge && it->px == v)
+            return;
+        m_reserves.insert(dock, {screen, edge, v});
+    }
     emit reservesChanged();
 }
 
 int Docks::reserveFor(const QString &screen, const QString &edge) const
 {
-    return m_reserves.value(reserveKey(screen, edge), 0);
+    return dockcore::maxReserve(m_reserves.values(), screen, edge);
 }
 
 void Docks::scheduleMaximizedRefresh()

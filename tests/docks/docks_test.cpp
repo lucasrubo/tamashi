@@ -208,6 +208,16 @@ int main(int argc, char *argv[])
         CHECK(showsIn("main", "dsumiu", l, "main")); // dock que não existe mais
     }
 
+    // maxReserve: a maior da borda+tela, sem somar
+    {
+        const QList<Reserve> r{{"A", "bottom", 40}, {"A", "bottom", 56}, {"A", "top", 30}, {"B", "bottom", 70}};
+        CHECK(maxReserve(r, "A", "bottom") == 56);
+        CHECK(maxReserve(r, "A", "top") == 30);
+        CHECK(maxReserve(r, "B", "bottom") == 70);
+        CHECK(maxReserve(r, "A", "left") == 0);
+        CHECK(maxReserve({}, "A", "bottom") == 0);
+    }
+
     if (failures == 0)
         std::puts("docks_tests: OK");
     return failures ? 1 : 0;

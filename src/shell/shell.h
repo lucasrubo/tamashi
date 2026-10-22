@@ -197,6 +197,10 @@ private:
     int m_fitAttempts = 0;
     // Última config de tomar a barra (-1 = ainda não aplicada).
     int m_tookOver = -1;
+    // Reservas das docks coladas: ligado na primeira janela (as Docks nascem depois do Shell);
+    // várias mudanças seguidas viram uma só reaplicação.
+    bool m_docksHooked = false;
+    bool m_reservePending = false;
 
     // Papel de parede, tema ou cor de destaque trocados: o Explorer refaz a
     // área de trabalho e a ilha podia ficar atrás das janelas sem trocar o
