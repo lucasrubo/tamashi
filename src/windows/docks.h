@@ -62,6 +62,9 @@ public:
     // Estilo "glass": desfoque acrílico do DWM atrás da janela da dock. Devolve se pegou
     // (senão a dock fica só com a cor translúcida); off desliga.
     Q_INVOKABLE bool setGlass(QQuickWindow *window, bool on);
+    // Região da janela no formato da dock de vidro (o desfoque segue a região): o retângulo
+    // com os cantos marcados redondos (bits: 1 cima-esq, 2 cima-dir, 4 baixo-esq, 8 baixo-dir).
+    Q_INVOKABLE void setGlassRegion(QQuickWindow *window, const QRectF &rect, qreal radius, int corners);
 
     // Chamado pelos hooks de janela: agenda a releitura das maximizadas (debounce).
     void scheduleMaximizedRefresh();

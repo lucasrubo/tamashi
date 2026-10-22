@@ -7,6 +7,7 @@
 #include <QJSEngine>
 #include <QJSValue>
 #include <QQuickWindow>
+#include <QRegion>
 #include <QScreen>
 
 #include <windows.h>
@@ -327,4 +328,28 @@ bool Docks::setGlass(QQuickWindow *window, bool on)
         fn(hwnd, &reset);
     }
     return on && ok;
+}
+
+void Docks::setGlassRegion(QQuickWindow *window, const QRectF &rect, qreal radius, int corners)
+{
+    if (!window)
+        return;
+    const QRect r = rect.toAlignedRect();
+    const int d = qMax(0, qMin(int(radius * 2), qMin(r.width(), r.height())));
+    if (d <= 1) {
+        window->setMask(QRegion(r));
+        return;
+    }
+    const int k = d / 2;
+    // Cruz do meio e, em cada canto, um quarto de elipse (redondo) ou o quadrado (reto).
+    QRegion region = QRegion(r.adjusted(k, 0, -k, 0)) + QRegion(r.adjusted(0, k, 0, -k));
+    const auto corner = [&](int bit, int x, int y) {
+        region += (corners & bit) ? QRegion(x, y, d, d, QRegion::Ellipse)
+                                  : QRegion(x + (x == r.left() ? 0 : k), y + (y == r.top() ? 0 : k), k, k);
+    };
+    corner(1, r.left(), r.top());
+    corner(2, r.right() + 1 - d, r.top());
+    corner(4, r.left(), r.bottom() + 1 - d);
+    corner(8, r.right() + 1 - d, r.bottom() + 1 - d);
+    window->setMask(region);
 }

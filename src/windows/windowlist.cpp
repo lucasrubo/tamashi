@@ -8,6 +8,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -774,14 +775,18 @@ void WindowList::action(quintptr id, const QString &what)
     if (exe.isEmpty())
         return;
     const std::wstring path = QDir::toNativeSeparators(exe).toStdWString();
+    // As chamadas do shell bombeiam mensagens (COM): fora do clique do QML,
+    // senão o laço aninhado pode apagar o delegate no meio do handler.
     if (what == u"location") {
         // Abre a pasta com o executável já selecionado.
-        if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str())) {
-            SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
-            ILFree(pidl);
-        }
+        QTimer::singleShot(0, this, [path] {
+            if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str())) {
+                SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+                ILFree(pidl);
+            }
+        });
     } else if (what == u"properties") {
-        SHObjectProperties(nullptr, SHOP_FILEPATH, path.c_str(), nullptr);
+        QTimer::singleShot(0, this, [path] { SHObjectProperties(nullptr, SHOP_FILEPATH, path.c_str(), nullptr); });
     } else if (what == u"new") {
         // App da Store abre pelo AUMID; os outros, pelo executável.
         const QString aumid = appwin::appUserModelId(hwnd);

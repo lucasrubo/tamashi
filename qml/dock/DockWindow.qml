@@ -123,11 +123,24 @@ Window {
 
     // Área de clique: a caixa da janela (corpo e curvas; o recorte também
     // corta o desenho, então não pode ser menor que ele).
+    // Vidro: o desfoque do DWM cobre a região inteira da janela, então a
+    // região tem o formato da dock (sem curvas de encaixe nem faixa no vidro,
+    // o recorte não corta nada do desenho): cantos de dentro redondos na
+    // presa, os quatro na solta.
+    readonly property int roundCorners: floating ? 15
+                                      : edge === "bottom" ? 1 | 2 : edge === "top" ? 4 | 8
+                                      : edge === "left" ? 2 | 8 : 1 | 4
     function applyMask() {
-        Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, Qt.rect(0, 0, width, height), [])
+        if (style === "glass")
+            Docks.setGlassRegion(root, bodyRect, radius, roundCorners)
+        else
+            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, Qt.rect(0, 0, width, height), [])
     }
     onWidthChanged: applyMask()
     onHeightChanged: applyMask()
+    onBodyRectChanged: applyMask()
+    onRadiusChanged: applyMask()
+    onRoundCornersChanged: applyMask()
 
     // Vidro: o desfoque do DWM atrás da janela; sem ele, só a cor translúcida.
     function applyGlass() {
@@ -136,7 +149,7 @@ Window {
         else if (glassApplied)
             glassApplied = Docks.setGlass(root, false)
     }
-    onStyleChanged: applyGlass()
+    onStyleChanged: { applyMask(); applyGlass() }
     onVisibleChanged: if (visible) { applyMask(); applyGlass() }
     Component.onCompleted: { applyMask(); applyGlass() }
 
