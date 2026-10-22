@@ -86,6 +86,9 @@ QtObject {
 
     property Instantiator dockWindows: Instantiator {
         model: app.docks
-        delegate: DockWindow {}
+        // family: as ilhas (soltar a dock em cima da ilha, abrir a Config).
+        delegate: DockWindow {
+            family: app
+        }
     }
 }

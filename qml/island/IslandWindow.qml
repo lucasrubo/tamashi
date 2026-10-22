@@ -718,6 +718,12 @@ Window {
         }
     }
 
+    // Abre a ilha na Config (o menu do fundo de uma dock: "Config de docks…").
+    function showConfig() {
+        expanded = true
+        islandItem.extraTab = "Config"
+    }
+
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
     onActiveChanged: {
         if (!active && islandItem.interactive) {

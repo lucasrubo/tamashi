@@ -41,18 +41,6 @@ QString reserveKey(const QString &screen, const QString &edge)
     return screen + u'|' + edge;
 }
 
-// Tela do Qt que contém o ponto (px físicos). A geometria do Qt é lógica; o tamanho vai a físico.
-QScreen *screenAtPhysical(const QPoint &p)
-{
-    for (QScreen *s : QGuiApplication::screens()) {
-        const QRect g = s->geometry();
-        const QSize phys(qRound(g.width() * s->devicePixelRatio()), qRound(g.height() * s->devicePixelRatio()));
-        if (QRect(g.topLeft(), phys).contains(p))
-            return s;
-    }
-    return nullptr;
-}
-
 void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD)
 {
     // Só eventos da janela em si, não de filhos, menus, cursor etc.
@@ -254,15 +242,10 @@ void Docks::refreshMaximized()
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
         if (!IsZoomed(hwnd) || IsIconic(hwnd) || !appwin::isAppWindow(hwnd))
             return TRUE;
-        MONITORINFO mi{sizeof(mi)};
-        if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi))
-            return TRUE;
-        const QPoint center((mi.rcMonitor.left + mi.rcMonitor.right) / 2, (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2);
-        if (QScreen *s = screenAtPhysical(center)) {
-            auto *out = reinterpret_cast<QStringList *>(lp);
-            if (!out->contains(s->name()))
-                out->append(s->name());
-        }
+        const QString name = appwin::screenName(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
+        auto *out = reinterpret_cast<QStringList *>(lp);
+        if (!name.isEmpty() && !out->contains(name))
+            out->append(name);
         return TRUE;
     }, reinterpret_cast<LPARAM>(&names));
     names.sort();

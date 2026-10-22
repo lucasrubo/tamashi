@@ -3,8 +3,10 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHash>
 #include <QMutex>
+#include <QScreen>
 #include <QStringList>
 
 #include <dwmapi.h>
@@ -392,6 +394,23 @@ bool isAppWindow(HWND hwnd)
 quint32 processId(HWND hwnd)
 {
     return quint32(processOf(hwnd));
+}
+
+QString screenName(HMONITOR monitor)
+{
+    MONITORINFO mi{sizeof(mi)};
+    if (!monitor || !GetMonitorInfoW(monitor, &mi))
+        return {};
+    // Pelo centro do monitor (px físicos). A geometria do Qt é lógica com a
+    // origem física: o tamanho vai a físico pela escala da tela.
+    const QPoint center((mi.rcMonitor.left + mi.rcMonitor.right) / 2, (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2);
+    for (QScreen *s : QGuiApplication::screens()) {
+        const QRect g = s->geometry();
+        const QSize phys(qRound(g.width() * s->devicePixelRatio()), qRound(g.height() * s->devicePixelRatio()));
+        if (QRect(g.topLeft(), phys).contains(center))
+            return s->name();
+    }
+    return {};
 }
 
 } // namespace appwin

@@ -36,4 +36,7 @@ QImage appsFolderIcon(const QString &parsingName, int size);
 // Ícone do tipo de um arquivo (o mesmo do Explorer).
 QImage fileIcon(const QString &path, int size);
 
+// Nome da tela do Qt (QScreen::name) que mostra o monitor, ou "" se nenhuma.
+QString screenName(HMONITOR monitor);
+
 } // namespace appwin

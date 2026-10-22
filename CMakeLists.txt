@@ -93,6 +93,7 @@ qt_add_qml_module(tamashi
         qml/common/IconTip.qml
         qml/common/UpdateBar.qml
         qml/dock/DockItemMenu.qml
+        qml/dock/DockMenu.qml
         qml/dock/DockTile.qml
         qml/dock/DockWindow.qml
     SOURCES

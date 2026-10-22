@@ -35,6 +35,8 @@ class Shell : public QObject
     // Um app em tela cheia (jogo, acesso remoto, vídeo) no monitor da ilha:
     // a moldura e a ilha saem de cena e os atalhos da ilha ficam suspensos.
     Q_PROPERTY(bool fullscreenApp READ fullscreenApp NOTIFY fullscreenAppChanged)
+    // Tela (QScreen::name) do app em tela cheia; "" se nenhum.
+    Q_PROPERTY(QString fullscreenScreen READ fullscreenScreen NOTIFY fullscreenAppChanged)
     // Nome (QScreen::name) do monitor principal do Windows.
     Q_PROPERTY(QString primaryScreen READ primaryScreen NOTIFY primaryScreenChanged)
 
@@ -114,6 +116,7 @@ public:
     void setAdminMode(bool on);
 
     bool fullscreenApp() const { return m_fullscreenApp; }
+    QString fullscreenScreen() const { return m_fullscreenScreen; }
     QString primaryScreen() const;
 
 signals:
@@ -173,6 +176,7 @@ private:
     // segundo (app que entra em tela cheia sem trocar o foco, como o F11).
     QTimer m_fullscreenPoll;
     bool m_fullscreenApp = false;
+    QString m_fullscreenScreen;
     // Ilha aberta pelo atalho por cima do app em tela cheia.
     bool m_overGame = false;
 

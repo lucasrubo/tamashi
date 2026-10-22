@@ -5,6 +5,7 @@
 #include "account/account.h"
 #include "config/config.h"
 #include "windows/windowlist.h"
+#include "windows/appwindows.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -760,8 +761,11 @@ void Shell::checkFullscreen()
     // Ilha aberta por cima do jogo: as teclas dela (digitar na Pesquisa)
     // voltam a valer até ela recolher (islandCollapsed).
     g_suspended = any && !m_overGame;
-    if (any != m_fullscreenApp) {
+    // A tela do app (as docks dela somem); "" se o monitor não casa com nenhuma.
+    const QString screen = any ? appwin::screenName(full) : QString();
+    if (any != m_fullscreenApp || screen != m_fullscreenScreen) {
         m_fullscreenApp = any;
+        m_fullscreenScreen = screen;
         emit fullscreenAppChanged();
     }
     // Só a janela do monitor do app sai de cena; as outras telas seguem.
