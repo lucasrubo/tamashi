@@ -943,6 +943,10 @@
         <source>Instalar acrescenta hooks do Tamashi em ~/.claude/settings.json, com cópia em ~/.claude/settings.json.tamashi-bak. O Tamashi regrava o arquivo formatado (chaves em ordem alfabética); o original fica nessa cópia. Só as entradas do Tamashi são tocadas; hooks e statusline seus ficam como estão, e Remover tira só as nossas. Se o Tamashi estiver fechado, o Claude Code segue normal. O Claude Code também avisa por conta própria: para não avisar duas vezes, desligue as notificações dele no próprio Claude Code com /config (notifications).</source>
         <translation>Install adds Tamashi hooks to ~/.claude/settings.json, with a backup at ~/.claude/settings.json.tamashi-bak. Tamashi rewrites the file formatted (keys in alphabetical order); the original stays in that backup. Only Tamashi&apos;s entries are touched; your own hooks and statusline stay as they are, and Remove takes out only ours. If Tamashi is closed, Claude Code works as usual. Claude Code also notifies on its own: to avoid double alerts, turn off its notifications in Claude Code itself with /config (notifications).</translation>
     </message>
+    <message>
+        <source>desligado</source>
+        <translation>off</translation>
+    </message>
 </context>
 <context>
     <name>ClaudeTab</name>
@@ -1081,6 +1085,14 @@
     <message>
         <source>%1 tokens</source>
         <translation>%1 tokens</translation>
+    </message>
+    <message>
+        <source>hoje</source>
+        <translation>today</translation>
+    </message>
+    <message>
+        <source>USO</source>
+        <translation>USAGE</translation>
     </message>
 </context>
 <context>
@@ -2021,6 +2033,14 @@ Click + to create one.</translation>
     <message>
         <source>Nenhuma notificação</source>
         <translation>No notifications</translation>
+    </message>
+    <message>
+        <source>agora</source>
+        <translation>now</translation>
+    </message>
+    <message>
+        <source>dd/MM</source>
+        <translation>MM/dd</translation>
     </message>
 </context>
 <context>

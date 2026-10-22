@@ -134,7 +134,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !tab.usageCollapsed
-                text: "USO"
+                text: qsTr("USO")
                 color: tab.text.secondary
                 font.pixelSize: 10
                 font.letterSpacing: 0.8
@@ -424,7 +424,7 @@ Item {
                             id: dayLabel
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: parent.today ? "hoje" : tab.dayNames[new Date(modelData.day).getDay()]
+                            text: parent.today ? qsTr("hoje") : tab.dayNames[new Date(modelData.day).getDay()]
                             color: parent.today ? tab.text.primary : tab.text.secondary
                             font.pixelSize: 10
                             font.weight: parent.today ? Font.DemiBold : Font.Normal

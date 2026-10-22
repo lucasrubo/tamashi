@@ -7,7 +7,7 @@ ConfigSection {
     id: sec
 
     readonly property string sectionName: "Funcionalidades · Claude"
-    readonly property var holdOptions: [{ label: "desligado", value: 0 }, { label: qsTr("10 s"), value: 10 },
+    readonly property var holdOptions: [{ label: qsTr("desligado"), value: 0 }, { label: qsTr("10 s"), value: 10 },
                                         { label: qsTr("20 s"), value: 20 }, { label: qsTr("30 s"), value: 30 },
                                         { label: qsTr("60 s"), value: 60 }, { label: qsTr("120 s"), value: 120 }]
     readonly property var alertOptions: [{ label: qsTr("Abrir"), value: "open" }, { label: qsTr("Só pulsar"), value: "pulse" },

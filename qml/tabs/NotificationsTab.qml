@@ -27,10 +27,10 @@ Item {
 
     function ago(ms) {
         const s = Math.max(0, (Date.now() - ms) / 1000)
-        if (s < 60) return "agora"
+        if (s < 60) return qsTr("agora")
         if (s < 3600) return Math.floor(s / 60) + " min"
         if (s < 86400) return Math.floor(s / 3600) + " h"
-        return Qt.formatDate(new Date(ms), "dd/MM")
+        return Qt.formatDate(new Date(ms), qsTr("dd/MM"))
     }
 
     Item {
