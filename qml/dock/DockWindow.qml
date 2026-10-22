@@ -168,7 +168,10 @@ Window {
     readonly property bool held: menuOpen || moving || dragItem !== null
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
-    onHidesChanged: revealed = hides && hovered
+    onHidesChanged: {
+        revealed = hides && hovered
+        applyMask()
+    }
     onRevealedChanged: if (!revealed) near = false
 
     HoverHandler {
@@ -199,27 +202,45 @@ Window {
     // e escala. Depois que o conteúdo saiu, o recorte vira só a faixa.
     property real slide: shown ? 0 : winDeep
     Behavior on slide {
+        // Já fora: mudar a profundidade (ícones, presa/solta, moldura) só
+        // acompanha, sem a mola trazer o corpo de volta à tela.
+        enabled: root.shown || !root.contentGone
         SpringAnimation {
             id: slideSpring
             spring: root.t.anim.spring.spring
             damping: root.t.anim.spring.damping
             mass: root.t.anim.spring.mass
             epsilon: root.t.anim.spring.epsilon
+            onRunningChanged: root.checkGone()
         }
     }
     property real fade: shown ? 1 : 0
     Behavior on fade {
-        NumberAnimation { id: fadeAnim; duration: 180; easing.type: Easing.OutCubic }
+        enabled: root.shown || !root.contentGone
+        NumberAnimation { id: fadeAnim; duration: 180; easing.type: Easing.OutCubic; onRunningChanged: root.checkGone() }
     }
-    readonly property bool contentGone: glued ? !slideSpring.running && slide >= winDeep - 0.5
-                                              : !fadeAnim.running && fade <= 0.01
+    // Conteúdo fora da tela: liga quando a saída termina, desliga ao mostrar.
+    // Guardado (e não calculado de slide/fade) para não piscar quando a
+    // profundidade muda com a dock escondida.
+    property bool contentGone: false
+    function checkGone() {
+        if (!shown && !slideSpring.running && !fadeAnim.running)
+            contentGone = true
+    }
+    onShownChanged: {
+        if (shown)
+            contentGone = false
+        else
+            Qt.callLater(checkGone)
+    }
     // Corpo no recorte (à mostra ou ainda saindo); senão só a faixa.
     readonly property bool solid: shown || !contentGone
     onSolidChanged: { applyMask(); applyGlass() }
 
     // Área de clique. À mostra: o desenho (corpo, curvas e faixa coberta; o
-    // recorte também corta o desenho, então não pode ser menor que ele) e a
-    // faixa da borda. Escondida: só a faixa.
+    // recorte também corta o desenho, então não pode ser menor que ele) e,
+    // se ela esconde, a faixa da borda (sem esconder, a faixa da moldura sob
+    // ela fica livre para o resto). Escondida: só a faixa.
     // Vidro: o desfoque do DWM cobre a região inteira da janela, então a
     // região tem o formato da dock (sem curvas de encaixe nem faixa no vidro,
     // o recorte não corta nada do desenho): cantos de dentro redondos na
@@ -234,7 +255,7 @@ Window {
         else if (style === "glass")
             Docks.setGlassRegion(root, bodyRect, radius, roundCorners)
         else
-            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, [stripRect])
+            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, hides ? [stripRect] : [])
     }
     onWidthChanged: applyMask()
     onHeightChanged: applyMask()
@@ -263,7 +284,11 @@ Window {
             moving = false
         }
     }
-    Component.onCompleted: { applyMask(); applyGlass() }
+    Component.onCompleted: {
+        contentGone = !shown
+        applyMask()
+        applyGlass()
+    }
 
     // Apps desta dock (janelas dela e os fixados dela).
     property DockApps apps: DockApps { dock: root.dockId }
@@ -297,7 +322,9 @@ Window {
         const c = cursorOnScreen()
         dragEdge = edge
         dragOffset = offset
-        grab = (vertical ? c.y : c.x) - center
+        // Pelo centro pedido (offset), não pelo preso: na cheia e na pílula
+        // parada numa ponta o offset gravado não pula ao pegar.
+        grab = (vertical ? c.y : c.x) - (limitStart + offset * (limitEnd - limitStart))
         moving = true
     }
     // A borda mais perto do cursor; trocar pede 24 px a mais de folga (sem
