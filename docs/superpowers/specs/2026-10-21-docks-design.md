@@ -67,6 +67,9 @@ Tudo fica em `docks` no `shell.json` do usuário. O padrão (`config/shell.json`
       "shape": "pill",           // "pill" (tamanho do conteúdo) | "full" (a borda inteira)
       "iconSize": 40,            // 32 | 40 | 48
       "group": false,            // agrupar janelas do mesmo app num bloco (como apps.group)
+      "locked": false,           // posição travada: arrastar o fundo não move (o menu continua)
+      "apps": true,              // false = dock só de widgets (sem apps nem separador); a dock
+                                 // das janelas sempre mostra os apps
       "pinned": [                // apps fixados, na ordem (mesmo formato de apps.pinned)
         { "aumid": "", "exe": "C:/Program Files/.../app.exe", "name": "App" }
       ],
@@ -92,7 +95,23 @@ Regras do contrato:
 - Valores desconhecidos ou faltando caem no padrão do campo (o `Docks` normaliza ao ler); ids
   repetidos: a segunda dock ganha id novo.
 - A dock das janelas também pode ter `pinned` e `widgets` (é uma dock como as outras, só que
-  também recebe as janelas sem dono).
+  também recebe as janelas sem dono). Ela sempre mostra os apps: `set(id, "apps", false)` nela é
+  recusado e `setWindowsDock` volta `apps` para `true` na dock escolhida.
+- `locked` e `apps` só valem como bool; qualquer outra coisa cai no padrão (`false` / `true`).
+- **Lugar da borda coberto por uma dock fica sem painel.** Cada lugar de `widgets.corners` ocupa
+  um trecho da borda: os cantos (`top-left`…) os primeiros/últimos **200 px** da borda e
+  pertencem às **duas** bordas que tocam; os do meio (`top`, `left`…) o centro **± 140 px**. Um
+  lugar fica **bloqueado** numa tela quando o corpo de uma dock daquela tela e borda cruza esse
+  trecho (o corpo real, medido pela janela da dock; dock escondida também conta). Fora do
+  Estender (`screens.widgets != "extend"`) os lugares valem em todas as telas e a referência é a
+  principal; no Estender, a tela do painel é `widgets.screens[painel]` (ou a principal, como o
+  `IslandWindow.screenOf`). O lugar da própria ilha não conta (lá o painel está na ilha).
+  - O Organizar widgets (`WidgetRegistry.accepts/moveTo`) e o menu de enviar **recusam** um lugar
+    bloqueado e mostram-no apagado com a dica "Uma dock está aqui".
+  - Painel que **já estava** num lugar que ficou bloqueado (dock movida para lá, config carregada)
+    **entra na dock** que cobre o lugar (`placeWidget(painel, dock, -1)`; com duas, a que cobre
+    mais). O `Docks` faz isso sozinho, 300 ms depois de os trechos ou a config mudarem.
+    `claude` não entra em dock: fica onde está (só vai para o log).
 
 ### API para QML (`Docks`, singleton C++)
 
@@ -106,13 +125,22 @@ Docks.remove(id)                        apaga; as janelas dela voltam para a doc
                                         os widgets voltam para a ilha. A última dock não sai
                                         (desliga-se pelo enabled).
 Docks.set(id, key, value)               muda um campo (edge, offset, attach, behavior, style,
-                                        shape, iconSize, group, name, screen)
+                                        shape, iconSize, group, name, screen, pinned, locked,
+                                        apps); apps=false na dock das janelas é recusado
 Docks.setWindowsDock(id)
 Docks.placeWidget(panel, dockId, index) põe o painel na dock (index -1 = no fim) e tira de
                                         widgets.corners e das outras docks; dockId "" = tira das
                                         docks (volta para a ilha, a não ser que esteja num canto)
 Docks.widgetDock(panel) → id | ""
+Docks.setSpan(dock, screen, edge, start, end, length)
+                                        a janela da dock informa o trecho do corpo dela ao longo
+                                        da borda (px lógicos, do começo da borda) e o comprimento
+                                        da borda; screen "" = saiu
+Docks.blockedSpots(screen) → [spot]     lugares da borda cobertos por uma dock naquela tela
+Docks.dockAtSpot(spot, screen) → id|""  a dock que cobre aquele lugar
+Docks.blocked                var        { tela: [spot] } (para bindings; muda com spansChanged)
 signal changed()
+signal spansChanged()
 ```
 
 A janela de cada dock usa um modelo próprio, `DockApps { dock: "<id>" }` (QML), com os mesmos
@@ -190,7 +218,9 @@ tela dela, a dock some (como a ilha).
   (como a ilha solta).
 - **Lado sem moldura** (Config > Moldura): presa encosta na borda da tela (faixa 0), sem as curvas
   de encaixe; a área de hover do `autohide` vira uma faixa de 4 px. *(Decisão minha.)*
-- **Divide a borda com a ilha, um lugar da borda ou outra dock:** v1 não empurra nem empilha; elas
+- **Lugar da borda:** não divide; o lugar que a dock cobre fica bloqueado e o painel que estava lá
+  entra na dock (ver "Regras do contrato").
+- **Divide a borda com a ilha ou outra dock:** v1 não empurra nem empilha; elas
   podem se sobrepor e a dock fica por cima (ela precisa da faixa de hover na moldura para reaparecer; a regra de escorregar para fora da ilha ao soltar deixa a sobreposição rara). Ao soltar um arraste em cima da ilha, a dock escorrega
   para o lado mais próximo dela. *(Decisão minha.)*
 - `shape: "full"`: ocupa a borda inteira entre os cantos da moldura, conteúdo centrado no `offset`
@@ -206,6 +236,15 @@ tela dela, a dock some (como a ilha).
 
 Escondida = desliza para dentro da moldura com a mola de `anim.spring` (presa) ou some com fade +
 escala (solta). Menu aberto, arraste ou popover de widget abertos seguram a dock à mostra.
+
+- **Win mostra as docks escondidas.** A ilha da tela aberta pelo teclado (Win, atalho) ou no
+  Win+Tab/Alt+Tab (`IslandWindow.keyboardOpen`) segura à mostra as docks `autohide`/`maximized`
+  daquela tela até a ilha recolher. Passar o mouse na ilha não mostra.
+- **Traço na borda.** Escondida (conteúdo já fora), a dock desenha um traço curto e redondo no
+  meio do trecho dela, dentro da faixa de hover (como o traço do painel recolhido da borda):
+  espessura `max(2, min(3, frame.thickness * 0.3))`, 28 px (40 com o mouse), cor
+  `text.primary` a 22% (55% com o mouse), animado. À mostra, nada.
+- **Travada (`locked`):** arrastar o fundo não move; o botão direito continua.
 
 ### Visual (`style`, `shape`, `iconSize`)
 
@@ -229,13 +268,20 @@ mostra a capa pequena quando há algo tocando). Clique abre o painel num **popov
 
 ### Menu do fundo da dock (botão direito)
 
-Comportamento ▸ · Estilo ▸ · Forma ▸ · Presa/Solta · Tamanho dos ícones ▸ · Mover para a tela ▸ ·
-"Esta é a dock das janelas" · Nova dock · Apagar dock · Config de docks…
+Comportamento ▸ · Estilo ▸ · Forma ▸ · Presa/Solta · Travar/Destravar posição · Tamanho dos
+ícones ▸ · Mostrar apps · Adicionar widget ▸ · Mover para a tela ▸ · "Esta é a dock das janelas" ·
+Nova dock · Nova dock só de widgets · Apagar dock · Config de docks…
+
+"Adicionar widget ▸" lista os widgets aceitos numa dock que não estão nela (os nomes de `Panels`
+mais CPU, memória, bateria e Pesquisa) e põe o escolhido no fim (pelo `WidgetRegistry.moveTo`,
+que chama `Docks.placeWidget(id, dock, -1)` e tira a forma da ilha). Uma dock só de widgets vazia
+mostra um "+" no meio que abre esse submenu.
 
 ### Config > Docks
 
 Liga/desliga, lista de docks (nome, qual é a das janelas, adicionar/apagar) e, para a selecionada,
-os mesmos campos do menu. Mostrar a aba Apps na ilha fica em Config > Ilha.
+os mesmos campos do menu (incluindo "Mostrar apps", desligado na dock das janelas, e "Travar
+posição"). Mostrar a aba Apps na ilha fica em Config > Ilha.
 
 ---
 

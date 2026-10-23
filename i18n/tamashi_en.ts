@@ -1486,6 +1486,33 @@
         <source>Config de docks…</source>
         <translation>Dock settings…</translation>
     </message>
+    <message>
+        <source>Destravar posição</source>
+        <translation>Unlock position</translation>
+    </message>
+    <message>
+        <source>Travar posição</source>
+        <translation>Lock position</translation>
+    </message>
+    <message>
+        <source>Mostrar apps</source>
+        <translation>Show apps</translation>
+    </message>
+    <message>
+        <source>Adicionar widget</source>
+        <translation>Add widget</translation>
+    </message>
+    <message>
+        <source>Nova dock só de widgets</source>
+        <translation>New widgets-only dock</translation>
+    </message>
+</context>
+<context>
+    <name>DockWindow</name>
+    <message>
+        <source>Adicionar widget</source>
+        <translation>Add widget</translation>
+    </message>
 </context>
 <context>
     <name>DocksSettings</name>
@@ -1648,6 +1675,14 @@
     <message>
         <source>Ligadas, as docks mostram as janelas abertas e os apps fixados nas bordas da tela, e a aba Apps sai da ilha (o Win+Tab continua abrindo a visão das janelas).</source>
         <translation>When on, docks show open windows and pinned apps along the screen edges, and the Apps tab leaves the island (Win+Tab still opens the windows view).</translation>
+    </message>
+    <message>
+        <source>Mostrar apps</source>
+        <translation>Show apps</translation>
+    </message>
+    <message>
+        <source>Travar posição</source>
+        <translation>Lock position</translation>
     </message>
 </context>
 <context>
@@ -2350,6 +2385,10 @@ Click + to create one.</translation>
         <source>Ilha</source>
         <translation>Island</translation>
     </message>
+    <message>
+        <source>Uma dock está aqui</source>
+        <translation>A dock is here</translation>
+    </message>
 </context>
 <context>
     <name>OrganizeWindow</name>
@@ -2464,6 +2503,10 @@ Click + to create one.</translation>
     <message>
         <source>Apagar dock</source>
         <translation>Delete dock</translation>
+    </message>
+    <message>
+        <source>Uma dock está aqui</source>
+        <translation>A dock is here</translation>
     </message>
 </context>
 <context>
@@ -2717,6 +2760,10 @@ Click + to create one.</translation>
     <message>
         <source>Organizar widgets…</source>
         <translation>Organize widgets…</translation>
+    </message>
+    <message>
+        <source>Uma dock está aqui</source>
+        <translation>A dock is here</translation>
     </message>
 </context>
 <context>
