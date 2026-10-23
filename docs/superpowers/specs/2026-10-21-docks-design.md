@@ -200,7 +200,7 @@ tela dela, a dock some (como a ilha).
 
 | `behavior` | O que faz |
 |---|---|
-| `always` | Sempre à mostra. Presa: reserva a profundidade dela na área de trabalho estendendo a AppBar daquela borda — a **borda inteira**, como a barra do Windows (uma AppBar não reserva só um trecho). *(Decisão minha.)* Solta: não reserva. |
+| `always` | Sempre à mostra. Presa: reserva a profundidade dela na área de trabalho estendendo a AppBar daquela borda — a **borda inteira**, como a barra do Windows (uma AppBar não reserva só um trecho). *(Decisão minha.)* Só com o Tamashi assumindo a barra do Windows (`taskbar.takeOver`), que é quando as AppBars existem. Solta: não reserva. |
 | `autohide` | Escondida; sobra só a área de hover (a faixa da moldura no trecho da dock). Mouse lá → aparece após `island.hoverDelayMs`; saiu → some após `island.collapseDelayMs`. Não reserva. |
 | `maximized` *(padrão)* | À mostra; some quando há janela **maximizada** (não minimizada, visível, na mesma tela) e volta com o mouse como no `autohide`. Não reserva. |
 
