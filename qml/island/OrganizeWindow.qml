@@ -79,15 +79,23 @@ Window {
         const inMap = map.contains(map.mapFromItem(frame, dragPos.x, dragPos.y))
         dragId = ""
         hoverZone = null
-        if (z && WidgetRegistry.accepts(id, z.zoneWhere === "newdock" ? "dock" : z.zoneWhere)) {
+        if (z && zoneAccepts(id, z)) {
             if (z.zoneWhere === "newdock")
                 WidgetRegistry.newDock(id, z.zoneArg.edge, z.zoneArg.offset)
             else
-                WidgetRegistry.moveTo(id, z.zoneWhere, z.zoneWhere === "edge"
-                    ? { spot: z.zoneArg, screen: host.extend ? host.homeScreen : "" } : z.zoneArg)
+                WidgetRegistry.moveTo(id, z.zoneWhere, zoneArgOf(z))
         } else if (dragFromMap && !inMap) {
             WidgetRegistry.turnOff(id)
         }
+    }
+    // O que a zona passa para o WidgetRegistry: lugar da borda com a tela
+    // (Estender), dock pelo id.
+    function zoneArgOf(z) {
+        return z.zoneWhere === "edge" ? { spot: z.zoneArg, screen: host.extend ? host.homeScreen : "" } : z.zoneArg
+    }
+    // A zona aceita o widget (lugar coberto por uma dock, não).
+    function zoneAccepts(id, z) {
+        return WidgetRegistry.accepts(id, z.zoneWhere === "newdock" ? "dock" : z.zoneWhere, zoneArgOf(z))
     }
     function zoneLabel(z) {
         if (!z)
@@ -107,9 +115,10 @@ Window {
             return qsTr("Arraste um widget da lista para um lugar do mapa. Do mapa para fora, ele desliga.")
         const name = WidgetRegistry.names[dragId]
         if (hoverZone) {
-            const where = hoverZone.zoneWhere === "newdock" ? "dock" : hoverZone.zoneWhere
-            return WidgetRegistry.accepts(dragId, where) ? name + " → " + zoneLabel(hoverZone)
-                                                         : qsTr("%1 não vai para %2").arg(name).arg(zoneLabel(hoverZone).toLowerCase())
+            if (hoverZone.blocked)
+                return qsTr("%1 não vai para %2").arg(name).arg(zoneLabel(hoverZone).toLowerCase()) + " · " + qsTr("Uma dock está aqui")
+            return zoneAccepts(dragId, hoverZone) ? name + " → " + zoneLabel(hoverZone)
+                                                  : qsTr("%1 não vai para %2").arg(name).arg(zoneLabel(hoverZone).toLowerCase())
         }
         return dragFromMap && !map.contains(map.mapFromItem(frame, dragPos.x, dragPos.y))
             ? qsTr("Soltar aqui desliga %1").arg(name) : qsTr("%1: escolha um lugar").arg(name)

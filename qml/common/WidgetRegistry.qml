@@ -94,6 +94,17 @@ QtObject {
         return docksAvailable ? Docks.widgetDock(id) || "" : ""
     }
 
+    // Lugar da borda coberto por uma dock naquela tela (Docks.blockedSpots):
+    // nenhum painel vai para lá. Fora do Estender (screen vazio) os lugares
+    // valem em todas as telas e a referência é a principal. O lugar da
+    // própria ilha não conta (mandar para lá é voltar para a ilha).
+    function spotBlocked(spot, screen) {
+        if (!docksAvailable || !spot || spot === islandPosition)
+            return false
+        const list = (Docks.blocked || {})[screen || Shell.primaryScreen]
+        return !!list && Array.from(list).indexOf(spot) >= 0
+    }
+
     function spotOf(id) {
         for (const sp in corners)
             if (corners[sp].indexOf(id) >= 0)
@@ -135,7 +146,8 @@ QtObject {
         const w = get(id)
         return !!w && w.kind !== "fixed"
     }
-    function accepts(id, where) {
+    // arg (só "edge"): { spot, screen } — lugar coberto por uma dock recusa.
+    function accepts(id, where, arg) {
         const w = get(id)
         if (!w || w.kind === "fixed")
             return where === "island"
@@ -146,6 +158,7 @@ QtObject {
         if (where === "dock")
             return docksAvailable && (w.kind === "panel" || w.kind === "tabpanel" || w.kind === "bubble" || id === "search")
         return where === "edge" && (w.kind === "panel" || w.kind === "tabpanel")
+            && !(arg && spotBlocked(arg.spot, arg.screen))
     }
     // Texto curto de onde está, para a lista.
     function placeLabel(id) {
@@ -196,7 +209,7 @@ QtObject {
     // where: "island" | "edge" (arg = { spot, screen }) | "dock" (arg = id da
     // dock) | "off". Um widget mora num lugar só: sai de onde estava.
     function moveTo(id, where, arg) {
-        if (!accepts(id, where))
+        if (!accepts(id, where, arg))
             return false
         if (where === "off")
             return turnOff(id)

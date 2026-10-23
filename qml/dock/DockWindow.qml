@@ -284,10 +284,12 @@ Window {
         applyMask()
         SystemStats.hold(root, needsStats)
         applyReserve()
+        reportSpan()
         Docks.registerWindow(root, true)
     }
     Component.onDestruction: {
         Docks.setReserve(dockId, "", "", 0)
+        Docks.setSpan(dockId, "", "", 0, 0, 0)
         Docks.registerWindow(root, false)
     }
     // O Shell subiu as ilhas e depois as docks: menus e popover abertos ficam por cima da dock.
@@ -315,6 +317,19 @@ Window {
     onReserveKeyChanged: applyReserve()
     function applyReserve() {
         Docks.setReserve(dockId, reserveScreen, reserveEdge, reservePx)
+    }
+
+    // Trecho do corpo ao longo da borda (o gravado, não o do arraste): os
+    // lugares da borda que ele cobre ficam bloqueados para painéis, e os
+    // painéis que já estavam lá entram nesta dock (Docks).
+    readonly property real spanStart: center - bodyLong / 2
+    readonly property real spanEnd: center + bodyLong / 2
+    readonly property string spanKey: [reserveScreen, reserveEdge, Math.round(spanStart), Math.round(spanEnd), Math.round(screenLong)].join("|")
+    onSpanKeyChanged: reportSpan()
+    onMovingChanged: if (!moving) reportSpan()
+    function reportSpan() {
+        if (!moving)
+            Docks.setSpan(dockId, reserveScreen, reserveEdge, spanStart, spanEnd, screenLong)
     }
 
     // Apps desta dock (janelas dela e os fixados dela).

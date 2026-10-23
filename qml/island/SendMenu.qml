@@ -54,7 +54,13 @@ Window {
         const sc = screenList.find(x => x.name === name)
         return multi && sc ? sc.label + " · " : ""
     }
+    // Lugar coberto por uma dock naquela tela (WidgetRegistry.spotBlocked).
+    function blockedOn(screen, spot) {
+        return WidgetRegistry.spotBlocked(spot, screen)
+    }
     readonly property string hint: {
+        if (hoverSpot !== "" && blockedOn(hoverScreen, hoverSpot))
+            return screenLabel(hoverScreen) + cornerNames[hoverSpot] + " · " + qsTr("Uma dock está aqui")
         if (hoverSpot === "")
             return current !== "" ? screenLabel(currentScreen) + qsTr("%1 (aqui)").arg(cornerNames[current]) : qsTr("Escolha um lugar da borda")
         const occupant = occupants(hoverScreen, hoverSpot).map(p => host.panelNames[p]).join(", ")
@@ -166,17 +172,20 @@ Window {
                                         readonly property bool slot: modelData !== ""
                                         readonly property bool island: slot && modelData === menu.host.position && menu.islandOn(mini.screenName)
                                         readonly property bool here: slot && modelData === menu.current && menu.currentScreen === mini.screenName
-                                        readonly property bool free: slot && !island && !here
+                                        // Coberto por uma dock: apagado, só a dica ao passar o mouse.
+                                        readonly property bool blocked: slot && !island && !here && menu.blockedOn(mini.screenName, modelData)
+                                        readonly property bool free: slot && !island && !here && !blocked
                                         readonly property bool taken: free && menu.occupants(mini.screenName, modelData).length > 0
                                         width: menu.cellW
                                         height: menu.cellH
                                         Rectangle {
                                             visible: cell.slot
                                             anchors.centerIn: parent
-                                            width: cell.island ? 22 : cell.here ? 16 : cellArea.containsMouse ? 12 : 8
-                                            height: cell.island || cell.here ? 9 : cellArea.containsMouse ? 8 : 6
+                                            width: cell.island ? 22 : cell.here ? 16 : cellArea.containsMouse && cell.free ? 12 : 8
+                                            height: cell.island || cell.here ? 9 : cellArea.containsMouse && cell.free ? 8 : 6
                                             radius: height / 2
-                                            color: cell.here || cellArea.containsMouse ? menu.t.text.accent
+                                            color: cell.blocked ? Qt.alpha(menu.t.text.primary, 0.08)
+                                                 : cell.here || cellArea.containsMouse ? menu.t.text.accent
                                                  : cell.island ? Qt.alpha(menu.t.text.primary, 0.55)
                                                  : Qt.alpha(menu.t.text.primary, cell.taken ? 0.45 : 0.2)
                                             Behavior on width { NumberAnimation { duration: 100 } }
@@ -184,9 +193,9 @@ Window {
                                         MouseArea {
                                             id: cellArea
                                             anchors.fill: parent
-                                            enabled: cell.free
+                                            enabled: cell.free || cell.blocked
                                             hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
+                                            cursorShape: cell.free ? Qt.PointingHandCursor : Qt.ForbiddenCursor
                                             onContainsMouseChanged: {
                                                 if (containsMouse) {
                                                     menu.hoverSpot = cell.modelData
@@ -196,6 +205,8 @@ Window {
                                                 }
                                             }
                                             onClicked: {
+                                                if (!cell.free)
+                                                    return
                                                 menu.visible = false
                                                 menu.host.dock(menu.panel, cell.modelData, mini.screenName)
                                             }

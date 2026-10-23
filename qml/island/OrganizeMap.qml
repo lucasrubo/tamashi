@@ -49,6 +49,8 @@ Item {
                 required property string modelData
                 zoneWhere: "edge"
                 zoneArg: modelData
+                // Uma dock cobre este lugar (nesta tela): indisponível.
+                blocked: map.reg.spotBlocked(modelData, map.win.host.extend ? map.win.host.homeScreen : "")
                 visible: modelData !== map.islandSpot
                 width: screenRect.zoneW
                 height: screenRect.zoneH
@@ -131,11 +133,12 @@ Item {
         property bool island: false
         property bool dock: false
         property bool newDock: false
+        // Lugar da borda coberto por uma dock: apagado, com a dica.
+        property bool blocked: false
         signal clicked()
         readonly property bool zoneEnabled: visible
         readonly property bool hot: map.win.hoverZone === zone
-        readonly property bool ok: map.win.dragging
-            && map.reg.accepts(map.win.dragId, zoneWhere === "newdock" ? "dock" : zoneWhere)
+        readonly property bool ok: map.win.dragging && map.win.zoneAccepts(map.win.dragId, zone)
         Component.onCompleted: map.win.addZone(zone)
         Component.onDestruction: map.win.removeZone(zone)
         radius: island || dock || newDock ? Math.min(width, height) / 2 : 8
@@ -150,8 +153,19 @@ Item {
                     : dock && map.win.selectedDock === zoneArg ? map.text.accent
                     : map.win.dragging && !ok ? "transparent"
                     : Qt.alpha(map.text.primary, island || dock ? 0.2 : 0.08)
-        opacity: map.win.dragging && !ok ? 0.45 : 1
+        opacity: blocked ? 0.35 : map.win.dragging && !ok ? 0.45 : 1
         Behavior on color { ColorAnimation { duration: 100 } }
+
+        HoverHandler {
+            id: zoneHover
+            enabled: zone.blocked
+        }
+        IconTip {
+            anchors.fill: parent
+            hovered: zone.blocked && zoneHover.hovered && !map.win.dragging
+            text: qsTr("Uma dock está aqui")
+            tokens: map.win.t
+        }
 
         MouseArea {
             anchors.fill: parent
