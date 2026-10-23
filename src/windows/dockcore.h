@@ -58,11 +58,12 @@ struct Foreground {
 // da janela em foco que tem dono), senão "". Descarta anotações vencidas.
 QString decideOwner(QList<Launch> &pending, const NewWindow &w, const Foreground &fg, qint64 now);
 
-// Depois de reiniciar: a única dock lançadora que tem o app fixado, senão "".
+// Depois de reiniciar: a única dock lançadora (com apps) que tem o app fixado, senão "".
 QString ownerAfterRestart(const QString &app, const QVariantList &normalized, const QString &windowsDock);
 
 // A janela de dono `owner` aparece na visão `dock`? "" = visão global (todas); dock das janelas =
-// sem dono ou dono que não é dock lançadora existente; dock lançadora = só as dela.
+// sem dono ou dono que não é dock lançadora existente (dock só de widgets conta como sem dono);
+// dock lançadora = só as dela.
 bool showsIn(const QString &dock, const QString &owner, const QVariantList &normalized, const QString &windowsDock);
 
 // Área que uma dock colada pede para reservar numa borda de uma tela (px lógicos).
@@ -114,8 +115,8 @@ struct Move {
 };
 // Painéis da borda num lugar coberto por uma dock: vão para dentro dela. Fora do Estender,
 // os lugares valem em toda tela e a referência é a principal. No lugar da própria ilha o
-// painel está na ilha (não conta); desligados também não. `stuck` recebe os que não podem
-// entrar numa dock (claude).
+// painel está na ilha (não conta); desligados também não, nem ids que a borda não mostra
+// (abas como apps e search, bolhas). `stuck` recebe os que não podem entrar numa dock (claude).
 QList<Move> spotConflicts(const QVariantMap &corners, const QList<Span> &spans, const SpotContext &ctx,
                           QStringList *stuck = nullptr);
 

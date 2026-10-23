@@ -174,6 +174,14 @@ void Docks::remove(const QString &id)
             list << v;
     const bool wasWindows = id == m_windowsDock;
     const QString next = list.first().toMap().value("id").toString();
+    // A nova dock das janelas volta a mostrar os apps (como no setWindowsDock).
+    if (wasWindows) {
+        QVariantMap first = list.first().toMap();
+        if (!first.value("apps", true).toBool()) {
+            first.insert("apps", true);
+            list.first() = first;
+        }
+    }
     writeList(list);
     if (wasWindows)
         Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("docks.windowsDock"), next);
@@ -231,15 +239,16 @@ void Docks::setEnabled(bool on)
         Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("docks.enabled"), on);
 }
 
-void Docks::placeWidget(const QString &panel, const QString &dockId, int index)
+bool Docks::placeWidget(const QString &panel, const QString &dockId, int index)
 {
     QVariantMap shell = Config::instance()->shell();
     shell.insert("docks", docksMap());
     const QVariantMap r = dockcore::placeWidget(shell, panel, dockId, index);
     if (r.isEmpty())
-        return;
+        return false;
     Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("docks"), r.value("docks"));
     Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("widgets.corners"), r.value("corners"));
+    return true;
 }
 
 QString Docks::widgetDock(const QString &panel) const
@@ -360,9 +369,10 @@ void Docks::resolveSpotConflicts()
         for (const QString &p : std::as_const(stuck))
             qInfo("docks: %s fica num lugar coberto por uma dock (não entra em dock)", qPrintable(p));
     }
+    // Avisa só o que entrou de fato (placeWidget pode recusar).
     for (const dockcore::Move &m : moves) {
-        qInfo("docks: %s estava num lugar coberto pela dock %s: entra nela", qPrintable(m.panel), qPrintable(m.dock));
-        placeWidget(m.panel, m.dock, -1);
+        if (placeWidget(m.panel, m.dock, -1))
+            qInfo("docks: %s estava num lugar coberto pela dock %s: entrou nela", qPrintable(m.panel), qPrintable(m.dock));
     }
 }
 

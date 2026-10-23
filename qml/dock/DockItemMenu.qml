@@ -31,9 +31,11 @@ Window {
     // e até kMaxJump itens no total.
     property var jumpRows: []
     readonly property int kMaxJump: 8
-    // "Mover para" aberto: as outras docks aparecem logo abaixo dele.
+    // "Mover para" aberto: as outras docks aparecem logo abaixo dele. Só as
+    // que mostram apps: numa dock só de widgets a janela sumiria.
     property bool moveOpen: false
-    readonly property var otherDocks: Docks.list.filter(d => d.id !== menu.dock.dockId)
+    readonly property var otherDocks: Docks.list.filter(d => d.id !== menu.dock.dockId
+                                                         && (d.apps !== false || d.id === Docks.windowsDock))
 
     transientParent: dock
     screen: dock.screen

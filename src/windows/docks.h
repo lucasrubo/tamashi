@@ -48,7 +48,8 @@ public:
 
     // Cria uma dock (campos que faltam ficam no padrão) e devolve o id.
     Q_INVOKABLE QString add(const QVariantMap &init);
-    // Recusa a última dock; widgets dela voltam para a ilha.
+    // Recusa a última dock; widgets dela voltam para a ilha. Apagando a dock das janelas, a
+    // primeira que sobra vira a das janelas e volta a mostrar os apps.
     Q_INVOKABLE void remove(const QString &id);
     // Troca um campo (edge, offset, attach, behavior, style, shape, iconSize, group, name, screen,
     // pinned, locked, apps); valor inválido cai no padrão. A dock das janelas sempre mostra os
@@ -58,7 +59,8 @@ public:
     Q_INVOKABLE void setWindowsDock(const QString &id);
     Q_INVOKABLE void setEnabled(bool on);
     // Põe o painel na dock (dockId vazio = tira das docks); index fora da faixa = no fim.
-    Q_INVOKABLE void placeWidget(const QString &panel, const QString &dockId, int index);
+    // false = recusado (painel que dock não aceita, dock inexistente).
+    Q_INVOKABLE bool placeWidget(const QString &panel, const QString &dockId, int index);
     // Id da dock que tem o painel, ou "".
     Q_INVOKABLE QString widgetDock(const QString &panel) const;
     // widgets.corners sem os painéis que moram em docks.

@@ -19,6 +19,10 @@ const QStringList kShapes{"pill", "full"};
 // painéis aceitos numa dock (nunca claude, apps, config)
 const QStringList kWidgets{"media", "notifications", "tray", "calendar", "power", "controls",
                            "notes", "desktops", "cpu", "ram", "battery", "search"};
+// painéis que aparecem num lugar da borda (os outros ids em widgets.corners, como as
+// abas apps e search ou as bolhas, a borda ignora: não ocupam lugar nenhum)
+const QStringList kEdgePanels{"media", "claude", "notifications", "tray", "calendar", "power",
+                              "controls", "notes", "desktops"};
 // anotação de lançamento vale 30 s
 constexpr qint64 kLaunchWindowMs = 30000;
 
@@ -94,6 +98,17 @@ double spotOverlap(const Span &s, const QString &spot)
         return 0;
     }
     return qMax(0.0, qMin(hi, s.end) - qMax(lo, s.start));
+}
+
+// A dock existe na lista e mostra os apps (não é só de widgets).
+bool appsDock(const QString &id, const QVariantList &normalized)
+{
+    for (const QVariant &dv : normalized) {
+        const QVariantMap d = dv.toMap();
+        if (d.value("id").toString() == id)
+            return d.value("apps", true).toBool();
+    }
+    return false;
 }
 
 QVariantList toVariantList(const QStringList &l)
@@ -306,7 +321,8 @@ QString ownerAfterRestart(const QString &app, const QVariantList &normalized, co
     for (const QVariant &dv : normalized) {
         const QVariantMap d = dv.toMap();
         const QString id = d.value("id").toString();
-        if (id == windowsDock)
+        // só de widgets não tem janelas
+        if (id == windowsDock || !d.value("apps", true).toBool())
             continue;
         for (const QVariant &pv : d.value("pinned").toList()) {
             const QVariantMap p = pv.toMap();
@@ -325,14 +341,12 @@ bool showsIn(const QString &dock, const QString &owner, const QVariantList &norm
 {
     if (dock.isEmpty())
         return true;
-    if (dock != windowsDock)
-        return owner == dock;
-    if (owner.isEmpty() || owner == windowsDock)
-        return true;
-    for (const QVariant &dv : normalized)
-        if (dv.toMap().value("id").toString() == owner)
-            return false; // é de uma dock lançadora
-    return true;
+    // Dono que não é dock lançadora (a das janelas, uma que sumiu ou uma só de widgets):
+    // como sem dono, a janela mora na dock das janelas.
+    const bool launcherOwner = !owner.isEmpty() && owner != windowsDock && appsDock(owner, normalized);
+    if (dock == windowsDock)
+        return !launcherOwner;
+    return launcherOwner && owner == dock;
 }
 
 QString appKeyOf(const QString &aumid, const QString &exe)
@@ -392,7 +406,7 @@ QList<Move> spotConflicts(const QVariantMap &corners, const QList<Span> &spans, 
     for (const QString &spot : kSpots) {
         for (const QString &panel : stringsOf(corners.value(spot))) {
             // um painel mora num lugar só (o primeiro, se a config repetir)
-            if (seen.contains(panel) || ctx.off.contains(panel))
+            if (seen.contains(panel) || ctx.off.contains(panel) || !kEdgePanels.contains(panel))
                 continue;
             seen.insert(panel);
             QString screen = ctx.primary;

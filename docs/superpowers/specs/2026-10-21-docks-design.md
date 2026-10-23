@@ -165,11 +165,16 @@ O dono é guardado **por janela (HWND)**, em memória, e compartilhado por todos
 4. A regra 1 vem antes da 2: o Chrome aberto pelo Iniciar (sem dono) e depois clicado na dock
    lançadora abre uma janela nova que é da dock; as antigas continuam na dock das janelas.
 5. **Mudar de dono à mão:** arrastar o bloco de uma dock para outra, ou o menu do botão direito
-   "Mover para ▸ <dock>".
+   "Mover para ▸ <dock>". Só docks que mostram apps são destino (uma dock só de widgets não lista
+   janelas: a janela sumiria de todas).
 6. **Dock apagada** ou que virou a dock das janelas: as janelas dela ficam sem dono.
 7. **Tamashi reiniciou** (a memória se perde): uma janela aberta cujo app está fixado em
    **exatamente uma** dock lançadora volta para ela; as outras ficam sem dono. *(Decisão minha:
-   evita gravar HWNDs em disco.)*
+   evita gravar HWNDs em disco.)* Docks só de widgets não contam.
+8. **Dono que virou dock só de widgets** (`apps: false`): a janela conta como sem dono e aparece
+   na dock das janelas (`dockcore::showsIn`); o dono fica guardado e volta a valer se a dock
+   voltar a mostrar os apps. Apagar a dock das janelas faz a primeira que sobra virar a das
+   janelas, com `apps` de volta a `true` (como "Esta é a dock das janelas").
 
 O que cada dock mostra:
 
@@ -309,6 +314,16 @@ liga em Config > Docks.
   `qml/Main.qml` (instancia); `qml/island/IslandWindow.qml` (painéis em docks saem da ilha);
   `qml/island/Island.qml` (aba Apps fora da barra com docks); `qml/config/DocksSettings.qml`.
 - O conteúdo dos painéis (componentFor do `EdgeWidget`) vira um componente compartilhado.
+
+## Limitações conhecidas
+
+- **Lugares cobertos fora do Estender:** com os painéis espelhados (não Estender), os lugares da
+  borda valem em toda tela e a referência é a principal: só docks da tela principal bloqueiam
+  lugares (uma dock numa tela secundária não bloqueia nada).
+- **A dock cresce:** o trecho coberto acompanha o comprimento da dock; uma dock que cresce (mais
+  apps abertos) pode passar a cobrir um canto vizinho, e o painel que estava lá entra nela.
+- **Ids que a borda não mostra** (abas como `apps`/`search`, bolhas) gravados em
+  `widgets.corners` não ocupam lugar: a passada de lugares cobertos os ignora.
 
 ## Deixado para quem constrói
 

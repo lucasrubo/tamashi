@@ -228,6 +228,13 @@ int main(int argc, char *argv[])
         const QVariantList one = normalize(docksOf({dock("main", {}, {px}), dock("a", {}, {px}), dock("b")}, "main"));
         CHECK(ownerAfterRestart("e:x", one, "main") == "a");
         CHECK(ownerAfterRestart("e:nada", one, "main").isEmpty());
+        // dock só de widgets não conta (nem para o ambíguo)
+        QVariantMap wa = dock("a", {}, {px});
+        wa["apps"] = false;
+        const QVariantList widgetsOnly = normalize(docksOf({dock("main"), wa, dock("b", {}, {px})}, "main"));
+        CHECK(ownerAfterRestart("e:x", widgetsOnly, "main") == "b");
+        const QVariantList onlyW = normalize(docksOf({dock("main"), wa}, "main"));
+        CHECK(ownerAfterRestart("e:x", onlyW, "main").isEmpty());
     }
 
     // showsIn
@@ -242,6 +249,15 @@ int main(int argc, char *argv[])
         CHECK(showsIn("main", "main", l, "main"));
         CHECK(!showsIn("main", "a", l, "main"));
         CHECK(showsIn("main", "dsumiu", l, "main")); // dock que não existe mais
+        // dono que é dock só de widgets: como sem dono (dock das janelas)
+        QVariantMap w = dock("w");
+        w["apps"] = false;
+        const QVariantList lw = normalize(docksOf({dock("main"), dock("a"), w}, "main"));
+        CHECK(showsIn("main", "w", lw, "main"));
+        CHECK(!showsIn("w", "w", lw, "main"));
+        CHECK(!showsIn("a", "w", lw, "main"));
+        CHECK(showsIn("a", "a", lw, "main"));
+        CHECK(!showsIn("main", "a", lw, "main"));
     }
 
     // maxReserve: a maior da borda+tela, sem somar
@@ -315,6 +331,19 @@ int main(int argc, char *argv[])
         const QList<Span> onS{{"q", "S", "bottom", 800, 1120, 1920}};
         m = spotConflicts(corners, onS, ctx);
         CHECK(m.size() == 1 && m[0].panel == "media" && m[0].dock == "q");
+    }
+    // spotConflicts: ids que a borda não mostra (abas, bolhas) não entram em dock nem ficam presos
+    {
+        const QList<Span> spans{{"m", "P", "bottom", 800, 1120, 1920}};
+        SpotContext ctx;
+        ctx.primary = "P";
+        ctx.screens = {"P"};
+        ctx.islandPosition = "top";
+        const QVariantMap corners{{"bottom", QStringList{"search", "apps", "cpu", "notes"}}};
+        QStringList stuck;
+        const QList<Move> m = spotConflicts(corners, spans, ctx, &stuck);
+        CHECK(m.size() == 1 && m[0].panel == "notes" && m[0].dock == "m");
+        CHECK(stuck.isEmpty());
     }
 
     if (failures == 0)

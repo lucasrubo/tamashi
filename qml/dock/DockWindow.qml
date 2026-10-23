@@ -99,8 +99,9 @@ Window {
     readonly property bool isWindowsDock: Docks.windowsDock === dockId
     readonly property bool showApps: cfg.apps !== false || isWindowsDock
     readonly property int appCount: showApps ? apps.count : 0
-    // Só de widgets e sem nenhum: um "+" que abre o "Adicionar widget".
-    readonly property bool emptyWidgets: !showApps && widgetIds.length === 0
+    // Só de widgets e sem nenhum na config: um "+" que abre o "Adicionar
+    // widget" (a mídia parada some da faixa, mas a dock não está vazia).
+    readonly property bool emptyWidgets: !showApps && Array.from(cfg.widgets || []).length === 0
     readonly property real sepLong: appCount > 0 && widgetIds.length > 0 ? 13 : 0
     readonly property real stripLong: widgetIds.length * cell + sepLong
     readonly property real contentLong: Math.max(cell, appCount * cell + stripLong) + 2 * pad
@@ -256,7 +257,10 @@ Window {
     }
     // Corpo no recorte (à mostra ou ainda saindo); senão só a faixa.
     readonly property bool solid: shown || !contentGone
-    onSolidChanged: applyMask()
+    onSolidChanged: {
+        applyMask()
+        syncMark()
+    }
 
     // Área de clique. À mostra: o desenho (corpo, curvas e faixa coberta; o
     // recorte também corta o desenho, então não pode ser menor que ele) e,
@@ -289,6 +293,7 @@ Window {
     Component.onCompleted: {
         contentGone = !shown
         applyMask()
+        syncMark()
         SystemStats.hold(root, needsStats)
         applyReserve()
         reportSpan()
@@ -773,10 +778,26 @@ Window {
         radius: thick / 2
         color: Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
         Behavior on color { ColorAnimation { duration: 160 } }
-        // Aparece devagar quando a dock termina de sair; some na hora quando ela volta.
-        opacity: root.solid ? 0 : 1
-        Behavior on opacity { enabled: !root.solid; NumberAnimation { duration: 140 } }
+        // Aparece devagar quando a dock termina de sair; some na hora quando
+        // ela volta (syncMark, no onSolidChanged: sem Behavior que, na volta,
+        // ainda pudesse animar a saída).
+        opacity: 0
         visible: opacity > 0
+        NumberAnimation {
+            id: markIn
+            target: hiddenMark
+            property: "opacity"
+            to: 1
+            duration: 140
+        }
+    }
+    function syncMark() {
+        if (solid) {
+            markIn.stop()
+            hiddenMark.opacity = 0
+        } else {
+            markIn.restart()
+        }
     }
 
     DockMenu {
