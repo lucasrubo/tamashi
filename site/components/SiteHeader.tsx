@@ -172,6 +172,9 @@ export function SiteHeader() {
                 </motion.div>
               );
             })}
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(NAV.length + 2)}>
+              <LangSwitch className="block rounded-full px-2 py-1 text-caption font-medium text-muted transition-colors hover:bg-fg/6 hover:text-fg" />
+            </motion.div>
             <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(NAV.length + 1)}>
               {me ? (
                 <Link href={withLang('/conta', lang)} aria-label={t.account} className="ml-1.5 block size-7 overflow-hidden rounded-full ring-1 ring-line">
@@ -187,9 +190,6 @@ export function SiteHeader() {
                 // Ainda não se sabe quem é: espaço do avatar vazio, sem piscar "Entrar".
                 <span aria-hidden className="ml-1.5 block size-7" />
               )}
-            </motion.div>
-            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={at(NAV.length + 2)}>
-              <LangSwitch className="block rounded-full px-2 py-1 text-caption font-medium text-muted transition-colors hover:bg-fg/6 hover:text-fg" />
             </motion.div>
           </nav>
         </div>
