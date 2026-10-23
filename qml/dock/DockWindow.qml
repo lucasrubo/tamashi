@@ -94,9 +94,16 @@ Window {
     // Widgets desta dock, depois dos apps (a mídia só com algo tocando ou
     // pausado), com um separador fino entre os dois quando há os dois.
     readonly property var widgetIds: Array.from(cfg.widgets || []).filter(p => p !== "media" || Media.available)
-    readonly property real sepLong: apps.count > 0 && widgetIds.length > 0 ? 13 : 0
+    // Dock só de widgets (apps: false): sem apps nem separador. A dock das
+    // janelas sempre mostra os apps.
+    readonly property bool isWindowsDock: Docks.windowsDock === dockId
+    readonly property bool showApps: cfg.apps !== false || isWindowsDock
+    readonly property int appCount: showApps ? apps.count : 0
+    // Só de widgets e sem nenhum: um "+" que abre o "Adicionar widget".
+    readonly property bool emptyWidgets: !showApps && widgetIds.length === 0
+    readonly property real sepLong: appCount > 0 && widgetIds.length > 0 ? 13 : 0
     readonly property real stripLong: widgetIds.length * cell + sepLong
-    readonly property real contentLong: Math.max(cell, apps.count * cell + stripLong) + 2 * pad
+    readonly property real contentLong: Math.max(cell, appCount * cell + stripLong) + 2 * pad
     // Pílula: o tamanho dos apps; cheia: a borda toda.
     readonly property real bodyLong: full ? usable : Math.min(usable, Math.max(depth, contentLong))
     // Centro pelo offset, preso para a dock (e as curvas) caber entre os cantos.
@@ -650,7 +657,7 @@ Window {
             orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
             interactive: false
             clip: true
-            model: root.apps
+            model: root.showApps ? root.apps : null
 
             // Reordenar, abrir e fechar: os blocos deslizam para o lugar novo;
             // quem chega cresce do centro, quem sai encolhe e some.
@@ -705,6 +712,46 @@ Window {
                     x: root.vertical ? 0 : root.sepLong + index * root.cell
                     y: root.vertical ? root.sepLong + index * root.cell : 0
                 }
+            }
+        }
+
+        // Dock só de widgets ainda vazia: um "+" no meio abre o "Adicionar widget".
+        Rectangle {
+            id: addHint
+            visible: root.emptyWidgets
+            readonly property real size: Math.round(root.iconSize * 0.8)
+            width: size
+            height: size
+            radius: size / 2
+            x: Math.round(root.bodyRect.x + (root.bodyRect.width - width) / 2)
+            y: Math.round(root.bodyRect.y + (root.bodyRect.height - height) / 2)
+            color: addArea.containsMouse ? Qt.alpha(root.fg, 0.16) : Qt.alpha(root.fg, 0.07)
+            border.width: 1
+            border.color: Qt.alpha(root.fg, 0.18)
+            Text {
+                anchors.centerIn: parent
+                text: ""
+                font.family: "Segoe Fluent Icons"
+                font.pixelSize: Math.round(addHint.size * 0.4)
+                color: Qt.alpha(root.fg, addArea.containsMouse ? 0.9 : 0.6)
+            }
+            MouseArea {
+                id: addArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    itemMenu.visible = false
+                    root.closePopover()
+                    const g = mapToGlobal(width / 2, height / 2)
+                    dockMenu.openAddWidget(Qt.point(g.x, g.y))
+                }
+            }
+            IconTip {
+                anchors.fill: parent
+                hovered: addArea.containsMouse
+                text: qsTr("Adicionar widget")
+                tokens: root.t
             }
         }
     }

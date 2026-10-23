@@ -4,8 +4,9 @@ import QtQuick
 import Tamashi
 
 // Menu do clique direito no fundo da dock (fora dos blocos): comportamento,
-// estilo, forma, presa/solta, tamanho dos ícones, tela, dock das janelas,
-// nova, apagar e a Config. Mesmo visual do menu do bloco (DockItemMenu); os
+// estilo, forma, presa/solta, travar, tamanho dos ícones, mostrar apps,
+// adicionar widget, tela, dock das janelas, nova (com apps ou só de
+// widgets), apagar e a Config. Mesmo visual do menu do bloco (DockItemMenu); os
 // submenus abrem logo abaixo da linha, um por vez. Fecha com um clique fora
 // ou o app perder/ganhar foco.
 Window {
@@ -50,6 +51,12 @@ Window {
         }))
     }
     readonly property bool isWindowsDock: Docks.windowsDock === dock.dockId
+    // Widgets que a dock aceita e que não estão nela (de outra dock, da
+    // borda ou da ilha: placeWidget tira de lá). Mesma ordem do dockcore.
+    readonly property var addable: ["media", "notifications", "tray", "calendar", "power", "controls",
+                                    "notes", "desktops", "cpu", "ram", "battery", "search"]
+        .filter(p => Array.from(dock.cfg.widgets || []).indexOf(p) < 0)
+        .map(p => ({ value: p, label: Panels.nameOf(p) }))
 
     // Linhas: sub = opções do submenu (current marca a escolhida); sep = divisória.
     readonly property var rows: [
@@ -77,7 +84,12 @@ Window {
             { value: 32, label: qsTr("Pequeno") },
             { value: 40, label: qsTr("Médio") },
             { value: 48, label: qsTr("Grande") }
-        ] }
+        ] },
+        // Só de widgets: sem apps nem separador. A dock das janelas sempre mostra.
+        { what: "apps", label: qsTr("Mostrar apps"), glyph: "",
+          checked: dock.showApps, disabled: isWindowsDock },
+        { what: "addWidget", label: qsTr("Adicionar widget"), glyph: "", current: "",
+          sub: addable, disabled: addable.length === 0 }
     ].concat(screenList.length > 1 ? [
         { what: "screen", label: qsTr("Mover para a tela"), glyph: "",
           current: dock.targetScreen ? dock.targetScreen.name : "", sub: screenList }
@@ -86,6 +98,7 @@ Window {
           checked: isWindowsDock, disabled: isWindowsDock },
         { sep: true },
         { what: "new", label: qsTr("Nova dock"), glyph: "" },
+        { what: "newWidgets", label: qsTr("Nova dock só de widgets"), glyph: "" },
         // A última dock não sai (desliga-se em Config > Docks).
         { what: "remove", label: qsTr("Apagar dock"), glyph: "", danger: true, disabled: Docks.list.length <= 1 },
         { what: "config", label: qsTr("Config de docks…"), glyph: "" }
@@ -115,6 +128,12 @@ Window {
         place()
         menu.show()
         menu.raise()
+    }
+    // O "+" da dock só de widgets vazia: o menu já com o "Adicionar widget" aberto.
+    function openAddWidget(point) {
+        openAt(point)
+        if (addable.length > 0)
+            openSub = "addWidget"
     }
 
     // Do lado de dentro da dock (acima dela embaixo, à direita dela na
@@ -174,13 +193,25 @@ Window {
         case "windows":
             Docks.setWindowsDock(id)
             break
-        case "new": {
+        case "new":
+        case "newWidgets": {
             // Na mesma borda e tela, no quarto mais longe desta.
             const o = dock.offset
-            Docks.add({ edge: dock.edge, offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75,
-                        screen: dock.cfg.screen || "" })
+            const init = { edge: dock.edge, offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75,
+                           screen: dock.cfg.screen || "" }
+            if (what === "newWidgets")
+                init.apps = false
+            Docks.add(init)
             break
         }
+        case "apps":
+            Docks.set(id, "apps", !dock.showApps)
+            break
+        case "addWidget":
+            // Pelo WidgetRegistry: além do Docks.placeWidget(value, id, -1), tira
+            // a forma da ilha (aba da Pesquisa, bolha) e o desligado.
+            WidgetRegistry.moveTo(value, "dock", id)
+            break
         case "config":
             dock.openConfig()
             break

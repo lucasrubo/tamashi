@@ -213,6 +213,19 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: qsTr("Mostrar apps")
+        section: sec.key
+        keywords: "dock apps aplicativos widgets só ações rápidas"
+        available: Docks.enabled
+        // Desligado: dock só de widgets. A dock das janelas sempre mostra os apps.
+        Toggle {
+            checked: sec.isWindowsDock || sec.dock.apps !== false
+            enabled: !sec.isWindowsDock
+            opacity: enabled ? 1 : 0.45
+            onToggled: value => sec.setField("apps", value)
+        }
+    }
+    SettingRow {
         label: qsTr("Travar posição")
         section: sec.key
         keywords: "dock travar trava posição mover arrastar fixa"
