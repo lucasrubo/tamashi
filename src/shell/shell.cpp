@@ -307,19 +307,10 @@ void resetHeldKeys()
 
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
-// DIAG (temporário): registro das teclas do Alt+Tab/Win+Tab para achar quando
-// o alternador do Windows abre no lugar do nosso. passOn marca "passou".
-bool g_dbgPassed = false;
-LRESULT passOn(int code, WPARAM wp, LPARAM lp)
-{
-    g_dbgPassed = true;
-    return CallNextHookEx(g_keyboardHook, code, wp, lp);
-}
-
-LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
+LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
 {
     if (code != HC_ACTION)
-        return passOn(code, wp, lp);
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const auto *key = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lp);
     const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
@@ -342,7 +333,7 @@ LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
     }
 
     if (key->flags & LLKHF_INJECTED)
-        return passOn(code, wp, lp);
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
 
@@ -410,7 +401,7 @@ LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
         // soltar do Win não abre a ilha.
         if (down && g_winDown)
             g_winCombo = true;
-        return passOn(code, wp, lp);
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
     }
 
     if (!isWin) {
@@ -483,7 +474,7 @@ LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
         }
         if (down && g_winDown)
             g_winCombo = true;
-        return passOn(code, wp, lp);
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
     }
     if (down) {
         // Repetição da tecla segurada mantém o estado; um Win↓ "novo" depois
@@ -493,7 +484,7 @@ LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
             g_winCombo = false;
             g_swallowedDuringWin = false;
         }
-        return passOn(code, wp, lp);
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
     }
 
     g_winDown = false;
@@ -503,7 +494,7 @@ LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
     }
     const bool tap = !g_winCombo && g_winTapOpensIsland;
     if (!tap && !g_swallowedDuringWin)
-        return passOn(code, wp, lp);
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     // Toque sozinho, ou combinação cuja tecla engolimos: segura o Win↑ real
     // e manda E8↓ E8↑ Win↑ injetados. A tecla 0xE8 não tem uso; com ela no
@@ -522,27 +513,6 @@ LRESULT keyboardProcImpl(int code, WPARAM wp, LPARAM lp)
     if (tap)
         notify(&Shell::requestToggleIsland);
     return 1;
-}
-
-LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
-{
-    const auto *key = reinterpret_cast<const KBDLLHOOKSTRUCT *>(lp);
-    const DWORD vk = code == HC_ACTION ? key->vkCode : 0;
-    const bool watch = vk == VK_TAB || vk == VK_LWIN || vk == VK_RWIN || isAltKey(vk);
-    if (!watch)
-        return keyboardProcImpl(code, wp, lp);
-    // Estado antes de decidir (só leituras; qInfo é seguro fora da thread da interface).
-    const bool winDown = g_winDown, altTab = g_altTabActive, swallowAlt = g_swallowAltTab;
-    const bool suspended = g_suspended, altOpens = g_altTabOpensIsland, winOpens = g_winTabOpensIsland;
-    g_dbgPassed = false;
-    const LRESULT r = keyboardProcImpl(code, wp, lp);
-    const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
-    qInfo("DBGKEY vk=%02lx %s altflag=%d inj=%d winDown=%d altTabActive=%d swallowAltTab=%d suspended=%d "
-          "altTabOpens=%d winTabOpens=%d -> %s",
-          static_cast<unsigned long>(vk), down ? "down" : "up", (key->flags & LLKHF_ALTDOWN) ? 1 : 0,
-          (key->flags & LLKHF_INJECTED) ? 1 : 0, winDown, altTab, swallowAlt, suspended, altOpens, winOpens,
-          g_dbgPassed ? "passed" : "swallowed");
-    return r;
 }
 
 // Clique fora de uma janela (o menu do clique direito): o hook do mouse só
