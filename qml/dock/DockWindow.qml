@@ -32,6 +32,8 @@ Window {
     readonly property int iconSize: cfg.iconSize || 40
     readonly property real offset: moving ? dragOffset : (cfg.offset === undefined ? 0.5 : cfg.offset)
     readonly property string behavior: cfg.behavior || "maximized"
+    // Posição travada: arrastar o fundo não move (o menu continua).
+    readonly property bool locked: cfg.locked === true
 
     readonly property var t: Config.tokens
     // RimEffect lê o aro da ilha solta daqui.
@@ -498,7 +500,7 @@ Window {
         property point pressAt
         onPressed: mouse => pressAt = Qt.point(mouse.x, mouse.y)
         onPositionChanged: mouse => {
-            if (!(pressedButtons & Qt.LeftButton))
+            if (!(pressedButtons & Qt.LeftButton) || (root.locked && !root.moving))
                 return
             if (!root.moving) {
                 if (Math.hypot(mouse.x - pressAt.x, mouse.y - pressAt.y) <= 6)

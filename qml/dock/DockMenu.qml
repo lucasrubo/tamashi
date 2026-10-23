@@ -70,6 +70,9 @@ Window {
         ] },
         // Troca entre presa e solta: a linha diz para qual vai.
         { what: "attach", label: dock.glued ? qsTr("Solta") : qsTr("Presa"), glyph: dock.glued ? "" : "" },
+        // Travar: arrastar o fundo não move mais a dock. A linha diz o que faz.
+        { what: "locked", label: dock.locked ? qsTr("Destravar posição") : qsTr("Travar posição"),
+          glyph: dock.locked ? "" : "" },
         { what: "iconSize", label: qsTr("Tamanho dos ícones"), glyph: "", current: dock.iconSize, sub: [
             { value: 32, label: qsTr("Pequeno") },
             { value: 40, label: qsTr("Médio") },
@@ -164,6 +167,9 @@ Window {
             break
         case "attach":
             Docks.set(id, "attach", dock.glued ? "floating" : "glued")
+            break
+        case "locked":
+            Docks.set(id, "locked", !dock.locked)
             break
         case "windows":
             Docks.setWindowsDock(id)

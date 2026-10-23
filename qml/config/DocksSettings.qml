@@ -213,6 +213,16 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: qsTr("Travar posição")
+        section: sec.key
+        keywords: "dock travar trava posição mover arrastar fixa"
+        available: Docks.enabled
+        Toggle {
+            checked: sec.dock.locked === true
+            onToggled: value => sec.setField("locked", value)
+        }
+    }
+    SettingRow {
         label: qsTr("Comportamento")
         section: sec.key
         keywords: "dock esconder sempre aberta maximizada autohide reservar"
