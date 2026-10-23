@@ -22,8 +22,8 @@ function Claude({ gira }: { gira?: boolean }) {
 
 function Onda() {
   return (
-    <svg viewBox="0 0 120 12" className="h-3 w-28 text-accent" fill="none">
-      <path d="M0 6 Q5 1 10 6 T20 6 T30 6 Q35 0 40 6 T50 6 T60 6 Q65 2 70 6 T80 6 T90 6 Q95 1 100 6 T110 6 T120 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg viewBox="0 0 120 12" className="h-1.5 w-12 text-accent" fill="none" preserveAspectRatio="none">
+      <path d="M0 6 Q5 1 10 6 T20 6 T30 6 Q35 0 40 6 T50 6 T60 6 Q65 2 70 6 T80 6 T90 6 Q95 1 100 6 T110 6 T120 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -83,9 +83,10 @@ function Pilula({ m, permitir, negar }: { m: Momento; permitir: string; negar: s
       );
     case 'musica':
       return (
-        <div className={`${PILULA} h-9 flex-col justify-center gap-0.5 rounded-full`}>
+        // A ilha recolhida com música: a hora e, logo acima dela, a linha fininha ondulando.
+        <div className={`${PILULA} h-11 flex-col justify-center gap-1 rounded-full px-6`}>
           <Onda />
-          <span className="text-caption text-muted">12:34</span>
+          <span className="text-caption leading-none tabular-nums">12:34</span>
         </div>
       );
     case 'pronto':
