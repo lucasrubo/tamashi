@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { pageMeta } from '@/lib/site';
 import { ATALHOS, GESTOS } from '@/content/atalhos';
-import { ShortcutDemo } from '@/components/ShortcutDemo';
 import { localized } from '@/lib/i18n';
 import { getLang } from '@/lib/i18n-server';
 
@@ -22,12 +21,21 @@ export default async function AtalhosPage() {
       <h1 className="text-headline font-semibold tracking-tight">{t.title}</h1>
       <p className="mt-4 max-w-text text-lead text-muted">{t.lead}</p>
 
-      <div className="mt-block space-y-12">
+      {/* Só as teclas e o que fazem: sem vídeo nem ilha de exemplo, como nos Recursos. */}
+      <div className="mt-block grid gap-x-12 md:grid-cols-2">
         {ATALHOS[lang].map((a) => (
-          <ShortcutDemo key={a.title} keys={a.keys} result={a.result} take={a.take}>
+          <article key={a.title} className="border-t border-line py-8">
+            <p className="flex flex-wrap items-center gap-1.5">
+              {a.keys.map((k, i) => (
+                <span key={k} className="flex items-center gap-1.5">
+                  {i > 0 && <span aria-hidden className="text-muted">+</span>}
+                  <kbd className="inline-flex min-w-9 items-center justify-center rounded-key border border-line bg-surface px-2.5 py-1.5 font-sans text-small text-fg shadow-key">{k}</kbd>
+                </span>
+              ))}
+            </p>
             <h2 className="mt-4 text-title font-semibold">{a.title}</h2>
             <p className="mt-2 max-w-text text-muted">{a.text}</p>
-          </ShortcutDemo>
+          </article>
         ))}
       </div>
 
