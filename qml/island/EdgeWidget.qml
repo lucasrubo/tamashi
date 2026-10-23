@@ -517,7 +517,7 @@ Item {
                         Text {
                             id: dropHint
                             anchors.centerIn: parent
-                            text: "Solte aqui para virar botão"
+                            text: qsTr("Solte aqui para virar botão")
                             color: widget.text.secondary
                             font.pixelSize: 11
                         }
@@ -673,7 +673,7 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: 120 } }
                 Behavior on width { NumberAnimation { duration: 120 } }
             }
-            IconTip { text: "Arraste para mudar de lugar"; hovered: grip.containsMouse && !grip.pressed; tokens: w.t }
+            IconTip { text: qsTr("Arraste para mudar de lugar"); hovered: grip.containsMouse && !grip.pressed; tokens: w.t }
         }
     }
 }

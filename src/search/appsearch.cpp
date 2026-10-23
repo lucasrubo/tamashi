@@ -46,41 +46,41 @@ constexpr int kRecentBoost = 200;
 // palavras em português e inglês para achar pelo que a pessoa lembrar.
 struct SettingPage { const char *name; const char *keywords; const char *uri; };
 const SettingPage kSettings[] = {
-    {"Sobre", "about sistema system pc computador especificações specs nome do pc versão windows", "ms-settings:about"},
-    {"Tela", "display monitor resolução resolution escala scale hdr brilho", "ms-settings:display"},
-    {"Som", "sound audio áudio volume alto-falante speaker microfone microphone", "ms-settings:sound"},
-    {"Bluetooth e dispositivos", "bluetooth devices dispositivos fone headphone", "ms-settings:bluetooth"},
-    {"Wi-Fi", "wifi wi-fi wireless rede sem fio", "ms-settings:network-wifi"},
-    {"Rede e internet", "network rede internet ethernet ip", "ms-settings:network"},
-    {"VPN", "vpn proxy", "ms-settings:network-vpn"},
-    {"Windows Update", "update atualização atualizar windows update", "ms-settings:windowsupdate"},
-    {"Aplicativos instalados", "apps aplicativos programas desinstalar uninstall installed", "ms-settings:appsfeatures"},
-    {"Aplicativos padrão", "default apps padrão navegador browser abrir com", "ms-settings:defaultapps"},
-    {"Inicialização", "startup inicialização iniciar com o windows", "ms-settings:startupapps"},
-    {"Personalização", "personalization personalizar aparência", "ms-settings:personalization"},
-    {"Plano de fundo", "background wallpaper papel de parede plano de fundo", "ms-settings:personalization-background"},
-    {"Cores", "colors cores modo escuro dark mode claro light accent destaque", "ms-settings:colors"},
-    {"Temas", "themes temas", "ms-settings:themes"},
-    {"Barra de tarefas", "taskbar barra de tarefas", "ms-settings:taskbar"},
-    {"Notificações", "notifications notificações não perturbe do not disturb", "ms-settings:notifications"},
-    {"Energia e bateria", "power energia bateria battery sleep suspender economia", "ms-settings:powersleep"},
-    {"Armazenamento", "storage armazenamento disco disk espaço", "ms-settings:storagesense"},
-    {"Mouse", "mouse cursor ponteiro touchpad", "ms-settings:mousetouchpad"},
-    {"Teclado", "keyboard teclado digitação typing", "ms-settings:typing"},
-    {"Impressoras", "printers impressora scanner", "ms-settings:printers"},
-    {"Data e hora", "date time data hora fuso relógio clock", "ms-settings:dateandtime"},
-    {"Idioma e região", "language idioma região region", "ms-settings:regionlanguage"},
-    {"Privacidade e segurança", "privacy privacidade permissões permissions câmera camera localização location", "ms-settings:privacy"},
-    {"Contas", "accounts contas usuário user senha password login", "ms-settings:yourinfo"},
-    {"Acessibilidade", "accessibility acessibilidade lupa narrador", "ms-settings:easeofaccess"},
-    {"Jogos", "gaming jogos game bar xbox", "ms-settings:gaming-gamebar"},
-    {"Área de transferência", "clipboard área de transferência histórico copiar", "ms-settings:clipboard"},
-    {"Multitarefa", "multitasking multitarefa snap ajustar janelas área de trabalho virtual", "ms-settings:multitasking"},
-    {"Luz noturna", "night light luz noturna filtro azul", "ms-settings:nightlight"},
-    {"Segurança do Windows", "security segurança antivírus defender firewall vírus", "windowsdefender:"},
-    {"Gerenciador de dispositivos", "device manager gerenciador de dispositivos drivers", "devmgmt.msc"},
-    {"Painel de controle", "control panel painel de controle", "control"},
-    {"Gerenciador de tarefas", "task manager gerenciador de tarefas processos", "taskmgr"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Sobre"), "about sistema system pc computador especificações specs nome do pc versão windows", "ms-settings:about"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Tela"), "display monitor resolução resolution escala scale hdr brilho", "ms-settings:display"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Som"), "sound audio áudio volume alto-falante speaker microfone microphone", "ms-settings:sound"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Bluetooth e dispositivos"), "bluetooth devices dispositivos fone headphone", "ms-settings:bluetooth"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Wi-Fi"), "wifi wi-fi wireless rede sem fio", "ms-settings:network-wifi"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Rede e internet"), "network rede internet ethernet ip", "ms-settings:network"},
+    {QT_TRANSLATE_NOOP("AppSearch", "VPN"), "vpn proxy", "ms-settings:network-vpn"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Windows Update"), "update atualização atualizar windows update", "ms-settings:windowsupdate"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Aplicativos instalados"), "apps aplicativos programas desinstalar uninstall installed", "ms-settings:appsfeatures"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Aplicativos padrão"), "default apps padrão navegador browser abrir com", "ms-settings:defaultapps"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Inicialização"), "startup inicialização iniciar com o windows", "ms-settings:startupapps"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Personalização"), "personalization personalizar aparência", "ms-settings:personalization"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Plano de fundo"), "background wallpaper papel de parede plano de fundo", "ms-settings:personalization-background"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Cores"), "colors cores modo escuro dark mode claro light accent destaque", "ms-settings:colors"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Temas"), "themes temas", "ms-settings:themes"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Barra de tarefas"), "taskbar barra de tarefas", "ms-settings:taskbar"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Notificações"), "notifications notificações não perturbe do not disturb", "ms-settings:notifications"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Energia e bateria"), "power energia bateria battery sleep suspender economia", "ms-settings:powersleep"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Armazenamento"), "storage armazenamento disco disk espaço", "ms-settings:storagesense"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Mouse"), "mouse cursor ponteiro touchpad", "ms-settings:mousetouchpad"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Teclado"), "keyboard teclado digitação typing", "ms-settings:typing"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Impressoras"), "printers impressora scanner", "ms-settings:printers"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Data e hora"), "date time data hora fuso relógio clock", "ms-settings:dateandtime"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Idioma e região"), "language idioma região region", "ms-settings:regionlanguage"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Privacidade e segurança"), "privacy privacidade permissões permissions câmera camera localização location", "ms-settings:privacy"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Contas"), "accounts contas usuário user senha password login", "ms-settings:yourinfo"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Acessibilidade"), "accessibility acessibilidade lupa narrador", "ms-settings:easeofaccess"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Jogos"), "gaming jogos game bar xbox", "ms-settings:gaming-gamebar"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Área de transferência"), "clipboard área de transferência histórico copiar", "ms-settings:clipboard"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Multitarefa"), "multitasking multitarefa snap ajustar janelas área de trabalho virtual", "ms-settings:multitasking"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Luz noturna"), "night light luz noturna filtro azul", "ms-settings:nightlight"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Segurança do Windows"), "security segurança antivírus defender firewall vírus", "windowsdefender:"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Gerenciador de dispositivos"), "device manager gerenciador de dispositivos drivers", "devmgmt.msc"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Painel de controle"), "control panel painel de controle", "control"},
+    {QT_TRANSLATE_NOOP("AppSearch", "Gerenciador de tarefas"), "task manager gerenciador de tarefas processos", "taskmgr"},
 };
 
 // Pontua o nome contra a busca: começo do nome > começo de palavra >
@@ -293,7 +293,8 @@ void AppSearch::search()
     if (!q.isEmpty()) {
         QList<std::pair<int, const SettingPage *>> pages;
         for (const SettingPage &page : kSettings) {
-            const int byName = score(QString::fromUtf8(page.name).toLower(), q);
+            // Pelo nome no idioma da tela e pelo original em português.
+            const int byName = qMax(score(tr(page.name).toLower(), q), score(QString::fromUtf8(page.name).toLower(), q));
             const int byWord = score(QString::fromUtf8(page.keywords), q);
             int s = qMax(byName, byWord >= 0 ? byWord - 1 : -1);
             if (s >= 0 && isRecent(QStringLiteral("setting"), QString::fromLatin1(page.uri)))
@@ -305,8 +306,8 @@ void AppSearch::search()
                          [](const auto &a, const auto &b) { return a.first > b.first; });
         for (const auto &[s, page] : pages.mid(0, kMaxSettings)) {
             const QString uri = QString::fromLatin1(page->uri);
-            m_settings.append({QStringLiteral("setting"), QString::fromUtf8(page->name),
-                               QStringLiteral("Configurações"), uri, isRecent(QStringLiteral("setting"), uri)});
+            m_settings.append({QStringLiteral("setting"), tr(page->name),
+                               tr("Configurações"), uri, isRecent(QStringLiteral("setting"), uri)});
         }
     }
 

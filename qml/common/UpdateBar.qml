@@ -55,10 +55,10 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             color: chip.text.primary
             font.pixelSize: 11
-            text: Updater.state === "downloading" ? "Baixando " + Math.round(Updater.progress * 100) + "%"
-                : Updater.state === "installing" ? "Instalando…"
-                : chip.failed ? "Falhou · tentar de novo"
-                : "Atualizar para " + Updater.latestVersion
+            text: Updater.state === "downloading" ? qsTr("Baixando %1%").arg(Math.round(Updater.progress * 100))
+                : Updater.state === "installing" ? qsTr("Instalando…")
+                : chip.failed ? qsTr("Falhou · tentar de novo")
+                : qsTr("Atualizar para %1").arg(Updater.latestVersion)
         }
         Text {
             visible: !chip.busy

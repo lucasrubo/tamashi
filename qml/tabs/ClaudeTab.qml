@@ -41,21 +41,21 @@ Item {
     function resetsIn(ms) {
         if (!ms) return ""
         const m = Math.max(0, Math.round((ms - Date.now()) / 60000))
-        if (m >= 1440) return "reinicia em " + Math.floor(m / 1440) + "d " + Math.floor((m % 1440) / 60) + "h"
-        if (m >= 60) return "reinicia em " + Math.floor(m / 60) + "h " + (m % 60) + "m"
-        return "reinicia em " + m + " min"
+        if (m >= 1440) return qsTr("reinicia em %1d %2h").arg(Math.floor(m / 1440)).arg(Math.floor((m % 1440) / 60))
+        if (m >= 60) return qsTr("reinicia em %1h %2m").arg(Math.floor(m / 60)).arg(m % 60)
+        return qsTr("reinicia em %1 min").arg(m)
     }
     // "às 21:40" hoje, "ontem às 21:40", senão a data.
     function staleWhen(ms) {
         if (!ms) return ""
         const d = new Date(ms), now = new Date(tab.now)
         const hm = Qt.formatTime(d, "hh:mm")
-        if (d.toDateString() === now.toDateString()) return "às " + hm
+        if (d.toDateString() === now.toDateString()) return qsTr("às %1").arg(hm)
         const y = new Date(now); y.setDate(now.getDate() - 1)
-        if (d.toDateString() === y.toDateString()) return "ontem às " + hm
-        return "em " + Qt.formatDate(d, "dd/MM") + " às " + hm
+        if (d.toDateString() === y.toDateString()) return qsTr("ontem às %1").arg(hm)
+        return qsTr("em %1 às %2").arg(Qt.formatDate(d, qsTr("dd/MM"))).arg(hm)
     }
-    readonly property var dayNames: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"]
+    readonly property var dayNames: [qsTr("dom"), qsTr("seg"), qsTr("ter"), qsTr("qua"), qsTr("qui"), qsTr("sex"), qsTr("sáb")]
 
     // Os horários de reinício andam sozinhos.
     property real now: Date.now()
@@ -134,7 +134,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !tab.usageCollapsed
-                text: "USO"
+                text: qsTr("USO")
                 color: tab.text.secondary
                 font.pixelSize: 10
                 font.letterSpacing: 0.8
@@ -155,7 +155,7 @@ Item {
                     id: seeUsage
                     anchors.centerIn: parent
                     visible: tab.usageCollapsed
-                    text: "Ver uso  ⌄"
+                    text: qsTr("Ver uso  ⌄")
                     color: tab.text.secondary
                     font.pixelSize: 11
                 }
@@ -176,9 +176,9 @@ Item {
                     onClicked: tab.setUsageCollapsed(!tab.usageCollapsed)
                 }
                 IconTip {
-                    text: !tab.usageCollapsed ? "Minimizar o uso"
-                        : ClaudeUsage.hasLimits ? "Sessão " + Math.round(ClaudeUsage.session * 100) + "% · semana " + Math.round(ClaudeUsage.week * 100) + "%"
-                        : "Mostrar o uso"
+                    text: !tab.usageCollapsed ? qsTr("Minimizar o uso")
+                        : ClaudeUsage.hasLimits ? qsTr("Sessão %1% · semana %2%").arg(Math.round(ClaudeUsage.session * 100)).arg(Math.round(ClaudeUsage.week * 100))
+                        : qsTr("Mostrar o uso")
                     hovered: usageArea.containsMouse
                     tokens: tab.tokens
                 }
@@ -271,7 +271,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: ClaudeUsage.refresh()
                             }
-                            IconTip { text: "Atualizar"; hovered: refreshArea.containsMouse; tokens: tab.tokens }
+                            IconTip { text: qsTr("Atualizar"); hovered: refreshArea.containsMouse; tokens: tab.tokens }
                         }
                     }
                 }
@@ -282,8 +282,8 @@ Item {
                     width: parent.width - 28
                     spacing: 12
                     visible: ClaudeUsage.hasLimits
-                    LimitBar { label: "Sessão · 5h"; value: ClaudeUsage.session; resetsAt: ClaudeUsage.sessionResetsAt }
-                    LimitBar { label: "Semana · 7d"; value: ClaudeUsage.week; resetsAt: ClaudeUsage.weekResetsAt }
+                    LimitBar { label: qsTr("Sessão · 5h"); value: ClaudeUsage.session; resetsAt: ClaudeUsage.sessionResetsAt }
+                    LimitBar { label: qsTr("Semana · 7d"); value: ClaudeUsage.week; resetsAt: ClaudeUsage.weekResetsAt }
                     // A consulta de agora falhou: estes são os últimos que deram certo.
                     Text {
                         visible: ClaudeUsage.limitsStale
@@ -291,7 +291,7 @@ Item {
                         wrapMode: Text.WordWrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
-                        text: "Atualizado " + tab.staleWhen(ClaudeUsage.limitsAt)
+                        text: qsTr("Atualizado %1").arg(tab.staleWhen(ClaudeUsage.limitsAt))
                             + (ClaudeUsage.limitsError !== "" ? " · " + ClaudeUsage.limitsError : "")
                         color: tab.text.secondary
                         font.pixelSize: 10
@@ -305,8 +305,8 @@ Item {
                     anchors.topMargin: 16
                     width: parent.width - 28
                     wrapMode: Text.WordWrap
-                    text: !ClaudeUsage.limitsOn ? "Os limites de 5 h e da semana ficam desligados. Ligue em Config › Claude."
-                        : ClaudeUsage.limitsError !== "" ? ClaudeUsage.limitsError : "Carregando…"
+                    text: !ClaudeUsage.limitsOn ? qsTr("Os limites de 5 h e da semana ficam desligados. Ligue em Config › Claude.")
+                        : ClaudeUsage.limitsError !== "" ? ClaudeUsage.limitsError : qsTr("Carregando…")
                     color: tab.text.secondary
                     font.pixelSize: 12
                     lineHeight: 1.15
@@ -322,7 +322,7 @@ Item {
                     y: 12
                     width: parent.width - 28
                     spacing: 2
-                    Text { text: "TOKENS HOJE"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                    Text { text: qsTr("TOKENS HOJE"); color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
                     Text {
                         text: tab.abbrev(ClaudeUsage.tokensToday)
                         color: tab.text.primary
@@ -331,14 +331,14 @@ Item {
                         font.features: { "tnum": 1 }
                     }
                     Text {
-                        text: ClaudeUsage.responsesToday + (ClaudeUsage.responsesToday === 1 ? " resposta" : " respostas")
+                        text: (ClaudeUsage.responsesToday === 1 ? qsTr("1 resposta") : qsTr("%1 respostas").arg(ClaudeUsage.responsesToday))
                         color: tab.text.secondary
                         font.pixelSize: 11
                         bottomPadding: 6
                     }
                     Repeater {
-                        model: [["Entrada", ClaudeUsage.inputToday], ["Saída", ClaudeUsage.outputToday],
-                                ["Cache lido", ClaudeUsage.cacheReadToday], ["Cache escrito", ClaudeUsage.cacheWriteToday]]
+                        model: [[qsTr("Entrada"), ClaudeUsage.inputToday], [qsTr("Saída"), ClaudeUsage.outputToday],
+                                [qsTr("Cache lido"), ClaudeUsage.cacheReadToday], [qsTr("Cache escrito"), ClaudeUsage.cacheWriteToday]]
                         delegate: Item {
                             required property var modelData
                             width: parent.width
@@ -381,12 +381,12 @@ Item {
                 id: totals
                 spacing: 22
                 Column {
-                    Text { text: "7 DIAS"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                    Text { text: qsTr("7 DIAS"); color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
                     Text { text: tab.abbrev(ClaudeUsage.tokens7d); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
-                    Text { text: ClaudeUsage.responses7d + " respostas"; color: tab.text.secondary; font.pixelSize: 10 }
+                    Text { text: (ClaudeUsage.responses7d === 1 ? qsTr("1 resposta") : qsTr("%1 respostas").arg(ClaudeUsage.responses7d)); color: tab.text.secondary; font.pixelSize: 10 }
                 }
                 Column {
-                    Text { text: "ÚLTIMAS 5H"; color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                    Text { text: qsTr("ÚLTIMAS 5H"); color: tab.text.secondary; font.pixelSize: 10; font.letterSpacing: 0.8 }
                     Text { text: tab.abbrev(ClaudeUsage.tokens5h); color: tab.text.primary; font.pixelSize: 17; font.weight: Font.Bold }
                 }
             }
@@ -418,13 +418,13 @@ Item {
                             color: parent.today ? tab.claude : Qt.alpha(tab.claude, 0.55)
                             Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
                             MouseArea { id: barArea; anchors.fill: parent; hoverEnabled: true }
-                            IconTip { text: tab.abbrev(modelData.tokens) + " tokens"; hovered: barArea.containsMouse; tokens: tab.tokens }
+                            IconTip { text: qsTr("%1 tokens").arg(tab.abbrev(modelData.tokens)); hovered: barArea.containsMouse; tokens: tab.tokens }
                         }
                         Text {
                             id: dayLabel
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: parent.today ? "hoje" : tab.dayNames[new Date(modelData.day).getDay()]
+                            text: parent.today ? qsTr("hoje") : tab.dayNames[new Date(modelData.day).getDay()]
                             color: parent.today ? tab.text.primary : tab.text.secondary
                             font.pixelSize: 10
                             font.weight: parent.today ? Font.DemiBold : Font.Normal

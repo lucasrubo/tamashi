@@ -15,7 +15,7 @@ Window {
     property string path: ""
 
     transientParent: null
-    title: "Notas — Tamashi"
+    title: qsTr("Notas — Tamashi")
     flags: Qt.Window
     color: host.t.frame.color
     width: 1040

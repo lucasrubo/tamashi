@@ -15,7 +15,7 @@ Rectangle {
     property string dockId: ""
     // Ícone (Segoe Fluent Icons); vazio quando o conteúdo é próprio.
     property string glyph: ""
-    property string tip: panel
+    property string tip: qsTranslate("Names", panel)
     // Nos cantos de baixo: a dica sobe.
     property bool tipAbove: false
     // Sem fundo até o hover (os dos cantos).

@@ -467,7 +467,7 @@ Window {
             return
         // Mostra onde ficou: o painel abre lá por um instante, e a pílula diz.
         const names = sendMenu.cornerNames
-        peek("", panelNames[panel] + (spot === "" ? " voltou para a ilha" : " → " + names[spot].toLowerCase()), "", "")
+        peek("", (spot === "" ? qsTr("%1 voltou para a ilha").arg(panelNames[panel]) : panelNames[panel] + " → " + names[spot].toLowerCase()), "", "")
         if (spot !== "")
             Qt.callLater(() => {
                 for (const w of windowList())
@@ -902,7 +902,7 @@ Window {
         target: Pins
         function onPinned(name, added) {
             if (root.visible && !root.expanded)
-                root.peek("", (added ? "Fixado: " : "Desafixado: ") + name, "", "")
+                root.peek("", (added ? qsTr("Fixado: %1") : qsTr("Desafixado: %1")).arg(name), "", "")
         }
     }
     // Cartão de mídia na tela (na ilha ou num lugar da borda): a Tama dele
@@ -1060,7 +1060,7 @@ Window {
             tint: root.claudeTint
             glyph: root.claudeCfg.glyph === "tama" ? "tama" : "asterisk"
             tip: root.claudeBusy.length === 1 ? ((root.claudeBusy[0].title || root.claudeBusy[0].project) + " · " + (root.claudeBusy[0].activity || "Claude"))
-                : root.claudeBusy.length + " sessões do Claude"
+                : qsTr("%1 sessões do Claude").arg(root.claudeBusy.length)
             onClicked: {
                 if (root.openDocked("claude"))
                     return

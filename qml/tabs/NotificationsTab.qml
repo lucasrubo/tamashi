@@ -27,10 +27,10 @@ Item {
 
     function ago(ms) {
         const s = Math.max(0, (Date.now() - ms) / 1000)
-        if (s < 60) return "agora"
+        if (s < 60) return qsTr("agora")
         if (s < 3600) return Math.floor(s / 60) + " min"
         if (s < 86400) return Math.floor(s / 3600) + " h"
-        return Qt.formatDate(new Date(ms), "dd/MM")
+        return Qt.formatDate(new Date(ms), qsTr("dd/MM"))
     }
 
     Item {
@@ -40,7 +40,7 @@ Item {
         height: 26
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Notificações"
+            text: qsTr("Notificações")
             color: tab.text.primary
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -49,7 +49,7 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: Notifications.items.length > 0
-            text: "Limpar tudo"
+            text: qsTr("Limpar tudo")
             color: clearArea.containsMouse ? tab.text.accent : tab.text.secondary
             font.pixelSize: 12
             MouseArea {
@@ -194,8 +194,8 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         text: Notifications.access === "denied"
-              ? "O Windows não deixa ler as notificações. Libere em Configurações > Privacidade > Notificações."
-              : "Nenhuma notificação"
+              ? qsTr("O Windows não deixa ler as notificações. Libere em Configurações > Privacidade > Notificações.")
+              : qsTr("Nenhuma notificação")
         color: tab.text.secondary
         font.pixelSize: 12
     }

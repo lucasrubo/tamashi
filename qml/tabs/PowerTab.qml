@@ -68,7 +68,7 @@ Item {
                         Account.openAccountPage()
                     }
                 }
-                IconTip { text: "Abrir minha conta no site"; hovered: profileArea.containsMouse; tokens: tab.tokens }
+                IconTip { text: qsTr("Abrir minha conta no site"); hovered: profileArea.containsMouse; tokens: tab.tokens }
             }
             Row {
                 id: accountRow
@@ -150,7 +150,7 @@ Item {
                         id: confirmLabel
                         visible: accountCard.armed
                         anchors.centerIn: parent
-                        text: "Sair da conta?"
+                        text: qsTr("Sair da conta?")
                         color: tab.text.dangerText
                         font.pixelSize: 12
                     }
@@ -169,7 +169,7 @@ Item {
                             Account.signOut()
                         }
                     }
-                    IconTip { text: accountCard.armed ? "" : "Sair da conta"; hovered: signOutArea.containsMouse; tokens: tab.tokens }
+                    IconTip { text: accountCard.armed ? "" : qsTr("Sair da conta"); hovered: signOutArea.containsMouse; tokens: tab.tokens }
                 }
             }
         }
@@ -184,11 +184,11 @@ Item {
             // Glifos: E72E cadeado, E708 lua, E748 sair, E777 reiniciar, E7E8 energia.
             Repeater {
                 model: [
-                    { action: "lock", label: "Bloquear", glyph: "", confirm: false },
-                    { action: "sleep", label: "Suspender", glyph: "", confirm: false },
-                    { action: "signout", label: "Sair", glyph: "", confirm: true },
-                    { action: "restart", label: "Reiniciar", glyph: "", confirm: true },
-                    { action: "shutdown", label: "Desligar", glyph: "", confirm: true }
+                    { action: "lock", label: qsTr("Bloquear"), glyph: "", confirm: false },
+                    { action: "sleep", label: qsTr("Suspender"), glyph: "", confirm: false },
+                    { action: "signout", label: qsTr("Sair"), glyph: "", confirm: true },
+                    { action: "restart", label: qsTr("Reiniciar"), glyph: "", confirm: true },
+                    { action: "shutdown", label: qsTr("Desligar"), glyph: "", confirm: true }
                 ]
                 delegate: Rectangle {
                     id: tile
@@ -241,7 +241,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: tab.armed === "" ? " " : "Clique de novo para confirmar"
+            text: tab.armed === "" ? " " : qsTr("Clique de novo para confirmar")
             color: tab.text.secondary
             font.pixelSize: 12
         }

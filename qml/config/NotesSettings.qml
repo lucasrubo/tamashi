@@ -15,7 +15,7 @@ ConfigSection {
     Timer { id: copiedTimer; interval: 2000; onTriggered: sec.copied = "" }
 
     SettingRow {
-        label: "Pasta das notas"
+        label: qsTr("Pasta das notas")
         section: "Funcionalidades · Notas"
         keywords: "notas pasta caminho obsidian vault onedrive"
         Row {
@@ -60,22 +60,22 @@ ConfigSection {
                 }
             }
             PillButton {
-                label: "Abrir"
+                label: qsTr("Abrir")
                 onClicked: Notes.openFolder()
             }
             PillButton {
                 visible: Notes.root !== Notes.defaultRoot
-                label: "Padrão"
+                label: qsTr("Padrão")
                 onClicked: sec.set("notes.root", "")
             }
         }
     }
     SettingRow {
-        label: "Conectar às IAs deste PC"
+        label: qsTr("Conectar às IAs deste PC")
         section: "Funcionalidades · Notas"
         keywords: "mcp ia inteligência artificial notas conectar claude desktop cursor windsurf gemini lm studio vs code copilot"
         PillButton {
-            label: "Conectar"
+            label: qsTr("Conectar")
             accent: true
             onClicked: sec.connectMessage = Notes.connectAis()
         }
@@ -87,36 +87,36 @@ ConfigSection {
         color: sec.text.accent
     }
     SettingRow {
-        label: "Outra IA (MCP)"
+        label: qsTr("Outra IA (MCP)")
         section: "Funcionalidades · Notas"
         keywords: "mcp ia json configuração comando chatgpt codex cline zed outra"
         Row {
             spacing: 6
             PillButton {
-                label: sec.copied === "json" ? "Copiado" : "Copiar JSON"
+                label: sec.copied === "json" ? qsTr("Copiado") : qsTr("Copiar JSON")
                 onClicked: sec.copy("json", Notes.mcpConfig)
             }
             PillButton {
-                label: sec.copied === "cmd" ? "Copiado" : "Copiar comando"
+                label: sec.copied === "cmd" ? qsTr("Copiado") : qsTr("Copiar comando")
                 onClicked: sec.copy("cmd", Notes.mcpCommand)
             }
         }
     }
     SettingRow {
-        label: "Claude Code"
+        label: qsTr("Claude Code")
         section: "Funcionalidades · Notas"
         keywords: "mcp claude code terminal comando notas"
         PillButton {
-            label: sec.copied === "claude" ? "Copiado" : "Copiar o comando"
+            label: sec.copied === "claude" ? qsTr("Copiado") : qsTr("Copiar o comando")
             onClicked: sec.copy("claude", Notes.claudeCodeCommand)
         }
     }
     SettingNote {
         section: "Funcionalidades · Notas"
-        text: "As notas são arquivos .md nessa pasta (abrem no Obsidian também) e ficam só no seu PC. "
+        text: qsTr("As notas são arquivos .md nessa pasta (abrem no Obsidian também) e ficam só no seu PC. "
             + "Conectada, a IA lê, busca, cria e organiza as notas pelo Tamashi (MCP), sem sair da pasta; "
             + "o que ela apaga vai para a lixeira das notas. O botão Conectar acha Claude Desktop, Cursor, Windsurf, "
             + "Gemini CLI, LM Studio e VS Code. Para outra IA, cole o JSON na configuração de MCP dela "
-            + "ou use o comando como servidor stdio."
+            + "ou use o comando como servidor stdio.")
     }
 }

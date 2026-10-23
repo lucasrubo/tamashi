@@ -12,13 +12,13 @@ ConfigSection {
 
     // ---- Tema e cores ----------------------------------------------------
     SettingRow {
-        label: "Tema"
+        label: qsTr("Tema")
         section: "Aparência · Tema e cores"
         keywords: "claro escuro light dark branco preto modo sistema windows beta"
         // Escuro por padrão. O claro ainda é beta; "Do Windows" segue o modo
         // de apps do Windows (claro ou escuro).
         Segmented {
-            options: [{ label: "Escuro", value: "dark" }, { label: "Claro (beta)", value: "light" }, { label: "Do Windows (beta)", value: "system" }]
+            options: [{ label: qsTr("Escuro"), value: "dark" }, { label: qsTr("Claro (beta)"), value: "light" }, { label: qsTr("Do Windows (beta)"), value: "system" }]
             current: sec.value("appearance.theme", "dark")
             onPicked: value => sec.set("appearance.theme", value)
         }
@@ -29,10 +29,10 @@ ConfigSection {
         // O primeiro tom é o padrão: escolher ele limpa a opção.
         readonly property string scheme: sec.tab.tokens.scheme === "light" ? "light" : "dark"
         readonly property var choices: Object.keys((sec.tab.tokens.bases || {})[scheme] || {})
-        readonly property var names: ({ grafite: "Grafite", preto: "Preto", azulado: "Azulado", ameixa: "Ameixa", musgo: "Musgo",
-                                        branco: "Branco", creme: "Creme", rosa: "Rosa", menta: "Menta", lavanda: "Lavanda" })
+        readonly property var names: ({ grafite: qsTr("Grafite"), preto: qsTr("Preto"), azulado: qsTr("Azulado"), ameixa: qsTr("Ameixa"), musgo: qsTr("Musgo"),
+                                        branco: qsTr("Branco"), creme: qsTr("Creme"), rosa: qsTr("Rosa"), menta: qsTr("Menta"), lavanda: qsTr("Lavanda") })
         readonly property string current: sec.value("appearance.base." + scheme, "") || choices[0] || ""
-        label: "Cor da ilha"
+        label: qsTr("Cor da ilha")
         section: "Aparência · Tema e cores"
         keywords: "fundo preto escuro grafite creme rosa branco menta lavanda azulado cor ilha base"
         Row {
@@ -63,7 +63,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Cor de destaque"
+        label: qsTr("Cor de destaque")
         section: "Aparência · Tema e cores"
         keywords: "tema cor acento branco vermelho azul roxo verde"
         Row {
@@ -89,7 +89,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Transparência"
+        label: qsTr("Transparência")
         section: "Aparência · Tema e cores"
         keywords: "opacidade moldura ilha"
         Stepper {
@@ -103,29 +103,29 @@ ConfigSection {
 
     // ---- Ilha --------------------------------------------------------------
     SettingRow {
-        label: "Estilo da ilha"
+        label: qsTr("Estilo da ilha")
         section: "Aparência · Ilha"
         keywords: "notch flutuante pílula solta windows island aro"
         Segmented {
-            options: [{ label: "Presa à moldura", value: "notch" }, { label: "Flutuante", value: "floating" }]
+            options: [{ label: qsTr("Presa à moldura"), value: "notch" }, { label: qsTr("Flutuante"), value: "floating" }]
             current: sec.value("island.style", "notch")
             onPicked: value => sec.set("island.style", value)
         }
     }
     SettingRow {
-        label: "Ilha recolhida"
+        label: qsTr("Ilha recolhida")
         section: "Aparência · Ilha"
         keywords: "fechada ponto hora relógio"
         // Solta, ela sempre mostra a hora.
         available: !sec.floating
         Segmented {
-            options: [{ label: "Ponto", value: "dot" }, { label: "Hora", value: "clock" }, { label: "Escondida", value: "hidden" }]
+            options: [{ label: qsTr("Ponto"), value: "dot" }, { label: qsTr("Hora"), value: "clock" }, { label: qsTr("Escondida"), value: "hidden" }]
             current: sec.value("island.collapsed", "dot")
             onPicked: value => sec.set("island.collapsed", value)
         }
     }
     SettingRow {
-        label: "Segundos no relógio"
+        label: qsTr("Segundos no relógio")
         section: "Aparência · Ilha"
         keywords: "hora relógio"
         Toggle {
@@ -138,10 +138,10 @@ ConfigSection {
         // Um traço, cinza, os degradês prontos (tokens.rimPresets) ou duas
         // cores próprias (island.rim.color: ["#..", "#.."] no shell.json).
         readonly property var choices: ["hairline", "gray"].concat(Object.keys(sec.tab.tokens.rimPresets || {}))
-        readonly property var names: ({ hairline: "Traço", gray: "Cinza", apple: "Apple Intelligence", aurora: "Aurora",
+        readonly property var names: ({ hairline: qsTr("Traço"), gray: qsTr("Cinza"), apple: "Apple Intelligence", aurora: "Aurora",
                                         sunset: "Sunset", ocean: "Ocean", claude: "Claude", neon: "Neon", mono: "Mono" })
         readonly property var current: sec.value("island.rim.color", "hairline")
-        label: "Aro"
+        label: qsTr("Aro")
         section: "Aparência · Ilha"
         keywords: "aro borda degradê gradiente cor apple aurora sunset ocean claude neon mono"
         available: sec.floating
@@ -186,18 +186,18 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Espessura do aro"
+        label: qsTr("Espessura do aro")
         section: "Aparência · Ilha"
         keywords: "aro borda fino médio grosso"
         available: sec.floating
         Segmented {
-            options: [{ label: "Fino", value: "thin" }, { label: "Médio", value: "medium" }, { label: "Grosso", value: "thick" }]
+            options: [{ label: qsTr("Fino"), value: "thin" }, { label: qsTr("Médio"), value: "medium" }, { label: qsTr("Grosso"), value: "thick" }]
             current: sec.value("island.rim.width", "thin")
             onPicked: value => sec.set("island.rim.width", value)
         }
     }
     SettingRow {
-        label: "Degradê girando"
+        label: qsTr("Degradê girando")
         section: "Aparência · Ilha"
         keywords: "aro animação girar movimento"
         available: sec.floating
@@ -207,7 +207,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Brilho do aro"
+        label: qsTr("Brilho do aro")
         section: "Aparência · Ilha"
         keywords: "aro glow brilho halo"
         available: sec.floating
@@ -220,12 +220,12 @@ ConfigSection {
     SettingNote {
         section: "Aparência · Ilha"
         visible: !sec.floating && !sec.tab.filtering && sec.tab.section === section
-        text: "Com a ilha flutuante aparecem as opções do aro (cor, espessura, degradê e brilho)."
+        text: qsTr("Com a ilha flutuante aparecem as opções do aro (cor, espessura, degradê e brilho).")
     }
 
     // ---- Moldura -----------------------------------------------------------
     SettingRow {
-        label: "Moldura nos lados"
+        label: qsTr("Moldura nos lados")
         section: "Aparência · Moldura"
         keywords: "moldura borda lados cima baixo esquerda direita esconder"
         // Cada lado liga e desliga; sem moldura num lado, as janelas
@@ -233,8 +233,8 @@ ConfigSection {
         Row {
             spacing: 4
             Repeater {
-                model: [{ side: "top", label: "Cima" }, { side: "bottom", label: "Baixo" },
-                        { side: "left", label: "Esquerda" }, { side: "right", label: "Direita" }]
+                model: [{ side: "top", label: qsTr("Cima") }, { side: "bottom", label: qsTr("Baixo") },
+                        { side: "left", label: qsTr("Esquerda") }, { side: "right", label: qsTr("Direita") }]
                 delegate: PillButton {
                     required property var modelData
                     label: modelData.label
@@ -245,7 +245,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Espessura da moldura"
+        label: qsTr("Espessura da moldura")
         section: "Aparência · Moldura"
         Stepper {
             value: sec.tab.tokens.frame.thickness
@@ -253,7 +253,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Raio dos cantos"
+        label: qsTr("Raio dos cantos")
         section: "Aparência · Moldura"
         keywords: "arredondado borda"
         Stepper {
@@ -275,7 +275,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Tamanho da Tama"
+        label: qsTr("Tamanho da Tama")
         section: "Aparência · Tama"
         keywords: "mascote alma"
         Stepper {
@@ -290,21 +290,21 @@ ConfigSection {
 
     // ---- Bolhas e som ------------------------------------------------------
     SettingRow {
-        label: "Estilo do som"
+        label: qsTr("Estilo do som")
         section: "Aparência · Bolhas e som"
         keywords: "música visualizer bolha linha onda áudio"
         Segmented {
-            options: [{ label: "Formas", value: "orb" }, { label: "Linha", value: "line" }]
+            options: [{ label: qsTr("Formas"), value: "orb" }, { label: qsTr("Linha"), value: "line" }]
             current: sec.value("clock.sound", "orb")
             onPicked: value => sec.set("clock.sound", value)
         }
     }
     SettingRow {
-        label: "Cor do som"
+        label: qsTr("Cor do som")
         section: "Aparência · Bolhas e som"
         keywords: "música visualizer cor roxo tema bolha"
         Segmented {
-            options: [{ label: "Roxa", value: "music" }, { label: "Do tema", value: "theme" }]
+            options: [{ label: qsTr("Roxa"), value: "music" }, { label: qsTr("Do tema"), value: "theme" }]
             current: sec.value("clock.soundColor", "music")
             onPicked: value => sec.set("clock.soundColor", value)
         }

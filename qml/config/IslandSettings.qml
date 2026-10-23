@@ -7,7 +7,7 @@ ConfigSection {
     id: sec
 
     SettingRow {
-        label: "Posição da ilha"
+        label: qsTr("Posição da ilha")
         section: "Funcionalidades · Ilha"
         keywords: "lugar borda canto topo cima baixo esquerda direita lateral"
         // Mini tela: clica na borda ou no canto onde a ilha deve morar.
@@ -54,11 +54,11 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Abrir com"
+        label: qsTr("Abrir com")
         section: "Funcionalidades · Ilha"
         keywords: "hover clique mouse passar widgets borda painéis"
         Segmented {
-            options: [{ label: "Hover", value: "hover" }, { label: "Clique", value: "click" }]
+            options: [{ label: qsTr("Hover"), value: "hover" }, { label: qsTr("Clique"), value: "click" }]
             current: sec.value("island.mode", "hover")
             onPicked: value => sec.set("island.mode", value)
         }
@@ -75,18 +75,18 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Janelas abertas"
+        label: qsTr("Janelas abertas")
         section: "Funcionalidades · Ilha"
         keywords: "apps grade rolagem layout"
         Segmented {
-            options: [{ label: "Grade", value: "grid" }, { label: "Rolagem", value: "row" }]
+            options: [{ label: qsTr("Grade"), value: "grid" }, { label: qsTr("Rolagem"), value: "row" }]
             current: sec.value("apps.layout", "row")
             onPicked: value => sec.set("apps.layout", value)
         }
     }
     // Só na rolagem: quantas fileiras à mostra e quantos blocos em cada.
     SettingRow {
-        label: "Fileiras à mostra"
+        label: qsTr("Fileiras à mostra")
         section: "Funcionalidades · Ilha"
         keywords: "janelas apps rolagem linhas"
         available: sec.value("apps.layout", "row") === "row"
@@ -100,7 +100,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Janelas por fileira"
+        label: qsTr("Janelas por fileira")
         section: "Funcionalidades · Ilha"
         keywords: "apps rolagem itens colunas linha"
         available: sec.value("apps.layout", "row") === "row"
@@ -110,12 +110,12 @@ ConfigSection {
             from: 0
             to: 16
             unit: ""
-            zeroText: "Auto"
+            zeroText: qsTr("Auto")
             onChanged: value => sec.set("apps.perRow", value)
         }
     }
     SettingRow {
-        label: "Agrupar janelas do mesmo app"
+        label: qsTr("Agrupar janelas do mesmo app")
         section: "Funcionalidades · Ilha"
         keywords: "apps agrupar programa janelas juntar combinar abas explorer pastas"
         Toggle {
@@ -124,7 +124,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "Janelas só com ícones"
+        label: qsTr("Janelas só com ícones")
         section: "Funcionalidades · Ilha"
         keywords: "apps compacto título"
         Toggle {

@@ -46,9 +46,9 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: Account.state === "queued" ? (Account.username !== "" ? "@" + Account.username : "Sua conta")
-                : Account.state === "waiting" ? "Termine de entrar no navegador"
-                : "Entre na sua conta do Tamashi"
+            text: Account.state === "queued" ? (Account.username !== "" ? "@" + Account.username : qsTr("Sua conta"))
+                : Account.state === "waiting" ? qsTr("Termine de entrar no navegador")
+                : qsTr("Entre na sua conta do Tamashi")
             color: panel.text.primary
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -59,11 +59,11 @@ Item {
             wrapMode: Text.WordWrap
             text: Account.state === "queued"
                 ? (Account.queueTotal > 0
-                   ? "Você está na fila do beta: posição " + Account.queuePosition + " de " + Account.queueTotal + ". O Tamashi libera assim que chegar a sua vez."
-                   : "Você está na fila do beta. O Tamashi libera assim que chegar a sua vez.")
+                   ? qsTr("Você está na fila do beta: posição %1 de %2. O Tamashi libera assim que chegar a sua vez.").arg(Account.queuePosition).arg(Account.queueTotal)
+                   : qsTr("Você está na fila do beta. O Tamashi libera assim que chegar a sua vez."))
                 : Account.state === "waiting"
-                ? "Depois de entrar, o navegador pede para abrir o Tamashi. Aceite e pronto."
-                : "O Tamashi usa a mesma conta do site. É grátis e leva um minuto."
+                ? qsTr("Depois de entrar, o navegador pede para abrir o Tamashi. Aceite e pronto.")
+                : qsTr("O Tamashi usa a mesma conta do site. É grátis e leva um minuto.")
             color: panel.text.secondary
             font.pixelSize: 12
             lineHeight: 1.2
@@ -83,38 +83,38 @@ Item {
             spacing: 8
             PillButton {
                 visible: Account.state === "signedOut"
-                label: "Entrar com o navegador"
+                label: qsTr("Entrar com o navegador")
                 accent: true
                 enabled: !Account.busy
                 onClicked: Account.signIn()
             }
             PillButton {
                 visible: Account.state === "waiting"
-                label: Account.busy ? "Entrando…" : "Abrir de novo"
+                label: Account.busy ? qsTr("Entrando…") : qsTr("Abrir de novo")
                 accent: true
                 enabled: !Account.busy
                 onClicked: Account.signIn()
             }
             PillButton {
                 visible: Account.state === "waiting" && !Account.busy
-                label: "Cancelar"
+                label: qsTr("Cancelar")
                 onClicked: Account.cancelSignIn()
             }
             PillButton {
                 visible: Account.state === "queued"
-                label: Account.busy ? "Verificando…" : "Verificar de novo"
+                label: Account.busy ? qsTr("Verificando…") : qsTr("Verificar de novo")
                 accent: true
                 enabled: !Account.busy
                 onClicked: Account.refresh()
             }
             PillButton {
                 visible: Account.state === "queued"
-                label: "Ver no site"
+                label: qsTr("Ver no site")
                 onClicked: Account.openAccountPage()
             }
             PillButton {
                 visible: Account.state === "queued"
-                label: "Sair da conta"
+                label: qsTr("Sair da conta")
                 onClicked: Account.signOut()
             }
         }

@@ -1,5 +1,6 @@
 #include "notesstore.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -76,6 +77,12 @@ QString NotesStore::configuredRoot()
     return defaultRoot();
 }
 
+// Erros vão para a ilha e para as IAs (no --mcp não há tradutor: português).
+static QString tr(const char *text)
+{
+    return QCoreApplication::translate("NotesStore", text);
+}
+
 bool NotesStore::fail(const QString &message) const
 {
     m_error = message;
@@ -134,7 +141,7 @@ QList<NotesStore::Entry> NotesStore::list(const QString &folder) const
     QList<Entry> out;
     const QString f = folderPath(folder);
     if (f == QLatin1String("\x01")) {
-        fail(QStringLiteral("Pasta inválida: %1").arg(folder));
+        fail(tr("Pasta inválida: %1").arg(folder));
         return out;
     }
     const QFileInfoList infos = QDir(absolute(f)).entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot);
@@ -211,14 +218,14 @@ bool NotesStore::read(const QString &path, QString *content)
 {
     const QString p = notePath(path);
     if (p.isEmpty())
-        return fail(QStringLiteral("Caminho inválido: %1").arg(path));
+        return fail(tr("Caminho inválido: %1").arg(path));
     QFile f(absolute(p));
     if (!f.exists())
-        return fail(QStringLiteral("Nota não encontrada: %1").arg(p));
+        return fail(tr("Nota não encontrada: %1").arg(p));
     if (f.size() > kMaxNoteBytes)
-        return fail(QStringLiteral("Nota grande demais (mais de 1 MB): %1").arg(p));
+        return fail(tr("Nota grande demais (mais de 1 MB): %1").arg(p));
     if (!f.open(QIODevice::ReadOnly))
-        return fail(QStringLiteral("Não deu para abrir: %1").arg(p));
+        return fail(tr("Não deu para abrir: %1").arg(p));
     *content = QString::fromUtf8(f.readAll());
     return true;
 }
@@ -227,13 +234,13 @@ bool NotesStore::create(const QString &path, const QString &content, QString *cr
 {
     const QString p = notePath(path);
     if (p.isEmpty())
-        return fail(QStringLiteral("Caminho inválido: %1").arg(path));
+        return fail(tr("Caminho inválido: %1").arg(path));
     if (QFileInfo::exists(absolute(p)))
-        return fail(QStringLiteral("Já existe uma nota em %1").arg(p));
+        return fail(tr("Já existe uma nota em %1").arg(p));
     if (content.toUtf8().size() > kMaxNoteBytes)
-        return fail(QStringLiteral("Nota grande demais (mais de 1 MB)"));
+        return fail(tr("Nota grande demais (mais de 1 MB)"));
     if (!writeText(absolute(p), content))
-        return fail(QStringLiteral("Não deu para gravar %1").arg(p));
+        return fail(tr("Não deu para gravar %1").arg(p));
     if (created)
         *created = p;
     return true;
@@ -243,11 +250,11 @@ bool NotesStore::write(const QString &path, const QString &content)
 {
     const QString p = notePath(path);
     if (p.isEmpty())
-        return fail(QStringLiteral("Caminho inválido: %1").arg(path));
+        return fail(tr("Caminho inválido: %1").arg(path));
     if (content.toUtf8().size() > kMaxNoteBytes)
-        return fail(QStringLiteral("Nota grande demais (mais de 1 MB)"));
+        return fail(tr("Nota grande demais (mais de 1 MB)"));
     if (!writeText(absolute(p), content))
-        return fail(QStringLiteral("Não deu para gravar %1").arg(p));
+        return fail(tr("Não deu para gravar %1").arg(p));
     return true;
 }
 
@@ -257,12 +264,12 @@ bool NotesStore::replace(const QString &path, const QString &find, const QString
     if (!read(path, &text))
         return false;
     if (find.isEmpty())
-        return fail(QStringLiteral("Diga o trecho a trocar"));
+        return fail(tr("Diga o trecho a trocar"));
     const qsizetype n = text.count(find);
     if (n == 0)
-        return fail(QStringLiteral("Trecho não encontrado na nota"));
+        return fail(tr("Trecho não encontrado na nota"));
     if (n > 1)
-        return fail(QStringLiteral("O trecho aparece %1 vezes; mande um trecho maior, que apareça uma vez só").arg(n));
+        return fail(tr("O trecho aparece %1 vezes; mande um trecho maior, que apareça uma vez só").arg(n));
     text.replace(text.indexOf(find), find.size(), with);
     return write(path, text);
 }
@@ -286,16 +293,16 @@ bool NotesStore::move(const QString &from, const QString &to, QString *moved)
     const QString src = isFolder ? fromFolder : notePath(from);
     const QString dst = isFolder ? folderPath(to) : notePath(to);
     if (src.isEmpty() || dst.isEmpty() || dst == QLatin1String("\x01"))
-        return fail(QStringLiteral("Caminho inválido"));
+        return fail(tr("Caminho inválido"));
     if (!QFileInfo::exists(absolute(src)))
-        return fail(QStringLiteral("Não encontrado: %1").arg(src));
+        return fail(tr("Não encontrado: %1").arg(src));
     if (QFileInfo::exists(absolute(dst)))
-        return fail(QStringLiteral("Já existe algo em %1").arg(dst));
+        return fail(tr("Já existe algo em %1").arg(dst));
     if (isFolder && (dst + u'/').startsWith(src + u'/'))
-        return fail(QStringLiteral("Uma pasta não vai para dentro dela mesma"));
+        return fail(tr("Uma pasta não vai para dentro dela mesma"));
     QDir().mkpath(QFileInfo(absolute(dst)).absolutePath());
     if (!QDir().rename(absolute(src), absolute(dst)))
-        return fail(QStringLiteral("Não deu para mover %1").arg(src));
+        return fail(tr("Não deu para mover %1").arg(src));
     renameInMeta(src, dst);
     if (moved)
         *moved = dst;
@@ -306,11 +313,11 @@ bool NotesStore::makeFolder(const QString &path)
 {
     const QString p = folderPath(path);
     if (p.isEmpty() || p == QLatin1String("\x01") || hiddenSegment(p))
-        return fail(QStringLiteral("Nome de pasta inválido: %1").arg(path));
+        return fail(tr("Nome de pasta inválido: %1").arg(path));
     if (QFileInfo(absolute(p)).isFile())
-        return fail(QStringLiteral("Já existe um arquivo em %1").arg(p));
+        return fail(tr("Já existe um arquivo em %1").arg(p));
     if (!QDir().mkpath(absolute(p)))
-        return fail(QStringLiteral("Não deu para criar %1").arg(p));
+        return fail(tr("Não deu para criar %1").arg(p));
     return true;
 }
 
@@ -320,13 +327,13 @@ bool NotesStore::remove(const QString &path)
     const bool isFolder = folder != QLatin1String("\x01") && !folder.isEmpty() && QFileInfo(absolute(folder)).isDir();
     const QString src = isFolder ? folder : notePath(path);
     if (src.isEmpty() || !QFileInfo::exists(absolute(src)))
-        return fail(QStringLiteral("Não encontrado: %1").arg(path));
+        return fail(tr("Não encontrado: %1").arg(path));
     const QString trash = m_root + u'/' + QLatin1String(kTrash);
     QDir().mkpath(trash);
     const QString name = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz-"))
         + QFileInfo(src).fileName();
     if (!QDir().rename(absolute(src), trash + u'/' + name))
-        return fail(QStringLiteral("Não deu para mandar para a lixeira: %1").arg(src));
+        return fail(tr("Não deu para mandar para a lixeira: %1").arg(src));
     renameInMeta(src, QString());
     return true;
 }

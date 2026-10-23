@@ -1,5 +1,7 @@
 #include "hardware.h"
 
+#include <QCoreApplication>
+
 #include <winsock2.h>
 #include <windows.h>
 #include <ws2ipdef.h>
@@ -399,7 +401,7 @@ std::vector<Network> listNetworks(bool scan)
             n.name = row.Alias;
             n.connected = row.OperStatus == IfOperStatusUp;
             const auto profile = profiles.find(guidText(row.InterfaceGuid));
-            n.detail = !n.connected ? L"Cabo desconectado"
+            n.detail = !n.connected ? QCoreApplication::translate("Hardware", "Cabo desconectado").toStdWString()
                      : (profile != profiles.end() && profile->second != n.name ? profile->second + L" · " : std::wstring())
                            + speedText(row.ReceiveLinkSpeed);
             out.push_back(std::move(n));

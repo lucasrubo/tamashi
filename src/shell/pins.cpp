@@ -282,7 +282,7 @@ void Pins::setExplorerMenu(bool on)
                             DWORD((value.size() + 1) * sizeof(wchar_t)));
         };
         const std::wstring sub = k.key;
-        set(sub, L"MUIVerb", L"Fixar no Tamashi");
+        set(sub, L"MUIVerb", tr("Fixar no Tamashi").toStdWString());
         set(sub, L"Icon", exe + L",0");
         set(sub + L"\\command", nullptr, L"\"" + exe + L"\" --pin \"" + k.arg + L"\"");
     }

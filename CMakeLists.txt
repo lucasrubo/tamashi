@@ -4,8 +4,9 @@ project(tamashi VERSION 0.4.4 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick Network ShaderTools)
-qt_standard_project_setup(REQUIRES 6.8)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick Network ShaderTools LinguistTools)
+# Texto do código em português; o inglês fica em i18n/tamashi_en.ts.
+qt_standard_project_setup(REQUIRES 6.8 I18N_SOURCE_LANGUAGE pt_BR I18N_TRANSLATED_LANGUAGES en)
 
 qt_add_executable(tamashi WIN32
     tamashi.rc
@@ -111,6 +112,7 @@ qt_add_qml_module(tamashi
         qml/island/OrganizeMap.qml
     SOURCES
         src/config/config.cpp src/config/config.h
+        src/config/language.cpp src/config/language.h
         src/shell/shell.cpp src/shell/shell.h
         src/shell/pins.cpp src/shell/pins.h
         src/account/account.cpp src/account/account.h
@@ -144,6 +146,14 @@ qt_add_qml_module(tamashi
         src/updater/supabase.h
         src/soul/soulitem.cpp src/soul/soulitem.h
 )
+
+# Compila o .qm dentro do exe (:/i18n/tamashi_en.qm). Texto novo entra no .ts com
+#   cmake --build build --target update_translations
+qt_add_translations(tamashi
+    TS_FILE_BASE tamashi
+    TS_FILE_DIR i18n
+    RESOURCE_PREFIX /i18n
+    LUPDATE_OPTIONS -no-obsolete -locations none)
 
 qt_add_shaders(tamashi "shaders"
     PREFIX "/"

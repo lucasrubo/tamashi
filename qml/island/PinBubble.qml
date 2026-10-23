@@ -27,10 +27,10 @@ IslandBubble {
         return type === "script" && output.output !== "" ? name + ": " + output.output
            : type !== "widget" ? name
            : target === "cpu" ? "CPU " + Math.round(SystemStats.cpu * 100) + "%"
-           : target === "ram" ? "Memória " + Math.round(SystemStats.ram * 100) + "%"
-           : target === "battery" ? (SystemStats.battery < 0 ? "Sem bateria"
-                                     : "Bateria " + SystemStats.battery + "%" + (SystemStats.charging ? " · carregando" : ""))
-           : Media.title !== "" ? Media.title + (Media.artist !== "" ? " · " + Media.artist : "") : "Mídia"
+           : target === "ram" ? qsTr("Memória %1%").arg(Math.round(SystemStats.ram * 100))
+           : target === "battery" ? (SystemStats.battery < 0 ? qsTr("Sem bateria")
+                                     : qsTr("Bateria %1%").arg(SystemStats.battery) + (SystemStats.charging ? qsTr(" · carregando") : ""))
+           : Media.title !== "" ? Media.title + (Media.artist !== "" ? " · " + Media.artist : "") : qsTr("Mídia")
     }
     onClicked: host.openPin(entry)
     // Arrastar ao longo da borda reorganiza os fixados.

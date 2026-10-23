@@ -25,22 +25,22 @@ ConfigSection {
     }
 
     SettingRow {
-        label: "Organizar widgets"
+        label: qsTr("Organizar widgets")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "organizar widgets mapa arrastar ligar desligar mover borda dock canto"
         PillButton {
-            label: "Abrir"
+            label: qsTr("Abrir")
             accent: true
             onClicked: sec.tab.organizeRequested()
         }
     }
     SettingRow {
-        label: "Adicionar widget à esquerda"
+        label: qsTr("Adicionar widget à esquerda")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "bolha fixar widget cpu memória ram bateria mídia esquerda"
         Segmented {
-            options: [{ label: "CPU", value: "cpu" }, { label: "Memória", value: "ram" },
-                      { label: "Bateria", value: "battery" }, { label: "Mídia", value: "media" }]
+            options: [{ label: "CPU", value: "cpu" }, { label: qsTr("Memória"), value: "ram" },
+                      { label: qsTr("Bateria"), value: "battery" }, { label: qsTr("Mídia"), value: "media" }]
             current: ""
             onPicked: value => Pins.addWidget(value)
         }
@@ -54,9 +54,9 @@ ConfigSection {
             const list = sec.nameList(corners[k])
             return all.concat(list.map(p => ({ spot: k, panel: p })))
         }, [])
-        readonly property var names: ({ media: "Mídia", claude: "Claude", notifications: "Notificações", tray: "Bandeja",
-                                        calendar: "Calendário", power: "Energia", controls: "Controles", notes: "Notas",
-                                        desktops: "Áreas de trabalho" })
+        readonly property var names: ({ media: qsTr("Mídia"), claude: "Claude", notifications: qsTr("Notificações"), tray: qsTr("Bandeja"),
+                                        calendar: qsTr("Calendário"), power: qsTr("Energia"), controls: qsTr("Controles"), notes: qsTr("Notas"),
+                                        desktops: qsTr("Áreas de trabalho") })
         readonly property var glyphs: ({ "top-left": "↖", "top": "↑", "top-right": "↗", "left": "←", "right": "→",
                                          "bottom-left": "↙", "bottom": "↓", "bottom-right": "↘" })
         // Tira um painel do lugar (volta para a ilha).
@@ -69,7 +69,7 @@ ConfigSection {
             }
             sec.set("widgets.corners", m)
         }
-        label: "Fora da ilha"
+        label: qsTr("Fora da ilha")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "widget canto lateral borda desacoplar enviar mídia claude notificações bandeja calendário energia controles"
         available: entries.length > 0
@@ -91,14 +91,14 @@ ConfigSection {
     // Como mandar um painel para fora.
     SettingNote {
         section: "Funcionalidades · Bolhas e widgets"
-        text: "Em Organizar widgets, arraste cada widget para a ilha, um lugar da borda ou para fora (desliga). "
+        text: qsTr("Em Organizar widgets, arraste cada widget para a ilha, um lugar da borda ou para fora (desliga). "
             + "Atalho: botão direito no sino, na bandeja, na hora, na energia, nos controles ou na mídia. "
-            + "Na borda ele fica guardado na moldura (um traço) e abre com o mouse naquele trecho."
+            + "Na borda ele fica guardado na moldura (um traço) e abre com o mouse naquele trecho.")
     }
     SettingRow {
         id: pinsRow
         readonly property var items: sec.value("island.bubbles.left", [])
-        label: "Fixados à esquerda"
+        label: qsTr("Fixados à esquerda")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "bolha fixar app script pasta esquerda remover"
         available: items.length > 0
@@ -122,7 +122,7 @@ ConfigSection {
         }
     }
     SettingRow {
-        label: "\"Fixar no Tamashi\" no Explorer"
+        label: qsTr("\"Fixar no Tamashi\" no Explorer")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "botão direito menu contexto explorer fixar arquivo pasta app script"
         Toggle {

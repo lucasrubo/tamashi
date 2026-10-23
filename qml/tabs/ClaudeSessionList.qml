@@ -76,10 +76,10 @@ Item {
     }
     function ago(ms) {
         const m = Math.floor(Math.max(0, ms) / 60000)
-        if (m < 1) return "agora"
-        if (m < 60) return "há " + m + " min"
-        if (m < 1440) return "há " + Math.floor(m / 60) + " h"
-        return "há " + Math.floor(m / 1440) + " d"
+        if (m < 1) return qsTr("agora")
+        if (m < 60) return qsTr("há %1 min").arg(m)
+        if (m < 1440) return qsTr("há %1 h").arg(Math.floor(m / 60))
+        return qsTr("há %1 d").arg(Math.floor(m / 1440))
     }
     function timeText(s) {
         if (s.status === "done") return s.doneAt ? ago(now - s.doneAt) : ""
@@ -92,7 +92,7 @@ Item {
         width: parent.width
         spacing: 6
         Text {
-            text: "AGORA"
+            text: qsTr("AGORA")
             color: list.text.secondary
             font.pixelSize: 10
             font.letterSpacing: 0.8
@@ -277,8 +277,8 @@ Item {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: list.showTime
-                                text: list.now - modelData.startedAt < 60000 ? "agora"
-                                    : Math.floor((list.now - modelData.startedAt) / 60000) + " min"
+                                text: list.now - modelData.startedAt < 60000 ? qsTr("agora")
+                                    : qsTr("%1 min").arg(Math.floor((list.now - modelData.startedAt) / 60000))
                                 color: list.text.secondary
                                 font.pixelSize: 11
                                 font.features: { "tnum": 1 }

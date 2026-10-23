@@ -242,13 +242,13 @@ void ClaudeUsage::fetchLimits()
     const qint64 expires = qint64(oauth.value(QStringLiteral("expiresAt")).toDouble());
     m_plan = oauth.value(QStringLiteral("subscriptionType")).toString();
     if (token.isEmpty())
-        return fail(QStringLiteral("Sem login do Claude neste PC"));
+        return fail(tr("Sem login do Claude neste PC"));
     // Vencido (só o Claude Code do terminal renova o arquivo): renova aqui.
     // Com folga de 1 min para não mandar um token que vence no caminho.
     if (expires > 0 && expires < now + 60 * 1000) {
         if (m_renewing || renewLogin(oauth))
             return;
-        return fail(QStringLiteral("Login do Claude expirou: rode o Claude Code no terminal para renovar"));
+        return fail(tr("Login do Claude expirou: rode o Claude Code no terminal para renovar"));
     }
 
     QNetworkRequest req(QUrl(QStringLiteral("https://api.anthropic.com/api/oauth/usage")));
@@ -268,9 +268,9 @@ void ClaudeUsage::fetchLimits()
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
             limitsFailed(status == 401 || status == 403
-                ? QStringLiteral("Login recusado: rode o Claude Code no terminal para renovar")
-                : status > 0 ? QStringLiteral("A consulta falhou (%1)").arg(status)
-                             : QStringLiteral("Sem conexão com a Anthropic"));
+                ? tr("Login recusado: rode o Claude Code no terminal para renovar")
+                : status > 0 ? tr("A consulta falhou (%1)").arg(status)
+                             : tr("Sem conexão com a Anthropic"));
             return;
         }
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
@@ -287,7 +287,7 @@ void ClaudeUsage::fetchLimits()
         const bool five = read("five_hour", m_session, m_sessionResets);
         const bool seven = read("seven_day", m_week, m_weekResets);
         if (!(five || seven))
-            return limitsFailed(QStringLiteral("A resposta não trouxe os limites"));
+            return limitsFailed(tr("A resposta não trouxe os limites"));
         m_hasLimits = true;
         m_stale = false;
         m_limitsError.clear();
@@ -328,19 +328,19 @@ bool ClaudeUsage::renewLogin(const QJsonObject &oauth)
         m_fetching = false;
         emit loadingChanged();
         if (reply->error() != QNetworkReply::NoError)
-            return limitsFailed(QStringLiteral("Não deu para renovar o login: rode o Claude Code no terminal"));
+            return limitsFailed(tr("Não deu para renovar o login: rode o Claude Code no terminal"));
         const QJsonObject response = QJsonDocument::fromJson(reply->readAll()).object();
         // Relê antes de gravar: se o Claude Code renovou no meio, o arquivo
         // dele vale e a nossa resposta fica de lado.
         bool ok = false;
         QJsonObject root = claude::readCredentials(credentialsPath(), &ok);
         if (!ok)
-            return limitsFailed(QStringLiteral("Não deu para ler o login do Claude"));
+            return limitsFailed(tr("Não deu para ler o login do Claude"));
         const QJsonObject current = root.value(QStringLiteral("claudeAiOauth")).toObject();
         if (current.value(QStringLiteral("refreshToken")).toString() == sent) {
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
             if (!claude::applyRefresh(root, response, now) || !claude::writeCredentials(credentialsPath(), root))
-                return limitsFailed(QStringLiteral("Não deu para renovar o login: rode o Claude Code no terminal"));
+                return limitsFailed(tr("Não deu para renovar o login: rode o Claude Code no terminal"));
         }
         m_lastFetch = 0;
         fetchLimits();
