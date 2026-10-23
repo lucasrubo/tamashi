@@ -71,7 +71,10 @@ Item {
         width: tile.dock.iconSize
         height: width
         source: tile.icon
-        sourceSize: Qt.size(64, 64)
+        // Fonte grande (o dobro dos px físicos, no mínimo 96) e uma redução só,
+        // com mipmap: ícone pequeno esticado sai borrado.
+        readonly property int px: Math.max(96, Math.round(tile.dock.iconSize * Screen.devicePixelRatio * 2))
+        sourceSize: Qt.size(px, px)
         asynchronous: true
         smooth: true
         mipmap: true

@@ -222,7 +222,7 @@ Window {
                     width: 18
                     height: 18
                     source: "image://appicon/" + parent.modelData.hwnd
-                    sourceSize: Qt.size(36, 36)
+                    sourceSize: Qt.size(Math.round(36 * Screen.devicePixelRatio), Math.round(36 * Screen.devicePixelRatio))
                     asynchronous: true
                     smooth: true
                     mipmap: true
