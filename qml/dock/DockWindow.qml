@@ -166,8 +166,18 @@ Window {
     // contam).
     property bool near: false
     readonly property bool hovered: hoverZone.hovered || near
-    // Segura à mostra: menus e popover abertos, arraste da dock ou de um bloco.
-    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== ""
+    // A ilha desta tela aberta pelo teclado (Win, atalho, Win+Tab/Alt+Tab):
+    // a dock escondida aparece junto até a ilha recolher. O count das janelas
+    // refaz a busca quando uma ilha entra ou sai.
+    readonly property bool islandKeyboard: {
+        void (family && family.windows ? family.windows.count : 0)
+        const here = targetScreen ? targetScreen.name : ""
+        const w = (family ? family.windowList() : []).find(x => x && x.hasIsland && x.homeScreen === here)
+        return !!w && w.keyboardOpen === true
+    }
+    // Segura à mostra: menus e popover abertos, arraste da dock ou de um
+    // bloco, a ilha aberta pelo teclado.
+    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
