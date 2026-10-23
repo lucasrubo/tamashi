@@ -191,7 +191,7 @@ tela dela, a dock some (como a ilha).
 - **Lado sem moldura** (Config > Moldura): presa encosta na borda da tela (faixa 0), sem as curvas
   de encaixe; a área de hover do `autohide` vira uma faixa de 4 px. *(Decisão minha.)*
 - **Divide a borda com a ilha, um lugar da borda ou outra dock:** v1 não empurra nem empilha; elas
-  podem se sobrepor e a ilha fica por cima. Ao soltar um arraste em cima da ilha, a dock escorrega
+  podem se sobrepor e a dock fica por cima (ela precisa da faixa de hover na moldura para reaparecer; a regra de escorregar para fora da ilha ao soltar deixa a sobreposição rara). Ao soltar um arraste em cima da ilha, a dock escorrega
   para o lado mais próximo dela. *(Decisão minha.)*
 - `shape: "full"`: ocupa a borda inteira entre os cantos da moldura, conteúdo centrado no `offset`
   (o arraste continua movendo o conteúdo).
