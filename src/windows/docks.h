@@ -66,16 +66,6 @@ public:
     // A maior reserva entre as docks daquela borda daquela tela.
     Q_INVOKABLE int reserveFor(const QString &screen, const QString &edge) const;
 
-    // Estilo "glass": desfoque acrílico do DWM atrás de `rect` (px lógicos, dentro da janela),
-    // com os cantos marcados redondos de `radius` (bits: 1 cima-esq, 2 cima-dir, 4 baixo-esq,
-    // 8 baixo-dir). O desfoque mora numa janela Win32 própria ("fundo"), só do tamanho do
-    // retângulo e logo abaixo da janela: na janela do Qt (DirectComposition, sem bitmap de
-    // redirecionamento) o acrílico ignora a região e cobre o retângulo inteiro da janela.
-    // Chamar de novo a cada mudança de posição/tamanho. Devolve se pegou (senão fica só a cor
-    // translúcida); off esconde o fundo.
-    Q_INVOKABLE bool setGlass(QQuickWindow *window, bool on, const QRectF &rect = QRectF(),
-                              qreal radius = 0, int corners = 15);
-
     // A janela de uma dock entra (on) ou sai da lista que raiseWindows sobe.
     Q_INVOKABLE void registerWindow(QQuickWindow *window, bool on);
     // Sobe as janelas das docks por cima das ilhas (o Shell chama depois de subir as ilhas).
@@ -101,15 +91,6 @@ private:
     void updateHooks();
     void installHooks();
     void uninstallHooks();
-    // Põe cada fundo de vidro logo abaixo da janela dele.
-    void restackBackdrops();
-
-    struct Backdrop
-    {
-        void *hwnd = nullptr;
-        bool on = false;
-    };
-
     static Docks *s_instance;
     bool m_enabled = true;
     QVariantList m_list;
@@ -121,5 +102,4 @@ private:
     QTimer m_maxTimer;
     QList<void *> m_hooks;
     QList<QPointer<QQuickWindow>> m_windows;
-    QHash<QQuickWindow *, Backdrop> m_backdrops;
 };

@@ -57,12 +57,9 @@ Window {
     readonly property real frameOpacity: t.frame.opacity === undefined ? 1 : t.frame.opacity
 
     // Cores do estilo: fundo, aro (transparente = sem) e texto/pontos. Cor com alfa no QML é #AARRGGBB.
-    readonly property bool glassOn: style === "glass" && glassApplied
-    property bool glassApplied: false
     readonly property color fill: style === "dark" ? "#141416"
                                 : style === "light" ? "#f4f4f6"
-                                // Com o desfoque do DWM a cor já vem dele (0x99202020).
-                                : style === "glass" ? (glassApplied ? Qt.rgba(1, 1, 1, 0.02) : "#99202022")
+                                : style === "glass" ? "#8c1e1e22"
                                 : Qt.alpha(t.frame.color, frameOpacity)
     readonly property color rimColor: style === "dark" ? "#1affffff"
                                     : style === "light" ? "#1a000000"
@@ -247,48 +244,21 @@ Window {
     // saindo, a faixa da borda. À mostra (sempre ou trazida pelo mouse) a
     // faixa da moldura sob ela fica livre para o resto; o mouse nela ainda
     // conta pelo near. Escondida: só a faixa.
-    // Vidro: o desfoque do DWM mora numa janela de fundo só do tamanho do
-    // corpo, logo abaixo desta (Docks.setGlass): cantos de dentro redondos na
-    // presa, os quatro na solta. Liga só com a dock parada à mostra; saindo,
-    // entrando ou escondida, o corpo usa a cor translúcida (o fundo não anda
-    // com o conteúdo).
-    readonly property int roundCorners: floating ? 15
-                                      : edge === "bottom" ? 1 | 2 : edge === "top" ? 4 | 8
-                                      : edge === "left" ? 2 | 8 : 1 | 4
     function applyMask() {
         if (!solid)
             Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, stripRect, [])
         else
             Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, shown ? [] : [stripRect])
     }
-    onWidthChanged: { applyMask(); queueGlass() }
-    onHeightChanged: { applyMask(); queueGlass() }
-    onXChanged: queueGlass()
-    onYChanged: queueGlass()
-    onBodyRectChanged: { applyMask(); queueGlass() }
+    onWidthChanged: applyMask()
+    onHeightChanged: applyMask()
+    onBodyRectChanged: applyMask()
     onBgBoxChanged: applyMask()
     onStripRectChanged: applyMask()
-    onRadiusChanged: queueGlass()
-    onRoundCornersChanged: queueGlass()
-
-    readonly property bool glassWanted: style === "glass" && visible && shown
-                                        && !slideSpring.running && !fadeAnim.running
-    onGlassWantedChanged: queueGlass()
-    // Depois dos bindings (a janela já no lugar e as animações já rodando).
-    function queueGlass() {
-        Qt.callLater(applyGlass)
-    }
-    function applyGlass() {
-        if (glassWanted)
-            glassApplied = Docks.setGlass(root, true, bodyRect, radius, roundCorners)
-        else if (glassApplied)
-            glassApplied = Docks.setGlass(root, false)
-    }
-    onStyleChanged: { applyMask(); queueGlass() }
+    onStyleChanged: applyMask()
     onVisibleChanged: {
         if (visible) {
             applyMask()
-            queueGlass()
         } else {
             // Saiu de cena (tela cheia): menus, popover e arraste junto.
             itemMenu.visible = false
@@ -300,7 +270,6 @@ Window {
     Component.onCompleted: {
         contentGone = !shown
         applyMask()
-        queueGlass()
         SystemStats.hold(root, needsStats)
         applyReserve()
         Docks.registerWindow(root, true)
@@ -573,6 +542,32 @@ Window {
             y: root.bgBox.y + (root.bgBox.height - height) / 2
             rotation: root.edge === "top" ? 180 : root.edge === "left" ? 90 : root.edge === "right" ? -90 : 0
 
+            // Corpo de 0 a D; com a faixa coberta, de D a D + faixa.
+            // Presa: cantos de dentro redondos, os da borda retos, e as
+            // curvas côncavas de encaixe nas pontas. Solta: quatro cantos.
+            readonly property string outline: {
+            const f = root.fillet, D = root.depth, ov = root.overlap, r = root.radius
+            const x0 = f, x1 = f + root.bodyLong
+            let p
+            if (root.floating) {
+                p = `M ${x0} ${D - r}`
+            } else {
+                p = `M 0 ${D + ov}`
+                p += f > 0 ? ` L 0 ${D} A ${f} ${f} 0 0 0 ${x0} ${D - f}` : ` L ${x0} ${D}`
+            }
+            p += ` L ${x0} ${r} A ${r} ${r} 0 0 1 ${x0 + r} 0`
+            p += ` L ${x1 - r} 0 A ${r} ${r} 0 0 1 ${x1} ${r}`
+            if (root.floating) {
+                p += ` L ${x1} ${D - r} A ${r} ${r} 0 0 1 ${x1 - r} ${D}`
+                p += ` L ${x0 + r} ${D} A ${r} ${r} 0 0 1 ${x0} ${D - r} Z`
+            } else if (f > 0) {
+                p += ` L ${x1} ${D - f} A ${f} ${f} 0 0 0 ${x1 + f} ${D} L ${x1 + f} ${D + ov} Z`
+            } else {
+                p += ` L ${x1} ${D + ov} Z`
+            }
+            return p
+            }
+
             Shape {
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
@@ -580,33 +575,23 @@ Window {
                     fillColor: root.fill
                     strokeColor: root.rimColor
                     strokeWidth: 1
-                    // Corpo de 0 a D; com a faixa coberta, de D a D + faixa.
-                    // Presa: cantos de dentro redondos, os da borda retos, e as
-                    // curvas côncavas de encaixe nas pontas. Solta: quatro cantos.
-                    PathSvg {
-                        path: {
-                            const f = root.fillet, D = root.depth, ov = root.overlap, r = root.radius
-                            const x0 = f, x1 = f + root.bodyLong
-                            let p
-                            if (root.floating) {
-                                p = `M ${x0} ${D - r}`
-                            } else {
-                                p = `M 0 ${D + ov}`
-                                p += f > 0 ? ` L 0 ${D} A ${f} ${f} 0 0 0 ${x0} ${D - f}` : ` L ${x0} ${D}`
-                            }
-                            p += ` L ${x0} ${r} A ${r} ${r} 0 0 1 ${x0 + r} 0`
-                            p += ` L ${x1 - r} 0 A ${r} ${r} 0 0 1 ${x1} ${r}`
-                            if (root.floating) {
-                                p += ` L ${x1} ${D - r} A ${r} ${r} 0 0 1 ${x1 - r} ${D}`
-                                p += ` L ${x0 + r} ${D} A ${r} ${r} 0 0 1 ${x0} ${D - r} Z`
-                            } else if (f > 0) {
-                                p += ` L ${x1} ${D - f} A ${f} ${f} 0 0 0 ${x1 + f} ${D} L ${x1 + f} ${D + ov} Z`
-                            } else {
-                                p += ` L ${x1} ${D + ov} Z`
-                            }
-                            return p
-                        }
+                    PathSvg { path: bg.outline }
+                }
+            }
+            // Vidro: véu mais claro do lado de dentro, sumindo para a borda (sem desfoque).
+            Shape {
+                anchors.fill: parent
+                visible: root.style === "glass"
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillGradient: LinearGradient {
+                        x1: 0; y1: 0
+                        x2: 0; y2: root.depth
+                        GradientStop { position: 0; color: "#14ffffff" }
+                        GradientStop { position: 1; color: "#00ffffff" }
                     }
+                    PathSvg { path: bg.outline }
                 }
             }
         }

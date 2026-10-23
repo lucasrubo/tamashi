@@ -65,38 +65,16 @@ Window {
     x: spot.x
     y: spot.y
 
-    // Vidro: o desfoque do DWM atrás, no formato do popover (janela de fundo
-    // logo abaixo dele, que acompanha posição e tamanho).
-    property bool glassApplied: false
-    function applyGlass() {
-        if (visible && dock.style === "glass")
-            glassApplied = Docks.setGlass(pop, true, Qt.rect(0, 0, width, height), t.island.radius, 15)
-        else if (glassApplied)
-            glassApplied = Docks.setGlass(pop, false)
-    }
-    function queueGlass() {
-        if (glassApplied)
-            Qt.callLater(applyGlass)
-    }
-    onWidthChanged: queueGlass()
-    onHeightChanged: queueGlass()
-    onXChanged: queueGlass()
-    onYChanged: queueGlass()
     onVisibleChanged: {
         Shell.watchPressOutside(pop, visible)
         if (visible) {
             // Por cima da dock (e da ilha) ao abrir, como os menus.
             raise()
-            applyGlass()
         }
         else
             setKeyboard(false)
     }
     Component.onDestruction: Shell.watchPressOutside(pop, false)
-    Connections {
-        target: pop.dock
-        function onStyleChanged() { pop.applyGlass() }
-    }
 
     // Clique fora fecha. No botão da dock não (ele abre/fecha); dentro do
     // popover também não (um menu do painel pode ter assumido a vigia).
@@ -133,9 +111,19 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: pop.t.island.radius
-        color: pop.dock.style === "glass" ? (pop.glassApplied ? Qt.rgba(1, 1, 1, 0.02) : "#99202022") : pop.dock.fill
+        color: pop.dock.fill
         border.width: pop.dock.rimColor.a > 0 ? 1 : 0
         border.color: pop.dock.rimColor
+    }
+    // Vidro: véu mais claro em cima, sumindo para baixo (sem desfoque).
+    Rectangle {
+        anchors.fill: parent
+        radius: pop.t.island.radius
+        visible: pop.dock.style === "glass"
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#14ffffff" }
+            GradientStop { position: 1; color: "#00ffffff" }
+        }
     }
 
     PanelContent {

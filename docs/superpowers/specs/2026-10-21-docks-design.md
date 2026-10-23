@@ -214,7 +214,7 @@ escala (solta). Menu aberto, arraste ou popover de widget abertos seguram a dock
 | `frame` | Cor da moldura (`frame.color`/`frame.opacity`) — parece parte dela. |
 | `dark` | Quase preto, opaco, aro fino claro. |
 | `light` | Quase branco, opaco, ícones e textos escuros. |
-| `glass` | Translúcido com desfoque do que está atrás (DWM). Se o desfoque não for possível naquele formato, cai para translúcido sem desfoque. |
+| `glass` | Translúcido com aro claro, sem desfoque nesta versão (o desfoque do Windows não respeitou o formato da dock); desfoque de verdade fica para depois. |
 
 Blocos: ícone do app (`iconSize`), ponto embaixo = janela aberta (vários pontos = várias, até 3),
 realce = em foco, pulso vermelho = pedindo atenção (piscando). Nome do app na dica ao passar o mouse.
