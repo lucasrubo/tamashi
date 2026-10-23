@@ -1,4 +1,5 @@
 import { supabaseEnv, restHeaders } from './supabase';
+import { HTML_LANG, type Lang } from './i18n';
 
 export type Midia = { src: string; kind: 'imagem' | 'video'; legenda: string; item: number | null };
 export type Release = { version: string; notes: string[]; publishedAt: Date; media: Midia[] };
@@ -33,8 +34,8 @@ export function toRelease(row: Row, base = ''): Release {
   return { version: row.version, notes: splitNotes(row.notes ?? ''), publishedAt: new Date(row.published_at), media };
 }
 
-export function formatDate(d: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(d);
+export function formatDate(d: Date, lang: Lang = 'pt'): string {
+  return new Intl.DateTimeFormat(HTML_LANG[lang], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(d);
 }
 
 export async function fetchReleases(fetcher: typeof fetch = fetch): Promise<Release[] | null> {

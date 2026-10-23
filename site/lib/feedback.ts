@@ -1,4 +1,5 @@
 import { supabaseEnv, restHeaders } from './supabase';
+import { localized, type Lang } from './i18n';
 
 export type Vote = -1 | 0 | 1;
 export type FeedbackItem = {
@@ -24,13 +25,19 @@ export const isVoterId = (v: string | undefined): v is string => !!v && UUID.tes
 
 export type Stage = { label: string; tone: 'done' | 'doing' | 'waiting' | 'no' };
 
+const STAGE = localized({
+  pt: { doneIn: (v: string) => `Incluído na v${v}`, done: 'Incluído', doing: 'Em andamento', no: 'Não vai entrar', waiting: 'Em análise' },
+  en: { doneIn: (v: string) => `Shipped in v${v}`, done: 'Shipped', doing: 'In progress', no: 'Won\u2019t be added', waiting: 'Under review' },
+});
+
 // O status interno vira algo que a comunidade entende.
-export function stageOf(status: string, fixedIn: string): Stage {
+export function stageOf(status: string, fixedIn: string, lang: Lang = 'pt'): Stage {
+  const t = STAGE[lang];
   switch (status) {
-    case 'resolvido': return { label: fixedIn ? `Incluído na v${fixedIn.replace(/^v/i, '')}` : 'Incluído', tone: 'done' };
-    case 'em andamento': return { label: 'Em andamento', tone: 'doing' };
-    case 'rejeitado': return { label: 'Não vai entrar', tone: 'no' };
-    default: return { label: 'Em análise', tone: 'waiting' };
+    case 'resolvido': return { label: fixedIn ? t.doneIn(fixedIn.replace(/^v/i, '')) : t.done, tone: 'done' };
+    case 'em andamento': return { label: t.doing, tone: 'doing' };
+    case 'rejeitado': return { label: t.no, tone: 'no' };
+    default: return { label: t.waiting, tone: 'waiting' };
   }
 }
 

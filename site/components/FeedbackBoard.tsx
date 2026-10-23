@@ -3,14 +3,24 @@ import { useState, useTransition } from 'react';
 import { voteFeedback } from '@/app/actions';
 import { applyVote, stageOf, type FeedbackItem, type Stage, type Vote } from '@/lib/feedback';
 import { formatDate } from '@/lib/releases';
+import { useLang } from '@/lib/i18n-client';
+import { localized, type Lang } from '@/lib/i18n';
 
 type Filter = 'todos' | 'ideia' | 'bug' | 'incluidos';
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'ideia', label: 'Ideias' },
-  { id: 'bug', label: 'Bugs' },
-  { id: 'incluidos', label: 'Já incluídos' },
-];
+const FILTERS: Filter[] = ['todos', 'ideia', 'bug', 'incluidos'];
+
+const T = localized({
+  pt: {
+    filters: { todos: 'Todos', ideia: 'Ideias', bug: 'Bugs', incluidos: 'Já incluídos' } as Record<Filter, string>,
+    filter: 'Filtrar', bug: 'Bug', idea: 'Ideia', vote: 'Votar', up: 'Curtir', down: 'Não curtir',
+    voteError: 'Não deu para registrar o voto. Tenta de novo?', empty: 'Nada por aqui ainda.',
+  },
+  en: {
+    filters: { todos: 'All', ideia: 'Ideas', bug: 'Bugs', incluidos: 'Already shipped' },
+    filter: 'Filter', bug: 'Bug', idea: 'Idea', vote: 'Vote', up: 'Upvote', down: 'Downvote',
+    voteError: 'Couldn\u2019t record your vote. Try again?', empty: 'Nothing here yet.',
+  },
+});
 
 const TONE: Record<Stage['tone'], string> = {
   done: 'bg-accent/18 text-accent',
@@ -28,8 +38,9 @@ function Thumb({ down }: { down?: boolean }) {
   );
 }
 
-function Card({ item, onVote }: { item: FeedbackItem; onVote: (v: Vote) => void }) {
-  const stage = stageOf(item.status, item.fixedIn);
+function Card({ item, onVote, lang }: { item: FeedbackItem; onVote: (v: Vote) => void; lang: Lang }) {
+  const t = T[lang];
+  const stage = stageOf(item.status, item.fixedIn, lang);
   const btn = (on: boolean) =>
     `flex items-center gap-1.5 rounded-full px-3 py-1.5 text-small tabular-nums transition-colors ${on ? 'bg-accent text-bg' : 'text-muted hover:bg-fg/6 hover:text-fg'}`;
 
@@ -38,18 +49,18 @@ function Card({ item, onVote }: { item: FeedbackItem; onVote: (v: Vote) => void 
       <article className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-caption">
-            <span className="font-medium uppercase tracking-wide text-muted">{item.kind === 'bug' ? 'Bug' : 'Ideia'}</span>
+            <span className="font-medium uppercase tracking-wide text-muted">{item.kind === 'bug' ? t.bug : t.idea}</span>
             <span className={`rounded-full px-2.5 py-0.5 font-medium ${TONE[stage.tone]}`}>{stage.label}</span>
-            <time className="text-muted" dateTime={item.createdAt.toISOString()}>{formatDate(item.createdAt)}</time>
+            <time className="text-muted" dateTime={item.createdAt.toISOString()}>{formatDate(item.createdAt, lang)}</time>
           </div>
           <p className="mt-2 whitespace-pre-line break-words">{item.title}</p>
         </div>
-        <div className="flex shrink-0 gap-1" role="group" aria-label="Votar">
-          <button type="button" aria-pressed={item.myVote === 1} aria-label={`Curtir (${item.ups})`}
+        <div className="flex shrink-0 gap-1" role="group" aria-label={t.vote}>
+          <button type="button" aria-pressed={item.myVote === 1} aria-label={`${t.up} (${item.ups})`}
             onClick={() => onVote(item.myVote === 1 ? 0 : 1)} className={btn(item.myVote === 1)}>
             <Thumb /> {item.ups}
           </button>
-          <button type="button" aria-pressed={item.myVote === -1} aria-label={`Não curtir (${item.downs})`}
+          <button type="button" aria-pressed={item.myVote === -1} aria-label={`${t.down} (${item.downs})`}
             onClick={() => onVote(item.myVote === -1 ? 0 : -1)} className={btn(item.myVote === -1)}>
             <Thumb down /> {item.downs}
           </button>
@@ -60,6 +71,8 @@ function Card({ item, onVote }: { item: FeedbackItem; onVote: (v: Vote) => void 
 }
 
 export function FeedbackBoard({ items: initial }: { items: FeedbackItem[] }) {
+  const lang = useLang();
+  const t = T[lang];
   const [items, setItems] = useState(initial);
   const [filter, setFilter] = useState<Filter>('todos');
   const [error, setError] = useState('');
@@ -72,7 +85,7 @@ export function FeedbackBoard({ items: initial }: { items: FeedbackItem[] }) {
     startTransition(async () => {
       if (await voteFeedback(item.id, next)) return;
       setItems((xs) => xs.map((x) => (x.id === item.id ? item : x)));
-      setError('Não deu para registrar o voto. Tenta de novo?');
+      setError(t.voteError);
     });
   };
 
@@ -82,20 +95,20 @@ export function FeedbackBoard({ items: initial }: { items: FeedbackItem[] }) {
 
   return (
     <section className="mt-block max-w-text">
-      <div role="tablist" aria-label="Filtrar" className="flex flex-wrap gap-1.5 text-small">
+      <div role="tablist" aria-label={t.filter} className="flex flex-wrap gap-1.5 text-small">
         {FILTERS.map((f) => (
-          <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)}
-            className={`rounded-full px-3 py-1 transition-colors ${filter === f.id ? 'bg-accent/18 font-semibold text-accent' : 'text-muted hover:bg-fg/6 hover:text-fg'}`}>
-            {f.label}
+          <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
+            className={`rounded-full px-3 py-1 transition-colors ${filter === f ? 'bg-accent/18 font-semibold text-accent' : 'text-muted hover:bg-fg/6 hover:text-fg'}`}>
+            {t.filters[f]}
           </button>
         ))}
       </div>
       <p aria-live="polite" className="mt-3 min-h-5 text-small text-danger">{error}</p>
       {shown.length === 0 ? (
-        <p className="border-t border-line pt-6 text-muted">Nada por aqui ainda.</p>
+        <p className="border-t border-line pt-6 text-muted">{t.empty}</p>
       ) : (
         <ul className="mt-2">
-          {shown.map((x) => <Card key={x.id} item={x} onVote={(v) => vote(x, v)} />)}
+          {shown.map((x) => <Card key={x.id} item={x} lang={lang} onVote={(v) => vote(x, v)} />)}
         </ul>
       )}
     </section>

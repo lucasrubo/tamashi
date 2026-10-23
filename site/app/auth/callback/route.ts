@@ -5,6 +5,8 @@ import { createClient } from '@/lib/auth/server';
 import { safeNext } from '@/lib/auth/paths';
 import { INVITE_COOKIE, isInviteCode } from '@/lib/auth/invite';
 import { vinculoPath } from '@/lib/auth/identities';
+import { splitLang, withLang } from '@/lib/i18n';
+import { requestLang } from '@/lib/i18n-request';
 
 const EMAIL_OTP_TYPES = ['email', 'magiclink', 'signup'];
 
@@ -12,14 +14,18 @@ const EMAIL_OTP_TYPES = ['email', 'magiclink', 'signup'];
 // aplica o convite guardado e manda para a conta (ou para onde ia).
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
+  // O idioma vem do caminho de volta (/en/...); sem ele, da escolha da pessoa.
+  const voltarBruto = url.searchParams.get('voltar');
+  const lang = voltarBruto && safeNext(voltarBruto, '') ? splitLang(safeNext(voltarBruto)).lang : await requestLang();
+  const conta = withLang('/conta', lang);
   const to = (path: string) => {
     const target = new URL(path, url.origin);
-    return NextResponse.redirect(target.origin === url.origin ? target : new URL('/conta', url.origin));
+    return NextResponse.redirect(target.origin === url.origin ? target : new URL(conta, url.origin));
   };
 
   // Conectando Google/Discord a uma conta já logada: erro volta para /conta, não para /entrar.
-  const vinculando = safeNext(url.searchParams.get('voltar')).startsWith('/conta?vinculo=');
-  const falha = (codigo: string) => to(vinculando ? vinculoPath(codigo) : `/entrar?erro=${encodeURIComponent(codigo)}`);
+  const vinculando = splitLang(safeNext(voltarBruto, conta)).path.startsWith('/conta?vinculo=');
+  const falha = (codigo: string) => to(vinculando ? vinculoPath(codigo, lang) : withLang(`/entrar?erro=${encodeURIComponent(codigo)}`, lang));
 
   const erro = url.searchParams.get('error_code') ?? url.searchParams.get('error');
   const code = url.searchParams.get('code');
@@ -59,12 +65,12 @@ export async function GET(request: NextRequest) {
 
   // Primeiro acesso: perfil criado agora há pouco.
   const novo = Date.now() - new Date(user.created_at).getTime() < 5 * 60 * 1000;
-  const voltar = safeNext(url.searchParams.get('voltar'));
+  const voltar = safeNext(voltarBruto, conta);
   const params = new URLSearchParams();
   if (novo) params.set('bemvindo', '1');
   if (resgate) params.set('convite', resgate);
   // Entrando pelo app: volta direto para devolver o login a ele.
-  const doApp = voltar.startsWith('/app/conectar');
-  const destino = (novo || resgate) && !doApp ? `/conta?${params}` : voltar;
+  const doApp = splitLang(voltar).path.startsWith('/app/conectar');
+  const destino = (novo || resgate) && !doApp ? withLang(`/conta?${params}`, lang) : voltar;
   return to(destino);
 }

@@ -1,11 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { THEMES, DEFAULT_THEME, type ThemeName } from '@/lib/tokens';
-import { JEITO } from '@/content/home';
+import { HOME } from '@/content/home';
+import type { Lang } from '@/lib/i18n';
 
 // As cinco cores do app. Escolher uma troca o data-theme da página, como a Config faz na ilha.
 // Não fica gravado: é para experimentar, a página volta ao branco na próxima visita.
-export function CorDestaque() {
+export function CorDestaque({ lang }: { lang: Lang }) {
+  const { JEITO } = HOME[lang];
   // Na primeira carga o layout vem no padrão; voltando à home pelo menu, a cor escolhida continua.
   const [atual, setAtual] = useState<ThemeName>(() => {
     const t = typeof document === 'undefined' ? null : document.documentElement.getAttribute('data-theme');

@@ -2,7 +2,8 @@
 import { motion } from 'motion/react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { SPRING } from '@/lib/tokens';
-import { VIVA, type Momento } from '@/content/home';
+import { HOME, type Momento } from '@/content/home';
+import type { Lang } from '@/lib/i18n';
 
 const CLAUDE = '#d97757';
 const PRONTO = '#88e7c0';
@@ -28,7 +29,7 @@ function Onda() {
 
 const PILULA = 'flex items-center gap-2.5 bg-island px-4 shadow-island ring-1 ring-island-edge ring-inset';
 
-function Pilula({ m }: { m: Momento }) {
+function Pilula({ m, permitir, negar }: { m: Momento; permitir: string; negar: string }) {
   switch (m.tipo) {
     case 'trabalhando':
       return (
@@ -43,8 +44,8 @@ function Pilula({ m }: { m: Momento }) {
         <div className={`${PILULA} flex-col items-stretch gap-3 rounded-island py-3.5`}>
           <div className="flex items-center gap-2.5"><Claude /><span className="text-small">{m.texto}</span></div>
           <div className="flex gap-2">
-            <span className="rounded-full bg-accent px-3 py-1 text-caption font-medium text-bg">{VIVA.permitir}</span>
-            <span className="rounded-full bg-island-tile px-3 py-1 text-caption text-muted">{VIVA.negar}</span>
+            <span className="rounded-full bg-accent px-3 py-1 text-caption font-medium text-bg">{permitir}</span>
+            <span className="rounded-full bg-island-tile px-3 py-1 text-caption text-muted">{negar}</span>
           </div>
         </div>
       );
@@ -81,7 +82,8 @@ function Pilula({ m }: { m: Momento }) {
 
 // Um dia na ilha: cada momento entra no seu tempo quando a seção aparece. É a única animação de
 // entrada da home; com movimento reduzido, aparece tudo de uma vez.
-export function DiaDaIlha() {
+export function DiaDaIlha({ lang }: { lang: Lang }) {
+  const { VIVA } = HOME[lang];
   const reduced = useReducedMotionSafe();
   return (
     <ol aria-hidden className="relative grid gap-5 before:absolute before:top-2 before:bottom-2 before:left-[3.225rem] before:w-px before:bg-line">
@@ -96,7 +98,7 @@ export function DiaDaIlha() {
         >
           <span className="pt-2 text-caption text-muted tabular-nums">{m.hora}</span>
           <div className="max-w-full min-w-0 justify-self-start">
-            <Pilula m={m} />
+            <Pilula m={m} permitir={VIVA.permitir} negar={VIVA.negar} />
           </div>
         </motion.li>
       ))}

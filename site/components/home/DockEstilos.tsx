@@ -1,4 +1,5 @@
-import { JEITO, type EstiloDock } from '@/content/home';
+import { HOME, type EstiloDock } from '@/content/home';
+import type { Lang } from '@/lib/i18n';
 
 // Papéis de parede suaves, um por miniatura, para o estilo da dock aparecer contra fundos diferentes.
 const FUNDOS = [
@@ -45,7 +46,8 @@ function Dock({ d }: { d: EstiloDock }) {
 
 // Seis miniaturas de área de trabalho, cada uma com a ilha no topo e uma dock de outro jeito.
 // Ilustração: as docks ainda não existem no app, então nada aqui finge ser print.
-export function DockEstilos() {
+export function DockEstilos({ lang }: { lang: Lang }) {
+  const { JEITO } = HOME[lang];
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3 lg:gap-x-6">
       {JEITO.docks.map((d, i) => (

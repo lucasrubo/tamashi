@@ -1,8 +1,10 @@
-import { JEITO } from '@/content/home';
+import { HOME } from '@/content/home';
+import type { Lang } from '@/lib/i18n';
 
 // A tela "Organizar widgets" em miniatura: o mapa da tela em cima, a lista embaixo, e a Notas no meio
 // do arraste para a borda direita (a zona válida acende). Ilustração da tela que vem por aí.
-export function OrganizarWidgets() {
+export function OrganizarWidgets({ lang }: { lang: Lang }) {
+  const { JEITO } = HOME[lang];
   return (
     <div aria-hidden className="rounded-island bg-island p-4 shadow-island ring-1 ring-island-edge ring-inset">
       <div className="relative aspect-[16/8] rounded-tile bg-surface ring-1 ring-line">

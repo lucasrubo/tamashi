@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { mediaFor, type TakeId } from '@/lib/media';
+import { useLang } from '@/lib/i18n-client';
 
 // priority (hero): toca sozinho em loop. Os demais começam parados na capa com um
 // botão de play: a ilha recolhida quase não mexe, e tocar sozinho parecia imagem parada.
@@ -19,7 +20,8 @@ function subscribeNarrow(onChange: () => void) {
 
 // narrow: outra versão para telas estreitas (o filme do hero em 4:5, de site/videos).
 export function DemoVideo({ take, fallback, priority = false, narrow, className = 'aspect-video w-full rounded-island bg-surface object-cover' }: { take: TakeId; fallback: ReactNode; priority?: boolean; narrow?: Variant; className?: string }) {
-  const media = mediaFor(take);
+  const lang = useLang();
+  const media = mediaFor(take, lang);
   const reduced = useReducedMotionSafe();
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -86,7 +88,7 @@ export function DemoVideo({ take, fallback, priority = false, narrow, className 
         <button
           type="button"
           onClick={toggle}
-          aria-label={`Tocar: ${media.alt}`}
+          aria-label={`${lang === 'en' ? 'Play' : 'Tocar'}: ${media.alt}`}
           className="absolute inset-0 m-auto flex size-16 items-center justify-center rounded-full bg-fg/90 text-bg shadow-lg transition-transform group-hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
           <svg viewBox="0 0 24 24" aria-hidden className="ml-1 size-7 fill-current"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>

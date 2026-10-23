@@ -1,8 +1,10 @@
 import { FAQ } from '@/content/faq';
 import { RECURSOS } from '@/content/recursos';
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
+import { HTML_LANG, withLang, type Lang } from '@/lib/i18n';
+import { DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl } from '@/lib/site';
 
-export function homeStructuredData(latestVersion?: string) {
+export function homeStructuredData(lang: Lang, latestVersion?: string) {
+  const url = absoluteUrl(withLang('/', lang));
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -11,27 +13,28 @@ export function homeStructuredData(latestVersion?: string) {
         '@id': `${SITE_URL}/#site`,
         url: SITE_URL,
         name: SITE_NAME,
-        inLanguage: 'pt-BR',
-        description: SITE_DESCRIPTION,
+        inLanguage: ['pt-BR', 'en'],
+        description: DESCRIPTION[lang],
       },
       {
         '@type': 'SoftwareApplication',
         '@id': `${SITE_URL}/#app`,
         name: SITE_NAME,
-        url: SITE_URL,
-        description: SITE_DESCRIPTION,
+        url,
+        description: DESCRIPTION[lang],
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'Windows 11',
-        inLanguage: 'pt-BR',
+        inLanguage: HTML_LANG[lang],
         image: `${SITE_URL}/media/hero.jpg`,
         screenshot: `${SITE_URL}/media/hero.jpg`,
         ...(latestVersion ? { softwareVersion: latestVersion } : {}),
-        featureList: RECURSOS.map((r) => r.title),
+        featureList: RECURSOS[lang].map((r) => r.title),
       },
       {
         '@type': 'FAQPage',
-        '@id': `${SITE_URL}/#faq`,
-        mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+        '@id': `${url}#faq`,
+        inLanguage: HTML_LANG[lang],
+        mainEntity: FAQ[lang].map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
       },
     ],
   };

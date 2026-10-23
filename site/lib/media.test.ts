@@ -4,13 +4,13 @@ import takes from '../media-src/takes.json';
 
 describe('mediaFor', () => {
   it('take pronto → caminhos webm/mp4/poster', () => {
-    (MEDIA as Record<TakeId, { ready: boolean; alt: string }>).hero.ready = true;
+    (MEDIA as Record<TakeId, { ready: boolean }>).hero.ready = true;
     expect(mediaFor('hero')).toEqual({
-      webm: '/media/hero.webm', mp4: '/media/hero.mp4', poster: '/media/hero.jpg', alt: MEDIA.hero.alt,
+      webm: '/media/hero.webm', mp4: '/media/hero.mp4', poster: '/media/hero.jpg', alt: MEDIA.hero.alt.pt,
     });
   });
   it('take ainda não gravado → null (página usa a animação)', () => {
-    const m = MEDIA as Record<TakeId, { ready: boolean; alt: string }>;
+    const m = MEDIA as Record<TakeId, { ready: boolean }>;
     m['atalho-alt'].ready = false;
     expect(mediaFor('atalho-alt')).toBeNull();
     m['atalho-alt'].ready = true;

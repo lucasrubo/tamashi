@@ -1,6 +1,9 @@
 import { signInWithProvider } from '@/app/auth/actions';
 import { PROVIDERS, PROVIDER_LABEL } from '@/lib/auth/identities';
 import { ProviderIcon } from './ProviderIcon';
+import { getLang } from '@/lib/i18n-server';
+
+const CONTINUAR = { pt: 'Continuar com', en: 'Continue with' };
 
 type Props = { convite?: string; voltar?: string; stacked?: boolean; icones?: boolean };
 
@@ -14,7 +17,8 @@ function Campos({ provider, convite, voltar }: { provider: string; convite?: str
   );
 }
 
-export function AuthButtons({ convite, voltar, stacked = false, icones = false }: Props) {
+export async function AuthButtons({ convite, voltar, stacked = false, icones = false }: Props) {
+  const continuar = CONTINUAR[await getLang()];
   // Só o ícone, redondo, com a altura do campo de e-mail: vai ao lado dele.
   if (icones) {
     return (
@@ -23,7 +27,7 @@ export function AuthButtons({ convite, voltar, stacked = false, icones = false }
           <form key={p} action={signInWithProvider}>
             <Campos provider={p} convite={convite} voltar={voltar} />
             <button
-              type="submit" aria-label={`Continuar com ${PROVIDER_LABEL[p]}`} title={`Continuar com ${PROVIDER_LABEL[p]}`}
+              type="submit" aria-label={`${continuar} ${PROVIDER_LABEL[p]}`} title={`${continuar} ${PROVIDER_LABEL[p]}`}
               className="flex size-12 items-center justify-center rounded-full border border-line bg-surface transition-colors hover:border-accent hover:bg-fg/5"
             >
               <ProviderIcon provider={p} />
@@ -43,7 +47,7 @@ export function AuthButtons({ convite, voltar, stacked = false, icones = false }
             className="flex w-full items-center justify-center gap-2.5 rounded-full border border-line bg-surface px-4 py-2.5 text-small font-medium transition-colors hover:border-accent hover:bg-fg/5"
           >
             <ProviderIcon provider={p} />
-            Continuar com {PROVIDER_LABEL[p]}
+            {continuar} {PROVIDER_LABEL[p]}
           </button>
         </form>
       ))}

@@ -1,9 +1,11 @@
-import { FACIL } from '@/content/home';
+import { HOME } from '@/content/home';
+import type { Lang } from '@/lib/i18n';
 
 const ILHA = 'rounded-island bg-island shadow-island ring-1 ring-island-edge ring-inset';
 
 // A ilha aberta na Pesquisa, com uma busca já digitada. Decorativa: o texto ao lado diz o mesmo.
-export function PesquisaDemo() {
+export function PesquisaDemo({ lang }: { lang: Lang }) {
+  const { FACIL } = HOME[lang];
   return (
     <div aria-hidden className={`${ILHA} p-4`}>
       <div className="flex items-center gap-3 rounded-tile bg-island-tile px-3.5 py-2.5">
@@ -35,8 +37,8 @@ function Barra({ rotulo, valor }: { rotulo: string; valor: number }) {
   );
 }
 
-export function ControlesDemo() {
-  const c = FACIL.controles;
+export function ControlesDemo({ lang }: { lang: Lang }) {
+  const c = HOME[lang].FACIL.controles;
   return (
     <div aria-hidden className={`${ILHA} grid gap-4 p-5`}>
       <Barra rotulo={c.volume} valor={64} />
