@@ -1,4 +1,5 @@
 'use client';
+import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { useReducedMotionSafe } from '@/lib/useReducedMotionSafe';
 import { SPRING } from '@/lib/tokens';
@@ -27,7 +28,17 @@ function Onda() {
   );
 }
 
-const PILULA = 'flex items-center gap-2.5 bg-island px-4 shadow-island ring-1 ring-island-edge ring-inset';
+// Bolinha da ilha com o número de pendências no canto.
+function Contador({ cor, n, children }: { cor: string; n: number; children: ReactNode }) {
+  return (
+    <span className="relative grid size-7 place-items-center rounded-full bg-island-tile">
+      {children}
+      <span className="absolute -top-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full text-[0.55rem] font-semibold leading-none text-white tabular-nums" style={{ background: cor }}>{n}</span>
+    </span>
+  );
+}
+
+const PILULA ='flex items-center gap-2.5 bg-island px-4 shadow-island ring-1 ring-island-edge ring-inset';
 
 function Pilula({ m, permitir, negar }: { m: Momento; permitir: string; negar: string }) {
   switch (m.tipo) {
@@ -50,16 +61,24 @@ function Pilula({ m, permitir, negar }: { m: Momento; permitir: string; negar: s
         </div>
       );
     case 'notificacao':
+      // Como na ilha: o ícone do app e "App · mensagem" numa linha, e à direita os contadores
+      // do Claude (laranja) e do sino (vermelho).
       return (
-        <div className="flex items-center gap-2">
-          <div className={`${PILULA} h-9 min-w-0 rounded-full`}>
-            <span className="size-2 shrink-0 rounded-full bg-accent" />
-            <span className="truncate text-small">{m.texto}</span>
-          </div>
-          {/* A Tama pulsando na bolha ao lado da ilha. */}
-          <div className="grid size-9 shrink-0 place-items-center rounded-full bg-island ring-1 ring-island-edge ring-inset">
-            <span className="size-3 animate-pulse rounded-full bg-accent" />
-          </div>
+        <div className={`${PILULA} h-9 max-w-[26rem] min-w-0 rounded-full pr-1.5`}>
+          <span className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-[#25d366]">
+            <span className="size-2 rounded-full border-[1.5px] border-white" />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-small">{m.detalhe} · {m.texto}</span>
+          <span className="flex shrink-0 items-center gap-1">
+            <Contador cor="#e8763a" n={2}>
+              <Claude />
+            </Contador>
+            <Contador cor="#e5484d" n={1}>
+              <svg viewBox="0 0 16 16" className="size-3.5 text-fg" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
+                <path d="M4 11V7.5a4 4 0 0 1 8 0V11l1 1H3zM6.8 13.5a1.3 1.3 0 0 0 2.4 0" />
+              </svg>
+            </Contador>
+          </span>
         </div>
       );
     case 'musica':

@@ -63,7 +63,7 @@ export const HOME = localized<HomeTexto>({
       momentos: [
         { hora: '09:12', tipo: 'trabalhando', texto: 'Editando page.tsx', detalhe: '1m 12s' },
         { hora: '09:14', tipo: 'permissao', texto: 'Rodar npm run build?' },
-        { hora: '11:40', tipo: 'notificacao', texto: 'Ana: subi o arquivo da apresentação' },
+        { hora: '11:40', tipo: 'notificacao', texto: 'Ana: subi o arquivo da apresentação', detalhe: 'WhatsApp' },
         { hora: '14:05', tipo: 'musica', texto: 'Tocando agora' },
         { hora: '16:30', tipo: 'pronto', texto: 'Pronto', detalhe: '4m 03s' },
       ],
@@ -148,7 +148,7 @@ export const HOME = localized<HomeTexto>({
       momentos: [
         { hora: '09:12', tipo: 'trabalhando', texto: 'Editing page.tsx', detalhe: '1m 12s' },
         { hora: '09:14', tipo: 'permissao', texto: 'Run npm run build?' },
-        { hora: '11:40', tipo: 'notificacao', texto: 'Ana: uploaded the presentation file' },
+        { hora: '11:40', tipo: 'notificacao', texto: 'Ana: uploaded the presentation file', detalhe: 'WhatsApp' },
         { hora: '14:05', tipo: 'musica', texto: 'Now playing' },
         { hora: '16:30', tipo: 'pronto', texto: 'Done', detalhe: '4m 03s' },
       ],
