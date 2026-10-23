@@ -175,7 +175,12 @@ Window {
     // aberta pelo mouse, o cursor dentro da janela (o vão da solta e a faixa
     // contam).
     property bool near: false
-    readonly property bool hovered: hoverZone.hovered || near
+    // Escondida: o cursor na faixa, conferido pela posição. A faixa fica na
+    // moldura, que a janela da ilha também pega; com a ilha por cima (abriu
+    // pelo teclado, saiu de tela cheia) o hover da janela nunca chegava e a
+    // dock só voltava pelo Win.
+    property bool edgeNear: false
+    readonly property bool hovered: hoverZone.hovered || near || edgeNear
     // A ilha desta tela aberta pelo teclado (Win, atalho, Win+Tab/Alt+Tab):
     // a dock escondida aparece junto até a ilha recolher. O count das janelas
     // refaz a busca quando uma ilha entra ou sai.
@@ -191,7 +196,25 @@ Window {
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
-    onRevealedChanged: if (!revealed) near = false
+    onRevealedChanged: {
+        if (!revealed) {
+            near = false
+        } else {
+            edgeNear = false
+            // Trazida pelo mouse: na frente da ilha (e das outras janelas no topo).
+            Docks.raiseWindows()
+        }
+    }
+    Timer {
+        interval: 100
+        repeat: true
+        running: root.hides && !root.revealed && root.visible
+        onRunningChanged: if (!running) root.edgeNear = false
+        onTriggered: {
+            const c = Shell.cursorIn(root), s = root.stripRect
+            root.edgeNear = c.x >= s.x && c.y >= s.y && c.x < s.x + s.width && c.y < s.y + s.height
+        }
+    }
 
     HoverHandler {
         id: hoverZone

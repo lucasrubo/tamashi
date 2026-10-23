@@ -50,16 +50,17 @@ Window {
     function removeZone(z) { zones = zones.filter(x => x !== z) }
 
     function zoneAt(p) {
-        // As de cima (docks, nova dock) primeiro.
-        for (let i = zones.length - 1; i >= 0; --i) {
-            const z = zones[i]
+        // Docks (e nova dock) ganham sempre: a barra delas fica dentro do
+        // lugar da borda, e esse lugar coberto pela dock recusa o widget. A
+        // ordem da lista não serve (as zonas se registram de novo quando os
+        // modelos mudam).
+        const under = zones.filter(z => {
             if (!z || !z.visible || !z.zoneEnabled)
-                continue
+                return false
             const q = z.mapFromItem(frame, p.x, p.y)
-            if (q.x >= 0 && q.y >= 0 && q.x <= z.width && q.y <= z.height)
-                return z
-        }
-        return null
+            return q.x >= 0 && q.y >= 0 && q.x <= z.width && q.y <= z.height
+        })
+        return under.find(z => z.dock || z.newDock) || under.find(z => !z.blocked) || under[under.length - 1] || null
     }
     function beginDrag(id, fromMap, p) {
         if (!WidgetRegistry.movable(id))
