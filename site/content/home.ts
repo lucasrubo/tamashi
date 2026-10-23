@@ -6,6 +6,10 @@ import { localized } from '@/lib/i18n';
 export type Momento = { hora: string; tipo: 'trabalhando' | 'permissao' | 'notificacao' | 'musica' | 'pronto'; texto: string; detalhe?: string };
 export type EstiloDock = { nome: string; estilo: 'vidro' | 'escura' | 'clara' | 'moldura'; forma: 'pilula' | 'inteira'; borda: 'baixo' | 'esquerda' };
 
+// Os ícones desenhados no mockup da Pesquisa e dos Controles (components/home/FacilDemos).
+export type AppIcone = 'code' | 'whatsapp' | 'discord' | 'claude' | 'spotify' | 'remoto';
+export type Bloco = { nome: string; icone: 'ethernet' | 'bluetooth' | 'som' | 'aviao' | 'energia' | 'noturna' | 'acessibilidade' | 'legendas'; ligado?: boolean; menu?: boolean; mais?: boolean };
+
 type Ponto = { titulo: string; texto: string };
 type Cores = { branco: string; vermelho: string; azul: string; roxo: string; verde: string };
 
@@ -15,10 +19,10 @@ export type HomeTexto = {
     titulo: { antes: string; tecla: string; depois: string };
     texto: string;
     busca: string;
-    resultados: { nome: string; onde: string }[];
+    resultados: { nome: string; onde: string; app: AppIcone }[];
     controlesTitulo: string;
     controlesTexto: string;
-    controles: { volume: string; brilho: string; bluetooth: string; wifi: string };
+    controles: { blocos: Bloco[]; mais: string };
     link: string;
   };
   JEITO: {
@@ -70,15 +74,30 @@ export const HOME = localized<HomeTexto>({
       // O título leva a tecla Win desenhada no meio.
       titulo: { antes: 'Aperte', tecla: 'Win', depois: 'e digite' },
       texto: 'Apps, arquivos, janelas abertas e páginas de Configurações numa busca só, usando o índice do Windows.',
-      busca: 'vsc',
+      busca: 'Pesquisar apps, fazer uma conta ou buscar na web',
       resultados: [
-        { nome: 'Visual Studio Code', onde: 'App' },
-        { nome: 'vscode-atalhos.md', onde: 'Documentos' },
-        { nome: 'Pesquisar “vsc” na web', onde: 'Web' },
+        { nome: 'Visual Studio Code — page.tsx', onde: 'Aberta · Code', app: 'code' },
+        { nome: 'WhatsApp', onde: 'Aberta · WhatsApp', app: 'whatsapp' },
+        { nome: '#geral | Tamashi - Discord', onde: 'Aberta · Discord', app: 'discord' },
+        { nome: 'Claude', onde: 'Recente · App', app: 'claude' },
+        { nome: 'Spotify', onde: 'Recente · App', app: 'spotify' },
+        { nome: 'Conexão de Área de Trabalho Remota', onde: 'Recente · App', app: 'remoto' },
       ],
       controlesTitulo: 'Controles na mão',
       controlesTexto: 'Som, brilho, Bluetooth e Wi-Fi sem abrir as Configurações.',
-      controles: { volume: 'Volume', brilho: 'Brilho', bluetooth: 'Fones WH-1000', wifi: 'Casa 5G' },
+      controles: {
+        blocos: [
+          { nome: 'Ethernet', icone: 'ethernet', ligado: true, menu: true },
+          { nome: 'Bluetooth', icone: 'bluetooth', ligado: true, menu: true },
+          { nome: 'Som', icone: 'som', ligado: true, menu: true },
+          { nome: 'Modo avião', icone: 'aviao' },
+          { nome: 'Economia de energia', icone: 'energia', mais: true },
+          { nome: 'Luz noturna', icone: 'noturna', mais: true },
+          { nome: 'Acessibilidade', icone: 'acessibilidade', mais: true },
+          { nome: 'Legendas ao vivo', icone: 'legendas' },
+        ],
+        mais: 'Mais em Configurações rápidas',
+      },
       link: 'Ver todos os recursos',
     },
     JEITO: {
@@ -139,15 +158,30 @@ export const HOME = localized<HomeTexto>({
     FACIL: {
       titulo: { antes: 'Press', tecla: 'Win', depois: 'and type' },
       texto: 'Apps, files, open windows and Settings pages in a single search, using the Windows index.',
-      busca: 'vsc',
+      busca: 'Search apps, do math or search the web',
       resultados: [
-        { nome: 'Visual Studio Code', onde: 'App' },
-        { nome: 'vscode-shortcuts.md', onde: 'Documents' },
-        { nome: 'Search “vsc” on the web', onde: 'Web' },
+        { nome: 'Visual Studio Code — page.tsx', onde: 'Open · Code', app: 'code' },
+        { nome: 'WhatsApp', onde: 'Open · WhatsApp', app: 'whatsapp' },
+        { nome: '#general | Tamashi - Discord', onde: 'Open · Discord', app: 'discord' },
+        { nome: 'Claude', onde: 'Recent · App', app: 'claude' },
+        { nome: 'Spotify', onde: 'Recent · App', app: 'spotify' },
+        { nome: 'Remote Desktop Connection', onde: 'Recent · App', app: 'remoto' },
       ],
       controlesTitulo: 'Controls at hand',
       controlesTexto: 'Sound, brightness, Bluetooth and Wi-Fi without opening Settings.',
-      controles: { volume: 'Volume', brilho: 'Brightness', bluetooth: 'WH-1000 headphones', wifi: 'Home 5G' },
+      controles: {
+        blocos: [
+          { nome: 'Ethernet', icone: 'ethernet', ligado: true, menu: true },
+          { nome: 'Bluetooth', icone: 'bluetooth', ligado: true, menu: true },
+          { nome: 'Sound', icone: 'som', ligado: true, menu: true },
+          { nome: 'Airplane mode', icone: 'aviao' },
+          { nome: 'Energy saver', icone: 'energia', mais: true },
+          { nome: 'Night light', icone: 'noturna', mais: true },
+          { nome: 'Accessibility', icone: 'acessibilidade', mais: true },
+          { nome: 'Live captions', icone: 'legendas' },
+        ],
+        mais: 'More in Quick Settings',
+      },
       link: 'See all features',
     },
     JEITO: {
