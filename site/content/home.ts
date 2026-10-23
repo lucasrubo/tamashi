@@ -58,7 +58,7 @@ export const HOME = localized<HomeTexto>({
       pontos: [
         { titulo: 'O Claude na ilha', texto: 'Veja o que ele está fazendo e responda pedidos de permissão num clique.' },
         { titulo: 'Notificações', texto: 'As do Windows chegam numa linha, e o sino guarda a lista.' },
-        { titulo: 'Som na pílula', texto: 'Com música tocando, uma linha fininha ondula acima da hora.' },
+        { titulo: 'Som na bolha', texto: 'Com música tocando, uma ondinha aparece na bolha ao lado da ilha.' },
       ],
       momentos: [
         { hora: '09:12', tipo: 'trabalhando', texto: 'Editando page.tsx', detalhe: '1m 12s' },
@@ -143,7 +143,7 @@ export const HOME = localized<HomeTexto>({
       pontos: [
         { titulo: 'Claude on the island', texto: 'See what it’s doing and answer permission requests in one click.' },
         { titulo: 'Notifications', texto: 'Windows notifications arrive in a single line, and the bell keeps the list.' },
-        { titulo: 'Sound in the pill', texto: 'When music is playing, a thin line ripples above the clock.' },
+        { titulo: 'Sound in the bubble', texto: 'When music is playing, a little wave shows up in the bubble next to the island.' },
       ],
       momentos: [
         { hora: '09:12', tipo: 'trabalhando', texto: 'Editing page.tsx', detalhe: '1m 12s' },

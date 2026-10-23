@@ -22,8 +22,14 @@ function Claude({ gira }: { gira?: boolean }) {
 
 function Onda() {
   return (
-    <svg viewBox="0 0 120 12" className="h-1.5 w-12 text-accent" fill="none" preserveAspectRatio="none">
-      <path d="M0 6 Q5 1 10 6 T20 6 T30 6 Q35 0 40 6 T50 6 T60 6 Q65 2 70 6 T80 6 T90 6 Q95 1 100 6 T110 6 T120 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    <svg viewBox="0 0 24 12" className="h-3 w-6" fill="none">
+      <defs>
+        <linearGradient id="onda-som" x1="0" x2="1">
+          <stop offset="0" stopColor="#4f7bff" />
+          <stop offset="1" stopColor="#b07cff" />
+        </linearGradient>
+      </defs>
+      <path d="M1 6c2-4 4-4 5.5 0s3.5 4 5.5 0 3.5-4 5.5 0 3.5 4 5.5 0" stroke="url(#onda-som)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -83,10 +89,12 @@ function Pilula({ m, permitir, negar }: { m: Momento; permitir: string; negar: s
       );
     case 'musica':
       return (
-        // A ilha recolhida com música: a hora e, logo acima dela, a linha fininha ondulando.
-        <div className={`${PILULA} h-11 flex-col justify-center gap-1 rounded-full px-6`}>
+        // Como na ilha: a bolha ao lado dela, com o Claude e a ondinha do som tocando.
+        <div className="flex h-9 items-center gap-1.5 rounded-full bg-island py-1 pr-3 pl-1 shadow-island ring-1 ring-island-edge ring-inset">
+          <Contador cor="#e8763a" n={2}>
+            <Claude />
+          </Contador>
           <Onda />
-          <span className="text-caption leading-none tabular-nums">12:34</span>
         </div>
       );
     case 'pronto':
