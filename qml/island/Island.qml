@@ -459,6 +459,11 @@ Item {
             collapseRequested()
     }
 
+    function taskViewCancel() {
+        if (taskView)
+            collapseRequested()
+    }
+
     // Win+K: abre direto na Pesquisa; de novo, fecha.
     function toggleSearch() {
         if (locked) {

@@ -30,11 +30,22 @@ Item {
     readonly property var apps: dock.apps
     readonly property bool dragged: dock.dragItem === tile
     readonly property bool hovered: area.containsMouse
+    // Selecionado no Alt+Tab/Win+Tab das docks: aro, um pouco maior e a dica.
+    readonly property bool picked: dock.taskSelected === index
     // Pontos: um por janela aberta (fixado parado não tem nenhum).
     readonly property int dots: launcher ? 0 : Math.max(1, Math.min(3, windows))
 
     width: dock.vertical ? dock.depth : dock.cell
     height: dock.vertical ? dock.cell : dock.depth
+
+    // Escala por transform (as transições da lista animam o `scale`).
+    transform: Scale {
+        origin.x: tile.width / 2
+        origin.y: tile.height / 2
+        xScale: tile.picked ? 1.08 : 1
+        yScale: xScale
+        Behavior on xScale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    }
 
     // Fundo do bloco: realce do foco, do mouse e do arraste.
     Rectangle {
@@ -47,6 +58,19 @@ Item {
         border.width: tile.dragged ? 1 : 0
         border.color: Qt.alpha(tile.dock.accent, 0.8)
         Behavior on color { ColorAnimation { duration: 120 } }
+    }
+    // Aro da seleção do Alt+Tab/Win+Tab.
+    Rectangle {
+        anchors.centerIn: parent
+        width: tile.dock.iconSize + 10
+        height: width
+        radius: 10
+        color: "transparent"
+        border.width: 2
+        border.color: tile.dock.accent
+        opacity: tile.picked ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
     }
     // Pedindo atenção: pisca em vermelho até ganhar o foco.
     Rectangle {
@@ -167,7 +191,8 @@ Item {
     // Nome do app (o título da janela) com o mouse em cima.
     IconTip {
         text: tile.title
-        hovered: area.containsMouse && tile.dock.dragItem === null && !tile.dock.menuOpen
+        hovered: tile.picked || (area.containsMouse && tile.dock.dragItem === null && !tile.dock.menuOpen)
+        delay: tile.picked ? 80 : 450
         above: tile.dock.edge === "bottom"
         tokens: tile.dock.t
     }

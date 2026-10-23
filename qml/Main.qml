@@ -93,6 +93,11 @@ QtObject {
         return out
     }
 
+    // Alt+Tab/Win+Tab com docks: a seleção anda pelas docks (a ilha não abre).
+    property DockTaskView dockTaskView: DockTaskView {
+        family: app
+    }
+
     property Instantiator dockWindows: Instantiator {
         model: app.docks
         // family: as ilhas (soltar a dock em cima da ilha, abrir a Config).

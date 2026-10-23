@@ -80,6 +80,8 @@ public:
     Q_INVOKABLE void launchPin(int pinIndex);
     // Linha com janela aberta (não um fixado parado): o Win+Tab só passa nelas.
     Q_INVOKABLE bool isRunning(int row) const;
+    // Linha em foco (alguma janela dela é a da frente): o seletor da dock começa na seguinte.
+    Q_INVOKABLE bool isActiveRow(int row) const;
     // O que fixar numa bolha da ilha para abrir este app: {target, name}.
     // App da Store pelo AUMID (shell:AppsFolder\...), os outros pelo exe.
     Q_INVOKABLE QVariantMap bubbleTarget(quintptr hwnd);

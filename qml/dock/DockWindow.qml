@@ -186,8 +186,8 @@ Window {
         return !!w && w.keyboardOpen === true
     }
     // Segura à mostra: menus e popover abertos, arraste da dock ou de um
-    // bloco, a ilha aberta pelo teclado.
-    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard
+    // bloco, a ilha aberta pelo teclado, o Alt+Tab/Win+Tab nas docks.
+    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard || taskHeld
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
@@ -346,6 +346,29 @@ Window {
 
     // Apps desta dock (janelas dela e os fixados dela).
     property DockApps apps: DockApps { dock: root.dockId }
+
+    // Alt+Tab/Win+Tab nas docks (DockTaskView, no Main.qml): esta dock entra
+    // se mostra apps e está na tela; as linhas com janela aberta são as que
+    // dá para selecionar. taskSelected: a linha selecionada aqui (-1 nenhuma);
+    // taskHeld: segura a dock à mostra enquanto a seleção anda.
+    readonly property bool taskCapable: showApps && visible
+    property int taskSelected: -1
+    property bool taskHeld: false
+    function taskRows() {
+        const out = []
+        if (!showApps)
+            return out
+        for (let i = 0; i < apps.count; ++i)
+            if (apps.isRunning(i))
+                out.push(i)
+        return out
+    }
+    // A selecionada fora da faixa visível da lista (dock comprida demais): rola até ela.
+    onTaskSelectedChanged: if (taskSelected >= 0 && taskSelected < list.count) list.positionViewAtIndex(taskSelected, ListView.Contain)
+    // Clique na dock no meio da seleção: a seleção sai (o clique faz o dele).
+    PointHandler {
+        onActiveChanged: if (active && root.family && root.family.dockTaskView) root.family.dockTaskView.end()
+    }
 
     // Arraste de um bloco (reordenar) e menu: o DockTile usa daqui.
     property Item dragItem: null

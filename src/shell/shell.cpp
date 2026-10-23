@@ -284,6 +284,8 @@ bool altReallyDown()
 
 // Setas engolidas no Win+Tab (bit por seta), para engolir também o soltar.
 unsigned g_swallowedArrows = 0;
+// Esc engolido no Win+Tab/Alt+Tab (cancelou): engole também o soltar.
+bool g_swallowEsc = false;
 
 // O Win segurado vem só dos eventos que o hook vê, nunca do
 // GetAsyncKeyState: com um app como administrador na frente ele volta zerado
@@ -299,6 +301,7 @@ void resetHeldKeys()
     g_swallowTab = false;
     g_swallowSearchKey = false;
     g_swallowedArrows = 0;
+    g_swallowEsc = false;
     g_shiftDown = false;
 }
 
@@ -370,6 +373,19 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
             g_swallowAltTab = true;
         } else {
             g_swallowAltTab = false;
+        }
+        return 1;
+    }
+
+    // Esc no meio do nosso Alt+Tab ou Win+Tab: cancela a seleção. O Alt/Win
+    // continua contando como nosso: soltar ainda segura a tecla (sem menu do
+    // app nem Iniciar), e o commit que vem depois não acha nada para abrir.
+    if (key->vkCode == VK_ESCAPE && (g_swallowEsc || (down && (g_altTabActive || (g_taskViewActive && g_winDown))))) {
+        if (down) {
+            g_swallowEsc = true;
+            notify(&Shell::taskViewCancel);
+        } else {
+            g_swallowEsc = false;
         }
         return 1;
     }

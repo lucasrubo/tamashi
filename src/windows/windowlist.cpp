@@ -663,6 +663,11 @@ bool WindowList::isRunning(int row) const
     return row >= 0 && row < m_rows.size() && m_rows[row].entry >= 0 && m_rows[row].entry < m_items.size();
 }
 
+bool WindowList::isActiveRow(int row) const
+{
+    return isRunning(row) && data(index(row), ActiveRole).toBool();
+}
+
 QVariant WindowList::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() >= m_rows.size())

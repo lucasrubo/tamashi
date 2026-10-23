@@ -191,9 +191,33 @@ O que cada dock mostra:
 ### A ilha e a aba Apps
 
 - A **aba Apps continua** e mostra **todas** as janelas (de todas as docks), com os fixados de
-  `apps.pinned`. Ela é o seletor do **Win+Tab / Alt+Tab**, que continua funcionando igual.
+  `apps.pinned`. Sem docks (desligadas, ou nenhuma dock que mostre apps na tela) ela é o seletor
+  do **Win+Tab / Alt+Tab**, como antes.
 - Com docks ligadas, o ícone "Apps" **sai da barra de abas da ilha** por padrão (as janelas estão na
-  dock), mas o Win+Tab ainda abre a ilha nela. Quem quiser a aba de volta liga em Config > Ilha.
+  dock). Quem quiser a aba de volta liga em Config > Ilha.
+
+### Win+Tab / Alt+Tab na dock
+
+Com docks ligadas e pelo menos uma dock que mostra apps na tela (sem app em tela cheia na tela
+dela), o Win+Tab e o Alt+Tab andam **pelas docks** e a ilha não abre (`DockTaskView.qml`, um só,
+no `Main.qml`; a `IslandWindow` pergunta `claims()` e sai cedo). Uma ilha que já estava no Win+Tab
+dela termina nela.
+
+- **O que entra:** as docks que mostram apps e estão na tela, na ordem: a das janelas, depois as
+  outras na ordem de `Docks.list`. Em cada uma, as linhas na ordem, só as com janela aberta
+  (fixados parados ficam de fora, como no `AppsTab.runningStep`).
+- **Começo:** a linha aberta seguinte à que está em foco, dando a volta pelas docks (Shift: a
+  anterior). Nada para selecionar: nada acontece.
+- **Andar:** Tab +1, Shift+Tab −1; setas ±1 ao longo da dock (esquerda/direita na horizontal,
+  cima/baixo na vertical; a outra direção também anda um).
+- **Soltar o Alt/Win:** `activateRow` da linha na dock dela, no próximo giro do laço
+  (`Qt.callLater`). A janela já em foco, sozinha no bloco, fica como está (activate a minimizaria).
+- **Visual:** as docks que entram ficam à mostra (`taskHeld` no `held`) e sobem
+  (`Docks.raiseWindows`); o bloco selecionado ganha aro de 2 px em `text.accent` (raio do bloco),
+  escala 1.08 e a dica com o título, animados.
+- **Sair sem abrir:** Esc (o hook engole e manda `Shell.taskViewCancel`; o Alt/Win solto depois
+  continua sem menu do app nem Iniciar), clique fora ou na dock, a ilha abrindo, docks
+  desligadas. Soltar sem nada selecionado só encerra.
 - Pesquisa, bolhas fixadas, alerta de app piscando: sem mudança (usam o `Windows` global).
 - Dock com `widgets`: o botão daquele painel some da ilha, como acontece hoje com os cantos.
 
@@ -244,7 +268,8 @@ escala (solta). Menu aberto, arraste ou popover de widget abertos seguram a dock
 
 - **Win mostra as docks escondidas.** A ilha da tela aberta pelo teclado (Win, atalho) ou no
   Win+Tab/Alt+Tab (`IslandWindow.keyboardOpen`) segura à mostra as docks `autohide`/`maximized`
-  daquela tela até a ilha recolher. Passar o mouse na ilha não mostra.
+  daquela tela até a ilha recolher. Passar o mouse na ilha não mostra. No Win+Tab/Alt+Tab pelas
+  docks, todas as que entram ficam à mostra até soltar.
 - **Traço na borda.** Escondida (conteúdo já fora), a dock desenha um traço curto e redondo no
   meio do trecho dela, dentro da faixa de hover (como o traço do painel recolhido da borda):
   espessura `max(2, min(3, frame.thickness * 0.3))`, 28 px (40 com o mouse), cor
@@ -300,7 +325,7 @@ liga em Config > Docks.
 - Ao iniciar, se o `shell.json` do usuário **existe** e não tem `docks`, é alguém que já usava:
   grava `docks.enabled: false` e, na dock `main`, `pinned` = o `apps.pinned` atual (para quando
   ligar, os fixados já estarem lá). Sem `shell.json` do usuário = instalação nova: nada a gravar.
-- `apps.pinned` continua sendo dos fixados da aba Apps (Win+Tab).
+- `apps.pinned` continua sendo dos fixados da aba Apps (Win+Tab sem docks).
 
 ## Onde mexe no código
 

@@ -86,8 +86,9 @@ public:
 
     // A janela de uma dock entra (on) ou sai da lista que raiseWindows sobe.
     Q_INVOKABLE void registerWindow(QQuickWindow *window, bool on);
-    // Sobe as janelas das docks por cima das ilhas (o Shell chama depois de subir as ilhas).
-    void raiseWindows();
+    // Sobe as janelas das docks por cima das ilhas (o Shell chama depois de subir as ilhas; o
+    // seletor de janelas da dock também, ao começar).
+    Q_INVOKABLE void raiseWindows();
 
     // Chamado pelos hooks de janela: agenda a releitura das maximizadas (debounce).
     void scheduleMaximizedRefresh();

@@ -764,6 +764,12 @@ Window {
     // escondidas desta tela aparecem até ela recolher (DockWindow). Pelo
     // mouse, não.
     readonly property bool keyboardOpen: expanded && (openedByKeyboard || islandItem.taskView)
+    // Win+Tab/Alt+Tab na aba Apps desta ilha (o DockTaskView não toma o lugar dela).
+    readonly property bool taskViewOpen: expanded && islandItem.taskView
+    // Com docks que mostram apps, o Win+Tab/Alt+Tab é delas (DockTaskView): a ilha não abre.
+    function docksTakeTaskView() {
+        return !!family && !!family.dockTaskView && family.dockTaskView.claims()
+    }
     // Ilha aberta (pelo teclado ou pelo mouse) e ainda sem foco: digitar vai
     // para a Pesquisa. Aberta pelo mouse ela fecha quando o mouse sai, então
     // só pega o que é digitado com ela aberta na frente.
@@ -854,11 +860,21 @@ Window {
                 islandItem.toggleSearch()
         }
         function onTaskViewStep(delta) {
+            if (root.docksTakeTaskView())
+                return
             if ((root.expanded && islandItem.taskView) || Shell.isTargetWindow(root))
                 islandItem.taskViewStep(delta)
         }
-        function onTaskViewArrow(dx, dy) { islandItem.taskViewArrow(dx, dy) }
-        function onTaskViewCommit() { islandItem.taskViewCommit() }
+        function onTaskViewArrow(dx, dy) {
+            if (!root.docksTakeTaskView())
+                islandItem.taskViewArrow(dx, dy)
+        }
+        function onTaskViewCommit() {
+            if (!root.docksTakeTaskView())
+                islandItem.taskViewCommit()
+        }
+        // Esc no meio do Win+Tab/Alt+Tab: a ilha recolhe sem abrir nada.
+        function onTaskViewCancel() { islandItem.taskViewCancel() }
         function onAltHeldChanged(held) { root.altHeld = held }
     }
     Connections {
