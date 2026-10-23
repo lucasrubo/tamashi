@@ -19,7 +19,7 @@ namespace {
 
 // Campos que o QML pode trocar com set().
 const QStringList kSettable{"edge", "offset", "attach", "behavior", "style", "shape",
-                            "iconSize", "group", "name", "screen", "pinned"};
+                            "iconSize", "group", "name", "screen", "pinned", "locked", "apps"};
 
 QStringList idsOf(const QVariantList &list)
 {
@@ -87,10 +87,21 @@ Docks::Docks(QObject *parent)
     connect(&m_maxTimer, &QTimer::timeout, this, &Docks::refreshMaximized);
     // Os hooks das maximizadas só existem com docks ligadas e alguma "maximized".
     connect(this, &Docks::changed, this, &Docks::updateHooks);
+    // Painéis da borda num lugar coberto por uma dock entram nela: depois que os trechos
+    // assentam (a dock cresce enquanto os apps chegam) e a cada mudança da config.
+    m_conflictTimer.setSingleShot(true);
+    m_conflictTimer.setInterval(300);
+    connect(&m_conflictTimer, &QTimer::timeout, this, &Docks::resolveSpotConflicts);
+    connect(this, &Docks::spansChanged, &m_conflictTimer, qOverload<>(&QTimer::start));
 
     reload();
-    if (Config *cfg = Config::instance())
+    if (Config *cfg = Config::instance()) {
         connect(cfg, &Config::changed, this, &Docks::reload);
+        connect(cfg, &Config::changed, this, [this] {
+            if (!m_spans.isEmpty())
+                m_conflictTimer.start();
+        });
+    }
 }
 
 Docks::~Docks()
@@ -132,6 +143,8 @@ void Docks::reload()
     m_list = list;
     m_windowsDock = windowsDock;
     emit changed();
+    // Ligar/desligar e a ordem da lista mudam os lugares cobertos.
+    emit spansChanged();
 }
 
 void Docks::writeList(const QVariantList &list)
@@ -171,6 +184,9 @@ void Docks::set(const QString &id, const QString &key, const QVariant &value)
 {
     if (!kSettable.contains(key))
         return;
+    // A dock das janelas sempre mostra os apps (as janelas sem dono moram nela).
+    if (key == u"apps" && id == m_windowsDock && !plain(value).toBool())
+        return;
     QVariantList list = m_list;
     bool found = false;
     for (QVariant &v : list) {
@@ -191,8 +207,22 @@ void Docks::set(const QString &id, const QString &key, const QVariant &value)
 
 void Docks::setWindowsDock(const QString &id)
 {
-    if (idsOf(m_list).contains(id) && id != m_windowsDock)
-        Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("docks.windowsDock"), id);
+    if (!idsOf(m_list).contains(id) || id == m_windowsDock)
+        return;
+    // Uma dock só de widgets que vira a das janelas volta a mostrar os apps.
+    QVariantList list = m_list;
+    bool flipped = false;
+    for (QVariant &v : list) {
+        QVariantMap dock = v.toMap();
+        if (dock.value("id").toString() == id && !dock.value("apps", true).toBool()) {
+            dock.insert("apps", true);
+            v = dock;
+            flipped = true;
+        }
+    }
+    if (flipped)
+        writeList(list);
+    Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("docks.windowsDock"), id);
 }
 
 void Docks::setEnabled(bool on)
@@ -247,6 +277,93 @@ void Docks::setReserve(const QString &dock, const QString &screen, const QString
 int Docks::reserveFor(const QString &screen, const QString &edge) const
 {
     return dockcore::maxReserve(m_reserves.values(), screen, edge);
+}
+
+void Docks::setSpan(const QString &dock, const QString &screen, const QString &edge,
+                    qreal start, qreal end, qreal length)
+{
+    const auto it = m_spans.constFind(dock);
+    if (screen.isEmpty() || length <= 0) {
+        if (it == m_spans.cend())
+            return;
+        m_spans.erase(it);
+    } else {
+        // Px inteiros: meio px de diferença (animação, arredondamento) não refaz nada.
+        const dockcore::Span s{dock, screen, edge, double(qRound(start)), double(qRound(end)), double(qRound(length))};
+        if (it != m_spans.cend() && it->screen == s.screen && it->edge == s.edge && it->start == s.start
+            && it->end == s.end && it->length == s.length)
+            return;
+        m_spans.insert(dock, s);
+    }
+    emit spansChanged();
+}
+
+QList<dockcore::Span> Docks::spans() const
+{
+    // Na ordem da lista (empate em dockAtSpot: a primeira dock); só com docks ligadas.
+    QList<dockcore::Span> out;
+    if (!m_enabled)
+        return out;
+    for (const QString &id : idsOf(m_list)) {
+        const auto it = m_spans.constFind(id);
+        if (it != m_spans.cend())
+            out << *it;
+    }
+    return out;
+}
+
+QStringList Docks::blockedSpots(const QString &screen) const
+{
+    return dockcore::blockedSpots(spans(), screen);
+}
+
+QString Docks::dockAtSpot(const QString &spot, const QString &screen) const
+{
+    return dockcore::dockAtSpot(spans(), spot, screen);
+}
+
+QVariantMap Docks::blocked() const
+{
+    QVariantMap out;
+    const QList<dockcore::Span> all = spans();
+    for (const dockcore::Span &s : all)
+        if (!out.contains(s.screen))
+            out.insert(s.screen, dockcore::blockedSpots(all, s.screen));
+    return out;
+}
+
+void Docks::resolveSpotConflicts()
+{
+    const QList<dockcore::Span> all = spans();
+    if (all.isEmpty())
+        return;
+    const QVariantMap shell = Config::instance()->shell();
+    const QVariantMap screensCfg = shell.value("screens").toMap();
+    const QVariantMap widgets = shell.value("widgets").toMap();
+    const QVariantMap island = shell.value("island").toMap();
+    dockcore::SpotContext ctx;
+    ctx.extend = screensCfg.value("widgets").toString() == u"extend";
+    ctx.islandPrimaryOnly = screensCfg.value("island").toString() == u"primary";
+    if (QScreen *p = QGuiApplication::primaryScreen())
+        ctx.primary = p->name();
+    for (QScreen *s : QGuiApplication::screens())
+        ctx.screens << s->name();
+    ctx.panelScreens = widgets.value("screens").toMap();
+    ctx.islandPosition = island.value("position", island.value("edge", "top")).toString();
+    ctx.off = widgets.value("off").toStringList();
+
+    QStringList stuck;
+    const QList<dockcore::Move> moves = dockcore::spotConflicts(corners(), all, ctx, &stuck);
+    // Só avisa quando muda (isto roda a cada mudança da config).
+    if (stuck != m_stuck) {
+        m_stuck = stuck;
+        for (const QString &p : std::as_const(stuck))
+            qInfo("docks: %s fica num lugar coberto por uma dock (não entra em dock)", qPrintable(p));
+    }
+    for (const dockcore::Move &m : moves) {
+        qInfo("docks: %s estava num lugar coberto pela dock %s: entra nela", qPrintable(m.panel), qPrintable(m.dock));
+        placeWidget(m.panel, m.dock, -1);
+    }
 }
 
 void Docks::scheduleMaximizedRefresh()
