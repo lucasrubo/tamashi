@@ -65,18 +65,23 @@ Window {
     x: spot.x
     y: spot.y
 
-    // Vidro: o desfoque do DWM atrás, no formato do popover.
+    // Vidro: o desfoque do DWM atrás, no formato do popover (janela de fundo
+    // logo abaixo dele, que acompanha posição e tamanho).
     property bool glassApplied: false
     function applyGlass() {
-        if (visible && dock.style === "glass") {
-            glassApplied = Docks.setGlass(pop, true)
-            Docks.setGlassRegion(pop, Qt.rect(0, 0, width, height), t.island.radius, 15)
-        } else if (glassApplied) {
+        if (visible && dock.style === "glass")
+            glassApplied = Docks.setGlass(pop, true, Qt.rect(0, 0, width, height), t.island.radius, 15)
+        else if (glassApplied)
             glassApplied = Docks.setGlass(pop, false)
-        }
     }
-    onWidthChanged: if (glassApplied) Docks.setGlassRegion(pop, Qt.rect(0, 0, width, height), t.island.radius, 15)
-    onHeightChanged: if (glassApplied) Docks.setGlassRegion(pop, Qt.rect(0, 0, width, height), t.island.radius, 15)
+    function queueGlass() {
+        if (glassApplied)
+            Qt.callLater(applyGlass)
+    }
+    onWidthChanged: queueGlass()
+    onHeightChanged: queueGlass()
+    onXChanged: queueGlass()
+    onYChanged: queueGlass()
     onVisibleChanged: {
         Shell.watchPressOutside(pop, visible)
         if (visible) {

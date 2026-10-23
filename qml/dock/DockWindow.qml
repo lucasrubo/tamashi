@@ -166,7 +166,7 @@ Window {
     property bool revealed: false
     // Mouse na dock: o hover da janela (na faixa, quando escondida) ou, já
     // aberta pelo mouse, o cursor dentro da janela (o vão da solta e a faixa
-    // fora do recorte do vidro contam).
+    // contam).
     property bool near: false
     readonly property bool hovered: hoverZone.hovered || near
     // Segura à mostra: menus e popover abertos, arraste da dock ou de um bloco.
@@ -240,49 +240,55 @@ Window {
     }
     // Corpo no recorte (à mostra ou ainda saindo); senão só a faixa.
     readonly property bool solid: shown || !contentGone
-    onSolidChanged: { applyMask(); applyGlass() }
+    onSolidChanged: applyMask()
 
     // Área de clique. À mostra: o desenho (corpo, curvas e faixa coberta; o
     // recorte também corta o desenho, então não pode ser menor que ele) e,
     // saindo, a faixa da borda. À mostra (sempre ou trazida pelo mouse) a
     // faixa da moldura sob ela fica livre para o resto; o mouse nela ainda
     // conta pelo near. Escondida: só a faixa.
-    // Vidro: o desfoque do DWM cobre a região inteira da janela, então a
-    // região tem o formato da dock (sem curvas de encaixe nem faixa no vidro,
-    // o recorte não corta nada do desenho): cantos de dentro redondos na
-    // presa, os quatro na solta. Escondida, o vidro desliga (senão a faixa
-    // ficaria desfocada).
+    // Vidro: o desfoque do DWM mora numa janela de fundo só do tamanho do
+    // corpo, logo abaixo desta (Docks.setGlass): cantos de dentro redondos na
+    // presa, os quatro na solta. Liga só com a dock parada à mostra; saindo,
+    // entrando ou escondida, o corpo usa a cor translúcida (o fundo não anda
+    // com o conteúdo).
     readonly property int roundCorners: floating ? 15
                                       : edge === "bottom" ? 1 | 2 : edge === "top" ? 4 | 8
                                       : edge === "left" ? 2 | 8 : 1 | 4
     function applyMask() {
         if (!solid)
             Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, stripRect, [])
-        else if (style === "glass")
-            Docks.setGlassRegion(root, bodyRect, radius, roundCorners)
         else
             Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, shown ? [] : [stripRect])
     }
-    onWidthChanged: applyMask()
-    onHeightChanged: applyMask()
-    onBodyRectChanged: applyMask()
+    onWidthChanged: { applyMask(); queueGlass() }
+    onHeightChanged: { applyMask(); queueGlass() }
+    onXChanged: queueGlass()
+    onYChanged: queueGlass()
+    onBodyRectChanged: { applyMask(); queueGlass() }
     onBgBoxChanged: applyMask()
     onStripRectChanged: applyMask()
-    onRadiusChanged: applyMask()
-    onRoundCornersChanged: applyMask()
+    onRadiusChanged: queueGlass()
+    onRoundCornersChanged: queueGlass()
 
-    // Vidro: o desfoque do DWM atrás da janela; sem ele, só a cor translúcida.
+    readonly property bool glassWanted: style === "glass" && visible && shown
+                                        && !slideSpring.running && !fadeAnim.running
+    onGlassWantedChanged: queueGlass()
+    // Depois dos bindings (a janela já no lugar e as animações já rodando).
+    function queueGlass() {
+        Qt.callLater(applyGlass)
+    }
     function applyGlass() {
-        if (style === "glass" && solid)
-            glassApplied = Docks.setGlass(root, true)
+        if (glassWanted)
+            glassApplied = Docks.setGlass(root, true, bodyRect, radius, roundCorners)
         else if (glassApplied)
             glassApplied = Docks.setGlass(root, false)
     }
-    onStyleChanged: { applyMask(); applyGlass() }
+    onStyleChanged: { applyMask(); queueGlass() }
     onVisibleChanged: {
         if (visible) {
             applyMask()
-            applyGlass()
+            queueGlass()
         } else {
             // Saiu de cena (tela cheia): menus, popover e arraste junto.
             itemMenu.visible = false
@@ -294,7 +300,7 @@ Window {
     Component.onCompleted: {
         contentGone = !shown
         applyMask()
-        applyGlass()
+        queueGlass()
         SystemStats.hold(root, needsStats)
         applyReserve()
         Docks.registerWindow(root, true)

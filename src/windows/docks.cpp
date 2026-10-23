@@ -9,10 +9,10 @@
 #include <QJSValue>
 #include <QPointer>
 #include <QQuickWindow>
-#include <QRegion>
 #include <QScreen>
 
 #include <windows.h>
+#include <dwmapi.h>
 
 Docks *Docks::s_instance = nullptr;
 
@@ -97,6 +97,9 @@ Docks::Docks(QObject *parent)
 Docks::~Docks()
 {
     uninstallHooks();
+    for (const Backdrop &b : std::as_const(m_backdrops))
+        DestroyWindow(HWND(b.hwnd));
+    m_backdrops.clear();
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -341,6 +344,8 @@ void Docks::raiseWindows()
     }
     if (any)
         emit windowsRaised();
+    // Por último: os popovers sobem no windowsRaised.
+    restackBackdrops();
 }
 
 void Docks::installHooks()
@@ -378,17 +383,53 @@ struct CompositionData
 };
 using SetCompositionFn = BOOL(WINAPI *)(HWND, CompositionData *);
 
-} // namespace
-
-bool Docks::setGlass(QQuickWindow *window, bool on)
+// Janela do fundo de vidro: popup sem moldura, topmost, que não pega foco nem mouse (a janela
+// da dock fica por cima dela, no mesmo lugar). O preto do GDI vira transparente sob o acento.
+LRESULT CALLBACK backdropProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (!window)
-        return false;
+    switch (msg) {
+    case WM_NCHITTEST:
+        return HTTRANSPARENT;
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE;
+    default:
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+}
+
+HWND createBackdrop()
+{
+    static const wchar_t *kClass = L"TamashiDockGlass";
+    static bool registered = false;
+    const HINSTANCE inst = GetModuleHandleW(nullptr);
+    if (!registered) {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = backdropProc;
+        wc.hInstance = inst;
+        wc.lpszClassName = kClass;
+        wc.hbrBackground = HBRUSH(GetStockObject(BLACK_BRUSH));
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        registered = RegisterClassW(&wc) != 0;
+    }
+    const HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TRANSPARENT,
+                                      kClass, L"Tamashi Dock Glass", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                                      inst, nullptr);
+    if (!hwnd)
+        return nullptr;
+    // Sem o canto arredondado do Windows 11 (a região manda) e sem animação de mostrar/esconder.
+    const DWORD noRound = 1; // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &noRound, sizeof(noRound));
+    const BOOL noTransitions = TRUE;
+    DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTransitions, sizeof(noTransitions));
+    return hwnd;
+}
+
+bool setAccent(HWND hwnd, bool on)
+{
     static const auto fn = reinterpret_cast<SetCompositionFn>(
         reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute")));
     if (!fn)
         return false;
-    const HWND hwnd = reinterpret_cast<HWND>(window->winId());
     // 4 = ACCENT_ENABLE_ACRYLICBLURBEHIND; 0 = desligado.
     AccentPolicy accent{on ? 4 : 0, 0, on ? DWORD(0x99202020) : 0, 0};
     CompositionData data{19, &accent, sizeof(accent)};
@@ -401,26 +442,87 @@ bool Docks::setGlass(QQuickWindow *window, bool on)
     return on && ok;
 }
 
-void Docks::setGlassRegion(QQuickWindow *window, const QRectF &rect, qreal radius, int corners)
+// Região (px físicos, origem no fundo) do retângulo w×h com os cantos marcados redondos.
+HRGN roundedRegion(int w, int h, int r, int corners)
+{
+    r = qMax(0, qMin(r, qMin(w, h) / 2));
+    if (r <= 0)
+        return CreateRectRgn(0, 0, w, h);
+    // RoundRectRgn deixa de fora a última coluna/linha: +1.
+    HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, 2 * r, 2 * r);
+    const auto square = [&](int bit, int x, int y) {
+        if (corners & bit)
+            return;
+        HRGN sq = CreateRectRgn(x, y, x + r, y + r);
+        CombineRgn(rgn, rgn, sq, RGN_OR);
+        DeleteObject(sq);
+    };
+    square(1, 0, 0);
+    square(2, w - r, 0);
+    square(4, 0, h - r);
+    square(8, w - r, h - r);
+    return rgn;
+}
+
+} // namespace
+
+bool Docks::setGlass(QQuickWindow *window, bool on, const QRectF &rect, qreal radius, int corners)
 {
     if (!window)
-        return;
-    const QRect r = rect.toAlignedRect();
-    const int d = qMax(0, qMin(int(radius * 2), qMin(r.width(), r.height())));
-    if (d <= 1) {
-        window->setMask(QRegion(r));
-        return;
+        return false;
+    auto it = m_backdrops.find(window);
+    if (!on) {
+        if (it != m_backdrops.end() && it->on) {
+            ShowWindow(HWND(it->hwnd), SW_HIDE);
+            it->on = false;
+        }
+        return false;
     }
-    const int k = d / 2;
-    // Cruz do meio e, em cada canto, um quarto de elipse (redondo) ou o quadrado (reto).
-    QRegion region = QRegion(r.adjusted(k, 0, -k, 0)) + QRegion(r.adjusted(0, k, 0, -k));
-    const auto corner = [&](int bit, int x, int y) {
-        region += (corners & bit) ? QRegion(x, y, d, d, QRegion::Ellipse)
-                                  : QRegion(x + (x == r.left() ? 0 : k), y + (y == r.top() ? 0 : k), k, k);
-    };
-    corner(1, r.left(), r.top());
-    corner(2, r.right() + 1 - d, r.top());
-    corner(4, r.left(), r.bottom() + 1 - d);
-    corner(8, r.right() + 1 - d, r.bottom() + 1 - d);
-    window->setMask(region);
+    if (it == m_backdrops.end()) {
+        const HWND hwnd = createBackdrop();
+        if (!hwnd)
+            return false;
+        it = m_backdrops.insert(window, Backdrop{hwnd, false});
+        // Janela fechada ou destruída: o fundo vai junto.
+        connect(window, &QWindow::visibleChanged, this, [this, window](bool visible) {
+            if (!visible)
+                setGlass(window, false);
+        });
+        connect(window, &QObject::destroyed, this, [this, window] {
+            const Backdrop b = m_backdrops.take(window);
+            if (b.hwnd)
+                DestroyWindow(HWND(b.hwnd));
+        });
+    }
+    const HWND self = reinterpret_cast<HWND>(window->winId());
+    const HWND hwnd = HWND(it->hwnd);
+    RECT wr;
+    if (!window->isVisible() || rect.isEmpty() || !GetWindowRect(self, &wr)) {
+        setGlass(window, false);
+        return false;
+    }
+    if (!setAccent(hwnd, true)) {
+        setGlass(window, false);
+        return false;
+    }
+    // Px físicos a partir do canto da janela de verdade (vale com telas de escalas diferentes).
+    const qreal dpr = window->devicePixelRatio();
+    const int x = wr.left + qRound(rect.x() * dpr), y = wr.top + qRound(rect.y() * dpr);
+    const int w = qMax(1, qRound(rect.width() * dpr)), h = qMax(1, qRound(rect.height() * dpr));
+    SetWindowPos(hwnd, self, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // SetWindowRgn fica com a região.
+    if (!SetWindowRgn(hwnd, roundedRegion(w, h, qRound(radius * dpr), corners), TRUE))
+        return false;
+    it->on = true;
+    return true;
+}
+
+void Docks::restackBackdrops()
+{
+    for (auto it = m_backdrops.cbegin(); it != m_backdrops.cend(); ++it) {
+        if (!it->on)
+            continue;
+        SetWindowPos(HWND(it->hwnd), reinterpret_cast<HWND>(it.key()->winId()), 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
 }
