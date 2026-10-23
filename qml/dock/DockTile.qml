@@ -31,7 +31,7 @@ Item {
     readonly property bool dragged: dock.dragItem === tile
     readonly property bool hovered: area.containsMouse
     // Selecionado no Alt+Tab/Win+Tab das docks: aro, um pouco maior e a dica.
-    readonly property bool picked: dock.taskSelected === index
+    readonly property bool picked: !launcher && !!dock.taskHwnd && Number(hwnd) === Number(dock.taskHwnd)
     // Pontos: um por janela aberta (fixado parado não tem nenhum).
     readonly property int dots: launcher ? 0 : Math.max(1, Math.min(3, windows))
 

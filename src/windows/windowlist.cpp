@@ -668,6 +668,22 @@ bool WindowList::isActiveRow(int row) const
     return isRunning(row) && data(index(row), ActiveRole).toBool();
 }
 
+quintptr WindowList::hwndAt(int row) const
+{
+    return isRunning(row) ? reinterpret_cast<quintptr>(m_items[m_rows[row].entry].hwnd) : 0;
+}
+
+int WindowList::rowOfWindow(quintptr hwnd) const
+{
+    if (!hwnd)
+        return -1;
+    for (int r = 0; r < m_rows.size(); ++r)
+        for (int i : membersOf(r))
+            if (reinterpret_cast<quintptr>(m_items[i].hwnd) == hwnd)
+                return r;
+    return -1;
+}
+
 QVariant WindowList::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() >= m_rows.size())

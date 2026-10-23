@@ -14,10 +14,11 @@ QtObject {
     // Main.qml: as janelas das ilhas e das docks.
     property var family: null
 
-    // Em andamento: a dock e a linha selecionadas.
+    // Em andamento: a dock e a janela selecionadas (a janela que representa a
+    // linha: o índice muda se outra janela abre ou fecha no meio).
     property bool active: false
     property string dockId: ""
-    property int row: -1
+    property var hwnd: 0
     // A dock que vigia o clique fora (Shell.watchPressOutside vigia uma janela só).
     property var watched: null
 
@@ -29,13 +30,19 @@ QtObject {
         const order = [Docks.windowsDock].concat(Docks.list.map(d => d.id).filter(id => id !== Docks.windowsDock))
         return order.map(id => ws.find(w => w.dockId === id)).filter(w => !!w)
     }
-    // Tudo que dá para selecionar: [{ w, row }].
+    // Tudo que dá para selecionar: [{ w, row, hwnd }].
     function entries() {
         const out = []
         for (const w of docks())
             for (const r of w.taskRows())
-                out.push({ w: w, row: r })
+                out.push({ w: w, row: r, hwnd: Number(w.apps.hwndAt(r)) })
         return out
+    }
+    // A selecionada na lista de agora (pela janela; a linha dela pode ter mudado), ou -1.
+    function indexIn(e) {
+        const w = family.dockWindowList().find(x => x && x.dockId === dockId)
+        const r = w && hwnd ? w.apps.rowOfWindow(hwnd) : -1
+        return r < 0 ? -1 : e.findIndex(x => x.w === w && x.row === r)
     }
     // A ilha já no Win+Tab dela (começou sem docks): continua com ela.
     function islandTaskView() {
@@ -48,24 +55,34 @@ QtObject {
 
     function select(e) {
         dockId = e.w.dockId
-        row = e.row
+        hwnd = e.hwnd
+        // A dock que recebe a seleção fica à mostra (mesmo uma que entrou no meio).
+        e.w.taskHeld = true
         for (const w of family.dockWindowList())
             if (w)
-                w.taskSelected = w === e.w ? e.row : -1
+                w.taskHwnd = w === e.w ? e.hwnd : 0
     }
 
     // Primeiro Tab: a janela seguinte à que está em foco (Shift: a anterior),
     // dando a volta pelas docks. Nada para selecionar: nada acontece.
     function begin(delta) {
         const e = entries()
-        if (e.length === 0)
+        if (e.length === 0) {
+            // O passo já pôs as ilhas por cima de um jogo em tela cheia (showOverGame).
+            if (!family.windowList().some(w => w && w.expanded))
+                Shell.islandCollapsed()
             return
+        }
         const n = e.length
         const cur = e.findIndex(x => x.w.apps.isActiveRow(x.row))
         const i = cur < 0 ? (delta < 0 ? n - 1 : 0) : ((cur + delta) % n + n) % n
         active = true
-        for (const w of docks())
+        // Menus e popovers abertos fecham: a vigia do clique fora (uma só) passa
+        // a ser do seletor, e um menu sem vigia seguraria a dock à mostra.
+        for (const w of docks()) {
+            w.closeMenus()
             w.taskHeld = true
+        }
         select(e[i])
         Docks.raiseWindows()
         watched = e[0].w
@@ -76,7 +93,7 @@ QtObject {
         if (e.length === 0)
             return
         const n = e.length
-        const cur = e.findIndex(x => x.w.dockId === dockId && x.row === row)
+        const cur = indexIn(e)
         if (cur < 0) {
             // A linha sumiu (janela fechou): recomeça pela em foco.
             const act = e.findIndex(x => x.w.apps.isActiveRow(x.row))
@@ -104,14 +121,18 @@ QtObject {
     // Soltou o Alt/Win: vai para a selecionada (no próximo giro do laço: a
     // janela que vem para frente não roda no meio deste handler). A que já
     // está em foco, sozinha no bloco, fica como está (activate minimizaria).
+    // A linha sai da janela guardada na hora (sumiu: nada abre).
     function commit() {
         const w = family.dockWindowList().find(x => x && x.dockId === dockId)
-        const r = row
+        const h = hwnd
         end()
-        if (!w || r < 0)
+        if (!w || !h)
             return
         Qt.callLater(() => {
-            if (!w || !w.apps || !w.apps.isRunning(r))
+            if (!w || !w.apps)
+                return
+            const r = w.apps.rowOfWindow(h)
+            if (r < 0 || !w.apps.isRunning(r))
                 return
             if (w.apps.isActiveRow(r) && w.apps.groupWindows(r).length <= 1)
                 return
@@ -123,11 +144,11 @@ QtObject {
             return
         active = false
         dockId = ""
-        row = -1
+        hwnd = 0
         for (const w of family.dockWindowList()) {
             if (!w)
                 continue
-            w.taskSelected = -1
+            w.taskHwnd = 0
             w.taskHeld = false
         }
         if (watched)
@@ -156,7 +177,7 @@ QtObject {
             if (tv.active)
                 tv.arrow(dx, dy)
         }
-        // Soltar sem seleção também encerra (commit sem linha = só end).
+        // Soltar sem seleção também encerra (commit sem janela = só end).
         function onTaskViewCommit() {
             if (tv.active)
                 tv.commit()

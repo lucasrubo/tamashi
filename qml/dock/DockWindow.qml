@@ -300,6 +300,9 @@ Window {
         Docks.registerWindow(root, true)
     }
     Component.onDestruction: {
+        // A dock que vigiava o clique fora do seletor saiu: o seletor termina e solta a vigia.
+        if (family && family.dockTaskView && family.dockTaskView.watched === root)
+            family.dockTaskView.end()
         Docks.setReserve(dockId, "", "", 0)
         Docks.setSpan(dockId, "", "", 0, 0, 0)
         Docks.registerWindow(root, false)
@@ -349,10 +352,11 @@ Window {
 
     // Alt+Tab/Win+Tab nas docks (DockTaskView, no Main.qml): esta dock entra
     // se mostra apps e está na tela; as linhas com janela aberta são as que
-    // dá para selecionar. taskSelected: a linha selecionada aqui (-1 nenhuma);
+    // dá para selecionar. taskHwnd: a janela selecionada aqui (0 nenhuma; a
+    // janela e não o índice, que muda quando outra abre ou fecha no meio);
     // taskHeld: segura a dock à mostra enquanto a seleção anda.
     readonly property bool taskCapable: showApps && visible
-    property int taskSelected: -1
+    property var taskHwnd: 0
     property bool taskHeld: false
     function taskRows() {
         const out = []
@@ -364,9 +368,20 @@ Window {
         return out
     }
     // A selecionada fora da faixa visível da lista (dock comprida demais): rola até ela.
-    onTaskSelectedChanged: if (taskSelected >= 0 && taskSelected < list.count) list.positionViewAtIndex(taskSelected, ListView.Contain)
-    // Clique na dock no meio da seleção: a seleção sai (o clique faz o dele).
+    onTaskHwndChanged: {
+        const r = taskHwnd ? apps.rowOfWindow(taskHwnd) : -1
+        if (r >= 0 && r < list.count)
+            list.positionViewAtIndex(r, ListView.Contain)
+    }
+    // Menus e popover fecham (o seletor começa e fica com o clique fora).
+    function closeMenus() {
+        itemMenu.visible = false
+        dockMenu.visible = false
+        closePopover()
+    }
+    // Clique na dock (qualquer botão) no meio da seleção: a seleção sai (o clique faz o dele).
     PointHandler {
+        acceptedButtons: Qt.AllButtons
         onActiveChanged: if (active && root.family && root.family.dockTaskView) root.family.dockTaskView.end()
     }
 

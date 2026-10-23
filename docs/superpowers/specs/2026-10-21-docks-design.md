@@ -210,8 +210,12 @@ dela termina nela.
   anterior). Nada para selecionar: nada acontece.
 - **Andar:** Tab +1, Shift+Tab −1; setas ±1 ao longo da dock (esquerda/direita na horizontal,
   cima/baixo na vertical; a outra direção também anda um).
-- **Soltar o Alt/Win:** `activateRow` da linha na dock dela, no próximo giro do laço
-  (`Qt.callLater`). A janela já em foco, sozinha no bloco, fica como está (activate a minimizaria).
+- **A seleção é a janela** (a que representa a linha, `hwndAt`), não o índice: uma janela que
+  abre ou fecha no meio não troca a selecionada; a linha sai dela na hora (`rowOfWindow`).
+- **Começar** fecha os menus e popovers abertos das docks que entram (a vigia do clique fora é
+  uma só e passa a ser do seletor).
+- **Soltar o Alt/Win:** `activateRow` da linha da janela guardada na dock dela, no próximo giro
+  do laço (`Qt.callLater`); se ela fechou, nada abre. A janela já em foco, sozinha no bloco, fica como está (activate a minimizaria).
 - **Visual:** as docks que entram ficam à mostra (`taskHeld` no `held`) e sobem
   (`Docks.raiseWindows`); o bloco selecionado ganha aro de 2 px em `text.accent` (raio do bloco),
   escala 1.08 e a dica com o título, animados.

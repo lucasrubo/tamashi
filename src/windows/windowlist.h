@@ -82,6 +82,11 @@ public:
     Q_INVOKABLE bool isRunning(int row) const;
     // Linha em foco (alguma janela dela é a da frente): o seletor da dock começa na seguinte.
     Q_INVOKABLE bool isActiveRow(int row) const;
+    // Janela que representa a linha (0 sem janela aberta) e a linha que tem aquela janela
+    // (-1 se fechou): o seletor da dock guarda a janela, não o índice, que muda quando
+    // janelas abrem ou fecham no meio.
+    Q_INVOKABLE quintptr hwndAt(int row) const;
+    Q_INVOKABLE int rowOfWindow(quintptr hwnd) const;
     // O que fixar numa bolha da ilha para abrir este app: {target, name}.
     // App da Store pelo AUMID (shell:AppsFolder\...), os outros pelo exe.
     Q_INVOKABLE QVariantMap bubbleTarget(quintptr hwnd);
