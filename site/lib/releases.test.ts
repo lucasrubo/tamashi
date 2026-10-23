@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RELEASES_QUERY, splitNotes, toRelease, fetchReleases, formatDate } from './releases';
+import { RELEASES_QUERY, splitNotes, toRelease, fetchReleases, formatDate, releasesNosUltimosDias } from './releases';
 
 beforeEach(() => {
   process.env.SUPABASE_URL = 'https://x.supabase.co';
@@ -77,5 +77,17 @@ describe('fetchReleases', () => {
     const fetcher = vi.fn();
     expect(await fetchReleases(fetcher)).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('releasesNosUltimosDias', () => {
+  const at = (iso: string) => ({ version: iso, notes: [], publishedAt: new Date(iso), media: [] });
+  const agora = new Date('2026-10-21T12:00:00Z');
+  it('conta só as versões dentro da janela', () => {
+    const lista = [at('2026-10-20T12:00:00Z'), at('2026-09-22T12:00:00Z'), at('2026-09-21T11:00:00Z')];
+    expect(releasesNosUltimosDias(lista, 30, agora)).toBe(2);
+  });
+  it('ignora versões com data no futuro', () => {
+    expect(releasesNosUltimosDias([at('2026-10-22T12:00:00Z')], 30, agora)).toBe(0);
   });
 });

@@ -51,3 +51,9 @@ export async function fetchReleases(fetcher: typeof fetch = fetch): Promise<Rele
     return null;
   }
 }
+
+// Ritmo de lançamentos para a home: quantas versões saíram na janela que termina agora.
+export function releasesNosUltimosDias(releases: Release[], dias: number, agora = new Date()): number {
+  const desde = agora.getTime() - dias * 86_400_000;
+  return releases.filter((r) => r.publishedAt.getTime() >= desde && r.publishedAt <= agora).length;
+}
