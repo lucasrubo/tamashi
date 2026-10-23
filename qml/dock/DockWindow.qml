@@ -56,17 +56,17 @@ Window {
     }
     readonly property real frameOpacity: t.frame.opacity === undefined ? 1 : t.frame.opacity
 
-    // Cores do estilo: fundo, aro (transparente = sem) e texto/pontos.
+    // Cores do estilo: fundo, aro (transparente = sem) e texto/pontos. Cor com alfa no QML é #AARRGGBB.
     readonly property bool glassOn: style === "glass" && glassApplied
     property bool glassApplied: false
     readonly property color fill: style === "dark" ? "#141416"
                                 : style === "light" ? "#f4f4f6"
                                 // Com o desfoque do DWM a cor já vem dele (0x99202020).
-                                : style === "glass" ? (glassApplied ? Qt.rgba(1, 1, 1, 0.02) : "#20202299")
+                                : style === "glass" ? (glassApplied ? Qt.rgba(1, 1, 1, 0.02) : "#99202022")
                                 : Qt.alpha(t.frame.color, frameOpacity)
-    readonly property color rimColor: style === "dark" ? "#ffffff1a"
-                                    : style === "light" ? "#0000001a"
-                                    : style === "glass" ? "#ffffff26" : "transparent"
+    readonly property color rimColor: style === "dark" ? "#1affffff"
+                                    : style === "light" ? "#1a000000"
+                                    : style === "glass" ? "#26ffffff" : "transparent"
     readonly property color fg: style === "light" ? "#1a1a1a"
                               : style === "frame" ? t.text.primary : "#ececf1"
     readonly property color accent: t.text.accent

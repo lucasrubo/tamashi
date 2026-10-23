@@ -128,7 +128,7 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: pop.t.island.radius
-        color: pop.dock.style === "glass" ? (pop.glassApplied ? Qt.rgba(1, 1, 1, 0.02) : "#20202299") : pop.dock.fill
+        color: pop.dock.style === "glass" ? (pop.glassApplied ? Qt.rgba(1, 1, 1, 0.02) : "#99202022") : pop.dock.fill
         border.width: pop.dock.rimColor.a > 0 ? 1 : 0
         border.color: pop.dock.rimColor
     }

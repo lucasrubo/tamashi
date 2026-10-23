@@ -259,16 +259,28 @@ void Docks::scheduleMaximizedRefresh()
 
 void Docks::refreshMaximized()
 {
-    QStringList names;
+    // Cada varredura também refaz o cache do hook com as maximizadas de agora: uma janela que já
+    // estava maximizada quando os hooks entraram precisa estar nele, senão restaurá-la não agenda nada.
+    struct Scan {
+        QStringList names;
+        QHash<HWND, HMONITOR> zoomed;
+    } scan;
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
-        if (!IsZoomed(hwnd) || IsIconic(hwnd) || !appwin::isAppWindow(hwnd))
+        if (!IsZoomed(hwnd))
             return TRUE;
-        const QString name = appwin::screenName(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
-        auto *out = reinterpret_cast<QStringList *>(lp);
-        if (!name.isEmpty() && !out->contains(name))
-            out->append(name);
+        auto *out = reinterpret_cast<Scan *>(lp);
+        const HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        out->zoomed.insert(hwnd, mon);
+        if (IsIconic(hwnd) || !appwin::isAppWindow(hwnd))
+            return TRUE;
+        const QString name = appwin::screenName(mon);
+        if (!name.isEmpty() && !out->names.contains(name))
+            out->names.append(name);
         return TRUE;
-    }, reinterpret_cast<LPARAM>(&names));
+    }, reinterpret_cast<LPARAM>(&scan));
+    if (!m_hooks.isEmpty())
+        g_zoomed = scan.zoomed;
+    QStringList &names = scan.names;
     names.sort();
     if (names == m_maximized)
         return;
