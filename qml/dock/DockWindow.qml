@@ -694,6 +694,29 @@ Window {
         }
     }
 
+    // Escondida: um traço curto no meio do trecho da dock, dentro da faixa
+    // de hover na borda (como o traço do painel recolhido da borda). Só com
+    // o conteúdo fora; à mostra, nada.
+    Rectangle {
+        id: hiddenMark
+        readonly property real thick: Math.max(2, Math.min(3, root.t.frame.thickness * 0.3))
+        property real len: hoverZone.hovered ? 40 : 28
+        Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        readonly property real cx: root.stripRect.x + root.stripRect.width / 2
+        readonly property real cy: root.stripRect.y + root.stripRect.height / 2
+        width: root.vertical ? thick : Math.min(len, root.stripRect.width)
+        height: root.vertical ? Math.min(len, root.stripRect.height) : thick
+        x: Math.round(cx - width / 2)
+        y: Math.round(cy - height / 2)
+        radius: thick / 2
+        color: Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
+        Behavior on color { ColorAnimation { duration: 160 } }
+        // Aparece devagar quando a dock termina de sair; some na hora quando ela volta.
+        opacity: root.solid ? 0 : 1
+        Behavior on opacity { enabled: !root.solid; NumberAnimation { duration: 140 } }
+        visible: opacity > 0
+    }
+
     DockMenu {
         id: dockMenu
         dock: root
