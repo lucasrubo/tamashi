@@ -1,0 +1,699 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Shapes
+import Tamashi
+
+// Uma dock (Main.qml cria uma por item de Docks.list): janela própria, sem
+// moldura, sempre no topo e sem foco, na tela dela, do comprimento da dock
+// (mais as curvas de encaixe) e da borda da tela até o lado de dentro dela.
+// Mostra os apps dela (DockApps) em blocos. Esconde conforme o behavior,
+// some com app em tela cheia na tela dela e se move arrastando o fundo.
+Window {
+    id: root
+
+    required property string dockId
+    // Main.qml: as janelas das ilhas (soltar em cima da ilha, abrir a Config).
+    property var family: null
+
+    // Config desta dock (já normalizada pelo Docks); some da lista um pouco
+    // antes da janela: até lá, o padrão.
+    readonly property var cfg: Docks.list.find(d => d && d.id === dockId) || ({})
+    // Arrastando a dock pelo fundo: a borda e o offset vêm do arraste até soltar.
+    property bool moving: false
+    property string dragEdge: "bottom"
+    property real dragOffset: 0.5
+    readonly property string edge: moving ? dragEdge : (cfg.edge || "bottom")
+    readonly property bool vertical: edge === "left" || edge === "right"
+    readonly property bool glued: cfg.attach !== "floating"
+    readonly property bool floating: !glued
+    readonly property string style: cfg.style || "frame"
+    readonly property bool full: cfg.shape === "full"
+    readonly property int iconSize: cfg.iconSize || 40
+    readonly property real offset: moving ? dragOffset : (cfg.offset === undefined ? 0.5 : cfg.offset)
+    readonly property string behavior: cfg.behavior || "maximized"
+
+    readonly property var t: Config.tokens
+    // RimEffect lê o aro da ilha solta daqui.
+    readonly property var islandCfg: Config.shell.island || {}
+
+    // Tela pelo nome gravado; senão a principal; senão a primeira que houver.
+    // A lista de telas pode vir com itens null (troca de monitor): pula.
+    readonly property var targetScreen: {
+        const ss = Qt.application.screens
+        const named = n => ss.find(s => s && s.name === n) || null
+        return (cfg.screen ? named(cfg.screen) : null) || named(Shell.primaryScreen) || ss.find(s => s) || null
+    }
+    screen: targetScreen
+
+    // Lados com moldura (Config > Moldura): sem moldura, a faixa é 0.
+    readonly property var frameSides: (Config.shell.frame || {}).sides || {}
+    function sideOn(side) {
+        return frameSides[side] !== false
+    }
+    function sideT(side) {
+        return sideOn(side) ? t.frame.thickness : 0
+    }
+    readonly property real frameOpacity: t.frame.opacity === undefined ? 1 : t.frame.opacity
+
+    // Cores do estilo: fundo, aro (transparente = sem) e texto/pontos. Cor com alfa no QML é #AARRGGBB.
+    readonly property color fill: style === "dark" ? "#141416"
+                                : style === "light" ? "#f4f4f6"
+                                : style === "glass" ? "#8c1e1e22"
+                                : Qt.alpha(t.frame.color, frameOpacity)
+    readonly property color rimColor: style === "dark" ? "#1affffff"
+                                    : style === "light" ? "#1a000000"
+                                    : style === "glass" ? "#26ffffff" : "transparent"
+    readonly property color fg: style === "light" ? "#1a1a1a"
+                              : style === "frame" ? t.text.primary : "#ececf1"
+    readonly property color accent: t.text.accent
+    readonly property color danger: t.text.danger
+
+    // Geometria, em px lógicos da tela. "Ao longo" = na direção da borda;
+    // "fundo" = da borda para dentro.
+    readonly property real depth: iconSize + 2 * 10
+    readonly property real cell: iconSize + 12
+    readonly property real pad: 10
+    readonly property real radius: Math.min(t.island.radius, depth / 2)
+    // Presa no estilo frame num lado com moldura: curvas de encaixe nas pontas
+    // e, com a moldura opaca, a janela cobre a faixa (sem fresta entre as duas).
+    readonly property bool notch: glued && style === "frame" && sideOn(edge)
+    readonly property real fillet: notch ? Math.max(0, Math.min(t.frame.smoothing, depth - radius)) : 0
+    readonly property real overlap: notch && frameOpacity >= 1 ? sideT(edge) : 0
+    // Presa encosta na faixa da moldura; solta fica a frame.thickness + 8 da borda.
+    readonly property real gap: glued ? sideT(edge) : t.frame.thickness + 8
+
+    readonly property real screenLong: targetScreen ? (vertical ? targetScreen.height : targetScreen.width) : 0
+    readonly property real screenDeep: targetScreen ? (vertical ? targetScreen.width : targetScreen.height) : 0
+    // Entre os cantos da moldura.
+    readonly property real limitStart: sideT(vertical ? "top" : "left") + t.frame.radius
+    readonly property real limitEnd: screenLong - sideT(vertical ? "bottom" : "right") - t.frame.radius
+    readonly property real usable: Math.max(depth, limitEnd - limitStart - 2 * fillet)
+    // Widgets desta dock, depois dos apps (a mídia só com algo tocando ou
+    // pausado), com um separador fino entre os dois quando há os dois.
+    readonly property var widgetIds: Array.from(cfg.widgets || []).filter(p => p !== "media" || Media.available)
+    readonly property real sepLong: apps.count > 0 && widgetIds.length > 0 ? 13 : 0
+    readonly property real stripLong: widgetIds.length * cell + sepLong
+    readonly property real contentLong: Math.max(cell, apps.count * cell + stripLong) + 2 * pad
+    // Pílula: o tamanho dos apps; cheia: a borda toda.
+    readonly property real bodyLong: full ? usable : Math.min(usable, Math.max(depth, contentLong))
+    // Centro pelo offset, preso para a dock (e as curvas) caber entre os cantos.
+    readonly property real center: {
+        const want = limitStart + offset * (limitEnd - limitStart)
+        const lo = limitStart + fillet + bodyLong / 2, hi = limitEnd - fillet - bodyLong / 2
+        return hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, want))
+    }
+
+    // Janela: o corpo da dock e as curvas de encaixe dos dois lados, da borda
+    // da tela até o lado de dentro do corpo (a faixa de hover da borda e o vão
+    // da solta ficam dentro dela; o corpo continua no mesmo lugar).
+    readonly property real winLong: bodyLong + 2 * fillet
+    readonly property real winDeep: depth + gap
+    readonly property real alongPos: Math.round(center - bodyLong / 2 - fillet)
+    readonly property real acrossPos: edge === "bottom" || edge === "right" ? Math.round(screenDeep - winDeep) : 0
+    readonly property real winX: (targetScreen ? targetScreen.virtualX : 0) + (vertical ? acrossPos : alongPos)
+    readonly property real winY: (targetScreen ? targetScreen.virtualY : 0) + (vertical ? alongPos : acrossPos)
+    x: winX
+    y: winY
+    width: Math.max(1, Math.round(vertical ? winDeep : winLong))
+    height: Math.max(1, Math.round(vertical ? winLong : winDeep))
+
+    // Corpo da dock dentro da janela (sem as curvas e a faixa): do lado de
+    // dentro, a `gap` da borda da tela.
+    readonly property real bodyAcross: edge === "top" || edge === "left" ? gap : 0
+    readonly property rect bodyRect: vertical
+        ? Qt.rect(bodyAcross, fillet, depth, bodyLong)
+        : Qt.rect(fillet, bodyAcross, bodyLong, depth)
+    // O mesmo na tela (o menu abre do lado de dentro dele).
+    readonly property rect bodyGlobal: Qt.rect(winX + bodyRect.x, winY + bodyRect.y, bodyRect.width, bodyRect.height)
+    // O que o fundo desenha: corpo, curvas e a faixa coberta (do lado da borda).
+    readonly property real bgDeep: depth + overlap
+    readonly property rect bgBox: {
+        const inner = winDeep - bgDeep
+        switch (edge) {
+        case "top": return Qt.rect(0, inner, winLong, bgDeep)
+        case "left": return Qt.rect(inner, 0, bgDeep, winLong)
+        case "right": return Qt.rect(0, 0, bgDeep, winLong)
+        default: return Qt.rect(0, 0, winLong, bgDeep)
+        }
+    }
+    // Faixa de hover: o trecho da dock encostado na borda da tela, da
+    // espessura da moldura (no mínimo 4 px, lado sem moldura).
+    readonly property real stripDeep: Math.min(winDeep, Math.max(sideT(edge), 4))
+    readonly property real stripAcross: edge === "bottom" || edge === "right" ? winDeep - stripDeep : 0
+    readonly property rect stripRect: vertical
+        ? Qt.rect(stripAcross, fillet, stripDeep, bodyLong)
+        : Qt.rect(fillet, stripAcross, bodyLong, stripDeep)
+
+    // App em tela cheia nesta tela: a dock sai de cena de vez (como a ilha).
+    readonly property bool fullscreenHere: targetScreen !== null && Shell.fullscreenScreen !== ""
+                                           && Shell.fullscreenScreen === targetScreen.name
+    visible: targetScreen !== null && !fullscreenHere
+    color: "transparent"
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
+    title: "Tamashi Dock"
+
+    // Comportamento: always fica à mostra; autohide esconde sempre;
+    // maximized esconde com janela maximizada nesta tela. Escondida, o mouse
+    // na faixa da borda traz de volta (após hoverDelayMs) e sair dela e da
+    // dock esconde de novo (após collapseDelayMs).
+    readonly property bool maximizedHere: targetScreen !== null && Docks.maximizedScreens.indexOf(targetScreen.name) >= 0
+    readonly property bool hides: behavior === "autohide" || (behavior === "maximized" && maximizedHere)
+    // Aberta pelo mouse (enquanto hides).
+    property bool revealed: false
+    // Mouse na dock: o hover da janela (na faixa, quando escondida) ou, já
+    // aberta pelo mouse, o cursor dentro da janela (o vão da solta e a faixa
+    // contam).
+    property bool near: false
+    readonly property bool hovered: hoverZone.hovered || near
+    // Segura à mostra: menus e popover abertos, arraste da dock ou de um bloco.
+    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== ""
+    readonly property bool shown: !hides || revealed || held
+    // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
+    onHidesChanged: revealed = hides && hovered
+    onRevealedChanged: if (!revealed) near = false
+
+    HoverHandler {
+        id: hoverZone
+    }
+    Timer {
+        interval: root.t.island.hoverDelayMs
+        running: root.hides && root.hovered && !root.revealed && root.visible
+        onTriggered: root.revealed = true
+    }
+    Timer {
+        interval: root.t.island.collapseDelayMs
+        running: root.revealed && !root.hovered && !root.held
+        onTriggered: root.revealed = false
+    }
+    Timer {
+        interval: 50
+        repeat: true
+        triggeredOnStart: true
+        running: root.revealed && root.visible
+        onTriggered: {
+            const c = Shell.cursorIn(root)
+            root.near = c.x >= 0 && c.y >= 0 && c.x < root.width && c.y < root.height
+        }
+    }
+
+    // Escondida: presa desliza para a borda com a mola, solta some com fade
+    // e escala. Depois que o conteúdo saiu, o recorte vira só a faixa.
+    property real slide: shown ? 0 : winDeep
+    Behavior on slide {
+        // Já fora: mudar a profundidade (ícones, presa/solta, moldura) só
+        // acompanha, sem a mola trazer o corpo de volta à tela. O shown entra
+        // aqui porque, ao mostrar, este binding pode rodar antes do
+        // onShownChanged limpar o contentGone: a mola sempre anima a volta.
+        enabled: root.shown || !root.contentGone
+        SpringAnimation {
+            id: slideSpring
+            spring: root.t.anim.spring.spring
+            damping: root.t.anim.spring.damping
+            mass: root.t.anim.spring.mass
+            epsilon: root.t.anim.spring.epsilon
+            onRunningChanged: root.checkGone()
+        }
+    }
+    property real fade: shown ? 1 : 0
+    Behavior on fade {
+        enabled: root.shown || !root.contentGone
+        NumberAnimation { id: fadeAnim; duration: 180; easing.type: Easing.OutCubic; onRunningChanged: root.checkGone() }
+    }
+    // Conteúdo fora da tela: liga quando a saída termina, desliga ao mostrar.
+    // Guardado (e não calculado de slide/fade) para não piscar quando a
+    // profundidade muda com a dock escondida.
+    property bool contentGone: false
+    function checkGone() {
+        if (!shown && !slideSpring.running && !fadeAnim.running)
+            contentGone = true
+    }
+    onShownChanged: {
+        if (shown)
+            contentGone = false
+        else
+            Qt.callLater(checkGone)
+        applyMask()
+    }
+    // Corpo no recorte (à mostra ou ainda saindo); senão só a faixa.
+    readonly property bool solid: shown || !contentGone
+    onSolidChanged: applyMask()
+
+    // Área de clique. À mostra: o desenho (corpo, curvas e faixa coberta; o
+    // recorte também corta o desenho, então não pode ser menor que ele) e,
+    // saindo, a faixa da borda. À mostra (sempre ou trazida pelo mouse) a
+    // faixa da moldura sob ela fica livre para o resto; o mouse nela ainda
+    // conta pelo near. Escondida: só a faixa.
+    function applyMask() {
+        if (!solid)
+            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, stripRect, [])
+        else
+            Shell.setInputRegion(root, Qt.rect(0, 0, 0, 0), 0, bgBox, shown ? [] : [stripRect])
+    }
+    onWidthChanged: applyMask()
+    onHeightChanged: applyMask()
+    onBodyRectChanged: applyMask()
+    onBgBoxChanged: applyMask()
+    onStripRectChanged: applyMask()
+    onStyleChanged: applyMask()
+    onVisibleChanged: {
+        if (visible) {
+            applyMask()
+        } else {
+            // Saiu de cena (tela cheia): menus, popover e arraste junto.
+            itemMenu.visible = false
+            dockMenu.visible = false
+            closePopover()
+            moving = false
+        }
+    }
+    Component.onCompleted: {
+        contentGone = !shown
+        applyMask()
+        SystemStats.hold(root, needsStats)
+        applyReserve()
+        Docks.registerWindow(root, true)
+    }
+    Component.onDestruction: {
+        Docks.setReserve(dockId, "", "", 0)
+        Docks.registerWindow(root, false)
+    }
+    // O Shell subiu as ilhas e depois as docks: menus e popover abertos ficam por cima da dock.
+    Connections {
+        target: Docks
+        function onWindowsRaised() {
+            if (dockMenu.visible)
+                dockMenu.raise()
+            if (itemMenu.visible)
+                itemMenu.raise()
+            if (popover.visible)
+                popover.raise()
+        }
+    }
+
+    // Reserva da área (AppBar da borda, no Shell): só a "sempre aberta" colada segura a faixa
+    // dela (também com app em tela cheia na tela: soltar e pegar de novo redimensionaria as
+    // maximizadas duas vezes); as janelas maximizadas terminam antes da dock.
+    // Borda e tela gravadas (não as do arraste); uma reserva por dock, então trocar de borda
+    // ou de tela já zera a anterior.
+    readonly property string reserveScreen: targetScreen ? targetScreen.name : ""
+    readonly property string reserveEdge: cfg.edge || "bottom"
+    readonly property real reservePx: behavior === "always" && glued && targetScreen !== null && reserveScreen !== "" ? depth : 0
+    readonly property string reserveKey: reserveScreen + "|" + reserveEdge + "|" + reservePx
+    onReserveKeyChanged: applyReserve()
+    function applyReserve() {
+        Docks.setReserve(dockId, reserveScreen, reserveEdge, reservePx)
+    }
+
+    // Apps desta dock (janelas dela e os fixados dela).
+    property DockApps apps: DockApps { dock: root.dockId }
+
+    // Arraste de um bloco (reordenar) e menu: o DockTile usa daqui.
+    property Item dragItem: null
+    property bool justDragged: false
+    readonly property ListView listItem: list
+    readonly property bool menuOpen: itemMenu.visible || dockMenu.visible
+    function openMenu(tile, windowsOnly) {
+        dockMenu.visible = false
+        closePopover()
+        itemMenu.openFor(tile, windowsOnly)
+    }
+    // Casa da lista sob o ponto (coordenadas do conteúdo da lista), ou -1.
+    function slotAt(x, y) {
+        const i = Math.floor((vertical ? y : x) / cell)
+        return i >= 0 && i < list.count ? i : -1
+    }
+
+    // Arrastar a dock pelo fundo (fora dos blocos): ela segue o mouse grudada
+    // na borda mais perto dele, e a posição grava ao soltar.
+    // Cursor em px lógicos da tela da dock (a origem da tela no Qt é a física).
+    function cursorOnScreen() {
+        const s = targetScreen, p = Shell.cursorPos(), k = s.devicePixelRatio || 1
+        return Qt.point((p.x - s.virtualX) / k, (p.y - s.virtualY) / k)
+    }
+    // Ponto do cursor ao longo da borda menos o centro da dock na hora de
+    // pegar: a dock não pula para o cursor.
+    property real grab: 0
+    function startMove() {
+        const c = cursorOnScreen()
+        dragEdge = edge
+        dragOffset = offset
+        // Pelo centro pedido (offset), não pelo preso: na cheia e na pílula
+        // parada numa ponta o offset gravado não pula ao pegar.
+        grab = (vertical ? c.y : c.x) - (limitStart + offset * (limitEnd - limitStart))
+        moving = true
+    }
+    // A borda mais perto do cursor; trocar pede 24 px a mais de folga (sem
+    // vaivém na diagonal dos cantos).
+    function nearestEdge(c, current) {
+        const s = targetScreen
+        const d = { top: c.y, bottom: s.height - c.y, left: c.x, right: s.width - c.x }
+        let best = current
+        for (const e of ["bottom", "top", "left", "right"])
+            if (d[e] < d[best])
+                best = e
+        return d[best] < d[current] - 24 ? best : current
+    }
+    function dragTo() {
+        const s = targetScreen
+        if (!s)
+            return
+        const c0 = cursorOnScreen()
+        const c = Qt.point(Math.max(0, Math.min(s.width, c0.x)), Math.max(0, Math.min(s.height, c0.y)))
+        const e = nearestEdge(c, dragEdge)
+        const vert = e === "left" || e === "right"
+        // Virou de lado (de horizontal para vertical): o ponto pego não vale mais.
+        if (vert !== (dragEdge === "left" || dragEdge === "right"))
+            grab = 0
+        // O offset pelo cursor entre os cantos da moldura daquela borda.
+        const ls = sideT(vert ? "top" : "left") + t.frame.radius
+        const le = (vert ? s.height : s.width) - sideT(vert ? "bottom" : "right") - t.frame.radius
+        const a = (vert ? c.y : c.x) - grab
+        dragEdge = e
+        dragOffset = le > ls ? Math.max(0, Math.min(1, (a - ls) / (le - ls))) : 0.5
+    }
+    function endMove() {
+        dragOffset = clearOfIsland(dragOffset)
+        Docks.set(dockId, "edge", dragEdge)
+        Docks.set(dockId, "offset", dragOffset)
+        moving = false
+    }
+    // Soltou em cima da ilha desta tela: o offset escorrega para o lado mais
+    // perto dela, fora dela (se couber; senão fica onde soltou).
+    function clearOfIsland(o) {
+        const s = targetScreen
+        if (!s || !family)
+            return o
+        const b = bodyGlobal
+        const margin = fillet + 8
+        const lo = limitStart + fillet + bodyLong / 2, hi = limitEnd - fillet - bodyLong / 2
+        const fits = c => c >= lo && c <= hi
+        for (const w of family.windowList()) {
+            if (!w || !w.hasIsland || w.homeScreen !== s.name)
+                continue
+            const r = w.islandRect
+            const ix = w.x + r.x, iy = w.y + r.y
+            if (r.width <= 0 || r.height <= 0 || b.x >= ix + r.width || ix >= b.x + b.width
+                    || b.y >= iy + r.height || iy >= b.y + b.height)
+                continue
+            // A ilha ao longo da borda, em px lógicos da tela.
+            const start = vertical ? iy - s.virtualY : ix - s.virtualX
+            const end = start + (vertical ? r.height : r.width)
+            const before = start - margin - bodyLong / 2, after = end + margin + bodyLong / 2
+            let c
+            if (fits(before) && fits(after))
+                c = Math.abs(before - center) <= Math.abs(after - center) ? before : after
+            else if (fits(before))
+                c = before
+            else if (fits(after))
+                c = after
+            else
+                return o
+            return limitEnd > limitStart ? Math.max(0, Math.min(1, (c - limitStart) / (limitEnd - limitStart))) : o
+        }
+        return o
+    }
+
+    // A janela da ilha desta tela, senão a da principal, senão qualquer uma.
+    function islandWindow() {
+        const ws = family ? family.windowList() : []
+        const here = targetScreen ? targetScreen.name : ""
+        return ws.find(x => x && x.hasIsland && x.homeScreen === here)
+               || ws.find(x => x && x.hasIsland && x.isPrimary)
+               || ws.find(x => x && x.hasIsland) || null
+    }
+    // Abre a ilha na Config, na seção das docks.
+    function openConfig() {
+        const w = islandWindow()
+        if (w)
+            w.showConfig("Funcionalidades · Docks")
+    }
+    // Notas em tela cheia (do popover): minimizar devolve para a ilha.
+    function openNotesWindow(path) {
+        const w = islandWindow()
+        if (w)
+            w.openNotesWindow(path, "")
+    }
+
+    // Popover dos widgets: o painel aberto e o botão que abriu (a bateria
+    // abre a Energia). Só estado: abrir e fechar não chama nada de fora.
+    property string popoverPanel: ""
+    property string popoverButton: ""
+    // Botão de widget sob o mouse (o clique nele não conta como fora do popover).
+    property Item hoveredWidget: null
+    function togglePopover(panel, button) {
+        if (popoverPanel !== "" && popoverButton === button) {
+            closePopover()
+        } else {
+            itemMenu.visible = false
+            dockMenu.visible = false
+            popoverButton = button
+            popoverPanel = panel
+        }
+    }
+    // Pela ilha (openDocked): o painel no botão dele.
+    function openPopover(panel) {
+        itemMenu.visible = false
+        dockMenu.visible = false
+        popoverButton = panel
+        popoverPanel = panel
+    }
+    function closePopover() {
+        popoverPanel = ""
+        popoverButton = ""
+    }
+    // O botão saiu da dock (Config, outra dock, mídia que parou): o popover dele fecha.
+    onWidgetIdsChanged: if (popoverButton !== "" && widgetIds.indexOf(popoverButton) < 0) closePopover()
+    // Centro do botão do widget na tela (px lógicos); sem o botão, o do corpo.
+    function widgetCenter(id) {
+        const i = widgetIds.indexOf(id)
+        const b = bodyGlobal
+        if (i < 0)
+            return Qt.point(b.x + b.width / 2, b.y + b.height / 2)
+        const along = sepLong + i * cell + cell / 2
+        return vertical ? Qt.point(winX + strip.x + depth / 2, winY + strip.y + along)
+                        : Qt.point(winX + strip.x + along, winY + strip.y + depth / 2)
+    }
+    // CPU, memória e bateria na dock: o SystemStats lê enquanto ela está na tela.
+    readonly property bool needsStats: visible && widgetIds.some(p => p === "cpu" || p === "ram" || p === "battery")
+    onNeedsStatsChanged: SystemStats.hold(root, needsStats)
+
+    // Fundo da dock: arrastar move, botão direito abre o menu da dock. Os
+    // blocos ficam por cima e pegam o clique deles.
+    MouseArea {
+        id: bgArea
+        anchors.fill: parent
+        enabled: root.solid
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        property point pressAt
+        onPressed: mouse => pressAt = Qt.point(mouse.x, mouse.y)
+        onPositionChanged: mouse => {
+            if (!(pressedButtons & Qt.LeftButton))
+                return
+            if (!root.moving) {
+                if (Math.hypot(mouse.x - pressAt.x, mouse.y - pressAt.y) <= 6)
+                    return
+                root.startMove()
+            }
+            // A janela anda sob o cursor: a posição vem do cursor na tela.
+            root.dragTo()
+        }
+        onReleased: if (root.moving) root.endMove()
+        onCanceled: root.moving = false
+        onClicked: mouse => {
+            if (mouse.button !== Qt.RightButton)
+                return
+            itemMenu.visible = false
+            root.closePopover()
+            const g = mapToGlobal(mouse.x, mouse.y)
+            dockMenu.openAt(Qt.point(g.x, g.y))
+        }
+    }
+
+    // Tudo que a dock desenha; escondida, desliza para a borda (presa) ou
+    // some com fade e escala a partir do centro do corpo (solta).
+    Item {
+        id: content
+        width: root.width
+        height: root.height
+        visible: root.solid
+        opacity: root.glued ? 1 : root.fade
+        readonly property real push: root.glued ? Math.max(0, root.slide) : 0
+        transform: [
+            Scale {
+                origin.x: root.bodyRect.x + root.bodyRect.width / 2
+                origin.y: root.bodyRect.y + root.bodyRect.height / 2
+                xScale: root.glued ? 1 : 0.9 + 0.1 * root.fade
+                yScale: xScale
+            },
+            Translate {
+                x: root.edge === "right" ? content.push : root.edge === "left" ? -content.push : 0
+                y: root.edge === "bottom" ? content.push : root.edge === "top" ? -content.push : 0
+            }
+        ]
+
+        // Fundo: desenhado como se a dock estivesse embaixo (a faixa da moldura
+        // abaixo dela) e girado para a borda dela.
+        Item {
+            id: bg
+            width: root.winLong
+            height: root.bgDeep
+            x: root.bgBox.x + (root.bgBox.width - width) / 2
+            y: root.bgBox.y + (root.bgBox.height - height) / 2
+            rotation: root.edge === "top" ? 180 : root.edge === "left" ? 90 : root.edge === "right" ? -90 : 0
+
+            // Corpo de 0 a D; com a faixa coberta, de D a D + faixa.
+            // Presa: cantos de dentro redondos, os da borda retos, e as
+            // curvas côncavas de encaixe nas pontas. Solta: quatro cantos.
+            readonly property string outline: {
+            const f = root.fillet, D = root.depth, ov = root.overlap, r = root.radius
+            const x0 = f, x1 = f + root.bodyLong
+            let p
+            if (root.floating) {
+                p = `M ${x0} ${D - r}`
+            } else {
+                p = `M 0 ${D + ov}`
+                p += f > 0 ? ` L 0 ${D} A ${f} ${f} 0 0 0 ${x0} ${D - f}` : ` L ${x0} ${D}`
+            }
+            p += ` L ${x0} ${r} A ${r} ${r} 0 0 1 ${x0 + r} 0`
+            p += ` L ${x1 - r} 0 A ${r} ${r} 0 0 1 ${x1} ${r}`
+            if (root.floating) {
+                p += ` L ${x1} ${D - r} A ${r} ${r} 0 0 1 ${x1 - r} ${D}`
+                p += ` L ${x0 + r} ${D} A ${r} ${r} 0 0 1 ${x0} ${D - r} Z`
+            } else if (f > 0) {
+                p += ` L ${x1} ${D - f} A ${f} ${f} 0 0 0 ${x1 + f} ${D} L ${x1 + f} ${D + ov} Z`
+            } else {
+                p += ` L ${x1} ${D + ov} Z`
+            }
+            return p
+            }
+
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: root.fill
+                    strokeColor: root.rimColor
+                    strokeWidth: 1
+                    PathSvg { path: bg.outline }
+                }
+            }
+            // Vidro: véu mais claro do lado de dentro, sumindo para a borda (sem desfoque).
+            Shape {
+                anchors.fill: parent
+                visible: root.style === "glass"
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillGradient: LinearGradient {
+                        x1: 0; y1: 0
+                        x2: 0; y2: root.depth
+                        GradientStop { position: 0; color: "#14ffffff" }
+                        GradientStop { position: 1; color: "#00ffffff" }
+                    }
+                    PathSvg { path: bg.outline }
+                }
+            }
+        }
+
+        // Aro da ilha solta (Config > Aparência) na dock solta do estilo frame.
+        RimEffect {
+            host: root
+            shape: root.bodyRect
+            withBubbles: false
+            islandRadius: root.radius
+            visible: root.floating && root.style === "frame" && root.bodyRect.width > 1
+        }
+
+        // Os apps: em linha nas bordas de cima e de baixo, em coluna nas laterais.
+        // Na cheia, o conteúdo fica centrado no offset dentro do corpo.
+        ListView {
+            id: list
+            // Os widgets vêm logo depois (strip): centra os dois juntos.
+            readonly property real span: Math.min(count * root.cell, Math.max(0, root.bodyLong - 2 * root.pad - root.stripLong))
+            readonly property real lead: {
+                const total = span + root.stripLong
+                const room = root.bodyLong - 2 * root.pad - total
+                return root.pad + (root.full ? Math.max(0, Math.min(room, root.offset * root.bodyLong - root.pad - total / 2)) : room / 2)
+            }
+            x: root.vertical ? root.bodyRect.x : root.bodyRect.x + lead
+            y: root.vertical ? root.bodyRect.y + lead : root.bodyRect.y
+            width: root.vertical ? root.depth : span
+            height: root.vertical ? span : root.depth
+            orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
+            interactive: false
+            clip: true
+            model: root.apps
+
+            // Reordenar, abrir e fechar: os blocos deslizam para o lugar novo;
+            // quem chega cresce do centro, quem sai encolhe e some.
+            move: Transition {
+                NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic }
+            }
+            moveDisplaced: Transition {
+                NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic }
+            }
+            displaced: Transition {
+                NumberAnimation { properties: "x,y"; duration: 280; easing.type: Easing.OutCubic }
+                NumberAnimation { properties: "opacity,scale"; to: 1; duration: 200 }
+            }
+            add: Transition {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: 0.7; to: 1; duration: 260; easing.type: Easing.OutBack }
+            }
+            remove: Transition {
+                NumberAnimation { property: "opacity"; to: 0; duration: 180 }
+                NumberAnimation { property: "scale"; to: 0.7; duration: 180; easing.type: Easing.InCubic }
+            }
+
+            delegate: DockTile {
+                dock: root
+            }
+        }
+
+        // Os widgets: separador fino (com apps antes) e um botão por widget.
+        Item {
+            id: strip
+            visible: root.widgetIds.length > 0
+            x: root.vertical ? root.bodyRect.x : list.x + list.width
+            y: root.vertical ? list.y + list.height : root.bodyRect.y
+            width: root.vertical ? root.depth : root.stripLong
+            height: root.vertical ? root.stripLong : root.depth
+
+            Rectangle {
+                visible: root.sepLong > 0
+                width: root.vertical ? Math.round(root.iconSize * 0.6) : 1
+                height: root.vertical ? 1 : Math.round(root.iconSize * 0.6)
+                x: Math.round(root.vertical ? (root.depth - width) / 2 : (root.sepLong - width) / 2)
+                y: Math.round(root.vertical ? (root.sepLong - height) / 2 : (root.depth - height) / 2)
+                color: Qt.alpha(root.fg, 0.2)
+            }
+            Repeater {
+                model: root.widgetIds
+                delegate: DockWidgetButton {
+                    required property string modelData
+                    required property int index
+                    panel: modelData
+                    dock: root
+                    x: root.vertical ? 0 : root.sepLong + index * root.cell
+                    y: root.vertical ? root.sepLong + index * root.cell : 0
+                }
+            }
+        }
+    }
+
+    DockMenu {
+        id: dockMenu
+        dock: root
+    }
+
+    DockItemMenu {
+        id: itemMenu
+        dock: root
+    }
+
+    DockPopover {
+        id: popover
+        dock: root
+    }
+}

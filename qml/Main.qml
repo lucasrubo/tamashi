@@ -37,7 +37,10 @@ QtObject {
         target: Qt.application
         function onScreensChanged() { app.syncScreens() }
     }
-    Component.onCompleted: syncScreens()
+    Component.onCompleted: {
+        syncScreens()
+        syncDocks()
+    }
 
     // As janelas de todas as telas (um painel mandado para outra tela abre lá).
     function windowList() {
@@ -55,6 +58,46 @@ QtObject {
             family: app
             // O monitor saindo: até a janela ir embora, fica no principal.
             targetScreen: app.screenNamed(screenName) || Qt.application.screens[0]
+        }
+    }
+
+    // Uma janela por dock, pela id: mudar um campo de uma dock não recria as
+    // janelas (cada uma lê a config dela no Docks); só entra ou sai a dock
+    // criada ou apagada. Docks desligadas: nenhuma.
+    property ListModel docks: ListModel {}
+    function syncDocks() {
+        const ids = Docks.enabled ? Docks.list.map(d => d.id) : []
+        for (let i = docks.count - 1; i >= 0; --i) {
+            if (ids.indexOf(docks.get(i).dockId) < 0)
+                docks.remove(i)
+        }
+        for (const id of ids) {
+            let known = false
+            for (let i = 0; i < docks.count && !known; ++i)
+                known = docks.get(i).dockId === id
+            if (!known)
+                docks.append({ dockId: id })
+        }
+    }
+    property Connections docksWatch: Connections {
+        target: Docks
+        function onChanged() { app.syncDocks() }
+    }
+
+    // As janelas das docks (a ilha abre o popover de um painel que mora numa dock).
+    function dockWindowList() {
+        const out = []
+        for (let i = 0; i < dockWindows.count; ++i)
+            if (dockWindows.objectAt(i))
+                out.push(dockWindows.objectAt(i))
+        return out
+    }
+
+    property Instantiator dockWindows: Instantiator {
+        model: app.docks
+        // family: as ilhas (soltar a dock em cima da ilha, abrir a Config).
+        delegate: DockWindow {
+            family: app
         }
     }
 }

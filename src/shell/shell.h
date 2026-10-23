@@ -35,6 +35,8 @@ class Shell : public QObject
     // Um app em tela cheia (jogo, acesso remoto, vídeo) no monitor da ilha:
     // a moldura e a ilha saem de cena e os atalhos da ilha ficam suspensos.
     Q_PROPERTY(bool fullscreenApp READ fullscreenApp NOTIFY fullscreenAppChanged)
+    // Tela (QScreen::name) do app em tela cheia; "" se nenhum.
+    Q_PROPERTY(QString fullscreenScreen READ fullscreenScreen NOTIFY fullscreenAppChanged)
     // Nome (QScreen::name) do monitor principal do Windows.
     Q_PROPERTY(QString primaryScreen READ primaryScreen NOTIFY primaryScreenChanged)
 
@@ -83,6 +85,9 @@ public:
     Q_INVOKABLE QPointF cursorIn(QQuickWindow *window) const;
     // A tecla Win e os atalhos abrem a ilha do monitor onde está o mouse.
     Q_INVOKABLE bool isTargetWindow(QQuickWindow *window) const;
+    // Abre a Pesquisa da ilha do monitor do mouse (o botão da dock), como o
+    // atalho: o sinal sai depois do clique, fora do handler.
+    Q_INVOKABLE void requestSearch();
     // Alt dado como segurado, mas solto no teclado (o soltar se perdeu):
     // zera e emite altHeldChanged(false). Devolve se soltou.
     Q_INVOKABLE bool releaseStuckAlt();
@@ -114,6 +119,7 @@ public:
     void setAdminMode(bool on);
 
     bool fullscreenApp() const { return m_fullscreenApp; }
+    QString fullscreenScreen() const { return m_fullscreenScreen; }
     QString primaryScreen() const;
 
 signals:
@@ -173,6 +179,7 @@ private:
     // segundo (app que entra em tela cheia sem trocar o foco, como o F11).
     QTimer m_fullscreenPoll;
     bool m_fullscreenApp = false;
+    QString m_fullscreenScreen;
     // Ilha aberta pelo atalho por cima do app em tela cheia.
     bool m_overGame = false;
 
@@ -190,6 +197,10 @@ private:
     int m_fitAttempts = 0;
     // Última config de tomar a barra (-1 = ainda não aplicada).
     int m_tookOver = -1;
+    // Reservas das docks coladas: ligado na primeira janela (as Docks nascem depois do Shell);
+    // várias mudanças seguidas viram uma só reaplicação.
+    bool m_docksHooked = false;
+    bool m_reservePending = false;
 
     // Papel de parede, tema ou cor de destaque trocados: o Explorer refaz a
     // área de trabalho e a ilha podia ficar atrás das janelas sem trocar o
@@ -197,6 +208,8 @@ private:
     QTimer m_raiseTimer;
     int m_raiseRetries = 0;
     void raiseIslands();
+    // Depois de subir as ilhas: as docks por cima delas (Docks::raiseWindows).
+    void raiseDocks();
 
 public:
     void setLocked(bool locked);

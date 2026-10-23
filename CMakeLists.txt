@@ -28,12 +28,15 @@ qt_add_executable(tamashi WIN32
     src/soul/soul_constants.h
 )
 
-# QML em subpastas (island/, tabs/, config/, common/): cada uma ganha um
+# QML em subpastas (island/, tabs/, config/, common/, dock/): cada uma ganha um
 # qmldir próprio, e os tipos de uma pasta enxergam os das outras pelo
 # import Tamashi.
 if(QT_KNOWN_POLICY_QTP0004)
     qt_policy(SET QTP0004 NEW)
 endif()
+
+# Nomes e glifos dos painéis (ilha, borda e docks): um objeto só.
+set_source_files_properties(qml/common/Panels.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(tamashi
     URI Tamashi
@@ -76,6 +79,7 @@ qt_add_qml_module(tamashi
         qml/config/ConfigSection.qml
         qml/config/ConfigTab.qml
         qml/config/DesktopsSettings.qml
+        qml/config/DocksSettings.qml
         qml/config/IslandSettings.qml
         qml/config/KeyboardSettings.qml
         qml/config/NotesSettings.qml
@@ -91,7 +95,15 @@ qt_add_qml_module(tamashi
         qml/config/SystemSettings.qml
         qml/config/Toggle.qml
         qml/common/IconTip.qml
+        qml/common/PanelContent.qml
+        qml/common/Panels.qml
         qml/common/UpdateBar.qml
+        qml/dock/DockItemMenu.qml
+        qml/dock/DockMenu.qml
+        qml/dock/DockPopover.qml
+        qml/dock/DockTile.qml
+        qml/dock/DockWidgetButton.qml
+        qml/dock/DockWindow.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h
@@ -111,6 +123,8 @@ qt_add_qml_module(tamashi
         src/claude/claudesessions.cpp src/claude/claudesessions.h
         src/claude/ancestors.cpp src/claude/ancestors.h
         src/windows/windowlist.cpp src/windows/windowlist.h
+        src/windows/dockcore.cpp src/windows/dockcore.h
+        src/windows/docks.cpp src/windows/docks.h
         src/search/appsearch.cpp src/search/appsearch.h
         src/system/trayhost.cpp src/system/trayhost.h
         src/system/controls.cpp src/system/controls.h
@@ -158,6 +172,11 @@ qt_add_executable(claude_tests tests/claude/claude_test.cpp src/claude/hookevent
     src/claude/oauthrefresh.cpp src/claude/oauthrefresh.h)
 target_include_directories(claude_tests PRIVATE src)
 target_link_libraries(claude_tests PRIVATE Qt6::Core)
+
+# Testes do núcleo das docks (console, só QtCore): build\docks_tests.exe
+qt_add_executable(docks_tests tests/docks/docks_test.cpp src/windows/dockcore.cpp src/windows/dockcore.h)
+target_include_directories(docks_tests PRIVATE src)
+target_link_libraries(docks_tests PRIVATE Qt6::Core)
 
 # Ponte dos hooks do Claude Code (console, sem Gui): build\tamashi-hook.exe
 qt_add_executable(tamashi-hook src/claude/hookclient.cpp src/claude/ancestors.cpp src/claude/ancestors.h)

@@ -4,6 +4,7 @@
 #include "config/config.h"
 #include "diag/diag.h"
 #include "shell/shell.h"
+#include "windows/docks.h"
 #include "shell/pins.h"
 #include "account/account.h"
 #include "claude/claudesessions.h"
@@ -360,6 +361,7 @@ int main(int argc, char *argv[])
 
     Config config(nullptr);
     Shell shell(nullptr);
+    Docks docks(nullptr);
     TrayHost tray(nullptr);
     MediaService media(nullptr);
     NotificationService notifications(nullptr);

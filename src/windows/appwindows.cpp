@@ -3,10 +3,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHash>
 #include <QMutex>
+#include <QScreen>
 #include <QStringList>
 
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <winioctl.h>
 #include <shlobj.h>
@@ -76,7 +79,7 @@ QImage fromArgbBitmap(HBITMAP bmp)
     return img;
 }
 
-QImage fromShellItem(IShellItem *item, int size)
+QImage shellImage(IShellItem *item, int size)
 {
     QImage img;
     IShellItemImageFactory *factory = nullptr;
@@ -89,6 +92,44 @@ QImage fromShellItem(IShellItem *item, int size)
         factory->Release();
     }
     return img;
+}
+
+// Caixa do que não é transparente (imagem sem alfa: ela toda).
+QRect opaqueBox(const QImage &img)
+{
+    if (!img.hasAlphaChannel())
+        return img.rect();
+    const QImage argb = img.convertToFormat(QImage::Format_ARGB32);
+    int l = argb.width(), t = argb.height(), r = -1, b = -1;
+    for (int y = 0; y < argb.height(); ++y) {
+        const auto *row = reinterpret_cast<const QRgb *>(argb.constScanLine(y));
+        for (int x = 0; x < argb.width(); ++x) {
+            if (qAlpha(row[x]) > 8) {
+                l = qMin(l, x);
+                r = qMax(r, x);
+                t = qMin(t, y);
+                b = qMax(b, y);
+            }
+        }
+    }
+    return r < 0 ? QRect() : QRect(QPoint(l, t), QPoint(r, b));
+}
+
+QImage fromShellItem(IShellItem *item, int size)
+{
+    // Grande: pede o 256 (jumbo) e reduz uma vez com filtro de qualidade; o shell
+    // esticaria um ícone de 32/48 até o tamanho pedido. Se o 256 vier com o ícone
+    // pequeno no meio de uma tela vazia (o exe não tem 256), fica com o do tamanho.
+    if (size > 48 && size < 256) {
+        QImage jumbo = shellImage(item, 256);
+        if (!jumbo.isNull()) {
+            const QRect box = opaqueBox(jumbo);
+            const int big = jumbo.width() * 6 / 10;
+            if (box.width() >= big || box.height() >= big)
+                return jumbo.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        }
+    }
+    return shellImage(item, size);
 }
 
 // Ícone de um arquivo de ícone (exe, dll, ico) no índice dado; aceita
@@ -356,6 +397,58 @@ QImage fileIcon(const QString &path, int size)
         item->Release();
     }
     return img;
+}
+
+} // namespace appwin
+
+namespace appwin {
+
+bool isAppWindow(HWND hwnd)
+{
+    if (!IsWindowVisible(hwnd))
+        return false;
+    const LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+    const bool forced = ex & WS_EX_APPWINDOW;
+    if (!forced && (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))
+        return false;
+    if (!forced && GetWindow(hwnd, GW_OWNER))
+        return false;
+    // Ocultas pelo DWM: outras áreas de trabalho virtuais, apps da Store suspensos.
+    BOOL cloaked = FALSE;
+    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    if (cloaked)
+        return false;
+    if (GetWindowTextLengthW(hwnd) == 0)
+        return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == GetCurrentProcessId())
+        return false;
+    wchar_t cls[64];
+    GetClassNameW(hwnd, cls, 64);
+    return wcscmp(cls, L"Progman") != 0 && wcscmp(cls, L"WorkerW") != 0;
+}
+
+quint32 processId(HWND hwnd)
+{
+    return quint32(processOf(hwnd));
+}
+
+QString screenName(HMONITOR monitor)
+{
+    MONITORINFO mi{sizeof(mi)};
+    if (!monitor || !GetMonitorInfoW(monitor, &mi))
+        return {};
+    // Pelo centro do monitor (px físicos). A geometria do Qt é lógica com a
+    // origem física: o tamanho vai a físico pela escala da tela.
+    const QPoint center((mi.rcMonitor.left + mi.rcMonitor.right) / 2, (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2);
+    for (QScreen *s : QGuiApplication::screens()) {
+        const QRect g = s->geometry();
+        const QSize phys(qRound(g.width() * s->devicePixelRatio()), qRound(g.height() * s->devicePixelRatio()));
+        if (QRect(g.topLeft(), phys).contains(center))
+            return s->name();
+    }
+    return {};
 }
 
 } // namespace appwin

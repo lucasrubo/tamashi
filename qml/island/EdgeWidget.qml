@@ -616,11 +616,10 @@ Item {
 
     // Um painel carregado (na linha ou embaixo dos botões). Na linha, uma
     // alça no respiro de cima arrasta ele para outro lugar.
-    component PanelSlot: Loader {
+    component PanelSlot: PanelContent {
         id: slot
         // Componente em linha não enxerga os ids do arquivo: o widget vem por aqui.
         required property var w
-        property string name: ""
         // O painel aberto pelo botão (não arrasta por aqui; o botão arrasta).
         property bool inBar: false
         active: name !== "" && (w.open || w.sw > 4)
@@ -628,7 +627,16 @@ Item {
         height: item ? Math.max(40, item.implicitHeight) : 0
         opacity: w.dragging === name && !inBar ? 0.35 : 1
         onStatusChanged: if (status === Loader.Error) console.warn("painel da borda não carregou:", name)
-        sourceComponent: w.componentFor(name)
+        tokens: w.t
+        layoutWidth: w.layoutWidth
+        // Notas larga como na ilha em qualquer lugar da borda.
+        wideWidth: Math.min(880, w.host.width * 0.8 - 2 * w.pad - w.bandX)
+        maxHeight: w.host.height * 0.6
+        onDone: w.open = false
+        onPopOut: path => {
+            w.open = false
+            w.host.openNotesWindow(path, w.corner)
+        }
         Component.onCompleted: w.slots = w.slots.concat([slot])
         Component.onDestruction: w.slots = w.slots.filter(x => x !== slot)
         HoverHandler { id: slotHover }
@@ -668,42 +676,4 @@ Item {
             IconTip { text: "Arraste para mudar de lugar"; hovered: grip.containsMouse && !grip.pressed; tokens: w.t }
         }
     }
-    function componentFor(name) {
-        return name === "media" ? mediaPanel
-             : name === "claude" ? claudePanel
-             : name === "notifications" ? notificationsPanel
-             : name === "tray" ? trayPanel
-             : name === "calendar" ? calendarPanel
-             : name === "power" ? powerPanel
-             : name === "controls" ? controlsPanel
-             : name === "notes" ? notesPanel
-             : name === "desktops" ? desktopsPanel : null
-    }
-
-    Component { id: mediaPanel; MediaCard { tokens: widget.t; implicitWidth: 380; color: "transparent" } }
-    Component { id: claudePanel; ClaudeTab { tokens: widget.t; layoutWidth: widget.layoutWidth; maxHeight: widget.host.height * 0.6; onDone: widget.open = false } }
-    Component {
-        id: notificationsPanel
-        NotificationsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; maxHeight: widget.host.height * 0.6; onDone: widget.open = false }
-    }
-    Component { id: trayPanel; TrayTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
-    Component { id: calendarPanel; CalendarTab { tokens: widget.t; layoutWidth: widget.layoutWidth } }
-    Component { id: powerPanel; PowerTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
-    Component {
-        id: notesPanel
-        NotesTab {
-            tokens: widget.t
-            // Larga como na ilha (pastas, lista e nota lado a lado) em
-            // qualquer lugar da borda; numa tela estreita, uma coluna por vez.
-            layoutWidth: Math.min(880, widget.host.width * 0.8 - 2 * widget.pad - widget.bandX)
-            mode: "widget"
-            maxHeight: widget.host.height * 0.6
-            onPopOut: path => {
-                widget.open = false
-                widget.host.openNotesWindow(path, widget.corner)
-            }
-        }
-    }
-    Component { id: desktopsPanel; DesktopsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
-    Component { id: controlsPanel; ControlsTab { tokens: widget.t; layoutWidth: widget.layoutWidth; onDone: widget.open = false } }
 }

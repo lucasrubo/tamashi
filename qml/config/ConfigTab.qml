@@ -22,7 +22,7 @@ Item {
         { name: "Aparência", glyph: "",
           items: ["Tema e cores", "Ilha", "Moldura", "Tama", "Bolhas e som"] },
         { name: "Funcionalidades", glyph: "",
-          items: ["Ilha", "Bolhas e widgets", "Telas", "Áreas de trabalho", "Notificações", "Claude", "Notas"] },
+          items: ["Ilha", "Docks", "Bolhas e widgets", "Telas", "Áreas de trabalho", "Notificações", "Claude", "Notas"] },
         { name: "Teclado", glyph: "", items: [] },
         { name: "Sistema", glyph: "", items: [] },
         { name: "Sobre", glyph: "", items: [] }
@@ -103,6 +103,12 @@ Item {
         section = key
         if (narrow)
             pane = "options"
+    }
+
+    // Abre direto numa seção ("Grupo · Item"), com o grupo dela aberto na navegação.
+    function openSection(key) {
+        openGroup = key.split(" · ")[0]
+        pick(key)
     }
 
     // Sem acento e sem caixa: "notificacao" acha "Notificações".
@@ -403,6 +409,7 @@ Item {
         }
         AppearanceSettings { tab: tab }
         IslandSettings { tab: tab }
+        DocksSettings { tab: tab }
         BubbleSettings { tab: tab }
         ScreensSettings { tab: tab }
         DesktopsSettings { tab: tab }

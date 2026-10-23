@@ -23,5 +23,10 @@
   "diagnostics": {
     "enabled": true
   },
+  "docks": {
+    "enabled": true,
+    "windowsDock": "main",
+    "list": [ { "id": "main", "name": "Janelas" } ]
+  },
   "tabs": ["Apps", "Áreas de trabalho", "Notas", "Pesquisa"]
 }

@@ -1,9 +1,14 @@
 #include "windowlist.h"
 #include "appwindows.h"
+#include "docks.h"
 #include "shell/launch.h"
 #include "config/config.h"
 
+#include <QDateTime>
+#include <QDebug>
 #include <QDir>
+#include <QFileInfo>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -12,34 +17,15 @@
 #include <shlobj.h>
 
 WindowList *WindowList::s_self = nullptr;
+QList<WindowList *> WindowList::s_instances;
+QList<HWINEVENTHOOK> WindowList::s_hooks;
+QHash<HWND, QString> WindowList::s_owner;
+QHash<HWND, QString> WindowList::s_appKey;
+QList<dockcore::Launch> WindowList::s_pending;
+bool WindowList::s_restartDone = false;
+HWND WindowList::s_lastForeground = nullptr;
 
 namespace {
-
-bool isAppWindow(HWND hwnd)
-{
-    if (!IsWindowVisible(hwnd))
-        return false;
-    const LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-    const bool forced = ex & WS_EX_APPWINDOW;
-    if (!forced && (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))
-        return false;
-    if (!forced && GetWindow(hwnd, GW_OWNER))
-        return false;
-    // Ocultas pelo DWM: outras áreas de trabalho virtuais, apps da Store suspensos.
-    BOOL cloaked = FALSE;
-    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-    if (cloaked)
-        return false;
-    if (GetWindowTextLengthW(hwnd) == 0)
-        return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == GetCurrentProcessId())
-        return false;
-    wchar_t cls[64];
-    GetClassNameW(hwnd, cls, 64);
-    return wcscmp(cls, L"Progman") != 0 && wcscmp(cls, L"WorkerW") != 0;
-}
 
 QString titleOf(HWND hwnd)
 {
@@ -51,9 +37,17 @@ QString titleOf(HWND hwnd)
 } // namespace
 
 WindowList::WindowList(QObject *parent)
+    : WindowList(parent, true)
+{
+}
+
+WindowList::WindowList(QObject *parent, bool global)
     : QAbstractListModel(parent)
 {
-    s_self = this;
+    // Só o singleton Windows vira instance() (Pesquisa, sessões do Claude).
+    if (global)
+        s_self = this;
+    s_instances.append(this);
 
     // Títulos de navegador mudam em rajadas; junta tudo num refresh só.
     m_debounce.setSingleShot(true);
@@ -67,15 +61,38 @@ WindowList::WindowList(QObject *parent)
         {EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE},
         {EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED},
     };
-    for (const auto &[from, to] : ranges)
-        m_hooks << SetWinEventHook(from, to, nullptr, onWinEvent, 0, 0,
-                                   WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    // Um jogo de ganchos para todas as listas: o evento agenda o refresh de cada uma.
+    if (s_hooks.isEmpty()) {
+        for (const auto &[from, to] : ranges)
+            s_hooks << SetWinEventHook(from, to, nullptr, onWinEvent, 0, 0,
+                                       WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    }
 
     loadPins();
     connect(Config::instance(), &Config::changed, this, [this] {
         loadPins();
         rebuildRows();
     });
+    if (Docks *docks = Docks::instance()) {
+        connect(docks, &Docks::changed, this, [this] {
+            // A dock que virou a dock das janelas solta as janelas dela.
+            const QString windowsDock = Docks::instance()->windowsDock();
+            for (auto it = s_owner.begin(); it != s_owner.end(); ++it) {
+                if (!windowsDock.isEmpty() && it.value() == windowsDock)
+                    it.value().clear();
+            }
+            loadPins();
+            rebuildRows();
+        });
+        // Dock apagada: as janelas dela ficam sem dono.
+        connect(docks, &Docks::removed, this, [this](const QString &id) {
+            for (auto it = s_owner.begin(); it != s_owner.end(); ++it) {
+                if (it.value() == id)
+                    it.value().clear();
+            }
+            rebuildRows();
+        });
+    }
     refresh();
 }
 
@@ -86,12 +103,38 @@ QString normalizedPath(const QString &path)
 }
 } // namespace
 
+void WindowList::setDock(const QString &dock)
+{
+    if (dock == m_dock)
+        return;
+    m_dock = dock;
+    loadPins();
+    rebuildRows();
+    emit dockChanged();
+}
+
 void WindowList::loadPins()
 {
     m_pins.clear();
-    const QVariantMap apps = Config::instance()->shell().value(QStringLiteral("apps")).toMap();
-    m_group = apps.value(QStringLiteral("group"), false).toBool();
-    const QVariantList list = apps.value(QStringLiteral("pinned")).toList();
+    QVariantList list;
+    if (m_dock.isEmpty()) {
+        const QVariantMap apps = Config::instance()->shell().value(QStringLiteral("apps")).toMap();
+        m_group = apps.value(QStringLiteral("group"), false).toBool();
+        list = apps.value(QStringLiteral("pinned")).toList();
+    } else {
+        // Numa dock: os fixados e o agrupar dela.
+        m_group = false;
+        if (Docks *docks = Docks::instance()) {
+            for (const QVariant &v : docks->list()) {
+                const QVariantMap d = v.toMap();
+                if (d.value(QStringLiteral("id")).toString() != m_dock)
+                    continue;
+                m_group = d.value(QStringLiteral("group"), false).toBool();
+                list = d.value(QStringLiteral("pinned")).toList();
+                break;
+            }
+        }
+    }
     for (const QVariant &v : list) {
         const QVariantMap m = v.toMap();
         Pin p{m.value(QStringLiteral("aumid")).toString(), m.value(QStringLiteral("exe")).toString(),
@@ -108,6 +151,11 @@ void WindowList::savePins()
         list.append(QVariantMap{{QStringLiteral("aumid"), p.aumid}, {QStringLiteral("exe"), p.exe},
                                 {QStringLiteral("name"), p.name}});
     // O Config avisa a mudança e a lista se refaz (loadPins + rebuildRows).
+    if (!m_dock.isEmpty()) {
+        if (Docks *docks = Docks::instance())
+            docks->set(m_dock, QStringLiteral("pinned"), list);
+        return;
+    }
     Config::instance()->setValue(QStringLiteral("shell"), QStringLiteral("apps.pinned"), list);
 }
 
@@ -121,7 +169,11 @@ bool WindowList::matches(const Pin &pin, HWND hwnd)
 void WindowList::rebuildRows()
 {
     QList<Row> rows;
+    // Janela de fora da dock conta como já usada: não casa com fixado nem
+    // entra no fim.
     QList<bool> used(m_items.size(), false);
+    for (int i = 0; i < m_items.size(); ++i)
+        used[i] = !shown(m_items[i].hwnd);
     for (int p = 0; p < m_pins.size(); ++p) {
         bool any = false;
         for (int i = 0; i < m_items.size(); ++i) {
@@ -344,6 +396,75 @@ void WindowList::closeGroup(int row)
         close(reinterpret_cast<quintptr>(h));
 }
 
+void WindowList::moveToDock(int row, const QString &dockId)
+{
+    const QList<int> members = membersOf(row);
+    if (members.isEmpty())
+        return;
+    const Docks *docks = Docks::instance();
+    const QString owner = docks && dockId == docks->windowsDock() ? QString() : dockId;
+    for (int i : members)
+        s_owner.insert(m_items[i].hwnd, owner);
+    for (WindowList *w : std::as_const(s_instances))
+        w->rebuildRows();
+}
+
+bool WindowList::shown(HWND hwnd) const
+{
+    if (m_dock.isEmpty())
+        return true;
+    const Docks *docks = Docks::instance();
+    if (!docks)
+        return true;
+    return dockcore::showsIn(m_dock, s_owner.value(hwnd), docks->list(), docks->windowsDock());
+}
+
+void WindowList::noteLaunch(const QString &aumid, const QString &exe)
+{
+    // A visão global não anota; app sem chave não casa com nada.
+    const QString appKey = dockcore::appKeyOf(aumid, exe);
+    const QString exeKey = dockcore::exeKeyOf(exe);
+    if (m_dock.isEmpty() || ((appKey.isEmpty() || appKey == u"e:") && exeKey.isEmpty()))
+        return;
+    const Docks *docks = Docks::instance();
+    // Aberto pela dock das janelas = sem dono (e não herda pela regra 2).
+    const QString dock = docks && m_dock == docks->windowsDock() ? QString() : m_dock;
+    s_pending.append({dock, appKey, QDateTime::currentMSecsSinceEpoch(), exeKey});
+}
+
+void WindowList::decideOwners(const QList<HWND> &handles)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const Docks *docks = Docks::instance();
+    // A janela em foco no fim do refresh anterior: a nova muitas vezes já
+    // chega em foco, então a de agora seria ela mesma.
+    dockcore::Foreground fg;
+    if (s_lastForeground && s_owner.contains(s_lastForeground))
+        fg = {s_owner.value(s_lastForeground), s_appKey.value(s_lastForeground),
+              appwin::processId(s_lastForeground)};
+    for (HWND hwnd : handles) {
+        if (s_owner.contains(hwnd))
+            continue;
+        const QString exe = m_exes.value(hwnd);
+        const QString key = dockcore::appKeyOf(m_aumids.value(hwnd), exe);
+        QString owner;
+        if (key != u"e:") {
+            if (!s_restartDone) {
+                // Primeira enumeração: a memória se perdeu (Tamashi reiniciou).
+                if (docks)
+                    owner = dockcore::ownerAfterRestart(key, docks->list(), docks->windowsDock());
+            } else {
+                owner = dockcore::decideOwner(s_pending, {key, appwin::processId(hwnd), QFileInfo(exe).fileName(),
+                                                          dockcore::exeKeyOf(exe)},
+                                              fg, now);
+            }
+        }
+        s_owner.insert(hwnd, owner);
+        s_appKey.insert(hwnd, key);
+    }
+    s_restartDone = true;
+}
+
 void WindowList::commitOrder()
 {
     savePins();
@@ -354,6 +475,7 @@ void WindowList::launchPin(int pinIndex)
     if (pinIndex < 0 || pinIndex >= m_pins.size())
         return;
     const Pin &p = m_pins[pinIndex];
+    noteLaunch(p.aumid, p.exe);
     launch::openLater(p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe)
                                         : QStringLiteral("shell:AppsFolder\\") + p.aumid);
 }
@@ -388,8 +510,13 @@ QVariantMap WindowList::pinBubbleTarget(int pinIndex) const
 QVariantList WindowList::pinJumpList(int pinIndex)
 {
     m_jump.clear();
-    if (pinIndex >= 0 && pinIndex < m_pins.size())
+    m_jumpAumid.clear();
+    m_jumpExe.clear();
+    if (pinIndex >= 0 && pinIndex < m_pins.size()) {
         m_jump = jumplist::forExe(m_pins[pinIndex].exe);
+        m_jumpAumid = m_pins[pinIndex].aumid;
+        m_jumpExe = m_pins[pinIndex].exe;
+    }
     QVariantList out;
     for (const jumplist::Item &item : std::as_const(m_jump))
         out.append(QVariantMap{{QStringLiteral("category"), item.category},
@@ -399,8 +526,12 @@ QVariantList WindowList::pinJumpList(int pinIndex)
 
 WindowList::~WindowList()
 {
-    for (HWINEVENTHOOK h : std::as_const(m_hooks))
-        UnhookWinEvent(h);
+    s_instances.removeOne(this);
+    if (s_instances.isEmpty()) {
+        for (HWINEVENTHOOK h : std::as_const(s_hooks))
+            UnhookWinEvent(h);
+        s_hooks.clear();
+    }
     if (s_self == this)
         s_self = nullptr;
 }
@@ -408,15 +539,17 @@ WindowList::~WindowList()
 void CALLBACK WindowList::onWinEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject,
                                      LONG idChild, DWORD, DWORD)
 {
-    if (s_self && hwnd && idObject == OBJID_WINDOW && idChild == CHILDID_SELF)
-        s_self->m_debounce.start();
+    if (hwnd && idObject == OBJID_WINDOW && idChild == CHILDID_SELF) {
+        for (WindowList *w : std::as_const(s_instances))
+            w->m_debounce.start();
+    }
 }
 
 QList<WindowList::Entry> WindowList::enumerate()
 {
     QList<HWND> handles;
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
-        if (isAppWindow(hwnd))
+        if (appwin::isAppWindow(hwnd))
             reinterpret_cast<QList<HWND> *>(lp)->append(hwnd);
         return TRUE;
     }, reinterpret_cast<LPARAM>(&handles));
@@ -431,6 +564,7 @@ QList<WindowList::Entry> WindowList::enumerate()
         }
         out.append({hwnd, titleOf(hwnd), appNameFor(hwnd), hwnd == fg, IsIconic(hwnd) != FALSE});
     }
+    decideOwners(handles);
     return out;
 }
 
@@ -447,6 +581,15 @@ QString WindowList::appNameFor(HWND hwnd)
 void WindowList::refresh()
 {
     const QList<Entry> fresh = enumerate();
+    // Dono de janela que fechou de vez (e não só sumiu da lista por um tempo).
+    for (auto it = s_owner.begin(); it != s_owner.end();) {
+        if (IsWindow(it.key())) {
+            ++it;
+        } else {
+            s_appKey.remove(it.key());
+            it = s_owner.erase(it);
+        }
+    }
     auto findIn = [](const QList<Entry> &list, HWND h) {
         return std::find_if(list.cbegin(), list.cend(), [h](const Entry &e) { return e.hwnd == h; });
     };
@@ -470,9 +613,12 @@ void WindowList::refresh()
     const qsizetype flashing = m_flashing.size();
     m_flashing.removeIf([&](HWND h) {
         const auto it = findIn(m_items, h);
-        return it == m_items.cend() || it->active;
+        return it == m_items.cend() || it->active || !shown(h);
     });
     rebuildRows();
+    // A em foco agora, se for uma janela da lista: a regra 2 do próximo refresh.
+    const HWND fg = GetForegroundWindow();
+    s_lastForeground = s_owner.contains(fg) ? fg : nullptr;
     if (m_flashing.size() != flashing)
         emit flashingChanged();
 }
@@ -483,8 +629,16 @@ void WindowList::setFlashing(HWND hwnd)
     // de ferramenta, a dona escondida) saía no próximo refresh e voltava na
     // piscada seguinte: a bolha de alerta aparecia e sumia sem parar. Uma
     // janela dona de outra pisca pela dona, se ela estiver na lista.
+    // O gancho do shell avisa só o Windows global; ele repassa às docks.
+    if (this == s_self) {
+        for (WindowList *w : std::as_const(s_instances)) {
+            if (w != this)
+                w->setFlashing(hwnd);
+        }
+    }
     auto listed = [this](HWND h) {
-        return std::any_of(m_items.cbegin(), m_items.cend(), [h](const Entry &e) { return e.hwnd == h; });
+        return shown(h)
+            && std::any_of(m_items.cbegin(), m_items.cend(), [h](const Entry &e) { return e.hwnd == h; });
     };
     if (hwnd && !listed(hwnd))
         hwnd = GetAncestor(hwnd, GA_ROOTOWNER);
@@ -625,24 +779,33 @@ void WindowList::action(quintptr id, const QString &what)
     if (exe.isEmpty())
         return;
     const std::wstring path = QDir::toNativeSeparators(exe).toStdWString();
+    // As chamadas do shell bombeiam mensagens (COM): fora do clique do QML,
+    // senão o laço aninhado pode apagar o delegate no meio do handler.
     if (what == u"location") {
         // Abre a pasta com o executável já selecionado.
-        if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str())) {
-            SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
-            ILFree(pidl);
-        }
+        QTimer::singleShot(0, this, [path] {
+            if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str())) {
+                SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+                ILFree(pidl);
+            }
+        });
     } else if (what == u"properties") {
-        SHObjectProperties(nullptr, SHOP_FILEPATH, path.c_str(), nullptr);
+        QTimer::singleShot(0, this, [path] { SHObjectProperties(nullptr, SHOP_FILEPATH, path.c_str(), nullptr); });
     } else if (what == u"new") {
         // App da Store abre pelo AUMID; os outros, pelo executável.
         const QString aumid = appwin::appUserModelId(hwnd);
+        noteLaunch(aumid, exe);
         launch::openLater(aumid.isEmpty() ? QString::fromStdWString(path) : QStringLiteral("shell:AppsFolder\\") + aumid);
     }
 }
 
 QVariantList WindowList::jumpList(quintptr id)
 {
-    m_jump = jumplist::forExe(appwin::exePath(reinterpret_cast<HWND>(id)));
+    const HWND hwnd = reinterpret_cast<HWND>(id);
+    const QString exe = appwin::exePath(hwnd);
+    m_jump = jumplist::forExe(exe);
+    m_jumpAumid = appwin::appUserModelId(hwnd);
+    m_jumpExe = exe;
     QVariantList out;
     for (const jumplist::Item &item : std::as_const(m_jump))
         out.append(QVariantMap{{QStringLiteral("category"), item.category},
@@ -652,8 +815,10 @@ QVariantList WindowList::jumpList(quintptr id)
 
 void WindowList::openJump(int index)
 {
-    if (index >= 0 && index < m_jump.size())
+    if (index >= 0 && index < m_jump.size()) {
+        noteLaunch(m_jumpAumid, m_jumpExe);
         jumplist::open(m_jump[index]);
+    }
 }
 
 void WindowList::close(quintptr id)

@@ -32,6 +32,10 @@ public:
 
     QVariantMap tokens() const { return m_tokens; }
     QVariantMap shell() const { return m_shell; }
+    // Só o que o usuário gravou (sem o padrão por baixo).
+    QVariantMap userShell() const { return m_userShell; }
+    // O shell.json do usuário existe em disco?
+    bool userShellExists() const;
     QString assetsUrl() const;
 
     // Atalho para "frame.thickness" etc.

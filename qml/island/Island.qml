@@ -261,6 +261,27 @@ Item {
     property int currentTab: 0
     property var orderedTabs: []
     property string selectedTabName: ""
+    // Com as docks ligadas, as janelas moram nelas: a aba Apps sai da barra (a não ser que
+    // island.appsTab ligue de volta), mas continua na lista para o Win+Tab abrir a visão.
+    readonly property bool appsTabHidden: Docks.enabled && (shell.island || {}).appsTab !== true
+    function tabShown(name) {
+        return !(name === "Apps" && appsTabHidden)
+    }
+    // Aba ao abrir a ilha: a primeira que aparece na barra.
+    function homeTab() {
+        const i = orderedTabs.findIndex(n => tabShown(n))
+        return i >= 0 ? i : 0
+    }
+    // Aba atual escondida (fora do Win+Tab): vai para a primeira da barra, sem fechar o
+    // painel aberto por cima (trocar currentTab limpa o extraTab; volta com ele).
+    function fixHiddenTab() {
+        if (taskView || tabShown(orderedTabs[currentTab] || ""))
+            return
+        const keep = extraTab
+        currentTab = homeTab()
+        extraTab = keep
+    }
+    onAppsTabHiddenChanged: fixHiddenTab()
     ListModel {
         id: tabOrderModel
     }
@@ -294,7 +315,7 @@ Item {
             tabOrderModel.append({ name })
         orderedTabs = next
         const selectedIndex = next.indexOf(selected)
-        currentTab = selectedIndex >= 0 ? selectedIndex : Math.max(0, Math.min(currentTab, next.length - 1))
+        currentTab = selectedIndex >= 0 && (tabShown(selected) || taskView) ? selectedIndex : homeTab()
         selectedTabName = orderedTabs[currentTab] || ""
     }
 
@@ -330,6 +351,21 @@ Item {
     }
 
     Component.onCompleted: syncTabOrder()
+
+    // Abre a Config (numa seção, se `section` não for vazia). A aba nasce no Loader: a seção
+    // espera ela existir (applyConfigSection no onCompleted dela).
+    property string pendingConfigSection: ""
+    function showConfig(section) {
+        pendingConfigSection = section
+        extraTab = "Config"
+        Qt.callLater(() => applyConfigSection(tabLoader.item))
+    }
+    function applyConfigSection(item) {
+        if (pendingConfigSection === "" || !item || !item.openSection)
+            return
+        item.openSection(pendingConfigSection)
+        pendingConfigSection = ""
+    }
 
     // Clicar de novo no mesmo botão volta para a aba.
     function openExtra(name) {
@@ -785,6 +821,8 @@ Item {
                     required property string name
                     required property int index
                     readonly property bool current: index === island.currentTab && island.extraTab === ""
+                    // Apps escondida com as docks: o Grid pula o botão, o índice continua o mesmo.
+                    visible: island.tabShown(name)
 
                     // Abas de ícone (Segoe Fluent Icons); nas laterais, ícone + nome.
                     readonly property string glyph: island.tabGlyphs[name] || ""
@@ -846,7 +884,8 @@ Item {
                             const p = mapToItem(tabBar, mouse.x, mouse.y)
                             for (let i = 0; i < tabRepeater.count; ++i) {
                                 const target = tabRepeater.itemAt(i)
-                                if (!target)
+                                // A Apps escondida não conta (ficava no lugar de outra aba).
+                                if (!target || !target.visible)
                                     continue
                                 const at = target.mapFromItem(tabBar, p.x, p.y)
                                 if (at.x >= 0 && at.x < target.width && at.y >= 0 && at.y < target.height) {
@@ -982,10 +1021,12 @@ Item {
     Component {
         id: configTab
         ConfigTab {
+            id: configItem
             tokens: island.tokens
             shell: island.shell
             maxHeight: island.maxContentHeight
             layoutWidth: island.layoutWidth
+            Component.onCompleted: island.applyConfigSection(configItem)
         }
     }
 
@@ -1355,7 +1396,7 @@ Item {
             pendingSearch = ""
             // Recolheu: na próxima vez abre na aba inicial (sem painel extra).
             extraTab = ""
-            currentTab = 0
+            currentTab = homeTab()
             taskView = false
             if (tabLoader.item && tabLoader.item.selected !== undefined)
                 tabLoader.item.selected = -1
@@ -1363,6 +1404,8 @@ Item {
                 tabLoader.item.closeMenu()
         }
         if (expanded) {
+            // Primeira abertura (ou aba escondida nesse meio-tempo): nunca na Apps escondida.
+            fixHiddenTab()
             if (tabLoader.item && tabLoader.item.revealActive)
                 tabLoader.item.revealActive()
             idle.sleepy = false

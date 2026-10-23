@@ -63,6 +63,17 @@ ConfigSection {
             onPicked: value => sec.set("island.mode", value)
         }
     }
+    // Com as docks ligadas a aba Apps sai da barra (o Win+Tab continua abrindo a visão).
+    SettingRow {
+        label: qsTr("Mostrar a aba Apps na ilha")
+        section: "Funcionalidades · Ilha"
+        keywords: "apps aba janelas docks barra win tab"
+        available: Docks.enabled
+        Toggle {
+            checked: sec.value("island.appsTab", false) === true
+            onToggled: value => sec.set("island.appsTab", value)
+        }
+    }
     SettingRow {
         label: "Janelas abertas"
         section: "Funcionalidades · Ilha"
