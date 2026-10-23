@@ -272,11 +272,16 @@ Item {
         const i = orderedTabs.findIndex(n => tabShown(n))
         return i >= 0 ? i : 0
     }
-    // Escondeu a aba com ela aberta (fora do Win+Tab): vai para a primeira da barra.
-    onAppsTabHiddenChanged: {
-        if (appsTabHidden && !taskView && extraTab === "" && orderedTabs[currentTab] === "Apps")
-            currentTab = homeTab()
+    // Aba atual escondida (fora do Win+Tab): vai para a primeira da barra, sem fechar o
+    // painel aberto por cima (trocar currentTab limpa o extraTab; volta com ele).
+    function fixHiddenTab() {
+        if (taskView || tabShown(orderedTabs[currentTab] || ""))
+            return
+        const keep = extraTab
+        currentTab = homeTab()
+        extraTab = keep
     }
+    onAppsTabHiddenChanged: fixHiddenTab()
     ListModel {
         id: tabOrderModel
     }
@@ -310,8 +315,7 @@ Item {
             tabOrderModel.append({ name })
         orderedTabs = next
         const selectedIndex = next.indexOf(selected)
-        currentTab = selectedIndex >= 0 && (tabShown(selected) || taskView) ? selectedIndex
-                   : selectedIndex >= 0 ? homeTab() : Math.max(0, Math.min(currentTab, next.length - 1))
+        currentTab = selectedIndex >= 0 && (tabShown(selected) || taskView) ? selectedIndex : homeTab()
         selectedTabName = orderedTabs[currentTab] || ""
     }
 
@@ -880,7 +884,8 @@ Item {
                             const p = mapToItem(tabBar, mouse.x, mouse.y)
                             for (let i = 0; i < tabRepeater.count; ++i) {
                                 const target = tabRepeater.itemAt(i)
-                                if (!target)
+                                // A Apps escondida não conta (ficava no lugar de outra aba).
+                                if (!target || !target.visible)
                                     continue
                                 const at = target.mapFromItem(tabBar, p.x, p.y)
                                 if (at.x >= 0 && at.x < target.width && at.y >= 0 && at.y < target.height) {
@@ -1399,6 +1404,8 @@ Item {
                 tabLoader.item.closeMenu()
         }
         if (expanded) {
+            // Primeira abertura (ou aba escondida nesse meio-tempo): nunca na Apps escondida.
+            fixHiddenTab()
             if (tabLoader.item && tabLoader.item.revealActive)
                 tabLoader.item.revealActive()
             idle.sleepy = false

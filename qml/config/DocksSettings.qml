@@ -24,12 +24,12 @@ ConfigSection {
             Qt.callLater(() => Docks.set(id, field, value))
     }
 
-    // Telas da esquerda para a direita (como no menu da dock); "" = a principal.
+    // Telas da esquerda para a direita (como no menu da dock); "" = a principal (a que for).
     readonly property var screenOptions: {
         const list = Qt.application.screens.filter(s => s).sort((a, b) => a.virtualX - b.virtualX || a.virtualY - b.virtualY)
         return [{ label: qsTr("Principal"), value: "" }].concat(list.map((sc, i) => ({
             value: sc.name,
-            label: qsTr("Tela %1").arg(i + 1)
+            label: sc.name === Shell.primaryScreen ? qsTr("Tela %1 (principal)").arg(i + 1) : qsTr("Tela %1").arg(i + 1)
         })))
     }
 
@@ -151,7 +151,7 @@ ConfigSection {
                     focus = false
                     sec.tab.editingField = false
                 }
-                Keys.onEscapePressed: { text = sec.dock.name || ""; focus = false; sec.tab.editingField = false }
+                Keys.onEscapePressed: { text = Qt.binding(() => sec.dock.name || ""); focus = false; sec.tab.editingField = false }
             }
             // Até o clique a ilha não aceita teclado: pede como na pesquisa.
             MouseArea {

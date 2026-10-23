@@ -462,7 +462,7 @@ Window {
     // ele entra embaixo deles (empilha).
     function dock(panel, spot, screen) {
         // Mora numa dock: sai dela antes de ir para o canto (ou de volta para a ilha).
-        if (Docks.enabled && Docks.widgetDock(panel) !== "")
+        if (Docks.widgetDock(panel) !== "")
             Docks.placeWidget(panel, "", -1)
         if (besideList.indexOf(panel) >= 0)
             Config.setValue("shell", "widgets.beside", besideList.filter(p => p !== panel))
