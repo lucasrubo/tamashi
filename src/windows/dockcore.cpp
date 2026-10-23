@@ -19,6 +19,10 @@ const QStringList kShapes{"pill", "full"};
 // painéis aceitos numa dock (nunca claude, apps, config)
 const QStringList kWidgets{"media", "notifications", "tray", "calendar", "power", "controls",
                            "notes", "desktops", "cpu", "ram", "battery", "search"};
+// painéis que aparecem num lugar da borda (os outros ids em widgets.corners, como as
+// abas apps e search ou as bolhas, a borda ignora: não ocupam lugar nenhum)
+const QStringList kEdgePanels{"media", "claude", "notifications", "tray", "calendar", "power",
+                              "controls", "notes", "desktops"};
 // anotação de lançamento vale 30 s
 constexpr qint64 kLaunchWindowMs = 30000;
 
@@ -48,8 +52,63 @@ QVariantMap defaultDock(const QString &id)
 {
     return {{"id", id}, {"name", id == "main" ? "Janelas" : "Dock"}, {"screen", ""}, {"edge", "bottom"},
             {"offset", 0.5}, {"attach", "glued"}, {"behavior", "maximized"}, {"style", "frame"},
-            {"shape", "pill"}, {"iconSize", 40}, {"group", false}, {"pinned", QVariantList()},
-            {"widgets", QVariantList()}};
+            {"shape", "pill"}, {"iconSize", 40}, {"group", false}, {"locked", false}, {"apps", true},
+            {"pinned", QVariantList()}, {"widgets", QVariantList()}};
+}
+
+// Bool gravado; o que não é bool (faltando, texto, número) fica no padrão.
+bool pickBool(const QVariant &v, bool fallback)
+{
+    return v.typeId() == QMetaType::Bool ? v.toBool() : fallback;
+}
+
+const QStringList kSpots{"top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"};
+// Trecho de cada lugar ao longo da borda: cantos 200 px da ponta, meio centro ± 140.
+constexpr double kCornerPx = 200;
+constexpr double kMiddlePx = 140;
+
+// Quanto da dock cobre o lugar (0 = nada).
+double spotOverlap(const Span &s, const QString &spot)
+{
+    if (s.length <= 0 || s.end <= s.start)
+        return 0;
+    // Pontas do lugar na borda da dock: "start" | "end" | "mid", ou "" se o lugar não toca a borda.
+    QString where;
+    const bool horiz = s.edge == u"top" || s.edge == u"bottom";
+    if (spot == s.edge) {
+        where = "mid";
+    } else if (spot.contains('-')) {
+        const QString v = spot.section('-', 0, 0), h = spot.section('-', 1, 1);
+        if (horiz && v == s.edge)
+            where = h == u"left" ? "start" : "end";
+        else if (!horiz && h == s.edge)
+            where = v == u"top" ? "start" : "end";
+    }
+    double lo = 0, hi = 0;
+    if (where == u"start") {
+        lo = 0;
+        hi = kCornerPx;
+    } else if (where == u"end") {
+        lo = s.length - kCornerPx;
+        hi = s.length;
+    } else if (where == u"mid") {
+        lo = s.length / 2 - kMiddlePx;
+        hi = s.length / 2 + kMiddlePx;
+    } else {
+        return 0;
+    }
+    return qMax(0.0, qMin(hi, s.end) - qMax(lo, s.start));
+}
+
+// A dock existe na lista e mostra os apps (não é só de widgets).
+bool appsDock(const QString &id, const QVariantList &normalized)
+{
+    for (const QVariant &dv : normalized) {
+        const QVariantMap d = dv.toMap();
+        if (d.value("id").toString() == id)
+            return d.value("apps", true).toBool();
+    }
+    return false;
 }
 
 QVariantList toVariantList(const QStringList &l)
@@ -133,6 +192,8 @@ QVariantList normalize(const QVariantMap &docks)
         const int size = in.value("iconSize").toInt();
         d["iconSize"] = (size == 32 || size == 40 || size == 48) ? size : 40;
         d["group"] = in.value("group").toBool();
+        d["locked"] = pickBool(in.value("locked"), false);
+        d["apps"] = pickBool(in.value("apps"), true);
 
         QVariantList pinned;
         for (const QVariant &p : in.value("pinned").toList())
@@ -260,7 +321,8 @@ QString ownerAfterRestart(const QString &app, const QVariantList &normalized, co
     for (const QVariant &dv : normalized) {
         const QVariantMap d = dv.toMap();
         const QString id = d.value("id").toString();
-        if (id == windowsDock)
+        // só de widgets não tem janelas
+        if (id == windowsDock || !d.value("apps", true).toBool())
             continue;
         for (const QVariant &pv : d.value("pinned").toList()) {
             const QVariantMap p = pv.toMap();
@@ -279,14 +341,12 @@ bool showsIn(const QString &dock, const QString &owner, const QVariantList &norm
 {
     if (dock.isEmpty())
         return true;
-    if (dock != windowsDock)
-        return owner == dock;
-    if (owner.isEmpty() || owner == windowsDock)
-        return true;
-    for (const QVariant &dv : normalized)
-        if (dv.toMap().value("id").toString() == owner)
-            return false; // é de uma dock lançadora
-    return true;
+    // Dono que não é dock lançadora (a das janelas, uma que sumiu ou uma só de widgets):
+    // como sem dono, a janela mora na dock das janelas.
+    const bool launcherOwner = !owner.isEmpty() && owner != windowsDock && appsDock(owner, normalized);
+    if (dock == windowsDock)
+        return !launcherOwner;
+    return launcherOwner && owner == dock;
 }
 
 QString appKeyOf(const QString &aumid, const QString &exe)
@@ -303,6 +363,74 @@ QString exeKeyOf(const QString &exe)
         || path.endsWith(u"/applicationframehost.exe") || path == u"applicationframehost.exe")
         return QString();
     return QStringLiteral("e:") + path;
+}
+
+bool dockWidget(const QString &panel)
+{
+    return kWidgets.contains(panel);
+}
+
+QStringList blockedSpots(const QList<Span> &spans, const QString &screen)
+{
+    QStringList out;
+    for (const QString &spot : kSpots)
+        for (const Span &s : spans)
+            if (s.screen == screen && spotOverlap(s, spot) > 0) {
+                out << spot;
+                break;
+            }
+    return out;
+}
+
+QString dockAtSpot(const QList<Span> &spans, const QString &spot, const QString &screen)
+{
+    QString best;
+    double most = 0;
+    for (const Span &s : spans) {
+        if (s.screen != screen)
+            continue;
+        const double o = spotOverlap(s, spot);
+        if (o > most) {
+            most = o;
+            best = s.dock;
+        }
+    }
+    return best;
+}
+
+QList<Move> spotConflicts(const QVariantMap &corners, const QList<Span> &spans, const SpotContext &ctx,
+                          QStringList *stuck)
+{
+    QList<Move> out;
+    QSet<QString> seen;
+    for (const QString &spot : kSpots) {
+        for (const QString &panel : stringsOf(corners.value(spot))) {
+            // um painel mora num lugar só (o primeiro, se a config repetir)
+            if (seen.contains(panel) || ctx.off.contains(panel) || !kEdgePanels.contains(panel))
+                continue;
+            seen.insert(panel);
+            QString screen = ctx.primary;
+            if (ctx.extend) {
+                const QString n = ctx.panelScreens.value(panel).toString();
+                if (!n.isEmpty() && ctx.screens.contains(n))
+                    screen = n;
+            }
+            // no lugar da ilha o painel está nela (a não ser numa tela sem ilha)
+            const bool islandThere = !(ctx.extend && ctx.islandPrimaryOnly && screen != ctx.primary);
+            if (spot == ctx.islandPosition && islandThere)
+                continue;
+            const QString dock = dockAtSpot(spans, spot, screen);
+            if (dock.isEmpty())
+                continue;
+            if (!kWidgets.contains(panel)) {
+                if (stuck)
+                    *stuck << panel;
+                continue;
+            }
+            out << Move{panel, dock};
+        }
+    }
+    return out;
 }
 
 int maxReserve(const QList<Reserve> &reserves, const QString &screen, const QString &edge)

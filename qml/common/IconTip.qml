@@ -17,10 +17,12 @@ Item {
     required property bool hovered
     property bool above: false
     property var tokens
+    // Espera antes de aparecer (a dock mostra quase na hora o bloco do Alt+Tab).
+    property int delay: 450
 
     property bool shown: false
     Timer {
-        interval: 450
+        interval: tip.delay
         running: tip.hovered && tip.text !== ""
         onTriggered: tip.shown = true
     }

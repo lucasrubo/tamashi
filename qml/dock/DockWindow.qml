@@ -32,6 +32,8 @@ Window {
     readonly property int iconSize: cfg.iconSize || 40
     readonly property real offset: moving ? dragOffset : (cfg.offset === undefined ? 0.5 : cfg.offset)
     readonly property string behavior: cfg.behavior || "maximized"
+    // Posição travada: arrastar o fundo não move (o menu continua).
+    readonly property bool locked: cfg.locked === true
 
     readonly property var t: Config.tokens
     // RimEffect lê o aro da ilha solta daqui.
@@ -92,9 +94,17 @@ Window {
     // Widgets desta dock, depois dos apps (a mídia só com algo tocando ou
     // pausado), com um separador fino entre os dois quando há os dois.
     readonly property var widgetIds: Array.from(cfg.widgets || []).filter(p => p !== "media" || Media.available)
-    readonly property real sepLong: apps.count > 0 && widgetIds.length > 0 ? 13 : 0
+    // Dock só de widgets (apps: false): sem apps nem separador. A dock das
+    // janelas sempre mostra os apps.
+    readonly property bool isWindowsDock: Docks.windowsDock === dockId
+    readonly property bool showApps: cfg.apps !== false || isWindowsDock
+    readonly property int appCount: showApps ? apps.count : 0
+    // Só de widgets e sem nenhum na config: um "+" que abre o "Adicionar
+    // widget" (a mídia parada some da faixa, mas a dock não está vazia).
+    readonly property bool emptyWidgets: !showApps && Array.from(cfg.widgets || []).length === 0
+    readonly property real sepLong: appCount > 0 && widgetIds.length > 0 ? 13 : 0
     readonly property real stripLong: widgetIds.length * cell + sepLong
-    readonly property real contentLong: Math.max(cell, apps.count * cell + stripLong) + 2 * pad
+    readonly property real contentLong: Math.max(cell, appCount * cell + stripLong) + 2 * pad
     // Pílula: o tamanho dos apps; cheia: a borda toda.
     readonly property real bodyLong: full ? usable : Math.min(usable, Math.max(depth, contentLong))
     // Centro pelo offset, preso para a dock (e as curvas) caber entre os cantos.
@@ -166,8 +176,18 @@ Window {
     // contam).
     property bool near: false
     readonly property bool hovered: hoverZone.hovered || near
-    // Segura à mostra: menus e popover abertos, arraste da dock ou de um bloco.
-    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== ""
+    // A ilha desta tela aberta pelo teclado (Win, atalho, Win+Tab/Alt+Tab):
+    // a dock escondida aparece junto até a ilha recolher. O count das janelas
+    // refaz a busca quando uma ilha entra ou sai.
+    readonly property bool islandKeyboard: {
+        void (family && family.windows ? family.windows.count : 0)
+        const here = targetScreen ? targetScreen.name : ""
+        const w = (family ? family.windowList() : []).find(x => x && x.hasIsland && x.homeScreen === here)
+        return !!w && w.keyboardOpen === true
+    }
+    // Segura à mostra: menus e popover abertos, arraste da dock ou de um
+    // bloco, a ilha aberta pelo teclado, o Alt+Tab/Win+Tab nas docks.
+    readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard || taskHeld
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
@@ -237,7 +257,10 @@ Window {
     }
     // Corpo no recorte (à mostra ou ainda saindo); senão só a faixa.
     readonly property bool solid: shown || !contentGone
-    onSolidChanged: applyMask()
+    onSolidChanged: {
+        applyMask()
+        syncMark()
+    }
 
     // Área de clique. À mostra: o desenho (corpo, curvas e faixa coberta; o
     // recorte também corta o desenho, então não pode ser menor que ele) e,
@@ -270,12 +293,18 @@ Window {
     Component.onCompleted: {
         contentGone = !shown
         applyMask()
+        syncMark()
         SystemStats.hold(root, needsStats)
         applyReserve()
+        reportSpan()
         Docks.registerWindow(root, true)
     }
     Component.onDestruction: {
+        // A dock que vigiava o clique fora do seletor saiu: o seletor termina e solta a vigia.
+        if (family && family.dockTaskView && family.dockTaskView.watched === root)
+            family.dockTaskView.end()
         Docks.setReserve(dockId, "", "", 0)
+        Docks.setSpan(dockId, "", "", 0, 0, 0)
         Docks.registerWindow(root, false)
     }
     // O Shell subiu as ilhas e depois as docks: menus e popover abertos ficam por cima da dock.
@@ -305,8 +334,56 @@ Window {
         Docks.setReserve(dockId, reserveScreen, reserveEdge, reservePx)
     }
 
+    // Trecho do corpo ao longo da borda (o gravado, não o do arraste): os
+    // lugares da borda que ele cobre ficam bloqueados para painéis, e os
+    // painéis que já estavam lá entram nesta dock (Docks).
+    readonly property real spanStart: center - bodyLong / 2
+    readonly property real spanEnd: center + bodyLong / 2
+    readonly property string spanKey: [reserveScreen, reserveEdge, Math.round(spanStart), Math.round(spanEnd), Math.round(screenLong)].join("|")
+    onSpanKeyChanged: reportSpan()
+    onMovingChanged: if (!moving) reportSpan()
+    function reportSpan() {
+        if (!moving)
+            Docks.setSpan(dockId, reserveScreen, reserveEdge, spanStart, spanEnd, screenLong)
+    }
+
     // Apps desta dock (janelas dela e os fixados dela).
     property DockApps apps: DockApps { dock: root.dockId }
+
+    // Alt+Tab/Win+Tab nas docks (DockTaskView, no Main.qml): esta dock entra
+    // se mostra apps e está na tela; as linhas com janela aberta são as que
+    // dá para selecionar. taskHwnd: a janela selecionada aqui (0 nenhuma; a
+    // janela e não o índice, que muda quando outra abre ou fecha no meio);
+    // taskHeld: segura a dock à mostra enquanto a seleção anda.
+    readonly property bool taskCapable: showApps && visible
+    property var taskHwnd: 0
+    property bool taskHeld: false
+    function taskRows() {
+        const out = []
+        if (!showApps)
+            return out
+        for (let i = 0; i < apps.count; ++i)
+            if (apps.isRunning(i))
+                out.push(i)
+        return out
+    }
+    // A selecionada fora da faixa visível da lista (dock comprida demais): rola até ela.
+    onTaskHwndChanged: {
+        const r = taskHwnd ? apps.rowOfWindow(taskHwnd) : -1
+        if (r >= 0 && r < list.count)
+            list.positionViewAtIndex(r, ListView.Contain)
+    }
+    // Menus e popover fecham (o seletor começa e fica com o clique fora).
+    function closeMenus() {
+        itemMenu.visible = false
+        dockMenu.visible = false
+        closePopover()
+    }
+    // Clique na dock (qualquer botão) no meio da seleção: a seleção sai (o clique faz o dele).
+    PointHandler {
+        acceptedButtons: Qt.AllButtons
+        onActiveChanged: if (active && root.family && root.family.dockTaskView) root.family.dockTaskView.end()
+    }
 
     // Arraste de um bloco (reordenar) e menu: o DockTile usa daqui.
     property Item dragItem: null
@@ -488,7 +565,7 @@ Window {
         property point pressAt
         onPressed: mouse => pressAt = Qt.point(mouse.x, mouse.y)
         onPositionChanged: mouse => {
-            if (!(pressedButtons & Qt.LeftButton))
+            if (!(pressedButtons & Qt.LeftButton) || (root.locked && !root.moving))
                 return
             if (!root.moving) {
                 if (Math.hypot(mouse.x - pressAt.x, mouse.y - pressAt.y) <= 6)
@@ -623,7 +700,7 @@ Window {
             orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
             interactive: false
             clip: true
-            model: root.apps
+            model: root.showApps ? root.apps : null
 
             // Reordenar, abrir e fechar: os blocos deslizam para o lugar novo;
             // quem chega cresce do centro, quem sai encolhe e some.
@@ -679,6 +756,85 @@ Window {
                     y: root.vertical ? root.sepLong + index * root.cell : 0
                 }
             }
+        }
+
+        // Dock só de widgets ainda vazia: um "+" no meio abre o "Adicionar widget".
+        Rectangle {
+            id: addHint
+            visible: root.emptyWidgets
+            readonly property real size: Math.round(root.iconSize * 0.8)
+            width: size
+            height: size
+            radius: size / 2
+            x: Math.round(root.bodyRect.x + (root.bodyRect.width - width) / 2)
+            y: Math.round(root.bodyRect.y + (root.bodyRect.height - height) / 2)
+            color: addArea.containsMouse ? Qt.alpha(root.fg, 0.16) : Qt.alpha(root.fg, 0.07)
+            border.width: 1
+            border.color: Qt.alpha(root.fg, 0.18)
+            Text {
+                anchors.centerIn: parent
+                text: ""
+                font.family: "Segoe Fluent Icons"
+                font.pixelSize: Math.round(addHint.size * 0.4)
+                color: Qt.alpha(root.fg, addArea.containsMouse ? 0.9 : 0.6)
+            }
+            MouseArea {
+                id: addArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    itemMenu.visible = false
+                    root.closePopover()
+                    const g = mapToGlobal(width / 2, height / 2)
+                    dockMenu.openAddWidget(Qt.point(g.x, g.y))
+                }
+            }
+            IconTip {
+                anchors.fill: parent
+                hovered: addArea.containsMouse
+                text: qsTr("Adicionar widget")
+                tokens: root.t
+            }
+        }
+    }
+
+    // Escondida: um traço curto no meio do trecho da dock, dentro da faixa
+    // de hover na borda (como o traço do painel recolhido da borda). Só com
+    // o conteúdo fora; à mostra, nada.
+    Rectangle {
+        id: hiddenMark
+        readonly property real thick: Math.max(2, Math.min(3, root.t.frame.thickness * 0.3))
+        property real len: hoverZone.hovered ? 40 : 28
+        Behavior on len { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        readonly property real cx: root.stripRect.x + root.stripRect.width / 2
+        readonly property real cy: root.stripRect.y + root.stripRect.height / 2
+        width: root.vertical ? thick : Math.min(len, root.stripRect.width)
+        height: root.vertical ? Math.min(len, root.stripRect.height) : thick
+        x: Math.round(cx - width / 2)
+        y: Math.round(cy - height / 2)
+        radius: thick / 2
+        color: Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
+        Behavior on color { ColorAnimation { duration: 160 } }
+        // Aparece devagar quando a dock termina de sair; some na hora quando
+        // ela volta (syncMark, no onSolidChanged: sem Behavior que, na volta,
+        // ainda pudesse animar a saída).
+        opacity: 0
+        visible: opacity > 0
+        NumberAnimation {
+            id: markIn
+            target: hiddenMark
+            property: "opacity"
+            to: 1
+            duration: 140
+        }
+    }
+    function syncMark() {
+        if (solid) {
+            markIn.stop()
+            hiddenMark.opacity = 0
+        } else {
+            markIn.restart()
         }
     }
 

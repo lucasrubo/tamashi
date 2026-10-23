@@ -133,6 +133,8 @@ signals:
     // Setas com o Win segurado durante o Win+Tab: dx -1/+1, dy -1/+1 (fileira).
     void taskViewArrow(int dx, int dy);
     void taskViewCommit();
+    // Esc no meio do Win+Tab/Alt+Tab: cancela (soltar a tecla depois não abre nada).
+    void taskViewCancel();
     // Alt apertado/solto (para a ilha sair da frente com o Alt segurado).
     void altHeldChanged(bool held);
     void typedToSearch(const QString &text);

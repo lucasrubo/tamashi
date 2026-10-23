@@ -104,6 +104,7 @@ qt_add_qml_module(tamashi
         qml/dock/DockItemMenu.qml
         qml/dock/DockMenu.qml
         qml/dock/DockPopover.qml
+        qml/dock/DockTaskView.qml
         qml/dock/DockTile.qml
         qml/dock/DockWidgetButton.qml
         qml/dock/DockWindow.qml
