@@ -559,16 +559,24 @@
         <translation>Outside the island</translation>
     </message>
     <message>
-        <source>Botão direito no sino, na bandeja, no Claude, na hora (Calendário), na energia, nos controles ou no botão da mídia (ou na bolha do som): Enviar para um canto ou para o meio de uma lateral da tela. Lá ele fica guardado na moldura (um traço) e abre com o mouse naquele trecho da borda.</source>
-        <translation>Right-click the bell, the tray, Claude, the clock (Calendar), power, controls or the media button (or the sound bubble): Send to a corner or the middle of a screen side. It stays tucked into the frame (a hairline) and opens when the mouse reaches that part of the edge.</translation>
-    </message>
-    <message>
         <source>Fixados à esquerda</source>
         <translation>Pinned on the left</translation>
     </message>
     <message>
         <source>&quot;Fixar no Tamashi&quot; no Explorer</source>
         <translation>&quot;Pin to Tamashi&quot; in Explorer</translation>
+    </message>
+    <message>
+        <source>Organizar widgets</source>
+        <translation>Organize widgets</translation>
+    </message>
+    <message>
+        <source>Abrir</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Em Organizar widgets, arraste cada widget para a ilha, um lugar da borda ou para fora (desliga). Atalho: botão direito no sino, na bandeja, na hora, na energia, nos controles ou na mídia. Na borda ele fica guardado na moldura (um traço) e abre com o mouse naquele trecho.</source>
+        <translation>In Organize widgets, drag each widget to the island, a spot on the edge, or out of the map (turns it off). Shortcut: right-click the bell, the tray, the clock, power, controls or media. On the edge it stays tucked into the frame (a thin line) and opens when the mouse reaches that stretch.</translation>
     </message>
 </context>
 <context>
@@ -1322,6 +1330,327 @@
     </message>
 </context>
 <context>
+    <name>DockItemMenu</name>
+    <message>
+        <source>Tirar da bolha</source>
+        <translation>Remove from bubble</translation>
+    </message>
+    <message>
+        <source>Fixar na bolha</source>
+        <translation>Pin to bubble</translation>
+    </message>
+    <message>
+        <source>Mover para</source>
+        <translation>Move to</translation>
+    </message>
+    <message>
+        <source>Abrir</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Desafixar</source>
+        <translation>Unpin</translation>
+    </message>
+    <message>
+        <source>Nova janela</source>
+        <translation>New window</translation>
+    </message>
+    <message>
+        <source>Fixar na dock</source>
+        <translation>Pin to dock</translation>
+    </message>
+    <message>
+        <source>Abrir local do arquivo</source>
+        <translation>Open file location</translation>
+    </message>
+    <message>
+        <source>Propriedades</source>
+        <translation>Properties</translation>
+    </message>
+    <message>
+        <source>Restaurar</source>
+        <translation>Restore</translation>
+    </message>
+    <message>
+        <source>Minimizar</source>
+        <translation>Minimize</translation>
+    </message>
+    <message>
+        <source>Fechar janela</source>
+        <translation>Close window</translation>
+    </message>
+    <message>
+        <source>Fechar todas as janelas</source>
+        <translation>Close all windows</translation>
+    </message>
+</context>
+<context>
+    <name>DockMenu</name>
+    <message>
+        <source>Tela %1 (principal)</source>
+        <translation>Screen %1 (main)</translation>
+    </message>
+    <message>
+        <source>Tela %1</source>
+        <translation>Screen %1</translation>
+    </message>
+    <message>
+        <source>Comportamento</source>
+        <translation>Behavior</translation>
+    </message>
+    <message>
+        <source>Sempre aberta</source>
+        <translation>Always open</translation>
+    </message>
+    <message>
+        <source>Esconder sempre</source>
+        <translation>Always hide</translation>
+    </message>
+    <message>
+        <source>Esconder com janela maximizada</source>
+        <translation>Hide when a window is maximized</translation>
+    </message>
+    <message>
+        <source>Estilo</source>
+        <translation>Style</translation>
+    </message>
+    <message>
+        <source>Moldura</source>
+        <translation>Frame</translation>
+    </message>
+    <message>
+        <source>Escuro</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <source>Claro</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>Vidro</source>
+        <translation>Glass</translation>
+    </message>
+    <message>
+        <source>Forma</source>
+        <translation>Shape</translation>
+    </message>
+    <message>
+        <source>Pílula</source>
+        <translation>Pill</translation>
+    </message>
+    <message>
+        <source>Borda inteira</source>
+        <translation>Full edge</translation>
+    </message>
+    <message>
+        <source>Solta</source>
+        <translation>Floating</translation>
+    </message>
+    <message>
+        <source>Presa</source>
+        <translation>Attached</translation>
+    </message>
+    <message>
+        <source>Tamanho dos ícones</source>
+        <translation>Icon size</translation>
+    </message>
+    <message>
+        <source>Pequeno</source>
+        <translation>Small</translation>
+    </message>
+    <message>
+        <source>Médio</source>
+        <translation>Medium</translation>
+    </message>
+    <message>
+        <source>Grande</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <source>Mover para a tela</source>
+        <translation>Move to screen</translation>
+    </message>
+    <message>
+        <source>Esta é a dock das janelas</source>
+        <translation>This is the windows dock</translation>
+    </message>
+    <message>
+        <source>Nova dock</source>
+        <translation>New dock</translation>
+    </message>
+    <message>
+        <source>Apagar dock</source>
+        <translation>Delete dock</translation>
+    </message>
+    <message>
+        <source>Config de docks…</source>
+        <translation>Dock settings…</translation>
+    </message>
+</context>
+<context>
+    <name>DocksSettings</name>
+    <message>
+        <source>Principal</source>
+        <translation>Main</translation>
+    </message>
+    <message>
+        <source>Tela %1 (principal)</source>
+        <translation>Screen %1 (main)</translation>
+    </message>
+    <message>
+        <source>Tela %1</source>
+        <translation>Screen %1</translation>
+    </message>
+    <message>
+        <source>Docks</source>
+        <translation>Docks</translation>
+    </message>
+    <message>
+        <source>Suas docks</source>
+        <translation>Your docks</translation>
+    </message>
+    <message>
+        <source>Dock</source>
+        <translation>Dock</translation>
+    </message>
+    <message>
+        <source>Janelas</source>
+        <translation>Windows</translation>
+    </message>
+    <message>
+        <source>Nova dock</source>
+        <translation>New dock</translation>
+    </message>
+    <message>
+        <source>Apagar</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Nome</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Dock das janelas</source>
+        <translation>Windows dock</translation>
+    </message>
+    <message>
+        <source>É esta</source>
+        <translation>This one</translation>
+    </message>
+    <message>
+        <source>Usar esta</source>
+        <translation>Use this one</translation>
+    </message>
+    <message>
+        <source>Borda</source>
+        <translation>Edge</translation>
+    </message>
+    <message>
+        <source>Em cima</source>
+        <translation>Top</translation>
+    </message>
+    <message>
+        <source>Embaixo</source>
+        <translation>Bottom</translation>
+    </message>
+    <message>
+        <source>Esquerda</source>
+        <translation>Left</translation>
+    </message>
+    <message>
+        <source>Direita</source>
+        <translation>Right</translation>
+    </message>
+    <message>
+        <source>Encaixe</source>
+        <translation>Placement</translation>
+    </message>
+    <message>
+        <source>Presa</source>
+        <translation>Attached</translation>
+    </message>
+    <message>
+        <source>Solta</source>
+        <translation>Floating</translation>
+    </message>
+    <message>
+        <source>Comportamento</source>
+        <translation>Behavior</translation>
+    </message>
+    <message>
+        <source>Sempre aberta</source>
+        <translation>Always open</translation>
+    </message>
+    <message>
+        <source>Esconder sempre</source>
+        <translation>Always hide</translation>
+    </message>
+    <message>
+        <source>Esconder com janela maximizada</source>
+        <translation>Hide when a window is maximized</translation>
+    </message>
+    <message>
+        <source>Estilo</source>
+        <translation>Style</translation>
+    </message>
+    <message>
+        <source>Moldura</source>
+        <translation>Frame</translation>
+    </message>
+    <message>
+        <source>Escuro</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <source>Claro</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>Vidro</source>
+        <translation>Glass</translation>
+    </message>
+    <message>
+        <source>Forma</source>
+        <translation>Shape</translation>
+    </message>
+    <message>
+        <source>Pílula</source>
+        <translation>Pill</translation>
+    </message>
+    <message>
+        <source>Borda inteira</source>
+        <translation>Full edge</translation>
+    </message>
+    <message>
+        <source>Tamanho dos ícones</source>
+        <translation>Icon size</translation>
+    </message>
+    <message>
+        <source>Pequeno</source>
+        <translation>Small</translation>
+    </message>
+    <message>
+        <source>Médio</source>
+        <translation>Medium</translation>
+    </message>
+    <message>
+        <source>Grande</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <source>Tela</source>
+        <translation>Display</translation>
+    </message>
+    <message>
+        <source>As mesmas opções ficam no botão direito no fundo de cada dock. Presa e sempre aberta, a dock reserva a borda (com o Tamashi assumindo a barra do Windows): as janelas maximizadas terminam antes dela.</source>
+        <translation>The same options are on the right-click menu of each dock’s background. When attached and always open, the dock reserves its edge (with Tamashi taking over the Windows taskbar): maximized windows end before it.</translation>
+    </message>
+    <message>
+        <source>Ligadas, as docks mostram as janelas abertas e os apps fixados nas bordas da tela, e a aba Apps sai da ilha (o Win+Tab continua abrindo a visão das janelas).</source>
+        <translation>When on, docks show open windows and pinned apps along the screen edges, and the Apps tab leaves the island (Win+Tab still opens the windows view).</translation>
+    </message>
+</context>
+<context>
     <name>EdgeWidget</name>
     <message>
         <source>Solte aqui para virar botão</source>
@@ -1436,41 +1765,13 @@
         <source>Janelas só com ícones</source>
         <translation>Windows as icons only</translation>
     </message>
+    <message>
+        <source>Mostrar a aba Apps na ilha</source>
+        <translation>Show the Apps tab on the island</translation>
+    </message>
 </context>
 <context>
     <name>IslandWindow</name>
-    <message>
-        <source>Mídia</source>
-        <translation>Media</translation>
-    </message>
-    <message>
-        <source>Notificações</source>
-        <translation>Notifications</translation>
-    </message>
-    <message>
-        <source>Bandeja</source>
-        <translation>Tray</translation>
-    </message>
-    <message>
-        <source>Calendário</source>
-        <translation>Calendar</translation>
-    </message>
-    <message>
-        <source>Energia</source>
-        <translation>Power</translation>
-    </message>
-    <message>
-        <source>Controles</source>
-        <translation>Controls</translation>
-    </message>
-    <message>
-        <source>Notas</source>
-        <translation>Notes</translation>
-    </message>
-    <message>
-        <source>Áreas de trabalho</source>
-        <translation>Desktops</translation>
-    </message>
     <message>
         <source>%1 voltou para a ilha</source>
         <translation>%1 is back on the island</translation>
@@ -2044,6 +2345,175 @@ Click + to create one.</translation>
     </message>
 </context>
 <context>
+    <name>OrganizeMap</name>
+    <message>
+        <source>Ilha</source>
+        <translation>Island</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizeWindow</name>
+    <message>
+        <source>Organizar widgets — Tamashi</source>
+        <translation>Organize widgets — Tamashi</translation>
+    </message>
+    <message>
+        <source>Na ilha</source>
+        <translation>On the island</translation>
+    </message>
+    <message>
+        <source>Dock · %1</source>
+        <translation>Dock · %1</translation>
+    </message>
+    <message>
+        <source>Nova dock aqui</source>
+        <translation>New dock here</translation>
+    </message>
+    <message>
+        <source>Arraste um widget da lista para um lugar do mapa. Do mapa para fora, ele desliga.</source>
+        <translation>Drag a widget from the list to a spot on the map. Drag it off the map to turn it off.</translation>
+    </message>
+    <message>
+        <source>%1 não vai para %2</source>
+        <translation>%1 can’t go to %2</translation>
+    </message>
+    <message>
+        <source>Soltar aqui desliga %1</source>
+        <translation>Drop here to turn off %1</translation>
+    </message>
+    <message>
+        <source>%1: escolha um lugar</source>
+        <translation>%1: pick a spot</translation>
+    </message>
+    <message>
+        <source>Organizar widgets</source>
+        <translation>Organize widgets</translation>
+    </message>
+    <message>
+        <source>Pronto</source>
+        <translation>Done</translation>
+    </message>
+    <message>
+        <source>Encaixe</source>
+        <translation>Placement</translation>
+    </message>
+    <message>
+        <source>Presa</source>
+        <translation>Attached</translation>
+    </message>
+    <message>
+        <source>Solta</source>
+        <translation>Floating</translation>
+    </message>
+    <message>
+        <source>Comportamento</source>
+        <translation>Behavior</translation>
+    </message>
+    <message>
+        <source>Sempre</source>
+        <translation>Always</translation>
+    </message>
+    <message>
+        <source>Escondida</source>
+        <translation>Hidden</translation>
+    </message>
+    <message>
+        <source>Some c/ maximizada</source>
+        <translation>Hides when maximized</translation>
+    </message>
+    <message>
+        <source>Estilo</source>
+        <translation>Style</translation>
+    </message>
+    <message>
+        <source>Moldura</source>
+        <translation>Frame</translation>
+    </message>
+    <message>
+        <source>Escuro</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <source>Claro</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>Vidro</source>
+        <translation>Glass</translation>
+    </message>
+    <message>
+        <source>Forma</source>
+        <translation>Shape</translation>
+    </message>
+    <message>
+        <source>Pílula</source>
+        <translation>Pill</translation>
+    </message>
+    <message>
+        <source>Borda inteira</source>
+        <translation>Full edge</translation>
+    </message>
+    <message>
+        <source>Esta é a dock das janelas</source>
+        <translation>This is the windows dock</translation>
+    </message>
+    <message>
+        <source>Usar como dock das janelas</source>
+        <translation>Use as the windows dock</translation>
+    </message>
+    <message>
+        <source>Apagar dock</source>
+        <translation>Delete dock</translation>
+    </message>
+</context>
+<context>
+    <name>Panels</name>
+    <message>
+        <source>Mídia</source>
+        <translation>Media</translation>
+    </message>
+    <message>
+        <source>Notificações</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <source>Bandeja</source>
+        <translation>Tray</translation>
+    </message>
+    <message>
+        <source>Calendário</source>
+        <translation>Calendar</translation>
+    </message>
+    <message>
+        <source>Energia</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <source>Controles</source>
+        <translation>Controls</translation>
+    </message>
+    <message>
+        <source>Notas</source>
+        <translation>Notes</translation>
+    </message>
+    <message>
+        <source>Áreas de trabalho</source>
+        <translation>Desktops</translation>
+    </message>
+    <message>
+        <source>Memória</source>
+        <translation>Memory</translation>
+    </message>
+    <message>
+        <source>Bateria</source>
+        <translation>Battery</translation>
+    </message>
+    <message>
+        <source>Pesquisa</source>
+        <translation>Search</translation>
+    </message>
+</context>
+<context>
     <name>PinBubble</name>
     <message>
         <source>Memória %1%</source>
@@ -2244,6 +2714,10 @@ Click + to create one.</translation>
         <source> · principal</source>
         <translation> · main</translation>
     </message>
+    <message>
+        <source>Organizar widgets…</source>
+        <translation>Organize widgets…</translation>
+    </message>
 </context>
 <context>
     <name>SystemSettings</name>
@@ -2332,6 +2806,105 @@ Click + to create one.</translation>
     <message>
         <source>não deu para abrir o instalador</source>
         <translation>couldn&apos;t open the installer</translation>
+    </message>
+</context>
+<context>
+    <name>WidgetRegistry</name>
+    <message>
+        <source>Pesquisa</source>
+        <translation>Search</translation>
+    </message>
+    <message>
+        <source>Notas</source>
+        <translation>Notes</translation>
+    </message>
+    <message>
+        <source>Áreas de trabalho</source>
+        <translation>Desktops</translation>
+    </message>
+    <message>
+        <source>Mídia</source>
+        <translation>Media</translation>
+    </message>
+    <message>
+        <source>Notificações</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <source>Bandeja</source>
+        <translation>Tray</translation>
+    </message>
+    <message>
+        <source>Calendário</source>
+        <translation>Calendar</translation>
+    </message>
+    <message>
+        <source>Energia</source>
+        <translation>Power</translation>
+    </message>
+    <message>
+        <source>Controles</source>
+        <translation>Controls</translation>
+    </message>
+    <message>
+        <source>Memória</source>
+        <translation>Memory</translation>
+    </message>
+    <message>
+        <source>Bateria</source>
+        <translation>Battery</translation>
+    </message>
+    <message>
+        <source>Canto superior esquerdo</source>
+        <translation>Top left corner</translation>
+    </message>
+    <message>
+        <source>Em cima, no meio</source>
+        <translation>Top, middle</translation>
+    </message>
+    <message>
+        <source>Canto superior direito</source>
+        <translation>Top right corner</translation>
+    </message>
+    <message>
+        <source>Na esquerda, no meio</source>
+        <translation>Left, middle</translation>
+    </message>
+    <message>
+        <source>Na direita, no meio</source>
+        <translation>Right, middle</translation>
+    </message>
+    <message>
+        <source>Canto inferior esquerdo</source>
+        <translation>Bottom left corner</translation>
+    </message>
+    <message>
+        <source>Embaixo, no meio</source>
+        <translation>Bottom, middle</translation>
+    </message>
+    <message>
+        <source>Canto inferior direito</source>
+        <translation>Bottom right corner</translation>
+    </message>
+    <message>
+        <source>Na ilha</source>
+        <translation>On the island</translation>
+    </message>
+    <message>
+        <source>Sempre na ilha</source>
+        <translation>Always on the island</translation>
+    </message>
+    <message>
+        <source>Borda · %1</source>
+        <translation>Edge · %1</translation>
+    </message>
+    <message>
+        <source>Dock · %1</source>
+        <translation>Dock · %1</translation>
+    </message>
+    <message>
+        <source>Desligado</source>
+        <translation>Off</translation>
     </message>
 </context>
 <context>

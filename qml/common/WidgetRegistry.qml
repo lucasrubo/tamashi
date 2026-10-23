@@ -18,18 +18,18 @@ QtObject {
         { id: "claude", name: "Claude", glyph: "", kind: "fixed" },
         { id: "config", name: "Config", glyph: "", kind: "fixed" },
         { id: "apps", name: "Apps", glyph: "", kind: "tab", tab: "Apps" },
-        { id: "search", name: "Pesquisa", glyph: "", kind: "tab", tab: "Pesquisa" },
-        { id: "notes", name: "Notas", glyph: "", kind: "tabpanel", tab: "Notas" },
-        { id: "desktops", name: "Áreas de trabalho", glyph: "", kind: "tabpanel", tab: "Áreas de trabalho" },
-        { id: "media", name: "Mídia", glyph: "", kind: "panel" },
-        { id: "notifications", name: "Notificações", glyph: "", kind: "panel" },
-        { id: "tray", name: "Bandeja", glyph: "", kind: "panel" },
-        { id: "calendar", name: "Calendário", glyph: "", kind: "panel" },
-        { id: "power", name: "Energia", glyph: "", kind: "panel" },
-        { id: "controls", name: "Controles", glyph: "", kind: "panel" },
+        { id: "search", name: qsTr("Pesquisa"), glyph: "", kind: "tab", tab: "Pesquisa" },
+        { id: "notes", name: qsTr("Notas"), glyph: "", kind: "tabpanel", tab: "Notas" },
+        { id: "desktops", name: qsTr("Áreas de trabalho"), glyph: "", kind: "tabpanel", tab: "Áreas de trabalho" },
+        { id: "media", name: qsTr("Mídia"), glyph: "", kind: "panel" },
+        { id: "notifications", name: qsTr("Notificações"), glyph: "", kind: "panel" },
+        { id: "tray", name: qsTr("Bandeja"), glyph: "", kind: "panel" },
+        { id: "calendar", name: qsTr("Calendário"), glyph: "", kind: "panel" },
+        { id: "power", name: qsTr("Energia"), glyph: "", kind: "panel" },
+        { id: "controls", name: qsTr("Controles"), glyph: "", kind: "panel" },
         { id: "cpu", name: "CPU", glyph: "", kind: "bubble" },
-        { id: "ram", name: "Memória", glyph: "", kind: "bubble" },
-        { id: "battery", name: "Bateria", glyph: "", kind: "bubble" }
+        { id: "ram", name: qsTr("Memória"), glyph: "", kind: "bubble" },
+        { id: "battery", name: qsTr("Bateria"), glyph: "", kind: "bubble" }
     ]
     function get(id) {
         return widgets.find(w => w.id === id) || null
@@ -39,9 +39,9 @@ QtObject {
 
     readonly property var spots: ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]
     readonly property var spotNames: ({
-        "top-left": "Canto superior esquerdo", "top": "Em cima, no meio", "top-right": "Canto superior direito",
-        "left": "Na esquerda, no meio", "right": "Na direita, no meio",
-        "bottom-left": "Canto inferior esquerdo", "bottom": "Embaixo, no meio", "bottom-right": "Canto inferior direito"
+        "top-left": qsTr("Canto superior esquerdo"), "top": qsTr("Em cima, no meio"), "top-right": qsTr("Canto superior direito"),
+        "left": qsTr("Na esquerda, no meio"), "right": qsTr("Na direita, no meio"),
+        "bottom-left": qsTr("Canto inferior esquerdo"), "bottom": qsTr("Embaixo, no meio"), "bottom-right": qsTr("Canto inferior direito")
     })
 
     // Lista de nomes vinda da config: lista, texto ou (gravado com o bug de
@@ -151,14 +151,14 @@ QtObject {
     function placeLabel(id) {
         const p = placeOf(id)
         if (p.where === "island")
-            return movable(id) ? "Na ilha" : "Sempre na ilha"
+            return movable(id) ? qsTr("Na ilha") : qsTr("Sempre na ilha")
         if (p.where === "edge")
-            return "Borda · " + spotNames[p.spot].toLowerCase()
+            return qsTr("Borda · %1").arg(spotNames[p.spot].toLowerCase())
         if (p.where === "dock") {
             const d = dockList.find(x => x.id === p.dock)
-            return "Dock · " + (d && d.name ? d.name : p.dock)
+            return qsTr("Dock · %1").arg(d && d.name ? d.name : p.dock)
         }
-        return "Desligado"
+        return qsTr("Desligado")
     }
 
     // Tira o widget de todos os lugares fora da ilha (borda e dock) e do

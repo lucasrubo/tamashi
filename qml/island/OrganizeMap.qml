@@ -71,7 +71,7 @@ Item {
             y: map.ay(map.islandSpot) < 0 ? 6 : map.ay(map.islandSpot) > 0 ? screenRect.height - height - 6 : (screenRect.height - height) / 2
             island: true
             items: map.islandWidgets
-            label: "Ilha"
+            label: qsTr("Ilha")
         }
 
         // Docks (quando existem): uma barra na borda e no ponto dela.

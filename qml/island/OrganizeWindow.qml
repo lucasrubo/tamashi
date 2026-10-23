@@ -25,7 +25,7 @@ Window {
     height: 560
     minimumWidth: 520
     minimumHeight: 420
-    title: "Organizar widgets — Tamashi"
+    title: qsTr("Organizar widgets — Tamashi")
 
     function openOver() {
         if (!visible) {
@@ -93,26 +93,26 @@ Window {
         if (!z)
             return ""
         if (z.zoneWhere === "island")
-            return "Na ilha"
+            return qsTr("Na ilha")
         if (z.zoneWhere === "edge")
             return WidgetRegistry.spotNames[z.zoneArg]
         if (z.zoneWhere === "dock") {
             const d = WidgetRegistry.dockList.find(x => x.id === z.zoneArg)
-            return "Dock · " + (d && d.name ? d.name : z.zoneArg)
+            return qsTr("Dock · %1").arg(d && d.name ? d.name : z.zoneArg)
         }
-        return "Nova dock aqui"
+        return qsTr("Nova dock aqui")
     }
     readonly property string hint: {
         if (!dragging)
-            return "Arraste um widget da lista para um lugar do mapa. Do mapa para fora, ele desliga."
+            return qsTr("Arraste um widget da lista para um lugar do mapa. Do mapa para fora, ele desliga.")
         const name = WidgetRegistry.names[dragId]
         if (hoverZone) {
             const where = hoverZone.zoneWhere === "newdock" ? "dock" : hoverZone.zoneWhere
             return WidgetRegistry.accepts(dragId, where) ? name + " → " + zoneLabel(hoverZone)
-                                                         : name + " não vai para " + zoneLabel(hoverZone).toLowerCase()
+                                                         : qsTr("%1 não vai para %2").arg(name).arg(zoneLabel(hoverZone).toLowerCase())
         }
         return dragFromMap && !map.contains(map.mapFromItem(frame, dragPos.x, dragPos.y))
-            ? "Soltar aqui desliga " + name : name + ": escolha um lugar"
+            ? qsTr("Soltar aqui desliga %1").arg(name) : qsTr("%1: escolha um lugar").arg(name)
     }
 
     // Dock clicada no mapa: as opções dela abrem do lado.
@@ -140,7 +140,7 @@ Window {
             Text {
                 x: 18
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Organizar widgets"
+                text: qsTr("Organizar widgets")
                 color: win.text.primary
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
@@ -324,18 +324,18 @@ Window {
                         PillButton {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            label: "Pronto"
+                            label: qsTr("Pronto")
                             onClicked: win.selectedDock = ""
                         }
                     }
                     Repeater {
                         model: [
-                            { key: "attach", label: "Encaixe", options: [{ label: "Presa", value: "glued" }, { label: "Solta", value: "floating" }] },
-                            { key: "behavior", label: "Comportamento", options: [{ label: "Sempre", value: "always" },
-                                { label: "Escondida", value: "autohide" }, { label: "Some c/ maximizada", value: "maximized" }] },
-                            { key: "style", label: "Estilo", options: [{ label: "Moldura", value: "frame" }, { label: "Escuro", value: "dark" },
-                                { label: "Claro", value: "light" }, { label: "Vidro", value: "glass" }] },
-                            { key: "shape", label: "Forma", options: [{ label: "Pílula", value: "pill" }, { label: "Borda inteira", value: "full" }] }
+                            { key: "attach", label: qsTr("Encaixe"), options: [{ label: qsTr("Presa"), value: "glued" }, { label: qsTr("Solta"), value: "floating" }] },
+                            { key: "behavior", label: qsTr("Comportamento"), options: [{ label: qsTr("Sempre"), value: "always" },
+                                { label: qsTr("Escondida"), value: "autohide" }, { label: qsTr("Some c/ maximizada"), value: "maximized" }] },
+                            { key: "style", label: qsTr("Estilo"), options: [{ label: qsTr("Moldura"), value: "frame" }, { label: qsTr("Escuro"), value: "dark" },
+                                { label: qsTr("Claro"), value: "light" }, { label: qsTr("Vidro"), value: "glass" }] },
+                            { key: "shape", label: qsTr("Forma"), options: [{ label: qsTr("Pílula"), value: "pill" }, { label: qsTr("Borda inteira"), value: "full" }] }
                         ]
                         delegate: Column {
                             required property var modelData
@@ -364,13 +364,13 @@ Window {
                     }
                     PillButton {
                         readonly property bool isWindows: typeof Docks !== "undefined" && Docks.windowsDock === win.selectedDock
-                        label: isWindows ? "Esta é a dock das janelas" : "Usar como dock das janelas"
+                        label: isWindows ? qsTr("Esta é a dock das janelas") : qsTr("Usar como dock das janelas")
                         on: isWindows
                         onClicked: if (!isWindows) Docks.setWindowsDock(win.selectedDock)
                     }
                     PillButton {
                         visible: WidgetRegistry.dockList.length > 1
-                        label: "Apagar dock"
+                        label: qsTr("Apagar dock")
                         onClicked: {
                             const id = win.selectedDock
                             win.selectedDock = ""
