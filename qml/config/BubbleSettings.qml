@@ -25,6 +25,16 @@ ConfigSection {
     }
 
     SettingRow {
+        label: "Organizar widgets"
+        section: "Funcionalidades · Bolhas e widgets"
+        keywords: "organizar widgets mapa arrastar ligar desligar mover borda dock canto"
+        PillButton {
+            label: "Abrir"
+            accent: true
+            onClicked: sec.tab.organizeRequested()
+        }
+    }
+    SettingRow {
         label: "Adicionar widget à esquerda"
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "bolha fixar widget cpu memória ram bateria mídia esquerda"
@@ -81,9 +91,9 @@ ConfigSection {
     // Como mandar um painel para fora.
     SettingNote {
         section: "Funcionalidades · Bolhas e widgets"
-        text: "Botão direito no sino, na bandeja, no Claude, na hora (Calendário), na energia, nos controles ou "
-            + "no botão da mídia (ou na bolha do som): Enviar para um canto ou para o meio de uma lateral da tela. Lá ele fica "
-            + "guardado na moldura (um traço) e abre com o mouse naquele trecho da borda."
+        text: "Em Organizar widgets, arraste cada widget para a ilha, um lugar da borda ou para fora (desliga). "
+            + "Atalho: botão direito no sino, na bandeja, na hora, na energia, nos controles ou na mídia. "
+            + "Na borda ele fica guardado na moldura (um traço) e abre com o mouse naquele trecho."
     }
     SettingRow {
         id: pinsRow

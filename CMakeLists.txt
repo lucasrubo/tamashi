@@ -37,6 +37,8 @@ endif()
 
 # Nomes e glifos dos painéis (ilha, borda e docks): um objeto só.
 set_source_files_properties(qml/common/Panels.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+# Registro dos widgets: singleton em QML (Organizar widgets, ilha, menu).
+set_source_files_properties(qml/common/WidgetRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(tamashi
     URI Tamashi
@@ -104,6 +106,9 @@ qt_add_qml_module(tamashi
         qml/dock/DockTile.qml
         qml/dock/DockWidgetButton.qml
         qml/dock/DockWindow.qml
+        qml/common/WidgetRegistry.qml
+        qml/island/OrganizeWindow.qml
+        qml/island/OrganizeMap.qml
     SOURCES
         src/config/config.cpp src/config/config.h
         src/shell/shell.cpp src/shell/shell.h

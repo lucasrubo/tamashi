@@ -40,6 +40,10 @@ Item {
     signal dockedOpenRequested(string panel)
     // Notas em tela cheia: a janela própria abre nesta nota.
     signal notesPopOut(string path)
+    // Config > Organizar widgets: a janela abre por cima; enquanto aberta, a
+    // ilha não recolhe com o mouse saindo (ele está na janela).
+    signal organizeRequested()
+    property bool organizeOpen: false
     function requestSend(panel, area, mouse) {
         const g = area.mapToGlobal(mouse.x, mouse.y)
         sendRequested(panel, g.x, g.y)
@@ -512,7 +516,7 @@ Item {
     Timer {
         interval: island.tokens.island.collapseDelayMs
         running: !hover.hovered && !island.bubbleHovered && island.expanded && island.hoverArmed && !island.interactive
-                 && !island.holdOpen && !(tabLoader.item && tabLoader.item.busy === true)
+                 && !island.holdOpen && !island.organizeOpen && !(tabLoader.item && tabLoader.item.busy === true)
         onTriggered: island.collapseRequested()
     }
 
@@ -1027,6 +1031,7 @@ Item {
             maxHeight: island.maxContentHeight
             layoutWidth: island.layoutWidth
             Component.onCompleted: island.applyConfigSection(configItem)
+            onOrganizeRequested: island.organizeRequested()
         }
     }
 
