@@ -208,6 +208,8 @@ private:
     QTimer m_raiseTimer;
     int m_raiseRetries = 0;
     void raiseIslands();
+    // Depois de subir as ilhas: as docks por cima delas (Docks::raiseWindows).
+    void raiseDocks();
 
 public:
     void setLocked(bool locked);

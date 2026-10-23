@@ -227,12 +227,20 @@ QString decideOwner(QList<Launch> &pending, const NewWindow &w, const Foreground
 {
     pending.removeIf([now](const Launch &l) { return now - l.at > kLaunchWindowMs; });
 
-    // regra 1: a anotação mais antiga do mesmo app
+    // regra 1: a anotação mais antiga do mesmo app (pela chave do app ou pela do exe)
+    const auto valid = [](const QString &k) { return !k.isEmpty() && k != u"e:"; };
+    const QStringList winKeys{w.app, w.exeKey};
+    const auto sameApp = [&](const Launch &l) {
+        for (const QString &k : {l.app, l.exe})
+            if (valid(k) && winKeys.contains(k))
+                return true;
+        return false;
+    };
     int best = -1;
     for (int i = 0; i < pending.size(); ++i)
-        if (pending[i].app == w.app && (best < 0 || pending[i].at < pending[best].at))
+        if (sameApp(pending[i]) && (best < 0 || pending[i].at < pending[best].at))
             best = i;
-    if (best >= 0 && !w.app.isEmpty()) {
+    if (best >= 0) {
         const QString dock = pending[best].dock;
         pending.removeAt(best);
         return dock;
@@ -286,6 +294,15 @@ QString appKeyOf(const QString &aumid, const QString &exe)
     if (!aumid.isEmpty())
         return QStringLiteral("a:") + aumid.toLower();
     return QStringLiteral("e:") + normalizedPath(exe);
+}
+
+QString exeKeyOf(const QString &exe)
+{
+    const QString path = normalizedPath(exe);
+    if (exe.isEmpty() || path.endsWith(u"/explorer.exe") || path == u"explorer.exe"
+        || path.endsWith(u"/applicationframehost.exe") || path == u"applicationframehost.exe")
+        return QString();
+    return QStringLiteral("e:") + path;
 }
 
 int maxReserve(const QList<Reserve> &reserves, const QString &screen, const QString &edge)

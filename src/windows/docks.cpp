@@ -5,7 +5,9 @@
 
 #include <QGuiApplication>
 #include <QJSEngine>
+#include <QHash>
 #include <QJSValue>
+#include <QPointer>
 #include <QQuickWindow>
 #include <QRegion>
 #include <QScreen>
@@ -36,11 +38,27 @@ QVariant plain(const QVariant &v)
     return v;
 }
 
-void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD)
+// Janelas maximizadas vistas pelo hook: HWND -> monitor (só as maximizadas). Mover ou
+// redimensionar sem mudar isso não agenda nada (arrastar solta dezenas de eventos por segundo).
+QHash<HWND, HMONITOR> g_zoomed;
+
+void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD)
 {
-    // Só eventos da janela em si, não de filhos, menus, cursor etc.
-    if (!hwnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF)
+    // Só eventos da janela em si, não de filhos, menus, cursor etc. Os de OBJID_WINDOW também
+    // vêm de janelas filhas (controles): só as de nível de cima contam.
+    if (!hwnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF || GetAncestor(hwnd, GA_ROOT) != hwnd)
         return;
+    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        const HMONITOR now = IsZoomed(hwnd) ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) : nullptr;
+        if (g_zoomed.value(hwnd) == now)
+            return;
+        if (now)
+            g_zoomed.insert(hwnd, now);
+        else
+            g_zoomed.remove(hwnd);
+    } else if (event == EVENT_OBJECT_HIDE) {
+        g_zoomed.remove(hwnd);
+    }
     if (Docks *d = Docks::instance())
         d->scheduleMaximizedRefresh();
 }
@@ -53,27 +71,32 @@ Docks::Docks(QObject *parent)
     s_instance = this;
 
     // Primeira execução da versão com docks: as fixadas do usuário viram a dock "main" (desligada).
+    // Instalação nova (sem shell.json do usuário): grava docks.enabled=true já, senão o
+    // shell.json criado depois por outra config (fixar, bandeja...) sem `docks` faria a
+    // próxima execução tratar como usuário antigo e desligar as docks.
     if (Config *cfg = Config::instance()) {
-        const QVariantMap m = dockcore::migrate(cfg->userShell(), cfg->userShellExists());
+        const bool exists = cfg->userShellExists();
+        const QVariantMap m = dockcore::migrate(cfg->userShell(), exists);
         if (!m.isEmpty())
             cfg->setValue(QStringLiteral("shell"), QStringLiteral("docks"), m);
+        else if (!exists)
+            cfg->setValue(QStringLiteral("shell"), QStringLiteral("docks.enabled"), true);
     }
-    reload();
-    if (Config *cfg = Config::instance())
-        connect(cfg, &Config::changed, this, &Docks::reload);
-
     // Debounce: o Windows solta rajadas de eventos ao mover/abrir janelas.
     m_maxTimer.setSingleShot(true);
     m_maxTimer.setInterval(120);
     connect(&m_maxTimer, &QTimer::timeout, this, &Docks::refreshMaximized);
-    refreshMaximized();
-    installHooks();
+    // Os hooks das maximizadas só existem com docks ligadas e alguma "maximized".
+    connect(this, &Docks::changed, this, &Docks::updateHooks);
+
+    reload();
+    if (Config *cfg = Config::instance())
+        connect(cfg, &Config::changed, this, &Docks::reload);
 }
 
 Docks::~Docks()
 {
-    for (void *h : m_hooks)
-        UnhookWinEvent(HWINEVENTHOOK(h));
+    uninstallHooks();
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -251,6 +274,61 @@ void Docks::refreshMaximized()
         return;
     m_maximized = names;
     emit maximizedChanged();
+}
+
+void Docks::updateHooks()
+{
+    bool wanted = false;
+    if (m_enabled)
+        for (const QVariant &v : std::as_const(m_list))
+            wanted = wanted || v.toMap().value("behavior").toString() == u"maximized";
+    if (wanted && m_hooks.isEmpty()) {
+        installHooks();
+        refreshMaximized();
+    } else if (!wanted && !m_hooks.isEmpty()) {
+        uninstallHooks();
+        m_maxTimer.stop();
+        if (!m_maximized.isEmpty()) {
+            m_maximized.clear();
+            emit maximizedChanged();
+        }
+    }
+}
+
+void Docks::uninstallHooks()
+{
+    for (void *h : std::as_const(m_hooks))
+        UnhookWinEvent(HWINEVENTHOOK(h));
+    m_hooks.clear();
+    g_zoomed.clear();
+}
+
+void Docks::registerWindow(QQuickWindow *window, bool on)
+{
+    m_windows.removeAll(nullptr);
+    if (!window)
+        return;
+    if (on && !m_windows.contains(window))
+        m_windows << window;
+    else if (!on)
+        m_windows.removeAll(window);
+}
+
+void Docks::raiseWindows()
+{
+    // Todas topmost: a última subida fica por cima. A ilha (Shell) acabou de subir e a moldura
+    // dela pegaria o mouse na faixa da dock escondida; as docks voltam para cima dela e os
+    // menus e popovers abertos das docks sobem de novo (windowsRaised).
+    bool any = false;
+    for (const QPointer<QQuickWindow> &w : std::as_const(m_windows)) {
+        if (!w || !w->isVisible())
+            continue;
+        SetWindowPos(reinterpret_cast<HWND>(w->winId()), HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        any = true;
+    }
+    if (any)
+        emit windowsRaised();
 }
 
 void Docks::installHooks()

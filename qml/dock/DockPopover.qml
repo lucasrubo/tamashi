@@ -79,8 +79,11 @@ Window {
     onHeightChanged: if (glassApplied) Docks.setGlassRegion(pop, Qt.rect(0, 0, width, height), t.island.radius, 15)
     onVisibleChanged: {
         Shell.watchPressOutside(pop, visible)
-        if (visible)
+        if (visible) {
+            // Por cima da dock (e da ilha) ao abrir, como os menus.
+            raise()
             applyGlass()
+        }
         else
             setKeyboard(false)
     }

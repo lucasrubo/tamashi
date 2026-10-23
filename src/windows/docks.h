@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
@@ -71,6 +72,11 @@ public:
     // com os cantos marcados redondos (bits: 1 cima-esq, 2 cima-dir, 4 baixo-esq, 8 baixo-dir).
     Q_INVOKABLE void setGlassRegion(QQuickWindow *window, const QRectF &rect, qreal radius, int corners);
 
+    // A janela de uma dock entra (on) ou sai da lista que raiseWindows sobe.
+    Q_INVOKABLE void registerWindow(QQuickWindow *window, bool on);
+    // Sobe as janelas das docks por cima das ilhas (o Shell chama depois de subir as ilhas).
+    void raiseWindows();
+
     // Chamado pelos hooks de janela: agenda a releitura das maximizadas (debounce).
     void scheduleMaximizedRefresh();
 
@@ -80,13 +86,17 @@ signals:
     void reservesChanged();
     // A dock saiu: o WindowList solta as janelas dela.
     void removed(QString id);
+    // raiseWindows subiu as docks: menus e popovers abertos delas sobem de novo.
+    void windowsRaised();
 
 private:
     void reload();
     QVariantMap docksMap() const;
     void writeList(const QVariantList &list);
     void refreshMaximized();
+    void updateHooks();
     void installHooks();
+    void uninstallHooks();
 
     static Docks *s_instance;
     bool m_enabled = true;
@@ -98,4 +108,5 @@ private:
     QHash<QString, dockcore::Reserve> m_reserves; // por id de dock
     QTimer m_maxTimer;
     QList<void *> m_hooks;
+    QList<QPointer<QQuickWindow>> m_windows;
 };

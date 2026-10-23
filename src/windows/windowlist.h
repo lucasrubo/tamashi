@@ -130,10 +130,10 @@ private:
 
     static void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                                     LONG idChild, DWORD, DWORD);
-    void init();
     void refresh();
     // Anota "abri pela dock" (só numa DockApps): a próxima janela do app é dela.
-    void noteLaunch(const QString &appKey);
+    // Leva as duas chaves (AUMID e exe): casa pela que a janela tiver.
+    void noteLaunch(const QString &aumid, const QString &exe);
     // Dono das janelas que ainda não têm um decidido (uma vez por HWND).
     void decideOwners(const QList<HWND> &handles);
     // A janela passa no filtro da dock desta lista.
@@ -161,7 +161,8 @@ private:
     static bool s_restartDone;
     static HWND s_lastForeground;
     QString m_dock;
-    QString m_jumpApp;
+    QString m_jumpAumid;
+    QString m_jumpExe;
     QList<Entry> m_items;
     QHash<HWND, QString> m_appNames;
     QHash<HWND, QString> m_exes;

@@ -147,6 +147,14 @@ int main(int argc, char *argv[])
         CHECK(l[0].toMap()["pinned"].toList() == QVariantList{P});
         CHECK(!migrate({}, true).isEmpty());
         CHECK(migrate({{"docks", QVariantMap{{"enabled", true}}}}, true).isEmpty());
+        // instalação nova: o Docks grava docks.enabled=true na 1ª execução; depois outra
+        // config cria o resto do shell.json; ao reiniciar não migra (docks seguem ligadas)
+        const QVariantMap afterFresh{{"docks", QVariantMap{{"enabled", true}}},
+                                     {"apps", QVariantMap{{"pinned", QVariantList{P}}}},
+                                     {"island", QVariantMap{{"mode", "auto"}}}};
+        CHECK(migrate(afterFresh, true).isEmpty());
+        // sem o marcador seria tratado como usuário antigo (docks desligadas)
+        CHECK(migrate({{"apps", QVariantMap{{"pinned", QVariantList{P}}}}}, true)["enabled"] == false);
     }
 
     // decideOwner
@@ -177,6 +185,23 @@ int main(int argc, char *argv[])
         CHECK(decideOwner(p, {"e:y", 7, "y.exe"}, {"", "e:y", 7}, t0).isEmpty());
         CHECK(decideOwner(p, {"e:y", 7, "y.exe"}, {"d2", "e:z", 7}, t0).isEmpty());
         CHECK(decideOwner(p, {"e:y", 7, "y.exe"}, {"d2", "e:y", 8}, t0).isEmpty());
+        // regra 1 casa por qualquer chave: anotada pelo AUMID, janela sem AUMID (e vice-versa)
+        p = {{"d1", "a:foo.app", t0, "e:c:/x/foo.exe"}};
+        CHECK(decideOwner(p, {"e:c:/x/foo.exe", 5, "foo.exe", "e:c:/x/foo.exe"}, {}, t0 + 1) == "d1");
+        p = {{"d1", "e:c:/x/foo.exe", t0, "e:c:/x/foo.exe"}};
+        CHECK(decideOwner(p, {"a:foo.app", 5, "foo.exe", "e:c:/x/foo.exe"}, {}, t0 + 1) == "d1");
+        // exe diferente e AUMID diferente: não casa; chave vazia ou "e:" não casa
+        p = {{"d1", "a:foo.app", t0, "e:c:/x/foo.exe"}};
+        CHECK(decideOwner(p, {"a:bar.app", 5, "bar.exe", "e:c:/x/bar.exe"}, {}, t0 + 1).isEmpty());
+        p = {{"d1", "a:foo.app", t0, ""}};
+        CHECK(decideOwner(p, {"a:bar.app", 5, "bar.exe", ""}, {}, t0 + 1).isEmpty());
+        p = {{"d1", "e:", t0, ""}};
+        CHECK(decideOwner(p, {"e:", 5, "", ""}, {}, t0 + 1).isEmpty());
+        // exeKeyOf: hospedeiros não têm chave de exe
+        CHECK(exeKeyOf("C:\\X\\Foo.exe") == "e:c:/x/foo.exe");
+        CHECK(exeKeyOf("").isEmpty());
+        CHECK(exeKeyOf("C:\\Windows\\explorer.exe").isEmpty());
+        CHECK(exeKeyOf("C:/Windows/System32/ApplicationFrameHost.exe").isEmpty());
         // regra 1 antes da 2
         p = {{"d1", "e:y", t0}};
         CHECK(decideOwner(p, {"e:y", 7, "y.exe"}, {"d2", "e:y", 7}, t0 + 1) == "d1");

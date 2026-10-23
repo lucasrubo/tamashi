@@ -105,7 +105,15 @@ ConfigSection {
                 PillButton {
                     label: qsTr("Nova dock")
                     accent: true
-                    onClicked: Qt.callLater(() => { sec.selectedId = Docks.add({}) })
+                    // Na mesma borda e tela da escolhida, no quarto mais longe dela (como no
+                    // menu da dock), para não nascer em cima.
+                    onClicked: {
+                        const d = sec.dock
+                        const o = d.offset === undefined ? 0.5 : d.offset
+                        const init = { edge: d.edge || "bottom", screen: d.screen || "",
+                                       offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75 }
+                        Qt.callLater(() => { sec.selectedId = Docks.add(init) })
+                    }
                 }
                 PillButton {
                     label: qsTr("Apagar")
@@ -275,7 +283,8 @@ ConfigSection {
         section: sec.key
         text: Docks.enabled
             ? qsTr("As mesmas opções ficam no botão direito no fundo de cada dock. Presa e sempre aberta, "
-                   + "a dock reserva a borda: as janelas maximizadas terminam antes dela.")
+                   + "a dock reserva a borda (com o Tamashi assumindo a barra do Windows): as janelas "
+                   + "maximizadas terminam antes dela.")
             : qsTr("Ligadas, as docks mostram as janelas abertas e os apps fixados nas bordas da tela, "
                    + "e a aba Apps sai da ilha (o Win+Tab continua abrindo a visão das janelas).")
     }

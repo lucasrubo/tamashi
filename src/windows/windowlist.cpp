@@ -419,15 +419,17 @@ bool WindowList::shown(HWND hwnd) const
     return dockcore::showsIn(m_dock, s_owner.value(hwnd), docks->list(), docks->windowsDock());
 }
 
-void WindowList::noteLaunch(const QString &appKey)
+void WindowList::noteLaunch(const QString &aumid, const QString &exe)
 {
     // A visão global não anota; app sem chave não casa com nada.
-    if (m_dock.isEmpty() || appKey.isEmpty() || appKey == u"e:")
+    const QString appKey = dockcore::appKeyOf(aumid, exe);
+    const QString exeKey = dockcore::exeKeyOf(exe);
+    if (m_dock.isEmpty() || ((appKey.isEmpty() || appKey == u"e:") && exeKey.isEmpty()))
         return;
     const Docks *docks = Docks::instance();
     // Aberto pela dock das janelas = sem dono (e não herda pela regra 2).
     const QString dock = docks && m_dock == docks->windowsDock() ? QString() : m_dock;
-    s_pending.append({dock, appKey, QDateTime::currentMSecsSinceEpoch()});
+    s_pending.append({dock, appKey, QDateTime::currentMSecsSinceEpoch(), exeKey});
 }
 
 void WindowList::decideOwners(const QList<HWND> &handles)
@@ -452,13 +454,13 @@ void WindowList::decideOwners(const QList<HWND> &handles)
                 if (docks)
                     owner = dockcore::ownerAfterRestart(key, docks->list(), docks->windowsDock());
             } else {
-                owner = dockcore::decideOwner(s_pending, {key, appwin::processId(hwnd), QFileInfo(exe).fileName()},
+                owner = dockcore::decideOwner(s_pending, {key, appwin::processId(hwnd), QFileInfo(exe).fileName(),
+                                                          dockcore::exeKeyOf(exe)},
                                               fg, now);
             }
         }
         s_owner.insert(hwnd, owner);
         s_appKey.insert(hwnd, key);
-        qInfo() << "docks: dono" << hwnd << owner;
     }
     s_restartDone = true;
 }
@@ -473,7 +475,7 @@ void WindowList::launchPin(int pinIndex)
     if (pinIndex < 0 || pinIndex >= m_pins.size())
         return;
     const Pin &p = m_pins[pinIndex];
-    noteLaunch(dockcore::appKeyOf(p.aumid, p.exe));
+    noteLaunch(p.aumid, p.exe);
     launch::openLater(p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe)
                                         : QStringLiteral("shell:AppsFolder\\") + p.aumid);
 }
@@ -508,10 +510,12 @@ QVariantMap WindowList::pinBubbleTarget(int pinIndex) const
 QVariantList WindowList::pinJumpList(int pinIndex)
 {
     m_jump.clear();
-    m_jumpApp.clear();
+    m_jumpAumid.clear();
+    m_jumpExe.clear();
     if (pinIndex >= 0 && pinIndex < m_pins.size()) {
         m_jump = jumplist::forExe(m_pins[pinIndex].exe);
-        m_jumpApp = dockcore::appKeyOf(m_pins[pinIndex].aumid, m_pins[pinIndex].exe);
+        m_jumpAumid = m_pins[pinIndex].aumid;
+        m_jumpExe = m_pins[pinIndex].exe;
     }
     QVariantList out;
     for (const jumplist::Item &item : std::as_const(m_jump))
@@ -790,7 +794,7 @@ void WindowList::action(quintptr id, const QString &what)
     } else if (what == u"new") {
         // App da Store abre pelo AUMID; os outros, pelo executável.
         const QString aumid = appwin::appUserModelId(hwnd);
-        noteLaunch(dockcore::appKeyOf(aumid, exe));
+        noteLaunch(aumid, exe);
         launch::openLater(aumid.isEmpty() ? QString::fromStdWString(path) : QStringLiteral("shell:AppsFolder\\") + aumid);
     }
 }
@@ -800,7 +804,8 @@ QVariantList WindowList::jumpList(quintptr id)
     const HWND hwnd = reinterpret_cast<HWND>(id);
     const QString exe = appwin::exePath(hwnd);
     m_jump = jumplist::forExe(exe);
-    m_jumpApp = dockcore::appKeyOf(appwin::appUserModelId(hwnd), exe);
+    m_jumpAumid = appwin::appUserModelId(hwnd);
+    m_jumpExe = exe;
     QVariantList out;
     for (const jumplist::Item &item : std::as_const(m_jump))
         out.append(QVariantMap{{QStringLiteral("category"), item.category},
@@ -811,7 +816,7 @@ QVariantList WindowList::jumpList(quintptr id)
 void WindowList::openJump(int index)
 {
     if (index >= 0 && index < m_jump.size()) {
-        noteLaunch(m_jumpApp);
+        noteLaunch(m_jumpAumid, m_jumpExe);
         jumplist::open(m_jump[index]);
     }
 }

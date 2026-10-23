@@ -31,16 +31,20 @@ QVariantMap effectiveCorners(const QVariantMap &corners, const QVariantList &nor
 // Mapa `docks` a gravar na primeira execução da versão com docks, ou vazio se não há o que gravar.
 QVariantMap migrate(const QVariantMap &userShell, bool userFileExists);
 
-// Anotação de "abri pela dock D": a próxima janela nova do app é de D.
+// Anotação de "abri pela dock D": a próxima janela nova do app é de D. `app` é a chave de
+// appKeyOf e `exe` a de exeKeyOf (pode faltar): o AUMID da janela nova às vezes ainda não
+// existe (ou já existe) quando ela é vista, então casa por qualquer uma das duas.
 struct Launch {
     QString dock;
     QString app;
     qint64 at = 0;
+    QString exe;
 };
 struct NewWindow {
     QString app;
     quint32 pid = 0;
     QString exeName;
+    QString exeKey; // exeKeyOf do exe da janela (pode faltar)
 };
 // Janela em foco: dona (dock ou ""), app e processo.
 struct Foreground {
@@ -72,5 +76,9 @@ int maxReserve(const QList<Reserve> &reserves, const QString &screen, const QStr
 
 // "a:" + aumid minúsculo, ou "e:" + caminho normalizado do exe.
 QString appKeyOf(const QString &aumid, const QString &exe);
+
+// "e:" + caminho normalizado do exe; "" sem exe ou com exe hospedeiro (explorer.exe,
+// applicationframehost.exe), que é o mesmo para apps diferentes.
+QString exeKeyOf(const QString &exe);
 
 } // namespace dockcore

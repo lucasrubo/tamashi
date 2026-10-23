@@ -786,6 +786,7 @@ void Shell::checkFullscreen()
     // Só a janela do monitor do app sai de cena; as outras telas seguem.
     // Escondida de verdade (e não só transparente): nada desenhado por cima
     // do jogo, nada para pegar clique ou hover.
+    bool raised = false;
     for (QQuickWindow *w : std::as_const(m_windows)) {
         if (!w)
             continue;
@@ -795,8 +796,18 @@ void Shell::checkFullscreen()
         } else if (!hide && !w->isVisible()) {
             w->show();
             SetWindowPos(hwndOf(w), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            raised = true;
         }
     }
+    // A moldura da ilha cobre a faixa da dock escondida: as docks voltam para cima.
+    if (raised)
+        raiseDocks();
+}
+
+void Shell::raiseDocks()
+{
+    if (Docks *docks = Docks::instance())
+        docks->raiseWindows();
 }
 
 void Shell::requestToggleIsland()
@@ -843,6 +854,7 @@ void Shell::trimMemory()
 
 void Shell::ensureTopmost()
 {
+    bool raised = false;
     for (QQuickWindow *w : std::as_const(m_windows)) {
         if (!w || !w->isVisible())
             continue;
@@ -851,7 +863,10 @@ void Shell::ensureTopmost()
             continue;
         qWarning() << "shell: a ilha perdeu o topmost; restaurando";
         SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        raised = true;
     }
+    if (raised)
+        raiseDocks();
 }
 
 void Shell::scheduleRaise()
@@ -869,6 +884,7 @@ void Shell::raiseIslands()
         if (w && w->isVisible())
             SetWindowPos(hwndOf(w), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
+    raiseDocks();
 }
 
 void Shell::applyTaskbar()

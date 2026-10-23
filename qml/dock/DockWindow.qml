@@ -297,16 +297,33 @@ Window {
         applyGlass()
         SystemStats.hold(root, needsStats)
         applyReserve()
+        Docks.registerWindow(root, true)
     }
-    Component.onDestruction: Docks.setReserve(dockId, "", "", 0)
+    Component.onDestruction: {
+        Docks.setReserve(dockId, "", "", 0)
+        Docks.registerWindow(root, false)
+    }
+    // O Shell subiu as ilhas e depois as docks: menus e popover abertos ficam por cima da dock.
+    Connections {
+        target: Docks
+        function onWindowsRaised() {
+            if (dockMenu.visible)
+                dockMenu.raise()
+            if (itemMenu.visible)
+                itemMenu.raise()
+            if (popover.visible)
+                popover.raise()
+        }
+    }
 
-    // Reserva da área (AppBar da borda, no Shell): só a "sempre aberta" colada e à mostra
-    // (fora da tela cheia) segura a faixa dela; as janelas maximizadas terminam antes da dock.
+    // Reserva da área (AppBar da borda, no Shell): só a "sempre aberta" colada segura a faixa
+    // dela (também com app em tela cheia na tela: soltar e pegar de novo redimensionaria as
+    // maximizadas duas vezes); as janelas maximizadas terminam antes da dock.
     // Borda e tela gravadas (não as do arraste); uma reserva por dock, então trocar de borda
     // ou de tela já zera a anterior.
     readonly property string reserveScreen: targetScreen ? targetScreen.name : ""
     readonly property string reserveEdge: cfg.edge || "bottom"
-    readonly property real reservePx: behavior === "always" && glued && visible && reserveScreen !== "" ? depth : 0
+    readonly property real reservePx: behavior === "always" && glued && targetScreen !== null && reserveScreen !== "" ? depth : 0
     readonly property string reserveKey: reserveScreen + "|" + reserveEdge + "|" + reservePx
     onReserveKeyChanged: applyReserve()
     function applyReserve() {
@@ -470,8 +487,8 @@ Window {
         popoverPanel = ""
         popoverButton = ""
     }
-    // O botão saiu da dock (Config, outra dock): o popover dele fecha.
-    onCfgChanged: if (popoverButton !== "" && Array.from(cfg.widgets || []).indexOf(popoverButton) < 0) closePopover()
+    // O botão saiu da dock (Config, outra dock, mídia que parou): o popover dele fecha.
+    onWidgetIdsChanged: if (popoverButton !== "" && widgetIds.indexOf(popoverButton) < 0) closePopover()
     // Centro do botão do widget na tela (px lógicos); sem o botão, o do corpo.
     function widgetCenter(id) {
         const i = widgetIds.indexOf(id)
@@ -685,6 +702,7 @@ Window {
     }
 
     DockPopover {
+        id: popover
         dock: root
     }
 }
