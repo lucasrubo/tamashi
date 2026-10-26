@@ -23,7 +23,9 @@ Item {
            : available && section === tab.section && !(tab.feedbackOpen && !withFeedback)
     default property alias control: holder.data
     width: tab.listWidth
-    height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
+    // Sem rótulo (as abas das docks): o controle ocupa a linha toda.
+    readonly property real labelSpace: label === "" ? 0 : 22
+    height: tab.compact ? labelSpace + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
     // Controle mais alto que a linha (lista, combobox aberto): rótulo e
     // controle alinhados em cima, para o rótulo não descer junto.
     readonly property bool tall: holder.height + 10 > tab.rowHeight
@@ -47,7 +49,7 @@ Item {
     Item {
         id: holder
         x: settingRow.tab.compact ? 0 : parent.width - width
-        y: settingRow.tab.compact ? 22 : settingRow.tall ? (settingRow.tab.rowHeight - 28) / 2 : (parent.height - height) / 2
+        y: settingRow.tab.compact ? settingRow.labelSpace : settingRow.tall ? (settingRow.tab.rowHeight - 28) / 2 : (parent.height - height) / 2
         width: childrenRect.width
         height: childrenRect.height
     }

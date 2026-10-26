@@ -42,42 +42,111 @@ ConfigSection {
             onToggled: value => Docks.setEnabled(value)
         }
     }
+    // Uma aba por dock (a das janelas com o ícone da visão de tarefas), + cria
+    // outra; o × da aba escolhida apaga. As opções abaixo são da aba escolhida.
     SettingRow {
-        label: qsTr("Suas docks")
+        label: ""
         section: sec.key
-        keywords: "dock docks lista nova apagar"
+        keywords: "dock docks suas lista abas nova apagar"
         available: Docks.enabled
-        // Escolhe a dock que as opções abaixo mudam; a das janelas leva a marca.
-        Row {
-            spacing: 6
-            Choice {
-                options: Docks.list.filter(d => d).map(d => ({
-                    value: d.id,
-                    label: (d.name || qsTr("Dock")) + (d.id === Docks.windowsDock ? qsTr(" · janelas") : "")
-                }))
-                current: sec.dockId
-                onPicked: value => sec.selectedId = value
-            }
-            PillButton {
-                label: qsTr("Nova dock")
-                accent: true
-                // Na mesma borda e tela da escolhida, no quarto mais longe dela (como no
-                // menu da dock), para não nascer em cima.
-                onClicked: {
-                    const d = sec.dock
-                    const o = d.offset === undefined ? 0.5 : d.offset
-                    const init = { edge: d.edge || "bottom", screen: d.screen || "",
-                                   offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75 }
-                    Qt.callLater(() => { sec.selectedId = Docks.add(init) })
+        Flow {
+            width: sec.tab.listWidth
+            spacing: 4
+            Repeater {
+                model: Docks.list.filter(d => d)
+                delegate: Rectangle {
+                    id: dockTab
+                    required property var modelData
+                    readonly property bool on: modelData.id === sec.dockId
+                    readonly property bool canRemove: on && Docks.list.length > 1
+                    width: tabRow.implicitWidth + 24
+                    height: 30
+                    radius: 15
+                    color: on ? Qt.alpha(sec.text.accent, 0.18)
+                       : tabArea.containsMouse ? Qt.alpha(sec.text.primary, 0.07) : Qt.alpha(sec.text.primary, 0.03)
+                    border.width: on ? 1 : 0
+                    border.color: Qt.alpha(sec.text.accent, 0.45)
+                    MouseArea {
+                        id: tabArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sec.selectedId = dockTab.modelData.id
+                    }
+                    Row {
+                        id: tabRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            visible: dockTab.modelData.id === Docks.windowsDock
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: ""
+                            font.family: "Segoe Fluent Icons"
+                            font.pixelSize: 11
+                            color: dockTab.on ? sec.text.accent : sec.text.secondary
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: dockTab.modelData.name || qsTr("Dock")
+                            color: dockTab.on ? sec.text.accent : sec.text.primary
+                            font.pixelSize: 12
+                            font.weight: dockTab.on ? Font.DemiBold : Font.Normal
+                        }
+                        Rectangle {
+                            visible: dockTab.canRemove
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18
+                            height: 18
+                            radius: 9
+                            color: removeArea.containsMouse ? Qt.alpha(sec.text.primary, 0.14) : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "✕"
+                                color: removeArea.containsMouse ? sec.text.primary : sec.text.secondary
+                                font.pixelSize: 9
+                            }
+                            MouseArea {
+                                id: removeArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const id = sec.dockId
+                                    sec.selectedId = ""
+                                    Qt.callLater(() => Docks.remove(id))
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            PillButton {
-                label: qsTr("Apagar")
-                enabled: Docks.list.length > 1
-                onClicked: {
-                    const id = sec.dockId
-                    sec.selectedId = ""
-                    Qt.callLater(() => Docks.remove(id))
+            // Nova: na mesma borda e tela da escolhida, no quarto mais longe dela
+            // (como no menu da dock), para não nascer em cima.
+            Rectangle {
+                width: 30
+                height: 30
+                radius: 15
+                color: addArea.containsMouse ? Qt.alpha(sec.text.accent, 0.3) : Qt.alpha(sec.text.accent, 0.12)
+                Text {
+                    anchors.centerIn: parent
+                    text: ""
+                    font.family: "Segoe Fluent Icons"
+                    font.pixelSize: 11
+                    color: sec.text.accent
+                }
+                IconTip { anchors.fill: parent; text: qsTr("Nova dock"); hovered: addArea.containsMouse; tokens: Config.tokens }
+                MouseArea {
+                    id: addArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        const d = sec.dock
+                        const o = d.offset === undefined ? 0.5 : d.offset
+                        const init = { edge: d.edge || "bottom", screen: d.screen || "",
+                                       offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75 }
+                        Qt.callLater(() => { sec.selectedId = Docks.add(init) })
+                    }
                 }
             }
         }
