@@ -383,6 +383,11 @@ Item {
     readonly property bool interactive: searchActive
         || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
         || (cardOpen && claudeCardItem.wantsKeyboard)
+    // Segura a ilha aberta com o mouse fora: só quem está digitando. A
+    // Pesquisa vazia (aba inicial com as docks ligadas) fecha como as outras.
+    readonly property bool holdsKeyboard: (searchActive && Search.query !== "")
+        || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
+        || (cardOpen && claudeCardItem.wantsKeyboard)
     // O teclado da janela (Shell.setInteractive) fica com a IslandWindow,
     // que soma a ilha e os painéis da borda (Notas na borda digita).
     onInteractiveChanged: {
@@ -520,7 +525,7 @@ Item {
     }
     Timer {
         interval: island.tokens.island.collapseDelayMs
-        running: !hover.hovered && !island.bubbleHovered && island.expanded && island.hoverArmed && !island.interactive
+        running: !hover.hovered && !island.bubbleHovered && island.expanded && island.hoverArmed && !island.holdsKeyboard
                  && !island.holdOpen && !island.organizeOpen && !(tabLoader.item && tabLoader.item.busy === true)
         onTriggered: island.collapseRequested()
     }

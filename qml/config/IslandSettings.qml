@@ -57,7 +57,7 @@ ConfigSection {
         label: qsTr("Abrir com")
         section: "Funcionalidades · Ilha"
         keywords: "hover clique mouse passar widgets borda painéis"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Hover"), value: "hover" }, { label: qsTr("Clique"), value: "click" }]
             current: sec.value("island.mode", "hover")
             onPicked: value => sec.set("island.mode", value)
@@ -78,7 +78,7 @@ ConfigSection {
         label: qsTr("Janelas abertas")
         section: "Funcionalidades · Ilha"
         keywords: "apps grade rolagem layout"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Grade"), value: "grid" }, { label: qsTr("Rolagem"), value: "row" }]
             current: sec.value("apps.layout", "row")
             onPicked: value => sec.set("apps.layout", value)

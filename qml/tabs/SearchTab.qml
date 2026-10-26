@@ -33,7 +33,13 @@ FocusScope {
     readonly property bool busy: contextMenu.visible
     function closeMenu() { contextMenu.visible = false }
 
-    implicitHeight: field.height + (list.count > 0 ? 8 + list.count * rowHeight : 0)
+    // Sem texto, os abertos e recentes viram bolhas numa faixa só: a lista
+    // inteira deixava a ilha enorme para quem ainda não pesquisou nada.
+    readonly property bool bubbles: input.text === ""
+    readonly property real bubbleSize: 44
+    function rowAt(i) { return bubbles ? bubbleRepeater.itemAt(i) : list.itemAtIndex(i) }
+
+    implicitHeight: field.height + (list.count === 0 ? 0 : bubbles ? 12 + bubbleFlow.height : 8 + list.count * rowHeight)
     implicitWidth: field.width
 
     // Cada abertura começa do zero (o Loader mantém a aba carregada).
@@ -53,7 +59,7 @@ FocusScope {
 
     // Tira dos Recentes; false se a linha não for um recente.
     function forget(i) {
-        const item = list.itemAtIndex(i)
+        const item = tab.rowAt(i)
         if (!item || !item.recent)
             return false
         Search.forget(i)
@@ -63,7 +69,7 @@ FocusScope {
 
     function run(i) {
         // A conta só copia: aí o foco volta para onde a pessoa vai colar.
-        const item = list.itemAtIndex(i)
+        const item = tab.rowAt(i)
         if (item && item.kind !== "calc")
             Shell.handOffForeground()
         if (Search.launch(i))
@@ -107,6 +113,17 @@ FocusScope {
             }
             Keys.onDownPressed: { tab.keyboardNav(); tab.selected = Math.min(tab.selected + 1, list.count - 1) }
             Keys.onUpPressed: { tab.keyboardNav(); tab.selected = Math.max(tab.selected - 1, 0) }
+            // Nas bolhas, os lados também andam (sem texto o cursor não tem para onde ir).
+            Keys.onRightPressed: event => {
+                if (!tab.bubbles) { event.accepted = false; return }
+                tab.keyboardNav()
+                tab.selected = Math.min(tab.selected + 1, list.count - 1)
+            }
+            Keys.onLeftPressed: event => {
+                if (!tab.bubbles) { event.accepted = false; return }
+                tab.keyboardNav()
+                tab.selected = Math.max(tab.selected - 1, 0)
+            }
             Keys.onReturnPressed: tab.run(tab.selected)
             Keys.onEnterPressed: tab.run(tab.selected)
             Keys.onEscapePressed: tab.done()
@@ -136,7 +153,8 @@ FocusScope {
         anchors.topMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
         width: field.width
-        height: count * tab.rowHeight
+        visible: !tab.bubbles
+        height: visible ? count * tab.rowHeight : 0
         interactive: false
         model: Search
 
@@ -242,6 +260,82 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     onClicked: tab.forget(row.index)
+                }
+            }
+        }
+    }
+
+    Flow {
+        id: bubbleFlow
+        visible: tab.bubbles
+        anchors.top: field.bottom
+        anchors.topMargin: 12
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 8
+        width: Math.min(field.width, Math.max(0, list.count * (tab.bubbleSize + spacing) - spacing))
+        Repeater {
+            id: bubbleRepeater
+            model: tab.bubbles ? Search : null
+            delegate: Rectangle {
+                id: bubble
+                required property int index
+                required property string name
+                required property string kind
+                required property string icon
+                required property string detail
+                required property bool recent
+                readonly property bool on: index === tab.selected
+                width: tab.bubbleSize
+                height: width
+                radius: width / 2
+                color: on ? Qt.alpha(tab.text.accent, 0.2)
+                     : bubbleArea.containsMouse ? Qt.alpha(tab.text.primary, 0.1) : Qt.alpha(tab.text.primary, 0.05)
+                border.width: on ? 1 : 0
+                border.color: Qt.alpha(tab.text.accent, 0.5)
+                Image {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    // Recentes mais apagados, como na lista.
+                    opacity: bubble.recent && !bubble.on ? 0.6 : 1
+                    source: bubble.icon
+                    sourceSize: Qt.size(48, 48)
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true
+                }
+                // Janela aberta: ponto embaixo, como na barra do Windows.
+                Rectangle {
+                    visible: bubble.kind === "window"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 4
+                    width: 5
+                    height: 5
+                    radius: 2.5
+                    color: tab.text.accent
+                }
+                IconTip {
+                    anchors.fill: parent
+                    text: bubble.kind === "window" ? qsTr("%1 · aberta").arg(bubble.name) : bubble.name
+                    hovered: bubbleArea.containsMouse
+                    tokens: tab.tokens
+                }
+                MouseArea {
+                    id: bubbleArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onPositionChanged: mouse => tab.hoverSelect(bubble.index, bubbleArea.mapToGlobal(mouse.x, mouse.y))
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            const p = bubbleArea.mapToGlobal(mouse.x, mouse.y)
+                            contextMenu.openFor(bubble.index, p.x, p.y)
+                        } else {
+                            tab.run(bubble.index)
+                        }
+                    }
                 }
             }
         }

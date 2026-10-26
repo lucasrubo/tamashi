@@ -17,7 +17,7 @@ ConfigSection {
         keywords: "claro escuro light dark branco preto modo sistema windows beta"
         // Escuro por padrão. O claro ainda é beta; "Do Windows" segue o modo
         // de apps do Windows (claro ou escuro).
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Escuro"), value: "dark" }, { label: qsTr("Claro (beta)"), value: "light" }, { label: qsTr("Do Windows (beta)"), value: "system" }]
             current: sec.value("appearance.theme", "dark")
             onPicked: value => sec.set("appearance.theme", value)
@@ -106,7 +106,7 @@ ConfigSection {
         label: qsTr("Estilo da ilha")
         section: "Aparência · Ilha"
         keywords: "notch flutuante pílula solta windows island aro"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Presa à moldura"), value: "notch" }, { label: qsTr("Flutuante"), value: "floating" }]
             current: sec.value("island.style", "notch")
             onPicked: value => sec.set("island.style", value)
@@ -118,7 +118,7 @@ ConfigSection {
         keywords: "fechada ponto hora relógio"
         // Solta, ela sempre mostra a hora.
         available: !sec.floating
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Ponto"), value: "dot" }, { label: qsTr("Hora"), value: "clock" }, { label: qsTr("Escondida"), value: "hidden" }]
             current: sec.value("island.collapsed", "dot")
             onPicked: value => sec.set("island.collapsed", value)
@@ -190,7 +190,7 @@ ConfigSection {
         section: "Aparência · Ilha"
         keywords: "aro borda fino médio grosso"
         available: sec.floating
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Fino"), value: "thin" }, { label: qsTr("Médio"), value: "medium" }, { label: qsTr("Grosso"), value: "thick" }]
             current: sec.value("island.rim.width", "thin")
             onPicked: value => sec.set("island.rim.width", value)
@@ -293,7 +293,7 @@ ConfigSection {
         label: qsTr("Estilo do som")
         section: "Aparência · Bolhas e som"
         keywords: "música visualizer bolha linha onda áudio"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Formas"), value: "orb" }, { label: qsTr("Linha"), value: "line" }]
             current: sec.value("clock.sound", "orb")
             onPicked: value => sec.set("clock.sound", value)
@@ -303,7 +303,7 @@ ConfigSection {
         label: qsTr("Cor do som")
         section: "Aparência · Bolhas e som"
         keywords: "música visualizer cor roxo tema bolha"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Roxa"), value: "music" }, { label: qsTr("Do tema"), value: "theme" }]
             current: sec.value("clock.soundColor", "music")
             onPicked: value => sec.set("clock.soundColor", value)

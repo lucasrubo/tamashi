@@ -38,7 +38,7 @@ ConfigSection {
         label: qsTr("Adicionar widget à esquerda")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "bolha fixar widget cpu memória ram bateria mídia esquerda"
-        Segmented {
+        Choice {
             options: [{ label: "CPU", value: "cpu" }, { label: qsTr("Memória"), value: "ram" },
                       { label: qsTr("Bateria"), value: "battery" }, { label: qsTr("Mídia"), value: "media" }]
             current: ""

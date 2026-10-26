@@ -92,7 +92,7 @@ ConfigSection {
         section: sec.sectionName
         keywords: "claude pílula ícone atividade completo"
         available: sec.value("claude.live", true)
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Completo"), value: "full" }, { label: qsTr("Atividade"), value: "activity" },
                       { label: qsTr("Só o ícone"), value: "icon" }]
             current: sec.value("claude.liveShow", "full")
@@ -103,7 +103,7 @@ ConfigSection {
         label: qsTr("Pedido de permissão")
         section: sec.sectionName
         keywords: "claude aviso permissão abrir pulsar card"
-        Segmented {
+        Choice {
             options: sec.alertOptions
             current: sec.value("claude.alerts.permission", "open")
             onPicked: value => sec.set("claude.alerts.permission", value)
@@ -113,7 +113,7 @@ ConfigSection {
         label: qsTr("Pergunta do Claude")
         section: sec.sectionName
         keywords: "claude aviso pergunta abrir pulsar card"
-        Segmented {
+        Choice {
             options: sec.alertOptions
             current: sec.value("claude.alerts.question", "open")
             onPicked: value => sec.set("claude.alerts.question", value)
@@ -123,7 +123,7 @@ ConfigSection {
         label: qsTr("Claude terminou (pronto)")
         section: sec.sectionName
         keywords: "claude aviso pronto terminou abrir pulsar card"
-        Segmented {
+        Choice {
             options: sec.alertOptions
             current: sec.value("claude.alerts.done", "open")
             onPicked: value => sec.set("claude.alerts.done", value)
@@ -133,7 +133,7 @@ ConfigSection {
         label: qsTr("Segurar permissão e pergunta")
         section: sec.sectionName
         keywords: "claude segurar tempo espera permissão pergunta segundos"
-        Segmented {
+        Choice {
             options: sec.holdOptions
             current: sec.nearestHold(sec.value("claude.holdAsk", 20))
             onPicked: value => sec.set("claude.holdAsk", value)
@@ -143,7 +143,7 @@ ConfigSection {
         label: qsTr("Segurar o aviso de pronto")
         section: sec.sectionName
         keywords: "claude segurar tempo pronto segundos"
-        Segmented {
+        Choice {
             options: sec.holdOptions
             current: sec.nearestHold(sec.value("claude.holdDone", 30))
             onPicked: value => sec.set("claude.holdDone", value)
@@ -158,7 +158,7 @@ ConfigSection {
         label: qsTr("Contexto no card")
         section: sec.sectionName
         keywords: "claude card contexto pedido motivo prompt"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Os dois"), value: "both" }, { label: qsTr("Pedido"), value: "prompt" },
                       { label: qsTr("Motivo"), value: "reason" }]
             current: sec.value("claude.context", "both")
@@ -187,7 +187,7 @@ ConfigSection {
         label: qsTr("Cor do Claude")
         section: sec.sectionName
         keywords: "claude cor laranja tema ícone"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Laranja do Claude"), value: "claude" }, { label: qsTr("Cor do tema"), value: "theme" }]
             current: sec.value("claude.color", "claude")
             onPicked: value => sec.set("claude.color", value)
@@ -197,7 +197,7 @@ ConfigSection {
         label: qsTr("Ícone")
         section: sec.sectionName
         keywords: "claude ícone asterisco tama glifo"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Asterisco"), value: "asterisk" }, { label: "Tama", value: "tama" }]
             current: sec.value("claude.glyph", "asterisk")
             onPicked: value => sec.set("claude.glyph", value)

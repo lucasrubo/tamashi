@@ -47,82 +47,37 @@ ConfigSection {
         section: sec.key
         keywords: "dock docks lista nova apagar"
         available: Docks.enabled
-        Column {
-            spacing: 4
-            Repeater {
-                model: Docks.list
-                delegate: Rectangle {
-                    id: dockRow
-                    required property var modelData
-                    readonly property bool on: modelData.id === sec.dockId
-                    width: 220
-                    height: 28
-                    radius: 14
-                    color: on ? Qt.alpha(sec.text.accent, 0.18)
-                       : rowArea.containsMouse ? Qt.alpha(sec.text.primary, 0.07) : Qt.alpha(sec.text.primary, 0.03)
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.right: badge.visible ? badge.left : parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: dockRow.modelData.name || qsTr("Dock")
-                        elide: Text.ElideRight
-                        color: dockRow.on ? sec.text.accent : sec.text.primary
-                        font.pixelSize: 12
-                        font.weight: dockRow.on ? Font.DemiBold : Font.Normal
-                    }
-                    // A dock das janelas.
-                    Rectangle {
-                        id: badge
-                        visible: dockRow.modelData.id === Docks.windowsDock
-                        anchors.right: parent.right
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: badgeText.implicitWidth + 14
-                        height: 18
-                        radius: 9
-                        color: Qt.alpha(sec.text.accent, 0.2)
-                        Text {
-                            id: badgeText
-                            anchors.centerIn: parent
-                            text: qsTr("Janelas")
-                            color: sec.text.accent
-                            font.pixelSize: 10
-                        }
-                    }
-                    MouseArea {
-                        id: rowArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: sec.selectedId = dockRow.modelData.id
-                    }
+        // Escolhe a dock que as opções abaixo mudam; a das janelas leva a marca.
+        Row {
+            spacing: 6
+            Choice {
+                options: Docks.list.filter(d => d).map(d => ({
+                    value: d.id,
+                    label: (d.name || qsTr("Dock")) + (d.id === Docks.windowsDock ? qsTr(" · janelas") : "")
+                }))
+                current: sec.dockId
+                onPicked: value => sec.selectedId = value
+            }
+            PillButton {
+                label: qsTr("Nova dock")
+                accent: true
+                // Na mesma borda e tela da escolhida, no quarto mais longe dela (como no
+                // menu da dock), para não nascer em cima.
+                onClicked: {
+                    const d = sec.dock
+                    const o = d.offset === undefined ? 0.5 : d.offset
+                    const init = { edge: d.edge || "bottom", screen: d.screen || "",
+                                   offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75 }
+                    Qt.callLater(() => { sec.selectedId = Docks.add(init) })
                 }
             }
-            Row {
-                spacing: 6
-                PillButton {
-                    label: qsTr("Nova dock")
-                    accent: true
-                    // Na mesma borda e tela da escolhida, no quarto mais longe dela (como no
-                    // menu da dock), para não nascer em cima.
-                    onClicked: {
-                        const d = sec.dock
-                        const o = d.offset === undefined ? 0.5 : d.offset
-                        const init = { edge: d.edge || "bottom", screen: d.screen || "",
-                                       offset: Math.abs(0.25 - o) >= Math.abs(0.75 - o) ? 0.25 : 0.75 }
-                        Qt.callLater(() => { sec.selectedId = Docks.add(init) })
-                    }
-                }
-                PillButton {
-                    label: qsTr("Apagar")
-                    enabled: Docks.list.length > 1
-                    onClicked: {
-                        const id = sec.dockId
-                        sec.selectedId = ""
-                        Qt.callLater(() => Docks.remove(id))
-                    }
+            PillButton {
+                label: qsTr("Apagar")
+                enabled: Docks.list.length > 1
+                onClicked: {
+                    const id = sec.dockId
+                    sec.selectedId = ""
+                    Qt.callLater(() => Docks.remove(id))
                 }
             }
         }
@@ -194,7 +149,7 @@ ConfigSection {
         section: sec.key
         keywords: "dock borda lado posição cima baixo esquerda direita"
         available: Docks.enabled
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Em cima"), value: "top" }, { label: qsTr("Embaixo"), value: "bottom" },
                       { label: qsTr("Esquerda"), value: "left" }, { label: qsTr("Direita"), value: "right" }]
             current: sec.dock.edge || "bottom"
@@ -206,7 +161,7 @@ ConfigSection {
         section: sec.key
         keywords: "dock presa solta colada flutuante"
         available: Docks.enabled
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Presa"), value: "glued" }, { label: qsTr("Solta"), value: "floating" }]
             current: sec.dock.attach || "glued"
             onPicked: value => sec.setField("attach", value)
@@ -240,20 +195,12 @@ ConfigSection {
         section: sec.key
         keywords: "dock esconder sempre aberta maximizada autohide reservar"
         available: Docks.enabled
-        // Uma embaixo da outra: lado a lado passava da largura da lista.
-        Column {
-            spacing: 4
-            Repeater {
-                model: [{ label: qsTr("Sempre aberta"), value: "always" },
-                        { label: qsTr("Esconder sempre"), value: "autohide" },
-                        { label: qsTr("Esconder com janela maximizada"), value: "maximized" }]
-                delegate: PillButton {
-                    required property var modelData
-                    label: modelData.label
-                    on: modelData.value === (sec.dock.behavior || "maximized")
-                    onClicked: sec.setField("behavior", modelData.value)
-                }
-            }
+        Choice {
+            options: [{ label: qsTr("Sempre aberta"), value: "always" },
+                      { label: qsTr("Esconder sempre"), value: "autohide" },
+                      { label: qsTr("Esconder com janela maximizada"), value: "maximized" }]
+            current: sec.dock.behavior || "maximized"
+            onPicked: value => sec.setField("behavior", value)
         }
     }
     SettingRow {
@@ -261,7 +208,7 @@ ConfigSection {
         section: sec.key
         keywords: "dock estilo moldura escuro claro vidro cor"
         available: Docks.enabled
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Moldura"), value: "frame" }, { label: qsTr("Escuro"), value: "dark" },
                       { label: qsTr("Claro"), value: "light" }, { label: qsTr("Vidro"), value: "glass" }]
             current: sec.dock.style || "frame"
@@ -273,7 +220,7 @@ ConfigSection {
         section: sec.key
         keywords: "dock forma pílula borda inteira"
         available: Docks.enabled
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Pílula"), value: "pill" }, { label: qsTr("Borda inteira"), value: "full" }]
             current: sec.dock.shape || "pill"
             onPicked: value => sec.setField("shape", value)
@@ -284,7 +231,7 @@ ConfigSection {
         section: sec.key
         keywords: "dock ícones tamanho pequeno médio grande"
         available: Docks.enabled
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Pequeno"), value: 32 }, { label: qsTr("Médio"), value: 40 },
                       { label: qsTr("Grande"), value: 48 }]
             current: sec.dock.iconSize || 40
@@ -296,7 +243,7 @@ ConfigSection {
         section: sec.key
         keywords: "dock tela monitor principal segunda"
         available: Docks.enabled && sec.screenOptions.length > 2
-        Segmented {
+        Choice {
             options: sec.screenOptions
             current: sec.dock.screen || ""
             onPicked: value => sec.setField("screen", value)

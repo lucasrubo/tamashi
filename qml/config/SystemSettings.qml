@@ -11,7 +11,7 @@ ConfigSection {
         label: qsTr("Idioma")
         section: "Sistema"
         keywords: "idioma language língua inglês english português portuguese"
-        Segmented {
+        Choice {
             options: [{ label: "Português", value: "pt-BR" }, { label: "English", value: "en" }]
             current: Language.current
             onPicked: value => sec.set("language", value)
@@ -20,7 +20,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Bordas das janelas")
         section: "Sistema"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Sem borda"), value: "none" }, { label: qsTr("Padrão"), value: "default" }]
             current: sec.value("windowBorders", "default")
             onPicked: value => sec.set("windowBorders", value)

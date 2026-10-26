@@ -24,9 +24,12 @@ Item {
     default property alias control: holder.data
     width: tab.listWidth
     height: tab.compact ? 22 + holder.height + 10 : Math.max(tab.rowHeight, holder.height + 10)
+    // Controle mais alto que a linha (lista, combobox aberto): rótulo e
+    // controle alinhados em cima, para o rótulo não descer junto.
+    readonly property bool tall: holder.height + 10 > tab.rowHeight
     Text {
         id: rowLabel
-        y: settingRow.tab.compact ? 0 : (parent.height - height) / 2
+        y: settingRow.tab.compact ? 0 : settingRow.tall ? (settingRow.tab.rowHeight - height) / 2 : (parent.height - height) / 2
         text: settingRow.label
         color: settingRow.tab.text.primary
         font.pixelSize: 13
@@ -44,7 +47,7 @@ Item {
     Item {
         id: holder
         x: settingRow.tab.compact ? 0 : parent.width - width
-        y: settingRow.tab.compact ? 22 : (parent.height - height) / 2
+        y: settingRow.tab.compact ? 22 : settingRow.tall ? (settingRow.tab.rowHeight - 28) / 2 : (parent.height - height) / 2
         width: childrenRect.width
         height: childrenRect.height
     }

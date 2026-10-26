@@ -13,7 +13,7 @@ ConfigSection {
         label: qsTr("Widgets em várias telas")
         section: "Funcionalidades · Telas"
         keywords: "monitor monitores tela repetir estender widgets borda painéis segunda tela"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Repetir em todas"), value: "repeat" }, { label: qsTr("Estender"), value: "extend" }]
             current: sec.value("screens.widgets", "repeat")
             onPicked: value => sec.set("screens.widgets", value)
@@ -23,7 +23,7 @@ ConfigSection {
         label: qsTr("Ilha em")
         section: "Funcionalidades · Telas"
         keywords: "monitor monitores tela principal todas ilha segunda tela"
-        Segmented {
+        Choice {
             options: [{ label: qsTr("Todas as telas"), value: "all" }, { label: qsTr("Só na principal"), value: "primary" }]
             current: sec.value("screens.island", "all")
             onPicked: value => sec.set("screens.island", value)

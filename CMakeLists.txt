@@ -78,6 +78,7 @@ qt_add_qml_module(tamashi
         qml/config/AboutSettings.qml
         qml/config/AppearanceSettings.qml
         qml/config/BubbleSettings.qml
+        qml/config/Choice.qml
         qml/config/ClaudeSettings.qml
         qml/config/ConfigSection.qml
         qml/config/ConfigTab.qml
@@ -90,7 +91,6 @@ qt_add_qml_module(tamashi
         qml/config/PillButton.qml
         qml/config/RemovableChip.qml
         qml/config/ScreensSettings.qml
-        qml/config/Segmented.qml
         qml/config/SettingNote.qml
         qml/config/SettingRow.qml
         qml/config/StepButton.qml

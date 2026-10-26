@@ -38,7 +38,7 @@ ConfigSection {
             color: sec.text.accent
             font.pixelSize: 13
         }
-        Segmented {
+        Choice {
             visible: Feedback.state !== "sent"
             options: [{ label: qsTr("Bug"), value: "bug" }, { label: qsTr("Ideia"), value: "ideia" }]
             current: sec.tab.feedbackKind
