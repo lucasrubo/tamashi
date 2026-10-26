@@ -332,9 +332,12 @@ QVariant TrayHost::data(const QModelIndex &index, int role) const
     switch (role) {
     case KeyRole: return icon.key;
     case TipRole: return icon.tip;
-    // Escondido pelo próprio app (NIS_HIDDEN): o QML não mostra.
-    case HiddenRole: return icon.hidden;
+    // Escondido pelo próprio app (NIS_HIDDEN), ou ainda sem imagem (o app
+    // registrou o ícone sem NIF_ICON e manda a imagem depois): o QML não mostra.
+    case HiddenRole: return icon.hidden || icon.rev == 0;
     case IconRole:
+        if (icon.rev == 0)
+            return QString();
         return QStringLiteral("image://trayicon/%1?v=%2")
             .arg(QString::fromLatin1(icon.key.toUtf8().toBase64(QByteArray::Base64UrlEncoding
                                                                 | QByteArray::OmitTrailingEquals)))

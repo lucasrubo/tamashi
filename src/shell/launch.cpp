@@ -57,7 +57,8 @@ struct Variant {
 bool viaExplorer(const QString &file, const QString &args, const QString &dir, const QString &verb)
 {
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    bool ok = false;
+    const char *step = nullptr;
+    HRESULT hr = S_OK;
     {
         Com<IShellWindows> windows;
         Com<IDispatch> desktop;
@@ -70,24 +71,63 @@ bool viaExplorer(const QString &file, const QString &args, const QString &dir, c
         Com<IShellDispatch2> shell;
         Variant where(CSIDL_DESKTOP), none;
         long hwnd = 0;
-        if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(windows.put())))
-            && windows->FindWindowSW(&where.v, &none.v, SWC_DESKTOP, &hwnd, SWFO_NEEDDISPATCH, desktop.put()) == S_OK
-            && SUCCEEDED(desktop->QueryInterface(IID_PPV_ARGS(provider.put())))
-            && SUCCEEDED(provider->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(browser.put())))
-            && SUCCEEDED(browser->QueryActiveShellView(view.put()))
-            && SUCCEEDED(view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(background.put())))
-            && SUCCEEDED(background->QueryInterface(IID_PPV_ARGS(folderView.put())))
-            && SUCCEEDED(folderView->get_Application(app.put()))
-            && SUCCEEDED(app->QueryInterface(IID_PPV_ARGS(shell.put())))) {
+        // Anota o primeiro passo que falhar, para o log dizer onde parou.
+        const auto ok = [&](const char *name, HRESULT r) {
+            if (SUCCEEDED(r))
+                return true;
+            step = name;
+            hr = r;
+            return false;
+        };
+        if (ok("ShellWindows", CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER,
+                                                 IID_PPV_ARGS(windows.put())))
+            // S_FALSE: o Explorer não tem a área de trabalho (reiniciando).
+            && ok("FindWindowSW", [&] {
+                   const HRESULT r = windows->FindWindowSW(&where.v, &none.v, SWC_DESKTOP, &hwnd,
+                                                           SWFO_NEEDDISPATCH, desktop.put());
+                   return r == S_FALSE || (r == S_OK && !desktop) ? E_FAIL : r;
+               }())
+            && ok("IServiceProvider", desktop->QueryInterface(IID_PPV_ARGS(provider.put())))
+            && ok("SID_STopLevelBrowser", provider->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(browser.put())))
+            && ok("QueryActiveShellView", browser->QueryActiveShellView(view.put()))
+            && ok("GetItemObject", view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(background.put())))
+            && ok("IShellFolderViewDual", background->QueryInterface(IID_PPV_ARGS(folderView.put())))
+            && ok("get_Application", folderView->get_Application(app.put()))
+            && ok("IShellDispatch2", app->QueryInterface(IID_PPV_ARGS(shell.put())))) {
             BSTR bfile = SysAllocString(reinterpret_cast<const wchar_t *>(file.utf16()));
             Variant vargs(args), vdir(dir), vverb(verb), vshow(SW_SHOWNORMAL);
-            ok = SUCCEEDED(shell->ShellExecute(bfile, vargs.v, vdir.v, vverb.v, vshow.v));
+            ok("ShellExecute", shell->ShellExecute(bfile, vargs.v, vdir.v, vverb.v, vshow.v));
             SysFreeString(bfile);
         }
     }
     if (SUCCEEDED(init))
         CoUninitialize();
-    return ok;
+    if (step)
+        qWarning().nospace() << "launch: Shell.Application do Explorer falhou em " << step << " (HRESULT 0x"
+                             << Qt::hex << quint32(hr) << ", CoInitializeEx 0x" << quint32(init) << ")";
+    return !step;
+}
+
+// Sem argumentos, o explorer.exe repassa o alvo para o Explorer que já roda
+// (sem elevação) e sai: abre como o usuário comum mesmo sem o Shell.Application.
+bool viaExplorerExe(const QString &file, const QString &args, const QString &verb)
+{
+    if (!args.isEmpty() || !(verb.isEmpty() || verb == u"open") || !FindWindowW(L"Shell_TrayWnd", nullptr))
+        return false;
+    wchar_t windir[MAX_PATH];
+    if (!GetWindowsDirectoryW(windir, MAX_PATH))
+        return false;
+    const std::wstring exe = std::wstring(windir) + L"\\explorer.exe";
+    std::wstring cmd = L"\"" + exe + L"\" \"" + file.toStdWString() + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        qWarning() << "launch: explorer.exe não subiu, erro" << GetLastError();
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return true;
 }
 
 bool direct(const QString &file, const QString &args, const QString &dir, const QString &verb)
@@ -121,9 +161,9 @@ bool shellExecute(const QString &file, const QString &args, const QString &dir, 
 {
     if (!isElevated() || verb == u"runas")
         return direct(file, args, dir, verb);
-    if (viaExplorer(file, args, dir, verb))
+    if (viaExplorer(file, args, dir, verb) || viaExplorerExe(file, args, verb))
         return true;
-    // Sem o Explorer (reiniciando): abre assim mesmo, já elevado.
+    // Sem o Explorer (reiniciando) ou com argumentos: abre assim mesmo, já elevado.
     qWarning() << "launch: o Explorer não abriu" << file << "- abrindo como administrador";
     return direct(file, args, dir, verb);
 }
