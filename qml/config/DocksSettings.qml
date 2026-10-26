@@ -218,11 +218,51 @@ ConfigSection {
         section: sec.key
         keywords: "dock borda lado posição cima baixo esquerda direita"
         available: Docks.enabled
-        Choice {
-            options: [{ label: qsTr("Em cima"), value: "top" }, { label: qsTr("Embaixo"), value: "bottom" },
-                      { label: qsTr("Esquerda"), value: "left" }, { label: qsTr("Direita"), value: "right" }]
-            current: sec.dock.edge || "bottom"
-            onPicked: value => sec.setField("edge", value)
+        // Mini tela, como a Posição da ilha: clica na borda onde a dock mora
+        // (nas laterais o traço fica em pé, como a dock).
+        Rectangle {
+            width: 3 * 26 + 8
+            height: 3 * 18 + 8
+            radius: 8
+            color: Qt.alpha(sec.text.primary, 0.04)
+            border.width: 1
+            border.color: Qt.alpha(sec.text.primary, 0.12)
+            Grid {
+                anchors.centerIn: parent
+                columns: 3
+                Repeater {
+                    model: ["", "top", "", "left", "", "right", "", "bottom", ""]
+                    delegate: Item {
+                        required property string modelData
+                        readonly property bool on: modelData === (sec.dock.edge || "bottom")
+                        readonly property bool side: modelData === "left" || modelData === "right"
+                        width: 26
+                        height: 18
+                        // Cantos e meio vazios, mas ocupando a casa: o Grid pula
+                        // itens invisíveis e desalinharia a mini tela.
+                        readonly property bool slot: modelData !== ""
+                        Rectangle {
+                            visible: parent.slot
+                            anchors.centerIn: parent
+                            readonly property real major: parent.on ? 14 : 8
+                            readonly property real minor: parent.on ? 8 : 6
+                            width: parent.side ? minor : major
+                            height: parent.side ? major : minor
+                            radius: Math.min(width, height) / 2
+                            color: parent.on ? sec.text.accent
+                                 : (edgeArea.containsMouse ? Qt.alpha(sec.text.primary, 0.5) : Qt.alpha(sec.text.primary, 0.2))
+                        }
+                        MouseArea {
+                            id: edgeArea
+                            anchors.fill: parent
+                            enabled: parent.slot
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: sec.setField("edge", parent.modelData)
+                        }
+                    }
+                }
+            }
         }
     }
     SettingRow {
