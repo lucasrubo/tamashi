@@ -47,14 +47,16 @@ Item {
         Behavior on xScale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 
-    // Fundo do bloco: realce do foco, do mouse e do arraste.
+    // Bolha do bloco (como na Pesquisa e nos widgets da dock): sempre de
+    // leve, realçada no foco, no mouse e no arraste.
+    readonly property real disc: dock.iconSize + 4
     Rectangle {
         anchors.centerIn: parent
-        width: tile.dock.iconSize + 10
+        width: tile.disc
         height: width
-        radius: 10
-        color: tile.active ? Qt.alpha(tile.dock.accent, 0.2)
-             : area.containsMouse ? Qt.alpha(tile.dock.fg, 0.09) : "transparent"
+        radius: width / 2
+        color: tile.active ? Qt.alpha(tile.dock.accent, 0.22)
+             : area.containsMouse ? Qt.alpha(tile.dock.fg, 0.14) : Qt.alpha(tile.dock.fg, 0.06)
         border.width: tile.dragged ? 1 : 0
         border.color: Qt.alpha(tile.dock.accent, 0.8)
         Behavior on color { ColorAnimation { duration: 120 } }
@@ -62,9 +64,9 @@ Item {
     // Aro da seleção do Alt+Tab/Win+Tab.
     Rectangle {
         anchors.centerIn: parent
-        width: tile.dock.iconSize + 10
+        width: tile.disc
         height: width
-        radius: 10
+        radius: width / 2
         color: "transparent"
         border.width: 2
         border.color: tile.dock.accent
@@ -75,9 +77,9 @@ Item {
     // Pedindo atenção: pisca em vermelho até ganhar o foco.
     Rectangle {
         anchors.centerIn: parent
-        width: tile.dock.iconSize + 10
+        width: tile.disc
         height: width
-        radius: 10
+        radius: width / 2
         visible: tile.flashing
         color: Qt.alpha(tile.dock.danger, 0.25)
         border.width: 1
@@ -90,9 +92,10 @@ Item {
         }
     }
 
+    // Menor que a bolha, com folga em volta, como na Pesquisa.
     Image {
         anchors.centerIn: parent
-        width: tile.dock.iconSize
+        width: Math.round(tile.dock.iconSize * 0.66)
         height: width
         source: tile.icon
         // Fonte grande (o dobro dos px físicos, no mínimo 96) e uma redução só,

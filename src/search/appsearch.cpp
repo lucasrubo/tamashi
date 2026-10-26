@@ -36,9 +36,12 @@ constexpr int kMaxWindows = 3;
 constexpr int kMaxSettings = 2;
 // Recentes guardados e quantos aparecem com a busca vazia.
 constexpr int kKeepRecent = 20;
-constexpr int kShowRecent = 6;
+constexpr int kShowRecent = 3;
 // Sem texto e com Recentes, as janelas abertas cedem lugar.
 constexpr int kWindowsWithRecent = 3;
+// Sem texto, linhas no total: uma a menos que kMaxResults, para os títulos
+// Abertas e Recentes caberem na altura da ilha.
+constexpr int kMaxEmpty = 7;
 // Item aberto há pouco sobe na lista ao digitar.
 constexpr int kRecentBoost = 200;
 
@@ -325,7 +328,7 @@ void AppSearch::search()
 
     // Janelas abertas: pelo título ou pelo nome do app.
     const int maxWindows = !q.isEmpty() ? kMaxWindows
-                         : recent.isEmpty() ? kMaxResults : qMax(kWindowsWithRecent, kMaxResults - int(recent.size()));
+                         : recent.isEmpty() ? kMaxResults : qMax(kWindowsWithRecent, kMaxEmpty - int(recent.size()));
     for (const WindowList::Open &w : WindowList::openWindows()) {
         if (m_windows.size() >= maxWindows)
             break;

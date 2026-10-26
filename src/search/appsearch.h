@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include <QAbstractListModel>
 #include <QDateTime>
 #include <QTimer>
@@ -16,6 +18,8 @@ class AppSearch : public QAbstractListModel
     QML_SINGLETON
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    // Quantas linhas são Recentes (a Pesquisa soma os títulos de seção).
+    Q_PROPERTY(int recentCount READ recentCount NOTIFY countChanged)
 
 public:
     enum Role { NameRole = Qt::UserRole + 1, KindRole, IconRole, DetailRole, RecentRole };
@@ -29,6 +33,7 @@ public:
     QString query() const { return m_query; }
     void setQuery(const QString &query);
     int count() const { return int(m_results.size()); }
+    int recentCount() const { return int(std::count_if(m_results.cbegin(), m_results.cend(), [](const Result &r) { return r.recent; })); }
 
     // Relê a lista de apps se estiver velha (chamado ao abrir a aba).
     Q_INVOKABLE void refreshIndex();
