@@ -724,11 +724,16 @@ Window {
         }
     }
 
-    // Abre a ilha na Config; com `section` ("Grupo · Item"), direto nela (o menu do fundo
-    // de uma dock: "Config de docks…" abre em Funcionalidades · Docks).
+    // Abre a Config no modal; com `section` ("Grupo · Item"), direto nela (o menu do fundo
+    // de uma dock: "Config de docks…" abre em Funcionalidades · Docks). A ilha recolhe.
     function showConfig(section) {
-        expanded = true
-        islandItem.showConfig(section || "")
+        expanded = false
+        configWindow.openAt(section || "")
+    }
+    ConfigWindow {
+        id: configWindow
+        host: root
+        onOrganizeRequested: Qt.callLater(root.openOrganize)
     }
 
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
@@ -1019,6 +1024,7 @@ Window {
                                                && !(t === "Áreas de trabalho" && root.dockedPanels.indexOf("desktops") >= 0))
             onNotesPopOut: path => root.openNotesWindow(path, "")
             onOrganizeRequested: Qt.callLater(root.openOrganize)
+            onConfigRequested: section => root.showConfig(section)
             organizeOpen: organizeWindow.visible
             shell: Config.shell
             expanded: root.expanded

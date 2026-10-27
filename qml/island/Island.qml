@@ -211,7 +211,7 @@ Item {
     // Tamanho máximo aberta (horizontal): Notas e Config pedem mais espaço
     // que as outras, para as colunas (pastas, lista e a nota; navegação e
     // opções).
-    readonly property bool wideTab: currentName === "Notas" || currentName === "Config"
+    readonly property bool wideTab: currentName === "Notas"
     readonly property real maxWidthH: wideTab ? Math.max(tokens.island.expanded.width, 920) : tokens.island.expanded.width
     readonly property real maxHeightH: wideTab ? Math.max(tokens.island.expanded.height, 620) : tokens.island.expanded.height
     readonly property real layoutWidth: vertical ? 300
@@ -241,7 +241,8 @@ Item {
     readonly property bool powerHere: !isDocked("power")
     // Sem a energia ali, a hora fica sozinha no canto, ao lado do conteúdo;
     // as abas largas (Notas, Config) ocupam até lá e passavam por cima dela.
-    readonly property real clockRow: vertical || !(powerHere || wideTab) ? 0 : 22
+    // Faixa de baixo (horizontal): a hora no meio, energia e config nos cantos.
+    readonly property real clockRow: vertical ? 0 : 22
     // Respiro entre as abas e o conteúdo (horizontal).
     readonly property real tabsGap: 4
     // Quanto conteúdo cabe na ilha no máximo (a altura dela é limitada):
@@ -356,23 +357,15 @@ Item {
 
     Component.onCompleted: syncTabOrder()
 
-    // Abre a Config (numa seção, se `section` não for vazia). A aba nasce no Loader: a seção
-    // espera ela existir (applyConfigSection no onCompleted dela).
-    property string pendingConfigSection: ""
-    function showConfig(section) {
-        pendingConfigSection = section
-        extraTab = "Config"
-        Qt.callLater(() => applyConfigSection(tabLoader.item))
-    }
-    function applyConfigSection(item) {
-        if (pendingConfigSection === "" || !item || !item.openSection)
-            return
-        item.openSection(pendingConfigSection)
-        pendingConfigSection = ""
-    }
+    // A Config abre num modal (IslandWindow); `section` ("Grupo · Item") vai direto nela.
+    signal configRequested(string section)
 
     // Clicar de novo no mesmo botão volta para a aba.
     function openExtra(name) {
+        if (name === "Config") {
+            configRequested("")
+            return
+        }
         extraTab = extraTab === name ? "" : name
     }
 
@@ -966,7 +959,6 @@ Item {
                            : island.currentName === "Pesquisa" ? searchTab
                            : island.currentName === "Notas" ? notesTab
                            : island.currentName === "Áreas de trabalho" ? desktopsTab
-                           : island.currentName === "Config" ? configTab
                            : island.currentName === "Calendário" ? calendarTab
                            : island.currentName === "Bandeja" ? trayTab
                            : island.currentName === "Controles" ? controlsTab
@@ -1029,19 +1021,6 @@ Item {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
             onDone: island.closeFromContent()
-        }
-    }
-
-    Component {
-        id: configTab
-        ConfigTab {
-            id: configItem
-            tokens: island.tokens
-            shell: island.shell
-            maxHeight: island.maxContentHeight
-            layoutWidth: island.layoutWidth
-            Component.onCompleted: island.applyConfigSection(configItem)
-            onOrganizeRequested: island.organizeRequested()
         }
     }
 
@@ -1168,16 +1147,14 @@ Item {
         pace: idle.sleepy ? 0.6 : 1
     }
 
-    // Hora no canto de cima, na linha das abas. Clicar abre (ou fecha) o
+    // Hora no pé da ilha (nas laterais, no topo da faixa). Clicar abre (ou fecha) o
     // Calendário.
     Text {
         id: almaClock
         visible: island.contentT > 0
         opacity: island.fade(0)
-        // Horizontal: no canto de baixo à esquerda, ao lado da energia (ou
-        // no lugar dela, se ela foi para a borda).
-        x: island.vertical ? island.railX(width)
-                           : island.powerHere ? powerButton.x + powerButton.width + 8 : island.insetLeft + 18
+        // Horizontal: no meio da faixa de baixo, entre a energia e a config.
+        x: island.vertical ? island.railX(width) : (island.width - width) / 2
         y: island.vertical ? island.insetTop + 10 + (30 - height) / 2
                            : island.height - island.insetBottom - 12 - island.cornerSize / 2 - height / 2
         z: 1

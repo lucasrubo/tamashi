@@ -52,6 +52,7 @@ qt_add_qml_module(tamashi
         qml/island/ClaudeBubble.qml
         qml/island/ClaudeCard.qml
         qml/island/ClaudeGlyph.qml
+        qml/island/ConfigWindow.qml
         qml/island/EdgeWidget.qml
         qml/island/Island.qml
         qml/island/IslandBubble.qml
@@ -98,6 +99,7 @@ qt_add_qml_module(tamashi
         qml/config/SystemSettings.qml
         qml/config/Toggle.qml
         qml/common/IconTip.qml
+        qml/common/WindowFrame.qml
         qml/common/PanelContent.qml
         qml/common/Panels.qml
         qml/common/UpdateBar.qml

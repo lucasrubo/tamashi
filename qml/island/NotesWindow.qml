@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Window
 import Tamashi
 
-// Notas em tela cheia: uma janela normal do Windows (maximiza, redimensiona)
-// com a aba Notas inteira. Minimizar devolve para onde ela estava: o lugar
+// Notas em tela cheia: uma janela que maximiza e redimensiona, com a aba
+// Notas inteira. Sem a barra de título do Windows: a moldura é a nossa
+// (WindowFrame). Minimizar devolve para onde ela estava: o lugar
 // da borda (o widget abre) ou a ilha (na aba Notas). Sem dono: não fica por
 // cima de tudo como a moldura.
 Window {
@@ -16,7 +17,7 @@ Window {
 
     transientParent: null
     title: qsTr("Notas — Tamashi")
-    flags: Qt.Window
+    flags: Qt.Window | Qt.FramelessWindowHint
     color: host.t.frame.color
     width: 1040
     height: 700
@@ -57,10 +58,17 @@ Window {
     }
     onClosing: if (loader.item) loader.item.flush()
 
+    WindowFrame {
+        id: chrome
+        window: win
+        tokens: win.host.t
+    }
+
     Loader {
         id: loader
         anchors.fill: parent
         anchors.margins: 18
+        anchors.topMargin: chrome.barHeight
         active: false
         sourceComponent: NotesTab {
             tokens: win.host.t

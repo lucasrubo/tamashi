@@ -120,7 +120,7 @@ ConfigSection {
         available: !sec.floating
         Choice {
             options: [{ label: qsTr("Ponto"), value: "dot" }, { label: qsTr("Hora"), value: "clock" }, { label: qsTr("Escondida"), value: "hidden" }]
-            current: sec.value("island.collapsed", "dot")
+            current: sec.value("island.collapsed", "clock")
             onPicked: value => sec.set("island.collapsed", value)
         }
     }

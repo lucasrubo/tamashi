@@ -5,7 +5,8 @@
   },
   "windowBorders": "none",
   "island": {
-    "position": "top"
+    "position": "top",
+    "collapsed": "clock"
   },
   "apps": {
     "layout": "row"
