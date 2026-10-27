@@ -323,6 +323,24 @@ int main(int argc, char *argv[])
         }
     }
 
+    // --open-config ["Grupo · Item"]: com o Tamashi aberto, entrega para ele
+    // (aberto pela tarefa do modo administrador, ele não veria o argumento);
+    // fechado, sobe e a ilha abre a Config (IslandWindow lê o argumento).
+    if (argc >= 2 && qstrcmp(argv[1], "--open-config") == 0) {
+        if (const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr)) {
+            std::wstring w;
+            int wargc = 0;
+            LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+            if (wargv && wargc >= 3)
+                w = wargv[2];
+            LocalFree(wargv);
+            COPYDATASTRUCT data{kConfigMessage, DWORD((w.size() + 1) * sizeof(wchar_t)), const_cast<wchar_t *>(w.c_str())};
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(hotkeys, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 3000, &result);
+            return 0;
+        }
+    }
+
     // Duas instâncias brigariam pela barra e pelas AppBars.
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
     if (GetLastError() == ERROR_ALREADY_EXISTS)

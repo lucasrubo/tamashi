@@ -127,6 +127,8 @@ signals:
     void primaryScreenChanged();
     void toggleIslandRequested();
     void searchRequested();
+    // Outro tamashi.exe --open-config ["Grupo · Item"]: abre a Config.
+    void configRequested(const QString &section);
     // Win+Tab: o primeiro passo abre a ilha nos Apps; os seguintes movem a
     // seleção (+1 Tab, -1 Shift+Tab). Soltar o Win confirma.
     void taskViewStep(int delta);

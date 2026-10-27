@@ -2,41 +2,18 @@ import QtQuick
 import QtQuick.Window
 import Tamashi
 
-// Config > Organizar widgets: uma janela própria por cima da ilha (a ilha
-// atrás não muda de tamanho). Em cima, a tela em miniatura com a ilha, os
+// Config > Funcionalidades > Organizar widgets, ocupando o lado direito da
+// janela da Config. Em cima, a tela em miniatura com a ilha, os
 // lugares da borda e as docks; embaixo, todos os widgets, ligados ou não, e
 // onde cada um mora. Arrastar da lista (ou do mapa) para um lugar liga ou
-// move; arrastar do mapa para fora desliga. Fecha só pelo X; o canto de
-// baixo redimensiona e o cabeçalho arrasta.
-Window {
+// move; arrastar do mapa para fora desliga.
+Item {
     id: win
 
     required property var host
     readonly property var t: host.t
     readonly property var text: t.text
     readonly property bool light: t.scheme === "light"
-
-    transientParent: host
-    screen: host.screen
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
-    color: "transparent"
-    visible: false
-    width: 760
-    height: 560
-    minimumWidth: 520
-    minimumHeight: 420
-    title: qsTr("Organizar widgets — Tamashi")
-
-    function openOver() {
-        if (!visible) {
-            const area = Shell.availableGeometry(host)
-            win.x = area.x + Math.max(0, (area.width - width) / 2)
-            win.y = area.y + Math.max(0, (area.height - height) / 2)
-        }
-        selectedDock = ""
-        show()
-        raise()
-    }
 
     // Arraste: o widget e de onde saiu (o mapa desliga ao soltar fora).
     property string dragId: ""
@@ -127,74 +104,25 @@ Window {
 
     // Dock clicada no mapa: as opções dela abrem do lado.
     property string selectedDock: ""
+    onVisibleChanged: if (!visible) selectedDock = ""
+    // Coordenadas do arraste (o OrganizeMap converte para elas).
+    readonly property Item dragLayer: frame
 
-    Rectangle {
+    Item {
         id: frame
         anchors.fill: parent
-        radius: 14
-        color: win.light ? win.t.surface : Qt.darker(win.t.frame.color, 0.85)
-        border.width: 1
-        border.color: Qt.alpha(win.text.primary, 0.12)
-
-        // Cabeçalho: arrasta a janela; o X fecha.
-        Item {
-            id: header
-            x: 0
-            y: 0
-            width: parent.width
-            height: 46
-            MouseArea {
-                anchors.fill: parent
-                onPressed: win.startSystemMove()
-            }
-            Text {
-                x: 18
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Organizar widgets")
-                color: win.text.primary
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
-            }
-            Rectangle {
-                id: closeButton
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                height: 28
-                radius: 14
-                color: closeArea.containsMouse ? Qt.alpha(win.text.primary, 0.1) : "transparent"
-                Text {
-                    anchors.centerIn: parent
-                    text: ""
-                    font.family: "Segoe Fluent Icons"
-                    font.pixelSize: 12
-                    color: win.text.secondary
-                }
-                MouseArea {
-                    id: closeArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: win.hide()
-                }
-            }
-        }
 
         OrganizeMap {
             id: map
             win: win
-            x: 18
-            y: header.height
-            width: parent.width - 36
-            height: Math.max(150, (parent.height - header.height) * 0.48)
+            width: parent.width
+            height: Math.max(150, parent.height * 0.48)
         }
 
         Text {
             id: hintText
-            x: 18
             y: map.y + map.height + 6
-            width: parent.width - 36
+            width: parent.width
             height: 20
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -207,10 +135,9 @@ Window {
         // Todos os widgets: ícone, nome, onde está e liga/desliga.
         ListView {
             id: list
-            x: 12
             y: hintText.y + hintText.height + 8
-            width: parent.width - 24
-            height: parent.height - y - 14
+            width: parent.width
+            height: parent.height - y
             clip: true
             interactive: !win.dragging
             boundsBehavior: Flickable.StopAtBounds
@@ -277,7 +204,7 @@ Window {
                 }
                 // Liga (volta para a ilha) e desliga; Claude e Config: cadeado.
                 Toggle {
-                    visible: row.movable
+                    visible: row.movable && !row.modelData.keep
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
@@ -285,7 +212,7 @@ Window {
                     onToggled: value => value ? WidgetRegistry.moveTo(row.wid, "island") : WidgetRegistry.turnOff(row.wid)
                 }
                 Text {
-                    visible: !row.movable
+                    visible: !row.movable || !!row.modelData.keep
                     anchors.right: parent.right
                     anchors.rightMargin: 22
                     anchors.verticalCenter: parent.verticalCenter
@@ -303,10 +230,8 @@ Window {
             readonly property var dock: WidgetRegistry.dockList.find(d => d.id === win.selectedDock) || null
             visible: dock !== null
             anchors.right: parent.right
-            anchors.rightMargin: 12
-            y: header.height
-            width: Math.min(360, parent.width - 24)
-            height: parent.height - y - 12
+            width: Math.min(360, parent.width)
+            height: parent.height
             radius: 12
             color: win.light ? win.t.surface : Qt.darker(win.t.frame.color, 0.7)
             border.width: 1
@@ -389,41 +314,6 @@ Window {
                     }
                 }
             }
-        }
-
-        // Alça do canto: redimensiona.
-        Text {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 3
-            text: ""
-            rotation: 45
-            font.family: "Segoe Fluent Icons"
-            font.pixelSize: 9
-            color: Qt.alpha(win.text.secondary, 0.6)
-        }
-        MouseArea {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            width: 18
-            height: 18
-            cursorShape: Qt.SizeFDiagCursor
-            onPressed: win.startSystemResize(Qt.RightEdge | Qt.BottomEdge)
-        }
-        MouseArea {
-            anchors.right: parent.right
-            y: 46
-            width: 5
-            height: parent.height - 46 - 18
-            cursorShape: Qt.SizeHorCursor
-            onPressed: win.startSystemResize(Qt.RightEdge)
-        }
-        MouseArea {
-            anchors.bottom: parent.bottom
-            width: parent.width - 18
-            height: 5
-            cursorShape: Qt.SizeVerCursor
-            onPressed: win.startSystemResize(Qt.BottomEdge)
         }
 
         // O que está sendo arrastado, embaixo do mouse.

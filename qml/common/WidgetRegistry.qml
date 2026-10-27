@@ -13,10 +13,11 @@ QtObject {
 
     // kind: "fixed" (sempre na ilha), "tab" (aba da ilha), "tabpanel" (aba
     // que também vai para a borda), "panel" (botão da ilha que vai para a
-    // borda ou dock), "bubble" (bolha à esquerda).
+    // borda ou dock), "bubble" (bolha à esquerda). keep: muda de lugar mas
+    // não desliga (a Config: sem ela não haveria como voltar).
     readonly property var widgets: [
         { id: "claude", name: "Claude", glyph: "", kind: "fixed" },
-        { id: "config", name: "Config", glyph: "", kind: "fixed" },
+        { id: "config", name: "Config", glyph: "", kind: "panel", keep: true },
         { id: "apps", name: "Apps", glyph: "", kind: "tab", tab: "Apps" },
         { id: "search", name: qsTr("Pesquisa"), glyph: "", kind: "tab", tab: "Pesquisa" },
         { id: "notes", name: qsTr("Notas"), glyph: "", kind: "tabpanel", tab: "Notas" },
@@ -246,7 +247,7 @@ QtObject {
     }
     function turnOff(id) {
         const w = get(id)
-        if (!w || w.kind === "fixed")
+        if (!w || w.kind === "fixed" || w.keep)
             return false
         detach(id)
         if (w.kind === "tab" || w.kind === "tabpanel")

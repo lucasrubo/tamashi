@@ -31,7 +31,7 @@ ConfigSection {
         PillButton {
             label: qsTr("Abrir")
             accent: true
-            onClicked: sec.tab.organizeRequested()
+            onClicked: sec.tab.openSection(sec.tab.organizeKey)
         }
     }
     SettingRow {

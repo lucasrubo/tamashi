@@ -18,7 +18,7 @@ Window {
     transientParent: null
     title: qsTr("Notas — Tamashi")
     flags: Qt.Window | Qt.FramelessWindowHint
-    color: host.t.frame.color
+    color: "transparent"
     width: 1040
     height: 700
     minimumWidth: 520
@@ -62,20 +62,21 @@ Window {
         id: chrome
         window: win
         tokens: win.host.t
-    }
+        title: qsTr("Notas")
 
-    Loader {
-        id: loader
-        anchors.fill: parent
-        anchors.margins: 18
-        anchors.topMargin: chrome.barHeight
-        active: false
-        sourceComponent: NotesTab {
-            tokens: win.host.t
-            layoutWidth: width
-            fill: true
-            mode: "window"
-            startPath: win.path
+        Loader {
+            id: loader
+            anchors.fill: parent
+            anchors.margins: 18
+            anchors.topMargin: 0
+            active: false
+            sourceComponent: NotesTab {
+                tokens: win.host.t
+                layoutWidth: width
+                fill: true
+                mode: "window"
+                startPath: win.path
+            }
         }
     }
 }

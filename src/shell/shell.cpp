@@ -158,6 +158,17 @@ LRESULT CALLBACK hotkeyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             QMetaObject::invokeMethod(qApp, [path] { Pins::received(path); }, Qt::QueuedConnection);
             return TRUE;
         }
+        // Outro tamashi.exe --open-config: abre a Config (testes, atalhos).
+        if (data && data->dwData == kConfigMessage) {
+            QString section = data->lpData ? QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),
+                                                                     qsizetype(data->cbData / sizeof(wchar_t)))
+                                           : QString();
+            while (section.endsWith(QChar(0)))
+                section.chop(1);
+            if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
+                QMetaObject::invokeMethod(self, [self, section] { emit self->configRequested(section); }, Qt::QueuedConnection);
+            return TRUE;
+        }
         // Login do site: outro tamashi.exe recebeu tamashi://entrar?codigo=...
         if (data && data->dwData == kLoginMessage && data->lpData) {
             QString url = QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),

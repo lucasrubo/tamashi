@@ -1960,6 +1960,10 @@
         <translation>Bubbles &amp; widgets</translation>
     </message>
     <message>
+        <source>Organizar widgets</source>
+        <translation>Organize widgets</translation>
+    </message>
+    <message>
         <source>Telas</source>
         <translation>Screens</translation>
     </message>

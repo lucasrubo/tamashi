@@ -684,6 +684,12 @@ Window {
         applyMask(false)
         // Cria a Pesquisa já: ela monta a lista de apps em segundo plano.
         Search.count
+        // tamashi.exe --open-config ["Grupo · Item"]: abre a Config ao subir
+        // (testes e atalhos; só a ilha da tela principal).
+        const args = Qt.application.arguments
+        const i = args.indexOf("--open-config")
+        if (i >= 0 && isPrimary)
+            Qt.callLater(() => showConfig(args[i + 1] || ""))
     }
     // Teclado da janela: a ilha (Pesquisa, Config...) ou um painel da borda
     // digitando (Notas). Ganhou: o campo de quem pediu pega o foco.
@@ -706,13 +712,9 @@ Window {
         id: notesWindow
         host: root
     }
-    // Organizar widgets: janela própria por cima da ilha (a ilha não muda).
+    // Organizar widgets: uma seção da Config.
     function openOrganize() {
-        organizeWindow.openOver()
-    }
-    OrganizeWindow {
-        id: organizeWindow
-        host: root
+        showConfig("Funcionalidades · Organizar widgets")
     }
     // Abre a ilha na aba Notas (a janela de tela cheia minimizou de volta).
     function showNotesTab() {
@@ -733,7 +735,6 @@ Window {
     ConfigWindow {
         id: configWindow
         host: root
-        onOrganizeRequested: Qt.callLater(root.openOrganize)
     }
 
     // Clicou em outro app com a Pesquisa aberta: fecha a ilha.
@@ -859,6 +860,10 @@ Window {
         function onTypedToSearch(text) {
             if (root.typeToSearch)
                 islandItem.typeToSearch(text)
+        }
+        function onConfigRequested(section) {
+            if (root.isPrimary && root.hasIsland)
+                root.showConfig(section)
         }
         function onSearchRequested() {
             if (islandItem.searchActive || Shell.isTargetWindow(root))
@@ -1023,9 +1028,7 @@ Window {
                                                && !(t === "Notas" && root.dockedPanels.indexOf("notes") >= 0)
                                                && !(t === "Áreas de trabalho" && root.dockedPanels.indexOf("desktops") >= 0))
             onNotesPopOut: path => root.openNotesWindow(path, "")
-            onOrganizeRequested: Qt.callLater(root.openOrganize)
             onConfigRequested: section => root.showConfig(section)
-            organizeOpen: organizeWindow.visible
             shell: Config.shell
             expanded: root.expanded
             contentT: root.contentT

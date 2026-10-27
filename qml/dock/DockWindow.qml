@@ -522,11 +522,11 @@ Window {
                || ws.find(x => x && x.hasIsland && x.isPrimary)
                || ws.find(x => x && x.hasIsland) || null
     }
-    // Abre a ilha na Config, na seção das docks.
-    function openConfig() {
+    // Abre a Config; sem seção, na das docks (o "Config de docks…" do menu).
+    function openConfig(section) {
         const w = islandWindow()
         if (w)
-            w.showConfig("Funcionalidades · Docks")
+            w.showConfig(section === undefined ? "Funcionalidades · Docks" : section)
     }
     // Notas em tela cheia (do popover): minimizar devolve para a ilha.
     function openNotesWindow(path) {

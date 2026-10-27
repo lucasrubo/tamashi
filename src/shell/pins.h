@@ -10,6 +10,8 @@
 
 // WM_COPYDATA do --pin para a cópia aberta (dwData).
 constexpr unsigned long kPinMessage = 0x54504E31; // "TPN1"
+// WM_COPYDATA de tamashi.exe --open-config ["Grupo · Item"] para a cópia aberta.
+constexpr unsigned long kConfigMessage = 0x54434631; // "TCF1"
 
 class QQmlEngine;
 class QJSEngine;

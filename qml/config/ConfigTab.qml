@@ -22,7 +22,7 @@ Item {
         { name: "Aparência", glyph: "",
           items: ["Tema e cores", "Ilha", "Moldura", "Tama", "Bolhas e som"] },
         { name: "Funcionalidades", glyph: "",
-          items: ["Ilha", "Docks", "Bolhas e widgets", "Telas", "Áreas de trabalho", "Notificações", "Claude", "Notas"] },
+          items: ["Ilha", "Docks", "Bolhas e widgets", "Organizar widgets", "Telas", "Áreas de trabalho", "Notificações", "Claude", "Notas"] },
         { name: "Teclado", glyph: "", items: [] },
         { name: "Sistema", glyph: "", items: [] },
         { name: "Sobre", glyph: "", items: [] }
@@ -54,7 +54,7 @@ Item {
     implicitWidth: narrow ? layoutWidth : navWidth + gap + listWidth + 14
     // A ilha estica a aba até a largura toda: as colunas ficam no meio dela
     // (do canto esquerdo, a navegação ia até a hora e sobrava um vão à direita).
-    readonly property real originX: Math.max(0, (width - implicitWidth) / 2)
+    readonly property real originX: organizing ? 0 : Math.max(0, (width - implicitWidth) / 2)
     implicitHeight: bodyTop + (narrow ? (showNav ? navHeight : backHeight + listHeight)
                                       : Math.max(navHeight, listHeight))
 
@@ -65,8 +65,11 @@ Item {
         return v === undefined ? fallback : v
     }
 
-    // Botão "Organizar widgets": a janela própria abre por cima da ilha.
-    signal organizeRequested()
+    // A IslandWindow da tela (o Organizar widgets usa a tela e as zonas dela).
+    property var host: null
+    // Organizar widgets ocupa o lado direito inteiro, no lugar da lista.
+    readonly property string organizeKey: "Funcionalidades · Organizar widgets"
+    readonly property bool organizing: section === organizeKey && !filtering && host !== null
 
     // Feedback aberto: a ilha aceita teclado (ver Island.interactive).
     property bool feedbackOpen: false
@@ -386,10 +389,19 @@ Item {
     // fim da lista era cortado.
     // Some só pela opacidade: invisível, a Column não refaz as alturas
     // quando a seção muda e sobrava o vão da seção anterior.
+    Loader {
+        active: tab.organizing && tab.showList
+        x: tab.originX + (tab.narrow ? 0 : tab.navWidth + tab.gap)
+        y: tab.bodyTop + tab.backHeight
+        width: tab.width - x
+        height: Math.max(200, tab.maxHeight - y)
+        sourceComponent: OrganizeView { host: tab.host }
+    }
+
     Flickable {
         id: flick
-        opacity: tab.showList ? 1 : 0
-        enabled: tab.showList
+        opacity: tab.showList && !tab.organizing ? 1 : 0
+        enabled: tab.showList && !tab.organizing
         x: tab.originX + (tab.narrow ? 0 : tab.navWidth + tab.gap)
         y: tab.bodyTop + tab.backHeight
         width: column.width + 14
@@ -451,7 +463,7 @@ Item {
 
     // Barrinha de posição da rolagem.
     Rectangle {
-        visible: tab.showList && flick.interactive
+        visible: tab.showList && !tab.organizing && flick.interactive
         x: flick.x + flick.width - width
         y: flick.y + flick.visibleArea.yPosition * flick.height
         width: 4

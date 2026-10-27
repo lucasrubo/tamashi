@@ -8,10 +8,10 @@ import Tamashi
 QtObject {
     readonly property var names: ({ media: qsTr("Mídia"), claude: "Claude", notifications: qsTr("Notificações"), tray: qsTr("Bandeja"),
                                     calendar: qsTr("Calendário"), power: qsTr("Energia"), controls: qsTr("Controles"), notes: qsTr("Notas"),
-                                    desktops: qsTr("Áreas de trabalho") })
+                                    desktops: qsTr("Áreas de trabalho"), config: qsTr("Config") })
     readonly property var glyphs: ({ media: "", notifications: "", tray: "",
                                      calendar: "", power: "", controls: "", notes: "",
-                                     desktops: "" })
+                                     desktops: "", config: "\uE713" })
     // Os que só existem na dock: número (CPU, memória, bateria) ou a Pesquisa.
     readonly property var dockNames: ({ cpu: "CPU", ram: qsTr("Memória"), battery: qsTr("Bateria"), search: qsTr("Pesquisa") })
     readonly property var dockGlyphs: ({ search: "" })

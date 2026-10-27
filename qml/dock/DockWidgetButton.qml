@@ -97,6 +97,9 @@ Item {
             } else if (button.panel === "cpu" || button.panel === "ram") {
                 button.dock.closePopover()
                 Pins.open({ type: "app", target: "taskmgr.exe" })
+            } else if (button.panel === "config") {
+                button.dock.closePopover()
+                button.dock.openConfig("")
             } else if (button.panel === "battery") {
                 // Bateria: o painel de Energia.
                 button.dock.togglePopover("power", button.panel)

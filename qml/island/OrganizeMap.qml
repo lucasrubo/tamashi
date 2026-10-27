@@ -220,7 +220,7 @@ Item {
                         onPositionChanged: mouse => {
                             if (!pressed)
                                 return
-                            const p = mapToItem(map.win.contentItem, mouse.x, mouse.y)
+                            const p = mapToItem(map.win.dragLayer, mouse.x, mouse.y)
                             if (map.win.dragId === chip.modelData)
                                 map.win.dragMove(p)
                             else if (Math.abs(mouse.x - pressAt.x) + Math.abs(mouse.y - pressAt.y) > 4)

@@ -24,6 +24,7 @@ namespace {
     QT_TRANSLATE_NOOP("Names", "Moldura"),
     QT_TRANSLATE_NOOP("Names", "Bolhas e som"),
     QT_TRANSLATE_NOOP("Names", "Bolhas e widgets"),
+    QT_TRANSLATE_NOOP("Names", "Organizar widgets"),
     QT_TRANSLATE_NOOP("Names", "Telas"),
     QT_TRANSLATE_NOOP("Names", "Áreas de trabalho"),
     QT_TRANSLATE_NOOP("Names", "Notificações"),

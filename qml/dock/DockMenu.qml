@@ -54,7 +54,7 @@ Window {
     // Widgets que a dock aceita e que não estão nela (de outra dock, da
     // borda ou da ilha: placeWidget tira de lá). Mesma ordem do dockcore.
     readonly property var addable: ["media", "notifications", "tray", "calendar", "power", "controls",
-                                    "notes", "desktops", "cpu", "ram", "battery", "search"]
+                                    "notes", "desktops", "cpu", "ram", "battery", "search", "config"]
         .filter(p => Array.from(dock.cfg.widgets || []).indexOf(p) < 0)
         .map(p => ({ value: p, label: Panels.nameOf(p) }))
 

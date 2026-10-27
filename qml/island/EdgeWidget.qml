@@ -60,11 +60,12 @@ Item {
     property bool trayMenuClosePending: false
     // Arrumação (IslandWindow.arrange): os botões redondos e, o resto, em
     // linhas; na mesma linha, um ao lado do outro.
-    readonly property var buttonPanels: shown.filter(p => host.buttonList.indexOf(p) >= 0)
+    // A Config é sempre botão: o clique abre a janela dela, não um painel.
+    readonly property var buttonPanels: shown.filter(p => host.buttonList.indexOf(p) >= 0 || p === "config")
     readonly property var rows: {
         const out = []
         for (const p of shown) {
-            if (host.buttonList.indexOf(p) >= 0)
+            if (host.buttonList.indexOf(p) >= 0 || p === "config")
                 continue
             if (out.length > 0 && host.besideList.indexOf(p) >= 0)
                 out[out.length - 1].push(p)
@@ -498,6 +499,9 @@ Item {
                                     else if (mouse.button === Qt.RightButton) {
                                         const g = btnArea.mapToGlobal(mouse.x, mouse.y)
                                         widget.host.openSendMenu(btn.modelData, g.x, g.y)
+                                    } else if (btn.modelData === "config") {
+                                        widget.open = false
+                                        widget.host.showConfig("")
                                     } else
                                         widget.openButton = btn.current ? "" : btn.modelData
                                 }

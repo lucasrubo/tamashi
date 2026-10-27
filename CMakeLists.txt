@@ -88,6 +88,7 @@ qt_add_qml_module(tamashi
         qml/config/IslandSettings.qml
         qml/config/KeyboardSettings.qml
         qml/config/NotesSettings.qml
+        qml/config/OrganizeView.qml
         qml/config/NotificationSettings.qml
         qml/config/PillButton.qml
         qml/config/RemovableChip.qml
@@ -111,7 +112,6 @@ qt_add_qml_module(tamashi
         qml/dock/DockWidgetButton.qml
         qml/dock/DockWindow.qml
         qml/common/WidgetRegistry.qml
-        qml/island/OrganizeWindow.qml
         qml/island/OrganizeMap.qml
     SOURCES
         src/config/config.cpp src/config/config.h

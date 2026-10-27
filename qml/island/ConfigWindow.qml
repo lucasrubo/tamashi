@@ -12,12 +12,9 @@ Window {
     required property var host
     readonly property var t: host.t
 
-    // Botão "Organizar widgets" da Config.
-    signal organizeRequested()
-
     transientParent: null
     flags: Qt.Window | Qt.FramelessWindowHint
-    color: t.scheme === "light" ? t.surface : t.frame.color
+    color: "transparent"
     visible: false
     width: 980
     height: 680
@@ -44,23 +41,24 @@ Window {
         id: chrome
         window: win
         tokens: win.t
-    }
+        title: qsTr("Configurações")
 
-    Loader {
-        id: loader
-        x: 24
-        y: chrome.barHeight + 6
-        width: win.width - 48
-        height: win.height - y - 20
-        active: false
-        focus: true
-        sourceComponent: ConfigTab {
-            tokens: win.t
-            shell: Config.shell
-            layoutWidth: loader.width
-            maxHeight: loader.height
-            onOrganizeRequested: win.organizeRequested()
+        Loader {
+            id: loader
+            x: 24
+            y: 4
+            width: parent.width - 48
+            height: parent.height - y - 20
+            active: false
+            focus: true
+            sourceComponent: ConfigTab {
+                tokens: win.t
+                shell: Config.shell
+                layoutWidth: loader.width
+                maxHeight: loader.height
+                host: win.host
+            }
+            Keys.onEscapePressed: win.close()
         }
-        Keys.onEscapePressed: win.close()
     }
 }
