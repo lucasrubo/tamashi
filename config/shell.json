@@ -25,7 +25,7 @@
     "enabled": true
   },
   "docks": {
-    "enabled": true,
+    "enabled": false,
     "windowsDock": "main",
     "list": [ { "id": "main", "name": "Janelas" } ]
   },

@@ -14,16 +14,10 @@ Item {
     readonly property int currentIndex: options.findIndex(o => o.value === current)
 
     // Larga o bastante para a maior opção, para não mudar de tamanho ao trocar.
-    TextMetrics { id: metrics; font.pixelSize: 12 }
-    function widest() {
-        let w = 0
-        for (const o of options) {
-            metrics.text = o.label
-            w = Math.max(w, metrics.advanceWidth)
-        }
-        return w
-    }
-    width: Math.max(140, Math.ceil(widest()) + 52)
+    // FontMetrics mede sem mudar estado (um TextMetrics trocando o texto
+    // dentro da conta dava binding loop na largura).
+    FontMetrics { id: metrics; font.pixelSize: 12 }
+    width: Math.max(140, Math.ceil(options.reduce((w, o) => Math.max(w, metrics.advanceWidth(o.label)), 0)) + 52)
     height: field.height + (open ? 4 + list.height : 0)
     // Saiu de vista (outra seção, pesquisa): fecha.
     onVisibleChanged: if (!visible) open = false

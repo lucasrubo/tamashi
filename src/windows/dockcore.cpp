@@ -144,7 +144,7 @@ QVariantMap stripCorners(const QVariantMap &corners, const QSet<QString> &panels
 
 QVariantMap docksMapOf(const QVariantMap &docks, const QVariantList &list)
 {
-    return {{"enabled", docks.value("enabled", true).toBool()},
+    return {{"enabled", docks.value("enabled", false).toBool()},
             {"windowsDock", docks.value("windowsDock", "main").toString()},
             {"list", list}};
 }
@@ -276,7 +276,7 @@ QVariantMap effectiveCorners(const QVariantMap &corners, const QVariantList &nor
 
 QVariantMap migrate(const QVariantMap &userShell, bool userFileExists)
 {
-    // sem shell.json do usuário é instalação nova (docks ligadas pelo padrão); com docks já migrou
+    // sem shell.json do usuário é instalação nova (o Docks grava o marcador); com docks já migrou
     if (!userFileExists || userShell.contains("docks"))
         return {};
     QVariantMap main = defaultDock("main");

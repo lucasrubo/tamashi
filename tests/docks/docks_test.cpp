@@ -158,9 +158,9 @@ int main(int argc, char *argv[])
         CHECK(l[0].toMap()["pinned"].toList() == QVariantList{P});
         CHECK(!migrate({}, true).isEmpty());
         CHECK(migrate({{"docks", QVariantMap{{"enabled", true}}}}, true).isEmpty());
-        // instalação nova: o Docks grava docks.enabled=true na 1ª execução; depois outra
-        // config cria o resto do shell.json; ao reiniciar não migra (docks seguem ligadas)
-        const QVariantMap afterFresh{{"docks", QVariantMap{{"enabled", true}}},
+        // instalação nova: o Docks grava docks.enabled=false na 1ª execução; depois outra
+        // config cria o resto do shell.json; ao reiniciar não migra (o marcador fica)
+        const QVariantMap afterFresh{{"docks", QVariantMap{{"enabled", false}}},
                                      {"apps", QVariantMap{{"pinned", QVariantList{P}}}},
                                      {"island", QVariantMap{{"mode", "auto"}}}};
         CHECK(migrate(afterFresh, true).isEmpty());

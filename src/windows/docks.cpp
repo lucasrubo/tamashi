@@ -70,16 +70,16 @@ Docks::Docks(QObject *parent)
     s_instance = this;
 
     // Primeira execução da versão com docks: as fixadas do usuário viram a dock "main" (desligada).
-    // Instalação nova (sem shell.json do usuário): grava docks.enabled=true já, senão o
-    // shell.json criado depois por outra config (fixar, bandeja...) sem `docks` faria a
-    // próxima execução tratar como usuário antigo e desligar as docks.
+    // Instalação nova (sem shell.json do usuário): nasce sem docks (liga na Config) e já
+    // grava docks.enabled=false, para o shell.json criado depois por outra config (fixar,
+    // bandeja...) não ser tratado como usuário antigo e migrado na próxima execução.
     if (Config *cfg = Config::instance()) {
         const bool exists = cfg->userShellExists();
         const QVariantMap m = dockcore::migrate(cfg->userShell(), exists);
         if (!m.isEmpty())
             cfg->setValue(QStringLiteral("shell"), QStringLiteral("docks"), m);
         else if (!exists)
-            cfg->setValue(QStringLiteral("shell"), QStringLiteral("docks.enabled"), true);
+            cfg->setValue(QStringLiteral("shell"), QStringLiteral("docks.enabled"), false);
     }
     // Debounce: o Windows solta rajadas de eventos ao mover/abrir janelas.
     m_maxTimer.setSingleShot(true);
