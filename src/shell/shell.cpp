@@ -4,6 +4,7 @@
 #include "pins.h"
 #include "account/account.h"
 #include "config/config.h"
+#include "config/presets.h"
 #include "windows/windowlist.h"
 #include "windows/docks.h"
 #include "windows/appwindows.h"
@@ -167,6 +168,22 @@ LRESULT CALLBACK hotkeyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 section.chop(1);
             if (auto *self = reinterpret_cast<Shell *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)))
                 QMetaObject::invokeMethod(self, [self, section] { emit self->configRequested(section); }, Qt::QueuedConnection);
+            return TRUE;
+        }
+        // Outro tamashi.exe --preset: aplica um preset pelo id ou importa um arquivo.
+        if (data && data->dwData == kPresetMessage && data->lpData) {
+            QString arg = QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),
+                                                  qsizetype(data->cbData / sizeof(wchar_t)));
+            while (arg.endsWith(QChar(0)))
+                arg.chop(1);
+            QMetaObject::invokeMethod(qApp, [arg] {
+                if (Presets *presets = Presets::instance()) {
+                    if (arg.endsWith(QStringLiteral(".tamashi-preset"), Qt::CaseInsensitive))
+                        presets->importFile(arg);
+                    else
+                        presets->apply(arg);
+                }
+            }, Qt::QueuedConnection);
             return TRUE;
         }
         // Login do site: outro tamashi.exe recebeu tamashi://entrar?codigo=...

@@ -3,6 +3,7 @@
 #include "shell/autostart.h"
 #include "config/config.h"
 #include "config/language.h"
+#include "config/presets.h"
 #include "diag/diag.h"
 #include "shell/shell.h"
 #include "windows/docks.h"
@@ -341,6 +342,23 @@ int main(int argc, char *argv[])
         }
     }
 
+    // --preset <id | arquivo.tamashi-preset>: com o Tamashi aberto, aplica o preset ou importa
+    // o arquivo nele.
+    if (argc >= 3 && qstrcmp(argv[1], "--preset") == 0) {
+        if (const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr)) {
+            std::wstring w;
+            int wargc = 0;
+            LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+            if (wargv && wargc >= 3)
+                w = wargv[2];
+            LocalFree(wargv);
+            COPYDATASTRUCT data{kPresetMessage, DWORD((w.size() + 1) * sizeof(wchar_t)), const_cast<wchar_t *>(w.c_str())};
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(hotkeys, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 3000, &result);
+        }
+        return 0;
+    }
+
     // Duas instâncias brigariam pela barra e pelas AppBars.
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\TamashiShell");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
@@ -383,6 +401,7 @@ int main(int argc, char *argv[])
     Language language(nullptr);
     Shell shell(nullptr);
     Docks docks(nullptr);
+    Presets presets(nullptr);
     TrayHost tray(nullptr);
     MediaService media(nullptr);
     NotificationService notifications(nullptr);

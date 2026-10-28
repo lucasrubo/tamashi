@@ -1,0 +1,96 @@
+{
+  "list": [
+    {
+      "id": "minimal",
+      "name": "Minimal",
+      "shell": {
+        "tabs": ["Pesquisa"],
+        "widgets": { "off": ["media", "tray", "controls"], "on": ["presets"] },
+        "notifications": { "enabled": false },
+        "docks": { "enabled": false },
+        "island": { "position": "top", "collapsed": "clock" },
+        "mascot": { "enabled": false },
+        "clock": { "seconds": false }
+      },
+      "tokens": {}
+    },
+    {
+      "id": "completo",
+      "name": "Completo",
+      "shell": {
+        "tabs": ["Apps", "Pesquisa", "Notas", "Áreas de trabalho"],
+        "widgets": {
+          "on": ["presets"],
+          "corners": {
+            "top-left": ["desktops"],
+            "top-right": ["notifications"],
+            "right": ["notes"],
+            "bottom-right": ["controls", "calendar", "tray"]
+          }
+        },
+        "docks": {
+          "enabled": true,
+          "windowsDock": "main",
+          "list": [
+            {
+              "id": "main", "name": "Janelas", "edge": "bottom", "offset": 0.5, "attach": "glued",
+              "behavior": "autohide", "style": "frame", "shape": "pill", "iconSize": 40,
+              "group": false, "locked": false, "apps": true, "widgets": ["media", "presets"]
+            }
+          ]
+        },
+        "island": { "position": "top", "collapsed": "clock" },
+        "appearance": { "base": { "dark": "preto" } },
+        "mascot": { "enabled": true },
+        "clock": { "seconds": false }
+      },
+      "tokens": { "frame": { "opacity": 0.96, "radius": 10, "thickness": 12 } }
+    },
+    {
+      "id": "dock",
+      "name": "Dock",
+      "shell": {
+        "tabs": ["Pesquisa", "Notas", "Áreas de trabalho"],
+        "widgets": { "on": ["presets"], "corners": { "top-right": ["controls", "notifications"] } },
+        "docks": {
+          "enabled": true,
+          "windowsDock": "main",
+          "list": [
+            {
+              "id": "main", "name": "Dock", "edge": "bottom", "offset": 0.5, "attach": "floating",
+              "behavior": "always", "style": "glass", "shape": "pill", "iconSize": 48,
+              "group": true, "locked": false, "apps": true, "widgets": ["presets"]
+            }
+          ]
+        },
+        "island": { "position": "top", "collapsed": "clock" },
+        "mascot": { "enabled": false }
+      },
+      "tokens": {}
+    },
+    {
+      "id": "classico",
+      "name": "Clássico",
+      "shell": {
+        "tabs": ["Notas", "Áreas de trabalho"],
+        "widgets": { "on": ["presets"] },
+        "docks": {
+          "enabled": true,
+          "windowsDock": "main",
+          "list": [
+            {
+              "id": "main", "name": "Barra", "edge": "bottom", "offset": 0.5, "attach": "glued",
+              "behavior": "always", "style": "dark", "shape": "full", "iconSize": 32,
+              "group": true, "locked": false, "apps": true,
+              "widgets": ["search", "tray", "controls", "notifications", "calendar", "presets"]
+            }
+          ]
+        },
+        "island": { "position": "top", "collapsed": "dot" },
+        "mascot": { "enabled": false },
+        "clock": { "seconds": false }
+      },
+      "tokens": {}
+    }
+  ]
+}

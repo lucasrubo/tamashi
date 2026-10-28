@@ -34,6 +34,9 @@ public:
     QVariantMap shell() const { return m_shell; }
     // Só o que o usuário gravou (sem o padrão por baixo).
     QVariantMap userShell() const { return m_userShell; }
+    QVariantMap userTokens() const { return m_userTokens; }
+    // Pasta das configs do usuário (shell.json, tokens.json, presets.json).
+    QString userDir() const { return m_userDir; }
     // O shell.json do usuário existe em disco?
     bool userShellExists() const;
     QString assetsUrl() const;
@@ -43,6 +46,8 @@ public:
 
     // Grava uma mudança do usuário: file = "shell" | "tokens", path = "island.mode".
     Q_INVOKABLE void setValue(const QString &file, const QString &path, const QVariant &value);
+    // Troca as duas configs do usuário de uma vez e recarrega uma vez só (aplicar um preset).
+    void replaceUser(const QVariantMap &shell, const QVariantMap &tokens);
     // Volta tudo ao padrão.
     Q_INVOKABLE void resetUser();
 
@@ -52,6 +57,7 @@ signals:
 private:
     void reload();
     bool readJson(const QString &path, QVariantMap &out) const;
+    void writeUser(bool tokens);
 
     static Config *s_instance;
     QString m_dir;

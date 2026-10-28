@@ -185,13 +185,26 @@ void Config::setValue(const QString &file, const QString &path, const QVariant &
     if (v.metaType() == QMetaType::fromType<QJSValue>())
         v = v.value<QJSValue>().toVariant(QJSValue::ConvertJSObjects);
     user = withValue(user, path.split(u'.'), v);
+    writeUser(tokens);
+    // Aplica já; o watcher relê o mesmo conteúdo logo depois.
+    reload();
+}
 
+void Config::writeUser(bool tokens)
+{
     QSaveFile f(m_userDir + u'/' + (tokens ? QStringLiteral("tokens.json") : QStringLiteral("shell.json")));
     if (f.open(QIODevice::WriteOnly)) {
-        f.write(QJsonDocument(QJsonObject::fromVariantMap(user)).toJson(QJsonDocument::Indented));
+        f.write(QJsonDocument(QJsonObject::fromVariantMap(tokens ? m_userTokens : m_userShell)).toJson(QJsonDocument::Indented));
         f.commit();
     }
-    // Aplica já; o watcher relê o mesmo conteúdo logo depois.
+}
+
+void Config::replaceUser(const QVariantMap &shell, const QVariantMap &tokens)
+{
+    m_userShell = shell;
+    m_userTokens = tokens;
+    writeUser(false);
+    writeUser(true);
     reload();
 }
 

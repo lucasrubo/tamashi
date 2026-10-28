@@ -116,6 +116,8 @@ qt_add_qml_module(tamashi
     SOURCES
         src/config/config.cpp src/config/config.h
         src/config/language.cpp src/config/language.h
+        src/config/presetcore.cpp src/config/presetcore.h
+        src/config/presets.cpp src/config/presets.h
         src/shell/shell.cpp src/shell/shell.h
         src/shell/pins.cpp src/shell/pins.h
         src/account/account.cpp src/account/account.h
