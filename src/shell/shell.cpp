@@ -318,6 +318,36 @@ void resetHeldKeys()
 
 constexpr DWORD kSearchKey = 'K'; // Win+K abre a Pesquisa
 
+// Cliente de área de trabalho remota (ou de máquina virtual) na frente: ele
+// manda a tecla Win, o Alt+Tab e o Win+Tab para o outro PC, e a ilha abria
+// aqui junto. Guardado por janela: o exe só é lido quando o foco muda.
+bool remoteClientInFront()
+{
+    static HWND last = nullptr;
+    static bool remote = false;
+    const HWND fg = GetForegroundWindow();
+    if (fg == last)
+        return remote;
+    last = fg;
+    remote = false;
+    if (!fg)
+        return remote;
+    wchar_t cls[64] = {};
+    GetClassNameW(fg, cls, 64);
+    // Conexão de Área de Trabalho Remota (mstsc) e o app Windows/Área de Trabalho Remota (msrdc).
+    if (wcscmp(cls, L"TscShellContainerClass") == 0)
+        return remote = true;
+    static const QStringList clients = {
+        QStringLiteral("mstsc.exe"), QStringLiteral("msrdc.exe"), QStringLiteral("rdcman.exe"),
+        QStringLiteral("vmconnect.exe"), QStringLiteral("vmware.exe"), QStringLiteral("vmplayer.exe"),
+        QStringLiteral("virtualboxvm.exe"), QStringLiteral("anydesk.exe"), QStringLiteral("teamviewer.exe"),
+        QStringLiteral("parsecd.exe"), QStringLiteral("remotedesktopmanager.exe"),
+    };
+    const QString exe = appwin::exePath(fg);
+    const qsizetype slash = exe.lastIndexOf(u'\\');
+    return remote = clients.contains(exe.mid(slash + 1).toLower());
+}
+
 LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
 {
     if (code != HC_ACTION)
@@ -347,6 +377,13 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     const bool isWin = key->vkCode == VK_LWIN || key->vkCode == VK_RWIN;
+
+    // Área de trabalho remota na frente: as teclas são do outro PC. Só quando
+    // nada nosso está no meio (um Win+Tab, Alt+Tab ou a Pesquisa recebendo
+    // letras que começaram antes continuam até o fim).
+    if (!g_winDown && !g_swallowTab && !g_taskViewActive && !g_altTabActive && !g_swallowAltTab
+        && !g_typeToSearch && !g_swallowedArrows && !g_swallowEsc && remoteClientInFront())
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
 
     // Fim do nosso Alt+Tab: abre a selecionada. Segura o Alt↑ real e
     // manda E8↓ E8↑ Alt↑ injetados; sem a tecla no meio, o app da frente
