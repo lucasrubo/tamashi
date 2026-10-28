@@ -26,6 +26,16 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: qsTr("Ordem ao alternar")
+        section: "Teclado"
+        keywords: "alt+tab win+tab recentes mru ordem uso alternar janelas"
+        Choice {
+            options: [{ label: qsTr("Da ilha"), value: "island" }, { label: qsTr("Mais recentes primeiro"), value: "recent" }]
+            current: sec.value("hotkeys.switchOrder", "island")
+            onPicked: value => sec.set("hotkeys.switchOrder", value)
+        }
+    }
+    SettingRow {
         label: qsTr("Tecla Windows")
         section: "Teclado"
         keywords: "win atalho menu iniciar start"

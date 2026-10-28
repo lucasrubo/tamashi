@@ -95,7 +95,25 @@ FocusScope {
         }
         return -1
     }
+    // Config > Teclado, "mais recentes primeiro": o Tab anda pelas abertas
+    // na ordem de uso, como o Alt+Tab do Windows (as setas seguem a grade).
+    readonly property bool recentOrder: ((Config.shell.hotkeys || {}).switchOrder || "") === "recent"
+    function recentRows() {
+        const out = []
+        for (let i = 0; i < grid.count; ++i)
+            if (Windows.isRunning(i))
+                out.push(i)
+        return out.sort((a, b) => Windows.recentRank(a) - Windows.recentRank(b))
+    }
     function beginSelection() {
+        if (recentOrder) {
+            // A primeira é a em foco: começa na anterior a ela.
+            const seq = recentRows()
+            selected = seq.length === 0 ? -1 : seq.length > 1 && Windows.isActiveRow(seq[0]) ? seq[1] : seq[0]
+            if (selected >= 0)
+                reveal(selected)
+            return
+        }
         let current = -1
         for (let i = 0; i < grid.count; ++i) {
             const item = grid.itemAtIndex(i)
@@ -123,6 +141,19 @@ FocusScope {
         if (i < 0)
             return
         selected = i
+        reveal(selected)
+    }
+    // Tab/Shift+Tab: na ordem de uso, se for a escolhida; senão como as setas.
+    function step(delta) {
+        if (!recentOrder) {
+            move(delta)
+            return
+        }
+        const seq = recentRows()
+        if (seq.length === 0)
+            return
+        const cur = seq.indexOf(selected)
+        selected = seq[cur < 0 ? 0 : ((cur + delta) % seq.length + seq.length) % seq.length]
         reveal(selected)
     }
     function open(i) {

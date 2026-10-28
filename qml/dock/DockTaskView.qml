@@ -30,12 +30,16 @@ QtObject {
         const order = [Docks.windowsDock].concat(Docks.list.map(d => d.id).filter(id => id !== Docks.windowsDock))
         return order.map(id => ws.find(w => w.dockId === id)).filter(w => !!w)
     }
-    // Tudo que dá para selecionar: [{ w, row, hwnd }].
+    // Tudo que dá para selecionar: [{ w, row, hwnd }]. Com "mais recentes
+    // primeiro" (Config > Teclado), na ordem de uso, passando por todas as
+    // docks: a em foco fica na frente e o primeiro Tab vai para a anterior.
     function entries() {
         const out = []
         for (const w of docks())
             for (const r of w.taskRows())
                 out.push({ w: w, row: r, hwnd: Number(w.apps.hwndAt(r)) })
+        if (((Config.shell.hotkeys || {}).switchOrder || "") === "recent")
+            out.sort((a, b) => a.w.apps.recentRank(a.row) - b.w.apps.recentRank(b.row))
         return out
     }
     // A selecionada na lista de agora (pela janela; a linha dela pode ter mudado), ou -1.

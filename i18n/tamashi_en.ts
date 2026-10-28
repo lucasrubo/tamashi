@@ -1154,6 +1154,17 @@
     </message>
 </context>
 <context>
+    <name>ConfigWindow</name>
+    <message>
+        <source>Configurações — Tamashi</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Configurações</source>
+        <translation type="unfinished">Settings</translation>
+    </message>
+</context>
+<context>
     <name>ControlsTab</name>
     <message>
         <source>Wi-Fi desligado</source>
@@ -1533,24 +1544,12 @@
         <translation>Docks</translation>
     </message>
     <message>
-        <source>Suas docks</source>
-        <translation>Your docks</translation>
-    </message>
-    <message>
         <source>Dock</source>
         <translation>Dock</translation>
     </message>
     <message>
-        <source>Janelas</source>
-        <translation>Windows</translation>
-    </message>
-    <message>
         <source>Nova dock</source>
         <translation>New dock</translation>
-    </message>
-    <message>
-        <source>Apagar</source>
-        <translation>Delete</translation>
     </message>
     <message>
         <source>Nome</source>
@@ -1571,22 +1570,6 @@
     <message>
         <source>Borda</source>
         <translation>Edge</translation>
-    </message>
-    <message>
-        <source>Em cima</source>
-        <translation>Top</translation>
-    </message>
-    <message>
-        <source>Embaixo</source>
-        <translation>Bottom</translation>
-    </message>
-    <message>
-        <source>Esquerda</source>
-        <translation>Left</translation>
-    </message>
-    <message>
-        <source>Direita</source>
-        <translation>Right</translation>
     </message>
     <message>
         <source>Encaixe</source>
@@ -1845,6 +1828,18 @@
     <message>
         <source>Menu Iniciar</source>
         <translation>Start menu</translation>
+    </message>
+    <message>
+        <source>Ordem ao alternar</source>
+        <translation>Switching order</translation>
+    </message>
+    <message>
+        <source>Da ilha</source>
+        <translation>Island order</translation>
+    </message>
+    <message>
+        <source>Mais recentes primeiro</source>
+        <translation>Most recent first</translation>
     </message>
 </context>
 <context>
@@ -2336,6 +2331,10 @@ Click + to create one.</translation>
         <source>Notas — Tamashi</source>
         <translation>Notes — Tamashi</translation>
     </message>
+    <message>
+        <source>Notas</source>
+        <translation type="unfinished">Notes</translation>
+    </message>
 </context>
 <context>
     <name>NotificationSettings</name>
@@ -2395,122 +2394,114 @@ Click + to create one.</translation>
     </message>
 </context>
 <context>
-    <name>OrganizeWindow</name>
-    <message>
-        <source>Organizar widgets — Tamashi</source>
-        <translation>Organize widgets — Tamashi</translation>
-    </message>
+    <name>OrganizeView</name>
     <message>
         <source>Na ilha</source>
-        <translation>On the island</translation>
+        <translation type="unfinished">On the island</translation>
     </message>
     <message>
         <source>Dock · %1</source>
-        <translation>Dock · %1</translation>
+        <translation type="unfinished">Dock · %1</translation>
     </message>
     <message>
         <source>Nova dock aqui</source>
-        <translation>New dock here</translation>
+        <translation type="unfinished">New dock here</translation>
     </message>
     <message>
         <source>Arraste um widget da lista para um lugar do mapa. Do mapa para fora, ele desliga.</source>
-        <translation>Drag a widget from the list to a spot on the map. Drag it off the map to turn it off.</translation>
+        <translation type="unfinished">Drag a widget from the list to a spot on the map. Drag it off the map to turn it off.</translation>
     </message>
     <message>
         <source>%1 não vai para %2</source>
-        <translation>%1 can’t go to %2</translation>
-    </message>
-    <message>
-        <source>Soltar aqui desliga %1</source>
-        <translation>Drop here to turn off %1</translation>
-    </message>
-    <message>
-        <source>%1: escolha um lugar</source>
-        <translation>%1: pick a spot</translation>
-    </message>
-    <message>
-        <source>Organizar widgets</source>
-        <translation>Organize widgets</translation>
-    </message>
-    <message>
-        <source>Pronto</source>
-        <translation>Done</translation>
-    </message>
-    <message>
-        <source>Encaixe</source>
-        <translation>Placement</translation>
-    </message>
-    <message>
-        <source>Presa</source>
-        <translation>Attached</translation>
-    </message>
-    <message>
-        <source>Solta</source>
-        <translation>Floating</translation>
-    </message>
-    <message>
-        <source>Comportamento</source>
-        <translation>Behavior</translation>
-    </message>
-    <message>
-        <source>Sempre</source>
-        <translation>Always</translation>
-    </message>
-    <message>
-        <source>Escondida</source>
-        <translation>Hidden</translation>
-    </message>
-    <message>
-        <source>Some c/ maximizada</source>
-        <translation>Hides when maximized</translation>
-    </message>
-    <message>
-        <source>Estilo</source>
-        <translation>Style</translation>
-    </message>
-    <message>
-        <source>Moldura</source>
-        <translation>Frame</translation>
-    </message>
-    <message>
-        <source>Escuro</source>
-        <translation>Dark</translation>
-    </message>
-    <message>
-        <source>Claro</source>
-        <translation>Light</translation>
-    </message>
-    <message>
-        <source>Vidro</source>
-        <translation>Glass</translation>
-    </message>
-    <message>
-        <source>Forma</source>
-        <translation>Shape</translation>
-    </message>
-    <message>
-        <source>Pílula</source>
-        <translation>Pill</translation>
-    </message>
-    <message>
-        <source>Borda inteira</source>
-        <translation>Full edge</translation>
-    </message>
-    <message>
-        <source>Esta é a dock das janelas</source>
-        <translation>This is the windows dock</translation>
-    </message>
-    <message>
-        <source>Usar como dock das janelas</source>
-        <translation>Use as the windows dock</translation>
-    </message>
-    <message>
-        <source>Apagar dock</source>
-        <translation>Delete dock</translation>
+        <translation type="unfinished">%1 can’t go to %2</translation>
     </message>
     <message>
         <source>Uma dock está aqui</source>
-        <translation>A dock is here</translation>
+        <translation type="unfinished">A dock is here</translation>
+    </message>
+    <message>
+        <source>Soltar aqui desliga %1</source>
+        <translation type="unfinished">Drop here to turn off %1</translation>
+    </message>
+    <message>
+        <source>%1: escolha um lugar</source>
+        <translation type="unfinished">%1: pick a spot</translation>
+    </message>
+    <message>
+        <source>Pronto</source>
+        <translation type="unfinished">Done</translation>
+    </message>
+    <message>
+        <source>Encaixe</source>
+        <translation type="unfinished">Placement</translation>
+    </message>
+    <message>
+        <source>Presa</source>
+        <translation type="unfinished">Attached</translation>
+    </message>
+    <message>
+        <source>Solta</source>
+        <translation type="unfinished">Floating</translation>
+    </message>
+    <message>
+        <source>Comportamento</source>
+        <translation type="unfinished">Behavior</translation>
+    </message>
+    <message>
+        <source>Sempre</source>
+        <translation type="unfinished">Always</translation>
+    </message>
+    <message>
+        <source>Escondida</source>
+        <translation type="unfinished">Hidden</translation>
+    </message>
+    <message>
+        <source>Some c/ maximizada</source>
+        <translation type="unfinished">Hides when maximized</translation>
+    </message>
+    <message>
+        <source>Estilo</source>
+        <translation type="unfinished">Style</translation>
+    </message>
+    <message>
+        <source>Moldura</source>
+        <translation type="unfinished">Frame</translation>
+    </message>
+    <message>
+        <source>Escuro</source>
+        <translation type="unfinished">Dark</translation>
+    </message>
+    <message>
+        <source>Claro</source>
+        <translation type="unfinished">Light</translation>
+    </message>
+    <message>
+        <source>Vidro</source>
+        <translation type="unfinished">Glass</translation>
+    </message>
+    <message>
+        <source>Forma</source>
+        <translation type="unfinished">Shape</translation>
+    </message>
+    <message>
+        <source>Pílula</source>
+        <translation type="unfinished">Pill</translation>
+    </message>
+    <message>
+        <source>Borda inteira</source>
+        <translation type="unfinished">Full edge</translation>
+    </message>
+    <message>
+        <source>Esta é a dock das janelas</source>
+        <translation type="unfinished">This is the windows dock</translation>
+    </message>
+    <message>
+        <source>Usar como dock das janelas</source>
+        <translation type="unfinished">Use as the windows dock</translation>
+    </message>
+    <message>
+        <source>Apagar dock</source>
+        <translation type="unfinished">Delete dock</translation>
     </message>
 </context>
 <context>
@@ -2558,6 +2549,10 @@ Click + to create one.</translation>
     <message>
         <source>Pesquisa</source>
         <translation>Search</translation>
+    </message>
+    <message>
+        <source>Config</source>
+        <translation type="unfinished">Settings</translation>
     </message>
 </context>
 <context>
@@ -2689,6 +2684,14 @@ Click + to create one.</translation>
     <message>
         <source>Recente · %1</source>
         <translation>Recent · %1</translation>
+    </message>
+    <message>
+        <source>Recentes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Abertas</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2956,6 +2959,25 @@ Click + to create one.</translation>
     <message>
         <source>Desligado</source>
         <translation>Off</translation>
+    </message>
+</context>
+<context>
+    <name>WindowFrame</name>
+    <message>
+        <source>Minimizar</source>
+        <translation type="unfinished">Minimize</translation>
+    </message>
+    <message>
+        <source>Restaurar</source>
+        <translation type="unfinished">Restore</translation>
+    </message>
+    <message>
+        <source>Maximizar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fechar</source>
+        <translation type="unfinished">Close</translation>
     </message>
 </context>
 <context>

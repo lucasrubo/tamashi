@@ -424,7 +424,10 @@ Item {
             return
         }
         if (expanded && taskView && tabLoader.item && tabLoader.item.move) {
-            tabLoader.item.move(delta)
+            if (tabLoader.item.step)
+                tabLoader.item.step(delta)
+            else
+                tabLoader.item.move(delta)
             return
         }
         const i = orderedTabs.indexOf("Apps")

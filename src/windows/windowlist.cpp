@@ -24,6 +24,7 @@ QHash<HWND, QString> WindowList::s_appKey;
 QList<dockcore::Launch> WindowList::s_pending;
 bool WindowList::s_restartDone = false;
 HWND WindowList::s_lastForeground = nullptr;
+QList<HWND> WindowList::s_recent;
 
 namespace {
 
@@ -63,6 +64,13 @@ WindowList::WindowList(QObject *parent, bool global)
     };
     // Um jogo de ganchos para todas as listas: o evento agenda o refresh de cada uma.
     if (s_hooks.isEmpty()) {
+        // Ordem de uso de partida: a de empilhamento, que já vem da mais
+        // recente para a mais antiga.
+        EnumWindows([](HWND hwnd, LPARAM) -> BOOL {
+            if (appwin::isAppWindow(hwnd))
+                s_recent.append(hwnd);
+            return TRUE;
+        }, 0);
         for (const auto &[from, to] : ranges)
             s_hooks << SetWinEventHook(from, to, nullptr, onWinEvent, 0, 0,
                                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
@@ -536,9 +544,19 @@ WindowList::~WindowList()
         s_self = nullptr;
 }
 
-void CALLBACK WindowList::onWinEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject,
+void CALLBACK WindowList::onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                                      LONG idChild, DWORD, DWORD)
 {
+    // Ganhou o foco: vai para a frente da ordem de uso (um diálogo conta
+    // pela janela dona dele).
+    if (event == EVENT_SYSTEM_FOREGROUND && hwnd) {
+        const HWND root = GetAncestor(hwnd, GA_ROOTOWNER);
+        const HWND h = root ? root : hwnd;
+        s_recent.removeOne(h);
+        s_recent.prepend(h);
+        if (s_recent.size() > 512)
+            s_recent.resize(512);
+    }
     if (hwnd && idObject == OBJID_WINDOW && idChild == CHILDID_SELF) {
         for (WindowList *w : std::as_const(s_instances))
             w->m_debounce.start();
@@ -666,6 +684,19 @@ bool WindowList::isRunning(int row) const
 bool WindowList::isActiveRow(int row) const
 {
     return isRunning(row) && data(index(row), ActiveRole).toBool();
+}
+
+int WindowList::recentRank(int row) const
+{
+    if (!isRunning(row))
+        return INT_MAX;
+    int best = INT_MAX;
+    for (int i : membersOf(row)) {
+        const qsizetype at = s_recent.indexOf(m_items[i].hwnd);
+        // Nunca vista em foco: depois das que já foram, na ordem da lista.
+        best = qMin(best, at >= 0 ? int(at) : 100000 + i);
+    }
+    return best;
 }
 
 quintptr WindowList::hwndAt(int row) const
