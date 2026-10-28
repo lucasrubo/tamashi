@@ -290,6 +290,16 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: qsTr("Agrupar janelas do mesmo app")
+        section: sec.key
+        keywords: "dock agrupar programa janelas juntar combinar abas"
+        available: Docks.enabled && (sec.isWindowsDock || sec.dock.apps !== false)
+        Toggle {
+            checked: sec.dock.group === true
+            onToggled: value => sec.setField("group", value)
+        }
+    }
+    SettingRow {
         label: qsTr("Travar posição")
         section: sec.key
         keywords: "dock travar trava posição mover arrastar fixa"

@@ -1517,6 +1517,10 @@
         <source>Nova dock só de widgets</source>
         <translation>New widgets-only dock</translation>
     </message>
+    <message>
+        <source>Agrupar janelas do mesmo app</source>
+        <translation>Group windows of the same app</translation>
+    </message>
 </context>
 <context>
     <name>DockWindow</name>
@@ -1666,6 +1670,10 @@
     <message>
         <source>Travar posição</source>
         <translation>Lock position</translation>
+    </message>
+    <message>
+        <source>Agrupar janelas do mesmo app</source>
+        <translation>Group windows of the same app</translation>
     </message>
 </context>
 <context>

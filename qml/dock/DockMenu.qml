@@ -88,6 +88,8 @@ Window {
         // Só de widgets: sem apps nem separador. A dock das janelas sempre mostra.
         { what: "apps", label: qsTr("Mostrar apps"), glyph: "",
           checked: dock.showApps, disabled: isWindowsDock },
+        { what: "group", label: qsTr("Agrupar janelas do mesmo app"), glyph: "",
+          checked: dock.cfg.group === true, disabled: !dock.showApps },
         { what: "addWidget", label: qsTr("Adicionar widget"), glyph: "", current: "",
           sub: addable, disabled: addable.length === 0 }
     ].concat(screenList.length > 1 ? [
@@ -206,6 +208,9 @@ Window {
         }
         case "apps":
             Docks.set(id, "apps", !dock.showApps)
+            break
+        case "group":
+            Docks.set(id, "group", dock.cfg.group !== true)
             break
         case "addWidget":
             // Pelo WidgetRegistry: além do Docks.placeWidget(value, id, -1), tira
