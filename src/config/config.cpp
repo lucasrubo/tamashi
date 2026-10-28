@@ -43,6 +43,22 @@ QVariantMap withValue(QVariantMap map, QStringList path, const QVariant &value)
     return map;
 }
 
+// O mapa sem a chave do caminho; objeto que fica vazio sai também.
+QVariantMap withoutValue(QVariantMap map, QStringList path)
+{
+    const QString key = path.takeFirst();
+    if (path.isEmpty()) {
+        map.remove(key);
+    } else if (map.contains(key)) {
+        const QVariantMap inner = withoutValue(map.value(key).toMap(), path);
+        if (inner.isEmpty())
+            map.remove(key);
+        else
+            map.insert(key, inner);
+    }
+    return map;
+}
+
 } // namespace
 
 Config::Config(QObject *parent)
@@ -211,6 +227,19 @@ void Config::replaceUser(const QVariantMap &shell, const QVariantMap &tokens)
 bool Config::userShellExists() const
 {
     return QFileInfo::exists(m_userDir + QStringLiteral("/shell.json"));
+}
+
+void Config::resetPaths(const QStringList &shellPaths, const QStringList &tokenPaths)
+{
+    for (const QString &path : shellPaths)
+        m_userShell = withoutValue(m_userShell, path.split(u'.'));
+    for (const QString &path : tokenPaths)
+        m_userTokens = withoutValue(m_userTokens, path.split(u'.'));
+    if (!shellPaths.isEmpty())
+        writeUser(false);
+    if (!tokenPaths.isEmpty())
+        writeUser(true);
+    reload();
 }
 
 void Config::resetUser()

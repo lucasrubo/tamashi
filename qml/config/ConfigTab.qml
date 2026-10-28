@@ -78,6 +78,31 @@ Item {
     property bool searchOpen: false
     property string query: ""
     readonly property bool filtering: query.trim() !== ""
+
+    // "Restaurar padrão" volta só a seção aberta: as chaves que as opções dela
+    // gravam (em shell.json e tokens.json). Seção fora daqui (Presets, Sobre,
+    // Áreas de trabalho, que mexe em abas e cantos de outros widgets) não tem.
+    // Opção nova numa seção: a chave entra aqui também.
+    readonly property var resetKeys: ({
+        "Aparência · Tema e cores": { shell: ["appearance.theme", "appearance.base", "mascot.theme"], tokens: ["frame.opacity"] },
+        "Aparência · Ilha": { shell: ["island.style", "island.collapsed", "clock.seconds", "island.rim"] },
+        "Aparência · Moldura": { shell: ["frame.sides"], tokens: ["frame.thickness", "frame.radius"] },
+        "Aparência · Tama": { shell: ["mascot.enabled", "mascot.size"] },
+        "Aparência · Bolhas e som": { shell: ["clock.sound", "clock.soundColor"] },
+        "Funcionalidades · Ilha": { shell: ["island.edge", "island.position", "island.mode", "island.appsTab", "apps.layout",
+                                            "apps.rows", "apps.perRow", "apps.group", "apps.iconsOnly"] },
+        "Funcionalidades · Docks": { shell: ["docks"] },
+        "Funcionalidades · Bolhas e widgets": { shell: ["widgets.corners", "island.bubbles.left"] },
+        "Funcionalidades · Telas": { shell: ["screens"] },
+        "Funcionalidades · Notificações": { shell: ["notifications"] },
+        "Funcionalidades · Claude": { shell: ["claude"] },
+        "Funcionalidades · Notas": { shell: ["notes.root"] },
+        "Teclado": { shell: ["hotkeys"] },
+        "Sistema": { shell: ["language", "windowBorders", "taskbar.takeOver", "diagnostics.enabled"] }
+    })
+    readonly property var sectionReset: filtering ? null : resetKeys[section] || null
+    // Primeiro clique pede confirmação; o segundo (em 4 s) restaura.
+    property bool confirmReset: false
     // Campo de texto de uma seção (pasta das notas) pedindo o teclado.
     property bool editingField: false
     property Item fieldItem: null
@@ -91,6 +116,7 @@ Item {
             aboutSection.focusFeedback()
     }
     onSectionChanged: {
+        confirmReset = false
         feedbackOpen = false
         editingField = false
         flick.contentY = 0
@@ -442,20 +468,35 @@ Item {
         AboutSettings { id: aboutSection; tab: tab }
 
         Item {
+            visible: tab.sectionReset !== null
             width: column.width
             height: 30
+            Timer {
+                running: tab.confirmReset
+                interval: 4000
+                onTriggered: tab.confirmReset = false
+            }
             Text {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Restaurar padrão")
-                color: resetArea.containsMouse ? tab.text.accent : tab.text.secondary
+                text: tab.confirmReset
+                      ? qsTr("Clique de novo para restaurar %1").arg(tab.sectionTitle(tab.section))
+                      : qsTr("Restaurar padrão desta seção")
+                color: resetArea.containsMouse || tab.confirmReset ? tab.text.accent : tab.text.secondary
                 font.pixelSize: 12
                 font.underline: resetArea.containsMouse
                 MouseArea {
                     id: resetArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: Config.resetUser()
+                    onClicked: {
+                        if (!tab.confirmReset) {
+                            tab.confirmReset = true
+                            return
+                        }
+                        tab.confirmReset = false
+                        Config.resetPaths(tab.sectionReset.shell || [], tab.sectionReset.tokens || [])
+                    }
                 }
             }
         }

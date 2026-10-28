@@ -50,6 +50,9 @@ public:
     void replaceUser(const QVariantMap &shell, const QVariantMap &tokens);
     // Volta tudo ao padrão.
     Q_INVOKABLE void resetUser();
+    // Volta só estas chaves ao padrão (tira do arquivo do usuário; "frame.sides"
+    // leva junto tudo o que está dentro). O "Restaurar padrão" de uma seção.
+    Q_INVOKABLE void resetPaths(const QStringList &shellPaths, const QStringList &tokenPaths);
 
 signals:
     void changed();
