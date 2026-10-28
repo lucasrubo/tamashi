@@ -120,10 +120,14 @@ QImage fromShellItem(IShellItem *item, int size)
     // Grande: pede o 256 (jumbo) e reduz uma vez com filtro de qualidade; o shell
     // esticaria um ícone de 32/48 até o tamanho pedido. Se o 256 vier com o ícone
     // pequeno no meio de uma tela vazia (o exe não tem 256), fica com o do tamanho.
+    // Sem 256, o shell desenha o ícone pequeno dentro de uma moldura cinza que
+    // ocupa a tela toda (exe Delphi com só 16/32 px): por isso mede o conteúdo
+    // longe da borda, onde a moldura não entra.
     if (size > 48 && size < 256) {
         QImage jumbo = shellImage(item, 256);
         if (!jumbo.isNull()) {
-            const QRect box = opaqueBox(jumbo);
+            const int margin = jumbo.width() / 16;
+            const QRect box = opaqueBox(jumbo.copy(jumbo.rect().adjusted(margin, margin, -margin, -margin)));
             const int big = jumbo.width() * 6 / 10;
             if (box.width() >= big || box.height() >= big)
                 return jumbo.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
