@@ -370,6 +370,17 @@ ConfigSection {
         }
     }
     SettingRow {
+        label: qsTr("Janelas em cada tela")
+        section: sec.key
+        keywords: "dock telas monitores janelas abertas naquela tela todas"
+        available: Docks.enabled && sec.screenOptions.length > 2 && sec.dock.allScreens === true
+        Choice {
+            options: [{ label: qsTr("As daquela tela"), value: "screen" }, { label: qsTr("Todas"), value: "all" }]
+            current: sec.dock.screenApps || "screen"
+            onPicked: value => sec.setField("screenApps", value)
+        }
+    }
+    SettingRow {
         label: qsTr("Tela")
         section: sec.key
         keywords: "dock tela monitor principal segunda"

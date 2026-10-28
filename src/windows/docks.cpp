@@ -20,7 +20,7 @@ namespace {
 // Campos que o QML pode trocar com set().
 const QStringList kSettable{"edge", "offset", "attach", "behavior", "style", "shape",
                             "iconSize", "group", "name", "screen", "pinned", "locked", "apps",
-                            "allScreens"};
+                            "allScreens", "screenApps"};
 
 QStringList idsOf(const QVariantList &list)
 {

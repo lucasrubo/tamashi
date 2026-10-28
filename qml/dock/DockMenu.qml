@@ -93,7 +93,12 @@ Window {
         { what: "addWidget", label: qsTr("Adicionar widget"), glyph: "", current: "",
           sub: addable, disabled: addable.length === 0 }
     ].concat(screenList.length > 1 ? [
-        { what: "allScreens", label: qsTr("Em todas as telas"), glyph: "", checked: dock.cfg.allScreens === true }
+        { what: "allScreens", label: qsTr("Em todas as telas"), glyph: "", checked: dock.cfg.allScreens === true },
+        { what: "screenApps", label: qsTr("Janelas em cada tela"), glyph: "", current: dock.cfg.screenApps || "screen",
+          disabled: dock.cfg.allScreens !== true, sub: [
+            { value: "screen", label: qsTr("As daquela tela") },
+            { value: "all", label: qsTr("Todas") }
+        ] }
     ] : []).concat(screenList.length > 1 && dock.cfg.allScreens !== true ? [
         { what: "screen", label: qsTr("Mover para a tela"), glyph: "",
           current: dock.targetScreen ? dock.targetScreen.name : "", sub: screenList }
@@ -190,6 +195,7 @@ Window {
         case "shape":
         case "iconSize":
         case "screen":
+        case "screenApps":
             Docks.set(id, what, value)
             break
         case "attach":

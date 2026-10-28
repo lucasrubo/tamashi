@@ -53,7 +53,7 @@ QVariantMap defaultDock(const QString &id)
     return {{"id", id}, {"name", id == "main" ? "Janelas" : "Dock"}, {"screen", ""}, {"edge", "bottom"},
             {"offset", 0.5}, {"attach", "glued"}, {"behavior", "maximized"}, {"style", "frame"},
             {"shape", "pill"}, {"iconSize", 40}, {"group", false}, {"locked", false}, {"apps", true},
-            {"allScreens", false},
+            {"allScreens", false}, {"screenApps", "screen"},
             {"pinned", QVariantList()}, {"widgets", QVariantList()}};
 }
 
@@ -196,6 +196,8 @@ QVariantList normalize(const QVariantMap &docks)
         d["locked"] = pickBool(in.value("locked"), false);
         d["apps"] = pickBool(in.value("apps"), true);
         d["allScreens"] = pickBool(in.value("allScreens"), false);
+        // Cópias "em todas as telas": as janelas daquela tela ("screen") ou todas ("all").
+        d["screenApps"] = in.value("screenApps").toString() == u"all" ? QStringLiteral("all") : QStringLiteral("screen");
 
         QVariantList pinned;
         for (const QVariant &p : in.value("pinned").toList())

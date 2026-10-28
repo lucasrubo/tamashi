@@ -378,7 +378,8 @@ Window {
     }
 
     // Apps desta dock (janelas dela e os fixados dela).
-    property DockApps apps: DockApps { dock: root.dockId; screen: root.copyScreen }
+    // Cópia por tela: só as janelas desta tela, a não ser que a dock peça todas.
+    property DockApps apps: DockApps { dock: root.dockId; screen: root.cfg.screenApps === "all" ? "" : root.copyScreen }
 
     // Alt+Tab/Win+Tab nas docks (DockTaskView, no Main.qml): esta dock entra
     // se mostra apps e está na tela; as linhas com janela aberta são as que

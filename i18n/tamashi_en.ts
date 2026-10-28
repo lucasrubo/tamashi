@@ -1525,6 +1525,18 @@
         <source>Em todas as telas</source>
         <translation>On every screen</translation>
     </message>
+    <message>
+        <source>Janelas em cada tela</source>
+        <translation>Windows on each screen</translation>
+    </message>
+    <message>
+        <source>As daquela tela</source>
+        <translation>That screen's</translation>
+    </message>
+    <message>
+        <source>Todas</source>
+        <translation>All</translation>
+    </message>
 </context>
 <context>
     <name>DockWindow</name>
@@ -1682,6 +1694,18 @@
     <message>
         <source>Em todas as telas</source>
         <translation>On every screen</translation>
+    </message>
+    <message>
+        <source>Janelas em cada tela</source>
+        <translation>Windows on each screen</translation>
+    </message>
+    <message>
+        <source>As daquela tela</source>
+        <translation>That screen's</translation>
+    </message>
+    <message>
+        <source>Todas</source>
+        <translation>All</translation>
     </message>
 </context>
 <context>
