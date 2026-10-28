@@ -82,6 +82,17 @@ Item {
         }
     }
 
+    // Notificação não vista: ponto vermelho no botão das Notificações.
+    Rectangle {
+        visible: button.panel === "notifications" && Notifications.unread > 0
+        x: disc.x + disc.width - width + 1
+        y: disc.y - 1
+        width: 8
+        height: 8
+        radius: 4
+        color: "#ff4730"
+    }
+
     // Só o esquerdo: o direito passa para o fundo (menu da dock).
     MouseArea {
         id: area

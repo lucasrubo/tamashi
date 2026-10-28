@@ -762,7 +762,9 @@ Item {
          : island.ay > 0 ? island.height - (island.frameT + height) / 2
          : (island.height - height) / 2
         radius: thick / 2
-        color: island.notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) ? "#ff4730" : island.text.accent
+        // Com docks, o app piscando fica na dock (o bloco dele pisca).
+        color: island.notifyOn && (Notifications.unread > 0 || (Windows.flashingCount > 0 && !Docks.enabled))
+               ? "#ff4730" : island.text.accent
         Behavior on color { ColorAnimation { duration: 160 } }
         opacity: (1 - island.pillHide) * (hover.hovered ? 1 : 0.85) * (1 - island.peekT) * (1 - island.claudeT)
         visible: opacity > 0 && !island.clockPill && !island.hiddenIsland

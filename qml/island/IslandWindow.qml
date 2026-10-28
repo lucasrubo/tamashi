@@ -85,7 +85,9 @@ Window {
     // novo), e a pílula mostra o resumo numa linha por uns segundos.
     readonly property bool notifyOn: (Config.shell.notifications || {}).enabled !== false
     // Também com app pedindo atenção (piscando na barra), até ele ganhar o foco.
-    readonly property bool alerting: notifyOn && (Notifications.unread > 0 || Windows.flashingCount > 0) && !expanded
+    // Com docks, o app piscando aparece no bloco dele na dock: aqui só a notificação.
+    readonly property bool flashAlerts: !Docks.enabled && Windows.flashingCount > 0
+    readonly property bool alerting: notifyOn && (Notifications.unread > 0 || flashAlerts) && !expanded
     // Música tocando: a bolha do som ao lado da ilha, com formas girando
     // ("orb") ou uma linha ondulando ("line") dentro.
     readonly property string soundStyle: (Config.shell.clock || {}).sound === "line" ? "line" : "orb"
@@ -896,7 +898,7 @@ Window {
         function onFlashingChanged() {
             const grew = Windows.flashingCount > last
             last = Windows.flashingCount
-            if (grew && root.notifyOn && root.visible && !root.expanded && !root.fleeing)
+            if (grew && !Docks.enabled && root.notifyOn && root.visible && !root.expanded && !root.fleeing)
                 alertBubble.burst()
         }
     }
