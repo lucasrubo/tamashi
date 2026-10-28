@@ -1780,6 +1780,14 @@
         <source>Bandeja</source>
         <translation>Tray</translation>
     </message>
+    <message>
+        <source>Presets · alterado</source>
+        <translation>Presets · changed</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Presets</translation>
+    </message>
 </context>
 <context>
     <name>IslandSettings</name>
@@ -2053,6 +2061,10 @@
     <message>
         <source>Mídia</source>
         <translation>Media</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Presets</translation>
     </message>
 </context>
 <context>
@@ -2602,6 +2614,10 @@ Click + to create one.</translation>
         <source>Config</source>
         <translation type="unfinished">Settings</translation>
     </message>
+    <message>
+        <source>Presets</source>
+        <translation>Presets</translation>
+    </message>
 </context>
 <context>
     <name>PinBubble</name>
@@ -2682,6 +2698,167 @@ Click + to create one.</translation>
     <message>
         <source>Clique de novo para confirmar</source>
         <translation>Click again to confirm</translation>
+    </message>
+</context>
+<context>
+    <name>Presets</name>
+    <message>
+        <source>Presets do Tamashi</source>
+        <translation>Tamashi presets</translation>
+    </message>
+    <message>
+        <source>Todos os arquivos</source>
+        <translation type="unfinished">All files</translation>
+    </message>
+    <message>
+        <source>Meu preset</source>
+        <translation>My preset</translation>
+    </message>
+    <message>
+        <source>Exportar preset</source>
+        <translation>Export preset</translation>
+    </message>
+    <message>
+        <source>Não deu para gravar %1</source>
+        <translation type="unfinished">Couldn&apos;t write %1</translation>
+    </message>
+    <message>
+        <source>Importar preset</source>
+        <translation>Import preset</translation>
+    </message>
+    <message>
+        <source>%1 não é um preset do Tamashi</source>
+        <translation>%1 isn't a Tamashi preset</translation>
+    </message>
+</context>
+<context>
+    <name>PresetsSettings</name>
+    <message>
+        <source>Importado: %1</source>
+        <translation>Imported: %1</translation>
+    </message>
+    <message>
+        <source>Exportado para %1</source>
+        <translation>Exported to %1</translation>
+    </message>
+    <message>
+        <source>Salvar a config atual</source>
+        <translation>Save current setup</translation>
+    </message>
+    <message>
+        <source>Nome do preset</source>
+        <translation>Preset name</translation>
+    </message>
+    <message>
+        <source>Salvar</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Meu preset</source>
+        <translation>My preset</translation>
+    </message>
+    <message>
+        <source>Salvo: %1</source>
+        <translation>Saved: %1</translation>
+    </message>
+    <message>
+        <source>Ativo · alterado</source>
+        <translation>Active · changed</translation>
+    </message>
+    <message>
+        <source>De fábrica · editado</source>
+        <translation>Built-in · edited</translation>
+    </message>
+    <message>
+        <source>De fábrica</source>
+        <translation>Built-in</translation>
+    </message>
+    <message>
+        <source>Pronto</source>
+        <translation type="unfinished">Done</translation>
+    </message>
+    <message>
+        <source>Renomear</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <source>Clique de novo para trocar pela config atual</source>
+        <translation>Click again to replace it with the current setup</translation>
+    </message>
+    <message>
+        <source>Atualizar com a config atual</source>
+        <translation>Update with the current setup</translation>
+    </message>
+    <message>
+        <source>Atualizado: %1</source>
+        <translation>Updated: %1</translation>
+    </message>
+    <message>
+        <source>Exportar como arquivo</source>
+        <translation>Export as file</translation>
+    </message>
+    <message>
+        <source>Voltar ao original de fábrica</source>
+        <translation>Back to the built-in original</translation>
+    </message>
+    <message>
+        <source>Clique de novo para apagar</source>
+        <translation type="unfinished">Click again to delete</translation>
+    </message>
+    <message>
+        <source>Apagar</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Preset de um amigo</source>
+        <translation>A friend's preset</translation>
+    </message>
+    <message>
+        <source>Importar…</source>
+        <translation>Import…</translation>
+    </message>
+    <message>
+        <source>Presets de fábrica apagados</source>
+        <translation>Deleted built-in presets</translation>
+    </message>
+    <message>
+        <source>Trazer de volta</source>
+        <translation>Bring back</translation>
+    </message>
+    <message>
+        <source>Um preset guarda onde mora cada widget (ilha, bordas, docks), as docks, a ilha e a aparência. Ficam de fora o que é seu: apps fixados, bandeja, notas, Claude, atalhos, idioma e telas. Para mandar o seu a um amigo, exporte o arquivo; ele importa aqui.</source>
+        <translation>A preset keeps where each widget lives (island, edges, docks), the docks, the island and the look. What's yours stays out: pinned apps, tray, notes, Claude, shortcuts, language and screens. To send yours to a friend, export the file; they import it here.</translation>
+    </message>
+</context>
+<context>
+    <name>PresetsTab</name>
+    <message>
+        <source>Presets</source>
+        <translation>Presets</translation>
+    </message>
+    <message>
+        <source>• alterado</source>
+        <translation>• changed</translation>
+    </message>
+    <message>
+        <source>Nenhum preset</source>
+        <translation>No presets</translation>
+    </message>
+    <message>
+        <source>Atualizar &quot;%1&quot;</source>
+        <translation>Update &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <source>Salvar como novo preset</source>
+        <translation>Save as new preset</translation>
+    </message>
+    <message>
+        <source>Meu preset</source>
+        <translation>My preset</translation>
+    </message>
+    <message>
+        <source>Gerenciar presets…</source>
+        <translation>Manage presets…</translation>
     </message>
 </context>
 <context>
@@ -3019,6 +3196,10 @@ Click + to create one.</translation>
     <message>
         <source>Desligado</source>
         <translation>Off</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Presets</translation>
     </message>
 </context>
 <context>
