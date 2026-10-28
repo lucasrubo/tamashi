@@ -274,35 +274,64 @@ Window {
         }
     }
 
-    // Escondida: presa desliza para a borda com a mola, solta some com fade
-    // e escala. Depois que o conteúdo saiu, o recorte vira só a faixa.
-    property real slide: shown ? 0 : winDeep
-    Behavior on slide {
-        // Já fora: mudar a profundidade (ícones, presa/solta, moldura) só
-        // acompanha, sem a mola trazer o corpo de volta à tela. O shown entra
-        // aqui porque, ao mostrar, este binding pode rodar antes do
-        // onShownChanged limpar o contentGone: a mola sempre anima a volta.
+    // Aparecer e esconder com a linguagem da ilha (IslandWindow: iw/ih e
+    // contentT): o corpo cresce do traço da borda na mesma mola (anim.spring),
+    // no comprimento e na profundidade, e os blocos entram depois, com o
+    // atraso e o fade da ilha (anim.contentDelayMs/contentFadeMs); ao
+    // esconder, os blocos somem rápido e o corpo encolhe de volta ao traço.
+    // Mudar o tamanho à mostra (app abriu, ícones) anda na mesma mola.
+    readonly property real markLong: Math.min(bodyLong, 28)
+    property real liveLong: shown ? bodyLong : markLong
+    property real liveDeep: shown ? depth : 0
+    // Já fora: mudar a profundidade (ícones, presa/solta, moldura) só
+    // acompanha, sem a mola trazer o corpo de volta à tela. O shown entra
+    // aqui porque, ao mostrar, este binding pode rodar antes do
+    // onShownChanged limpar o contentGone: a mola sempre anima a volta.
+    Behavior on liveLong {
         enabled: root.shown || !root.contentGone
-        SpringAnimation {
-            id: slideSpring
-            spring: root.t.anim.spring.spring
-            damping: root.t.anim.spring.damping
-            mass: root.t.anim.spring.mass
-            epsilon: root.t.anim.spring.epsilon
+        SpringAnimation { id: longSpring; spring: root.t.anim.spring.spring; damping: root.t.anim.spring.damping; mass: root.t.anim.spring.mass; epsilon: root.t.anim.spring.epsilon; onRunningChanged: root.checkGone() }
+    }
+    Behavior on liveDeep {
+        enabled: root.shown || !root.contentGone
+        SpringAnimation { id: deepSpring; spring: root.t.anim.spring.spring; damping: root.t.anim.spring.damping; mass: root.t.anim.spring.mass; epsilon: root.t.anim.spring.epsilon; onRunningChanged: root.checkGone() }
+    }
+    // O corpo agora (na janela): centrado no trecho, crescendo a partir da borda.
+    readonly property real liveD: Math.max(0, Math.min(liveDeep, depth + 8))
+    readonly property real liveL: Math.max(0, liveLong)
+    readonly property rect liveRect: {
+        const b = bodyRect, inset = (bodyLong - liveL) / 2
+        switch (edge) {
+        case "top": return Qt.rect(b.x + inset, b.y, liveL, liveD)
+        case "left": return Qt.rect(b.x, b.y + inset, liveD, liveL)
+        case "right": return Qt.rect(b.x + depth - liveD, b.y + inset, liveD, liveL)
+        default: return Qt.rect(b.x + inset, b.y + depth - liveD, liveL, liveD)
+        }
+    }
+    // Os blocos, como o contentT da ilha: entram depois do atraso, saem rápido.
+    property real contentT: shown ? 1 : 0
+    Behavior on contentT {
+        enabled: root.shown || !root.contentGone
+        NumberAnimation {
+            id: contentAnim
+            duration: (root.shown ? root.t.anim.contentDelayMs + root.t.anim.contentFadeMs : 90) * root.t.anim.durationScale
             onRunningChanged: root.checkGone()
         }
     }
-    property real fade: shown ? 1 : 0
-    Behavior on fade {
-        enabled: root.shown || !root.contentGone
-        NumberAnimation { id: fadeAnim; duration: 180; easing.type: Easing.OutCubic; onRunningChanged: root.checkGone() }
+    readonly property real contentFade: {
+        const s = t.anim.durationScale
+        const total = (t.anim.contentDelayMs + t.anim.contentFadeMs) * s
+        const ms = contentT * total
+        const f = shown ? Math.max(0, Math.min(1, (ms - t.anim.contentDelayMs * s) / (t.anim.contentFadeMs * s))) : contentT
+        // Nunca mais visível que o corpo é fundo: encolhendo, os blocos não
+        // ficam soltos fora dele.
+        return Math.min(f, depth > 0 ? liveD / depth : 1)
     }
     // Conteúdo fora da tela: liga quando a saída termina, desliga ao mostrar.
     // Guardado (e não calculado de slide/fade) para não piscar quando a
     // profundidade muda com a dock escondida.
     property bool contentGone: false
     function checkGone() {
-        if (!shown && !slideSpring.running && !fadeAnim.running)
+        if (!shown && !longSpring.running && !deepSpring.running && !contentAnim.running)
             contentGone = true
     }
     onShownChanged: {
@@ -650,27 +679,13 @@ Window {
         }
     }
 
-    // Tudo que a dock desenha; escondida, desliza para a borda (presa) ou
-    // some com fade e escala a partir do centro do corpo (solta).
+    // Tudo que a dock desenha; escondida, o corpo encolhe de volta ao traço
+    // da borda (liveRect) e os blocos somem antes (contentFade).
     Item {
         id: content
         width: root.width
         height: root.height
         visible: root.solid
-        opacity: root.glued ? 1 : root.fade
-        readonly property real push: root.glued ? Math.max(0, root.slide) : 0
-        transform: [
-            Scale {
-                origin.x: root.bodyRect.x + root.bodyRect.width / 2
-                origin.y: root.bodyRect.y + root.bodyRect.height / 2
-                xScale: root.glued ? 1 : 0.9 + 0.1 * root.fade
-                yScale: xScale
-            },
-            Translate {
-                x: root.edge === "right" ? content.push : root.edge === "left" ? -content.push : 0
-                y: root.edge === "bottom" ? content.push : root.edge === "top" ? -content.push : 0
-            }
-        ]
 
         // Fundo: desenhado como se a dock estivesse embaixo (a faixa da moldura
         // abaixo dela) e girado para a borda dela.
@@ -686,17 +701,23 @@ Window {
             // Presa: cantos de dentro redondos, os da borda retos, e as
             // curvas côncavas de encaixe nas pontas. Solta: quatro cantos.
             readonly property string outline: {
-            const f = root.fillet, D = root.depth, ov = root.overlap, r = root.radius
-            const x0 = f, x1 = f + root.bodyLong
+            // O corpo vivo (liveL x liveD), centrado no trecho e crescendo a
+            // partir da borda (y = D); cantos e curvas encolhem junto.
+            const D = root.depth, ov = root.overlap, L = root.liveL, H = root.liveD
+            if (L <= 0 || H <= 0)
+                return ""
+            const r = Math.min(root.radius, H / 2, L / 2)
+            const f = Math.min(root.fillet, H - r)
+            const x0 = root.fillet + (root.bodyLong - L) / 2, x1 = x0 + L, top = D - H
             let p
             if (root.floating) {
                 p = `M ${x0} ${D - r}`
             } else {
-                p = `M 0 ${D + ov}`
-                p += f > 0 ? ` L 0 ${D} A ${f} ${f} 0 0 0 ${x0} ${D - f}` : ` L ${x0} ${D}`
+                p = `M ${x0 - f} ${D + ov}`
+                p += f > 0 ? ` L ${x0 - f} ${D} A ${f} ${f} 0 0 0 ${x0} ${D - f}` : ` L ${x0} ${D}`
             }
-            p += ` L ${x0} ${r} A ${r} ${r} 0 0 1 ${x0 + r} 0`
-            p += ` L ${x1 - r} 0 A ${r} ${r} 0 0 1 ${x1} ${r}`
+            p += ` L ${x0} ${top + r} A ${r} ${r} 0 0 1 ${x0 + r} ${top}`
+            p += ` L ${x1 - r} ${top} A ${r} ${r} 0 0 1 ${x1} ${top + r}`
             if (root.floating) {
                 p += ` L ${x1} ${D - r} A ${r} ${r} 0 0 1 ${x1 - r} ${D}`
                 p += ` L ${x0 + r} ${D} A ${r} ${r} 0 0 1 ${x0} ${D - r} Z`
@@ -739,10 +760,10 @@ Window {
         // Aro da ilha solta (Config > Aparência) na dock solta do estilo frame.
         RimEffect {
             host: root
-            shape: root.bodyRect
+            shape: root.liveRect
             withBubbles: false
             islandRadius: root.radius
-            visible: root.floating && root.style === "frame" && root.bodyRect.width > 1
+            visible: root.floating && root.style === "frame" && root.liveRect.width > 1 && root.liveRect.height > 1
         }
 
         // Os apps: em linha nas bordas de cima e de baixo, em coluna nas laterais.
@@ -763,6 +784,7 @@ Window {
             orientation: root.vertical ? ListView.Vertical : ListView.Horizontal
             interactive: false
             clip: true
+            opacity: root.contentFade
             model: root.showApps ? root.apps : null
 
             // Reordenar, abrir e fechar: os blocos deslizam para o lugar novo;
@@ -795,6 +817,7 @@ Window {
         Item {
             id: strip
             visible: root.widgetIds.length > 0
+            opacity: root.contentFade
             x: root.vertical ? root.bodyRect.x : list.x + list.width
             y: root.vertical ? list.y + list.height : root.bodyRect.y
             width: root.vertical ? root.depth : root.stripLong
@@ -825,6 +848,7 @@ Window {
         Rectangle {
             id: addHint
             visible: root.emptyWidgets
+            opacity: root.contentFade
             readonly property real size: Math.round(root.iconSize * 0.8)
             width: size
             height: size
