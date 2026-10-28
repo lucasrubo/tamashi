@@ -57,9 +57,16 @@ Window {
                                     "notes", "desktops", "cpu", "ram", "battery", "search", "config"]
         .filter(p => Array.from(dock.cfg.widgets || []).indexOf(p) < 0)
         .map(p => ({ value: p, label: Panels.nameOf(p) }))
+        // Atalho: escolhe um app (ou script, pasta...) e vira um botão; pode haver vários.
+        .concat([{ value: "shortcut", label: qsTr("Atalho…") }])
+    // Aberto com o botão direito num atalho da dock: a primeira linha o tira.
+    property string shortcutId: ""
 
     // Linhas: sub = opções do submenu (current marca a escolhida); sep = divisória.
-    readonly property var rows: [
+    readonly property var rows: (shortcutId !== "" ? [
+        { what: "removeShortcut", label: qsTr("Tirar este atalho"), glyph: "" },
+        { sep: true }
+    ] : []).concat([
         { what: "behavior", label: qsTr("Comportamento"), glyph: "", current: dock.behavior, sub: [
             { value: "always", label: qsTr("Sempre aberta") },
             { value: "autohide", label: qsTr("Esconder sempre") },
@@ -111,7 +118,7 @@ Window {
         // A última dock não sai (desliga-se em Config > Docks).
         { what: "remove", label: qsTr("Apagar dock"), glyph: "", danger: true, disabled: Docks.list.length <= 1 },
         { what: "config", label: qsTr("Config de docks…"), glyph: "" }
-    ])
+    ]))
 
     readonly property int rowH: 30
     readonly property int subH: 28
@@ -131,7 +138,8 @@ Window {
 
     // Ponto (px lógicos da tela) do clique; o menu sai dali, do lado de dentro.
     property point anchorAt
-    function openAt(point) {
+    function openAt(point, shortcut) {
+        menu.shortcutId = shortcut || ""
         menu.openSub = ""
         menu.anchorAt = point
         place()
@@ -182,6 +190,8 @@ Window {
         // direto no Docks, sem passar por uma função desta janela.
         if (what === "remove")
             Qt.callLater(Docks.remove, dock.dockId)
+        else if (what === "removeShortcut")
+            Qt.callLater(Docks.placeWidget, shortcutId, "", -1)
         else if (what === "allScreens")
             Qt.callLater(Docks.set, dock.dockId, "allScreens", dock.cfg.allScreens !== true)
         else
@@ -227,7 +237,10 @@ Window {
         case "addWidget":
             // Pelo WidgetRegistry: além do Docks.placeWidget(value, id, -1), tira
             // a forma da ilha (aba da Pesquisa, bolha) e o desligado.
-            WidgetRegistry.moveTo(value, "dock", id)
+            if (value === "shortcut")
+                Pins.pickShortcut(id)
+            else
+                WidgetRegistry.moveTo(value, "dock", id)
             break
         case "config":
             dock.openConfig()

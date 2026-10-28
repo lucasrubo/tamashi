@@ -1531,11 +1531,19 @@
     </message>
     <message>
         <source>As daquela tela</source>
-        <translation>That screen's</translation>
+        <translation>That screen&apos;s</translation>
     </message>
     <message>
         <source>Todas</source>
         <translation>All</translation>
+    </message>
+    <message>
+        <source>Atalho…</source>
+        <translation>Shortcut…</translation>
+    </message>
+    <message>
+        <source>Tirar este atalho</source>
+        <translation>Remove this shortcut</translation>
     </message>
 </context>
 <context>
@@ -1701,7 +1709,7 @@
     </message>
     <message>
         <source>As daquela tela</source>
-        <translation>That screen's</translation>
+        <translation>That screen&apos;s</translation>
     </message>
     <message>
         <source>Todas</source>
@@ -2623,6 +2631,18 @@ Click + to create one.</translation>
     <message>
         <source>Fixar no Tamashi</source>
         <translation>Pin to Tamashi</translation>
+    </message>
+    <message>
+        <source>Apps e atalhos</source>
+        <translation>Apps and shortcuts</translation>
+    </message>
+    <message>
+        <source>Todos os arquivos</source>
+        <translation>All files</translation>
+    </message>
+    <message>
+        <source>Escolha o app do atalho</source>
+        <translation>Choose the shortcut app</translation>
     </message>
 </context>
 <context>

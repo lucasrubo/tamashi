@@ -421,6 +421,11 @@ Window {
     property bool justDragged: false
     readonly property ListView listItem: list
     readonly property bool menuOpen: itemMenu.visible || dockMenu.visible
+    // Botão direito num atalho da dock: o menu da dock com "Tirar este atalho".
+    function openShortcutMenu(point, shortcutId) {
+        itemMenu.visible = false
+        dockMenu.openAt(point, shortcutId)
+    }
     function openMenu(tile, windowsOnly) {
         dockMenu.visible = false
         closePopover()

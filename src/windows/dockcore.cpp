@@ -26,6 +26,17 @@ const QStringList kEdgePanels{"media", "claude", "notifications", "tray", "calen
 // anotação de lançamento vale 30 s
 constexpr qint64 kLaunchWindowMs = 30000;
 
+// Widget de atalho: "shortcut:<caminho em base64url>" (um por arquivo).
+bool isShortcut(const QString &w)
+{
+    return w.startsWith(u"shortcut:") && w.size() > 9;
+}
+
+bool isWidget(const QString &w)
+{
+    return kWidgets.contains(w) || isShortcut(w);
+}
+
 QString normalizedPath(const QString &path)
 {
     return QDir::cleanPath(QDir::fromNativeSeparators(path)).toLower();
@@ -207,7 +218,7 @@ QVariantList normalize(const QVariantMap &docks)
 
         QVariantList widgets;
         for (const QString &w : in.value("widgets").toStringList()) {
-            if (!kWidgets.contains(w) || usedWidgets.contains(w))
+            if (!isWidget(w) || usedWidgets.contains(w))
                 continue;
             usedWidgets.insert(w);
             widgets << w;
@@ -231,7 +242,7 @@ QString windowsDockId(const QVariantMap &docks, const QVariantList &normalized)
 
 QVariantMap placeWidget(const QVariantMap &shell, const QString &panel, const QString &dockId, int index)
 {
-    if (!kWidgets.contains(panel))
+    if (!isWidget(panel))
         return {};
     const QVariantMap docks = shell.value("docks").toMap();
     QVariantList list = normalize(docks);
@@ -371,7 +382,7 @@ QString exeKeyOf(const QString &exe)
 
 bool dockWidget(const QString &panel)
 {
-    return kWidgets.contains(panel);
+    return isWidget(panel);
 }
 
 QStringList blockedSpots(const QList<Span> &spans, const QString &screen)
@@ -426,7 +437,7 @@ QList<Move> spotConflicts(const QVariantMap &corners, const QList<Span> &spans, 
             const QString dock = dockAtSpot(spans, spot, screen);
             if (dock.isEmpty())
                 continue;
-            if (!kWidgets.contains(panel)) {
+            if (!isWidget(panel)) {
                 if (stuck)
                     *stuck << panel;
                 continue;

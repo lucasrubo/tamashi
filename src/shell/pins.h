@@ -54,6 +54,11 @@ public:
     // Pelo menu dos apps da ilha: fixa (ou tira) um app já com o nome.
     Q_INVOKABLE bool has(const QString &target) const;
     Q_INVOKABLE void toggleTarget(const QString &target, const QString &name);
+    // Widget de atalho da dock ("shortcut:<caminho em base64url>"): pickShortcut abre o
+    // seletor de arquivo do Windows no giro seguinte do laço (nunca dentro do clique) e põe
+    // o escolhido na dock; shortcut devolve {type, target, name, icon} ({} se não é atalho).
+    Q_INVOKABLE void pickShortcut(const QString &dockId);
+    Q_INVOKABLE QVariantMap shortcut(const QString &widgetId) const;
 
 signals:
     // Fixou ou desafixou pelo Explorer: a ilha mostra numa linha.

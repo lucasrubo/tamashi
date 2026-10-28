@@ -13,6 +13,8 @@ Item {
     required property var dock
 
     readonly property bool isStat: panel === "cpu" || panel === "ram" || panel === "battery"
+    // Atalho (Adicionar widget ▸ Atalho…): {type, target, name, icon}.
+    readonly property var shortcut: panel.startsWith("shortcut:") ? Pins.shortcut(panel) : null
     readonly property bool open: dock.popoverButton === panel
     readonly property bool hovered: area.containsMouse
     // Mouse no botão: um clique fora do popover aqui não fecha (o botão decide).
@@ -72,9 +74,21 @@ Item {
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
         }
+        // Atalho: o ícone do app.
+        Image {
+            anchors.centerIn: parent
+            visible: button.shortcut !== null
+            width: Math.round(disc.width * 0.62)
+            height: width
+            source: button.shortcut ? button.shortcut.icon : ""
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(width * Screen.devicePixelRatio))
+            asynchronous: true
+            smooth: true
+            mipmap: true
+        }
         Text {
             anchors.centerIn: parent
-            visible: !disc.showCover && !button.isStat
+            visible: !disc.showCover && !button.isStat && button.shortcut === null
             text: Panels.glyphs[button.panel] || Panels.dockGlyphs[button.panel] || ""
             font.family: "Segoe Fluent Icons"
             font.pixelSize: Math.round(button.dock.iconSize * 0.42)
@@ -93,16 +107,25 @@ Item {
         color: "#ff4730"
     }
 
-    // Só o esquerdo: o direito passa para o fundo (menu da dock).
+    // Só o esquerdo: o direito passa para o fundo (menu da dock). No atalho,
+    // o direito abre o mesmo menu com "Tirar este atalho" em cima.
     MouseArea {
         id: area
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton
+        acceptedButtons: button.shortcut !== null ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
         // Nada que abra programa aqui dentro: Pesquisa e Gerenciador de
         // Tarefas saem depois do clique (sinal enfileirado, openLater).
-        onClicked: {
-            if (button.panel === "search") {
+        onClicked: mouse => {
+            if (button.shortcut !== null) {
+                button.dock.closePopover()
+                if (mouse.button === Qt.RightButton) {
+                    const g = mapToGlobal(mouse.x, mouse.y)
+                    button.dock.openShortcutMenu(Qt.point(g.x, g.y), button.panel)
+                } else {
+                    Pins.open(button.shortcut)
+                }
+            } else if (button.panel === "search") {
                 button.dock.closePopover()
                 Shell.requestSearch()
             } else if (button.panel === "cpu" || button.panel === "ram") {
@@ -121,7 +144,7 @@ Item {
     }
 
     IconTip {
-        text: qsTranslate("Names", Panels.nameOf(button.panel))
+        text: button.shortcut !== null ? button.shortcut.name : qsTranslate("Names", Panels.nameOf(button.panel))
         hovered: area.containsMouse && !button.open && !button.dock.menuOpen
         above: button.dock.edge === "bottom"
         tokens: button.dock.t

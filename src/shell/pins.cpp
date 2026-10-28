@@ -1,6 +1,8 @@
 #include "pins.h"
 #include "shell/launch.h"
 #include "config/config.h"
+#include "windows/appwindows.h"
+#include "windows/docks.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -10,6 +12,9 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <knownfolders.h>
 
 Pins *Pins::s_instance = nullptr;
 
@@ -174,6 +179,73 @@ void Pins::received(const QString &path)
     const bool added = toggle(path);
     if (s_instance)
         emit s_instance->pinned(entryFor(normalized(path)).value(QStringLiteral("name")).toString(), added);
+}
+
+void Pins::pickShortcut(const QString &dockId)
+{
+    QTimer::singleShot(0, this, [dockId] {
+        IFileOpenDialog *dialog = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))))
+            return;
+        // Atalho (.lnk) escolhido fica atalho: guarda os argumentos e o ícone dele.
+        FILEOPENDIALOGOPTIONS opts = 0;
+        dialog->GetOptions(&opts);
+        dialog->SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS);
+        const std::wstring apps = QCoreApplication::translate("Pins", "Apps e atalhos").toStdWString();
+        const std::wstring all = QCoreApplication::translate("Pins", "Todos os arquivos").toStdWString();
+        const COMDLG_FILTERSPEC filters[] = {
+            {apps.c_str(), L"*.exe;*.lnk;*.url;*.appref-ms;*.bat;*.cmd;*.ps1;*.py"},
+            {all.c_str(), L"*.*"},
+        };
+        dialog->SetFileTypes(UINT(std::size(filters)), filters);
+        const std::wstring title = QCoreApplication::translate("Pins", "Escolha o app do atalho").toStdWString();
+        dialog->SetTitle(title.c_str());
+        // Começa no menu Iniciar, onde ficam os atalhos dos apps instalados.
+        IShellItem *start = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_CommonPrograms, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&start)))) {
+            dialog->SetFolder(start);
+            start->Release();
+        }
+        QString path;
+        if (SUCCEEDED(dialog->Show(nullptr))) {
+            IShellItem *item = nullptr;
+            if (SUCCEEDED(dialog->GetResult(&item))) {
+                PWSTR p = nullptr;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &p))) {
+                    path = QString::fromWCharArray(p);
+                    CoTaskMemFree(p);
+                }
+                item->Release();
+            }
+        }
+        dialog->Release();
+        if (path.isEmpty())
+            return;
+        const QString id = QStringLiteral("shortcut:")
+            + QString::fromLatin1(normalized(path).toUtf8().toBase64(QByteArray::Base64UrlEncoding));
+        if (Docks *docks = Docks::instance())
+            docks->placeWidget(id, dockId, -1);
+    });
+}
+
+QVariantMap Pins::shortcut(const QString &widgetId) const
+{
+    static const QString prefix = QStringLiteral("shortcut:");
+    if (!widgetId.startsWith(prefix))
+        return {};
+    const QString path = QString::fromUtf8(QByteArray::fromBase64(widgetId.mid(prefix.size()).toLatin1(),
+                                                                  QByteArray::Base64UrlEncoding));
+    if (path.isEmpty())
+        return {};
+    QVariantMap entry = entryFor(path);
+    // Exe: o nome que o app dá a si mesmo (FileDescription), como na lista de janelas.
+    if (QFileInfo(path).suffix().compare(u"exe", Qt::CaseInsensitive) == 0) {
+        const QString friendly = appwin::friendlyName(path);
+        if (!friendly.isEmpty())
+            entry.insert(QStringLiteral("name"), friendly);
+    }
+    entry.insert(QStringLiteral("icon"), iconUrl(path));
+    return entry;
 }
 
 QString Pins::iconUrl(const QString &path) const
