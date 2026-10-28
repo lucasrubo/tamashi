@@ -201,6 +201,11 @@ Window {
     // bloco, a ilha aberta pelo teclado, o Alt+Tab/Win+Tab nas docks.
     readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard || taskHeld
     readonly property bool shown: !hides || revealed || held
+    // Pedindo atenção: app desta dock piscando (FlashWindow) ou, com o widget
+    // de Notificações nela, notificação não vista. Recolhida, o traço fica
+    // vermelho e pulsa; aberta, o bloco do app já pisca.
+    readonly property bool alerting: (showApps && apps.flashingCount > 0)
+                                     || (widgetIds.indexOf("notifications") >= 0 && Notifications.unread > 0)
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
     onRevealedChanged: {
@@ -850,8 +855,15 @@ Window {
         x: Math.round(cx - width / 2)
         y: Math.round(cy - height / 2)
         radius: thick / 2
-        color: Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
+        color: root.alerting ? root.danger : Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
         Behavior on color { ColorAnimation { duration: 160 } }
+        SequentialAnimation on scale {
+            running: root.alerting && hiddenMark.visible
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) hiddenMark.scale = 1
+            NumberAnimation { to: 1.35; duration: 650; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine }
+        }
         // Aparece devagar quando a dock termina de sair; some na hora quando
         // ela volta (syncMark, no onSolidChanged: sem Behavior que, na volta,
         // ainda pudesse animar a saída).
