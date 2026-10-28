@@ -1149,19 +1149,23 @@
         <translation>No settings found</translation>
     </message>
     <message>
-        <source>Restaurar padrão</source>
-        <translation>Restore defaults</translation>
+        <source>Restaurar padrão desta seção</source>
+        <translation>Restore this section&apos;s defaults</translation>
+    </message>
+    <message>
+        <source>Clique de novo para restaurar %1</source>
+        <translation>Click again to restore %1</translation>
     </message>
 </context>
 <context>
     <name>ConfigWindow</name>
     <message>
         <source>Configurações — Tamashi</source>
-        <translation type="unfinished"></translation>
+        <translation>Settings — Tamashi</translation>
     </message>
     <message>
         <source>Configurações</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
 </context>
 <context>
@@ -2393,7 +2397,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Notas</source>
-        <translation type="unfinished">Notes</translation>
+        <translation>Notes</translation>
     </message>
 </context>
 <context>
@@ -2457,111 +2461,111 @@ Click + to create one.</translation>
     <name>OrganizeView</name>
     <message>
         <source>Na ilha</source>
-        <translation type="unfinished">On the island</translation>
+        <translation>On the island</translation>
     </message>
     <message>
         <source>Dock · %1</source>
-        <translation type="unfinished">Dock · %1</translation>
+        <translation>Dock · %1</translation>
     </message>
     <message>
         <source>Nova dock aqui</source>
-        <translation type="unfinished">New dock here</translation>
+        <translation>New dock here</translation>
     </message>
     <message>
         <source>Arraste um widget da lista para um lugar do mapa. Do mapa para fora, ele desliga.</source>
-        <translation type="unfinished">Drag a widget from the list to a spot on the map. Drag it off the map to turn it off.</translation>
+        <translation>Drag a widget from the list to a spot on the map. Drag it off the map to turn it off.</translation>
     </message>
     <message>
         <source>%1 não vai para %2</source>
-        <translation type="unfinished">%1 can’t go to %2</translation>
+        <translation>%1 can’t go to %2</translation>
     </message>
     <message>
         <source>Uma dock está aqui</source>
-        <translation type="unfinished">A dock is here</translation>
+        <translation>A dock is here</translation>
     </message>
     <message>
         <source>Soltar aqui desliga %1</source>
-        <translation type="unfinished">Drop here to turn off %1</translation>
+        <translation>Drop here to turn off %1</translation>
     </message>
     <message>
         <source>%1: escolha um lugar</source>
-        <translation type="unfinished">%1: pick a spot</translation>
+        <translation>%1: pick a spot</translation>
     </message>
     <message>
         <source>Pronto</source>
-        <translation type="unfinished">Done</translation>
+        <translation>Done</translation>
     </message>
     <message>
         <source>Encaixe</source>
-        <translation type="unfinished">Placement</translation>
+        <translation>Placement</translation>
     </message>
     <message>
         <source>Presa</source>
-        <translation type="unfinished">Attached</translation>
+        <translation>Attached</translation>
     </message>
     <message>
         <source>Solta</source>
-        <translation type="unfinished">Floating</translation>
+        <translation>Floating</translation>
     </message>
     <message>
         <source>Comportamento</source>
-        <translation type="unfinished">Behavior</translation>
+        <translation>Behavior</translation>
     </message>
     <message>
         <source>Sempre</source>
-        <translation type="unfinished">Always</translation>
+        <translation>Always</translation>
     </message>
     <message>
         <source>Escondida</source>
-        <translation type="unfinished">Hidden</translation>
+        <translation>Hidden</translation>
     </message>
     <message>
         <source>Some c/ maximizada</source>
-        <translation type="unfinished">Hides when maximized</translation>
+        <translation>Hides when maximized</translation>
     </message>
     <message>
         <source>Estilo</source>
-        <translation type="unfinished">Style</translation>
+        <translation>Style</translation>
     </message>
     <message>
         <source>Moldura</source>
-        <translation type="unfinished">Frame</translation>
+        <translation>Frame</translation>
     </message>
     <message>
         <source>Escuro</source>
-        <translation type="unfinished">Dark</translation>
+        <translation>Dark</translation>
     </message>
     <message>
         <source>Claro</source>
-        <translation type="unfinished">Light</translation>
+        <translation>Light</translation>
     </message>
     <message>
         <source>Vidro</source>
-        <translation type="unfinished">Glass</translation>
+        <translation>Glass</translation>
     </message>
     <message>
         <source>Forma</source>
-        <translation type="unfinished">Shape</translation>
+        <translation>Shape</translation>
     </message>
     <message>
         <source>Pílula</source>
-        <translation type="unfinished">Pill</translation>
+        <translation>Pill</translation>
     </message>
     <message>
         <source>Borda inteira</source>
-        <translation type="unfinished">Full edge</translation>
+        <translation>Full edge</translation>
     </message>
     <message>
         <source>Esta é a dock das janelas</source>
-        <translation type="unfinished">This is the windows dock</translation>
+        <translation>This is the windows dock</translation>
     </message>
     <message>
         <source>Usar como dock das janelas</source>
-        <translation type="unfinished">Use as the windows dock</translation>
+        <translation>Use as the windows dock</translation>
     </message>
     <message>
         <source>Apagar dock</source>
-        <translation type="unfinished">Delete dock</translation>
+        <translation>Delete dock</translation>
     </message>
 </context>
 <context>
@@ -2612,7 +2616,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Config</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Presets</source>
@@ -2708,7 +2712,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Todos os arquivos</source>
-        <translation type="unfinished">All files</translation>
+        <translation>All files</translation>
     </message>
     <message>
         <source>Meu preset</source>
@@ -2720,7 +2724,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Não deu para gravar %1</source>
-        <translation type="unfinished">Couldn&apos;t write %1</translation>
+        <translation>Couldn&apos;t write %1</translation>
     </message>
     <message>
         <source>Importar preset</source>
@@ -2775,7 +2779,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Pronto</source>
-        <translation type="unfinished">Done</translation>
+        <translation>Done</translation>
     </message>
     <message>
         <source>Renomear</source>
@@ -2803,7 +2807,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Clique de novo para apagar</source>
-        <translation type="unfinished">Click again to delete</translation>
+        <translation>Click again to delete</translation>
     </message>
     <message>
         <source>Apagar</source>
@@ -2924,11 +2928,11 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Recentes</source>
-        <translation type="unfinished"></translation>
+        <translation>Recent</translation>
     </message>
     <message>
         <source>Abertas</source>
-        <translation type="unfinished"></translation>
+        <translation>Open</translation>
     </message>
 </context>
 <context>
@@ -3194,6 +3198,10 @@ Click + to create one.</translation>
         <translation>Dock · %1</translation>
     </message>
     <message>
+        <source>Ilha e Dock · %1</source>
+        <translation>Island and Dock · %1</translation>
+    </message>
+    <message>
         <source>Desligado</source>
         <translation>Off</translation>
     </message>
@@ -3206,19 +3214,19 @@ Click + to create one.</translation>
     <name>WindowFrame</name>
     <message>
         <source>Minimizar</source>
-        <translation type="unfinished">Minimize</translation>
+        <translation>Minimize</translation>
     </message>
     <message>
         <source>Restaurar</source>
-        <translation type="unfinished">Restore</translation>
+        <translation>Restore</translation>
     </message>
     <message>
         <source>Maximizar</source>
-        <translation type="unfinished"></translation>
+        <translation>Maximize</translation>
     </message>
     <message>
         <source>Fechar</source>
-        <translation type="unfinished">Close</translation>
+        <translation>Close</translation>
     </message>
 </context>
 <context>
