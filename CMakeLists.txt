@@ -92,6 +92,7 @@ qt_add_qml_module(tamashi
         qml/config/OrganizeView.qml
         qml/config/NotificationSettings.qml
         qml/config/PillButton.qml
+        qml/config/PresetsSettings.qml
         qml/config/RemovableChip.qml
         qml/config/ScreensSettings.qml
         qml/config/SettingNote.qml

@@ -20,7 +20,7 @@ Item {
     // opção (SettingRow.section) é "Grupo · Subitem", ou só o grupo.
     readonly property var groups: [
         { name: "Aparência", glyph: "",
-          items: ["Tema e cores", "Ilha", "Moldura", "Tama", "Bolhas e som"] },
+          items: ["Tema e cores", "Ilha", "Moldura", "Tama", "Bolhas e som", "Presets"] },
         { name: "Funcionalidades", glyph: "",
           items: ["Ilha", "Docks", "Bolhas e widgets", "Organizar widgets", "Telas", "Áreas de trabalho", "Notificações", "Claude", "Notas"] },
         { name: "Teclado", glyph: "", items: [] },
@@ -428,6 +428,7 @@ Item {
             font.pixelSize: 13
         }
         AppearanceSettings { tab: tab }
+        PresetsSettings { tab: tab }
         IslandSettings { tab: tab }
         DocksSettings { tab: tab }
         BubbleSettings { tab: tab }
