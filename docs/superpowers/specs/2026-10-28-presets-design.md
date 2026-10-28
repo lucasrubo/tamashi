@@ -63,9 +63,9 @@ Todos deixam o widget de presets à mão, para voltar.
 
 - **Minimal**: só a ilha, com o Claude e a Pesquisa. Sem docks, sem bordas, sem Tama; desliga
   mídia, bandeja, controles e o sino. O widget de presets fica na ilha.
-- **Completo**: o setup do usuário (dock embaixo que esconde sozinha, com a mídia; Áreas de
-  trabalho em cima à esquerda, notificações em cima à direita, Notas na direita, controles,
-  calendário e bandeja embaixo à direita; fundo preto, Tama, moldura fina). Presets na dock.
+- **Completo**: o setup do usuário (dock travada embaixo que esconde sozinha, com Áreas de
+  trabalho; notificações em cima à direita; calendário, mídia, bandeja, energia e controles
+  embaixo à direita; ilha em notch com borda mono, sem Tama, moldura fina). Presets na dock.
 - **Dock**: estilo macOS. Dock flutuante de vidro, sempre à mostra, ícones grandes, com os presets;
   controles e notificações em cima à direita.
 - **Clássico**: estilo barra do Windows. Dock colada, larga, escura, sempre à mostra, com

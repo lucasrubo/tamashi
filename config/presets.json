@@ -18,14 +18,13 @@
       "id": "completo",
       "name": "Completo",
       "shell": {
-        "tabs": ["Apps", "Pesquisa", "Notas", "Áreas de trabalho"],
+        "tabs": ["Apps", "Áreas de trabalho", "Pesquisa", "Notas"],
         "widgets": {
           "on": ["presets"],
+          "buttons": ["notes", "power", "controls"],
           "corners": {
-            "top-left": ["desktops"],
             "top-right": ["notifications"],
-            "right": ["notes"],
-            "bottom-right": ["controls", "calendar", "tray"]
+            "bottom-right": ["calendar", "media", "tray", "power", "controls"]
           }
         },
         "docks": {
@@ -34,17 +33,17 @@
           "list": [
             {
               "id": "main", "name": "Janelas", "edge": "bottom", "offset": 0.5, "attach": "glued",
-              "behavior": "autohide", "style": "frame", "shape": "pill", "iconSize": 40,
-              "group": false, "locked": false, "apps": true, "widgets": ["media", "presets"]
+              "behavior": "autohide", "style": "frame", "shape": "pill", "iconSize": 32,
+              "group": true, "locked": true, "apps": true, "screenApps": "screen", "widgets": ["desktops", "presets"]
             }
           ]
         },
-        "island": { "position": "top", "collapsed": "clock" },
-        "appearance": { "base": { "dark": "preto" } },
-        "mascot": { "enabled": true },
-        "clock": { "seconds": false }
+        "apps": { "group": true, "iconsOnly": true },
+        "island": { "position": "top", "collapsed": "clock", "style": "notch", "rim": { "color": "mono" } },
+        "mascot": { "enabled": false, "size": 28, "theme": "branco" },
+        "clock": { "sound": "line" }
       },
-      "tokens": { "frame": { "opacity": 0.96, "radius": 10, "thickness": 12 } }
+      "tokens": { "frame": { "opacity": 0.98, "radius": 10, "thickness": 12 } }
     },
     {
       "id": "dock",
