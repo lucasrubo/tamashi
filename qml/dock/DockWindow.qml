@@ -200,29 +200,6 @@ Window {
     // Segura à mostra: menus e popover abertos, arraste da dock ou de um
     // bloco, a ilha aberta pelo teclado, o Alt+Tab/Win+Tab nas docks.
     readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard || taskHeld
-                                 || flashHeld
-    // App desta dock começou a piscar (pedindo atenção): a dock escondida
-    // aparece uns segundos com o bloco dele piscando, como a barra do Windows;
-    // depois volta a esconder e o traço fica vermelho até o app ganhar o foco.
-    property bool flashHeld: false
-    readonly property bool flashing: showApps && apps.flashingCount > 0
-    Timer {
-        id: flashHold
-        interval: 4000
-        onTriggered: root.flashHeld = false
-    }
-    Connections {
-        target: root.apps
-        property int last: 0
-        function onFlashingChanged() {
-            const grew = root.apps.flashingCount > last
-            last = root.apps.flashingCount
-            if (grew && root.showApps && root.hides && root.visible) {
-                root.flashHeld = true
-                flashHold.restart()
-            }
-        }
-    }
     readonly property bool shown: !hides || revealed || held
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
     onHidesChanged: revealed = hides && hovered
@@ -873,16 +850,8 @@ Window {
         x: Math.round(cx - width / 2)
         y: Math.round(cy - height / 2)
         radius: thick / 2
-        color: root.flashing ? root.danger : Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
+        color: Qt.alpha(root.t.text.primary, hoverZone.hovered ? 0.55 : 0.22)
         Behavior on color { ColorAnimation { duration: 160 } }
-        // App pedindo atenção: o traço pulsa em vermelho.
-        SequentialAnimation on scale {
-            running: root.flashing && hiddenMark.visible
-            loops: Animation.Infinite
-            onRunningChanged: if (!running) hiddenMark.scale = 1
-            NumberAnimation { to: 1.35; duration: 650; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine }
-        }
         // Aparece devagar quando a dock termina de sair; some na hora quando
         // ela volta (syncMark, no onSolidChanged: sem Behavior que, na volta,
         // ainda pudesse animar a saída).
