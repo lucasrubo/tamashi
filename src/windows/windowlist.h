@@ -27,6 +27,9 @@ class WindowList : public QAbstractListModel
     Q_PROPERTY(int flashingCount READ flashingCount NOTIFY flashingChanged)
     // Id da dock mostrada; "" = visão global (a aba Apps, com apps.pinned).
     Q_PROPERTY(QString dock READ dock WRITE setDock NOTIFY dockChanged)
+    // Nome da tela (QScreen::name): só as janelas que estão nela (a cópia de uma
+    // dock "em todas as telas"); "" = de todas. Os fixados aparecem em todas.
+    Q_PROPERTY(QString screen READ screen WRITE setScreen NOTIFY screenChanged)
 
 public:
     enum Role { HwndRole = Qt::UserRole + 1, TitleRole, AppRole, IconRole, ActiveRole, MinimizedRole,
@@ -42,6 +45,8 @@ public:
     int flashingCount() const { return int(m_flashing.size()); }
     QString dock() const { return m_dock; }
     void setDock(const QString &dock);
+    QString screen() const { return m_screen; }
+    void setScreen(const QString &screen);
     // Janela começou a piscar (HSHELL_FLASH do gancho do shell); para
     // quando ganha o foco ou fecha.
     void setFlashing(HWND hwnd);
@@ -111,6 +116,7 @@ signals:
     void countChanged();
     void flashingChanged();
     void dockChanged();
+    void screenChanged();
 
 protected:
     // global = o singleton Windows (o único que vira instance()).
@@ -174,6 +180,10 @@ private:
     // Janelas da que teve o foco por último para a mais antiga.
     static QList<HWND> s_recent;
     QString m_dock;
+    QString m_screen;
+    // Monitor de cada janela, para refazer as listas por tela quando uma
+    // janela muda de monitor (e só então: mover solta dezenas de eventos).
+    static QHash<HWND, HMONITOR> s_monitor;
     QString m_jumpAumid;
     QString m_jumpExe;
     QList<Entry> m_items;

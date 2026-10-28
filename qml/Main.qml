@@ -35,7 +35,10 @@ QtObject {
 
     property Connections screenWatch: Connections {
         target: Qt.application
-        function onScreensChanged() { app.syncScreens() }
+        function onScreensChanged() {
+            app.syncScreens()
+            app.syncDocks()
+        }
     }
     Component.onCompleted: {
         syncScreens()
@@ -63,20 +66,36 @@ QtObject {
 
     // Uma janela por dock, pela id: mudar um campo de uma dock não recria as
     // janelas (cada uma lê a config dela no Docks); só entra ou sai a dock
-    // criada ou apagada. Docks desligadas: nenhuma.
+    // criada ou apagada. Docks desligadas: nenhuma. Dock "em todas as telas"
+    // (allScreens): uma cópia por monitor (copyScreen), cada uma com as
+    // janelas daquele monitor.
     property ListModel docks: ListModel {}
     function syncDocks() {
-        const ids = Docks.enabled ? Docks.list.map(d => d.id) : []
+        const want = []
+        if (Docks.enabled) {
+            const screens = Qt.application.screens.filter(s => s).map(s => s.name)
+            for (const d of Docks.list) {
+                if (!d)
+                    continue
+                if (d.allScreens === true && screens.length > 1)
+                    for (const name of screens)
+                        want.push({ dockId: d.id, copyScreen: name })
+                else
+                    want.push({ dockId: d.id, copyScreen: "" })
+            }
+        }
+        const key = e => e.dockId + "@" + e.copyScreen
+        const keys = want.map(key)
         for (let i = docks.count - 1; i >= 0; --i) {
-            if (ids.indexOf(docks.get(i).dockId) < 0)
+            if (keys.indexOf(key(docks.get(i))) < 0)
                 docks.remove(i)
         }
-        for (const id of ids) {
+        for (const e of want) {
             let known = false
             for (let i = 0; i < docks.count && !known; ++i)
-                known = docks.get(i).dockId === id
+                known = key(docks.get(i)) === key(e)
             if (!known)
-                docks.append({ dockId: id })
+                docks.append(e)
         }
     }
     property Connections docksWatch: Connections {

@@ -1521,6 +1521,10 @@
         <source>Agrupar janelas do mesmo app</source>
         <translation>Group windows of the same app</translation>
     </message>
+    <message>
+        <source>Em todas as telas</source>
+        <translation>On every screen</translation>
+    </message>
 </context>
 <context>
     <name>DockWindow</name>
@@ -1674,6 +1678,10 @@
     <message>
         <source>Agrupar janelas do mesmo app</source>
         <translation>Group windows of the same app</translation>
+    </message>
+    <message>
+        <source>Em todas as telas</source>
+        <translation>On every screen</translation>
     </message>
 </context>
 <context>

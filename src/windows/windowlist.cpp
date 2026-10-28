@@ -25,6 +25,7 @@ QList<dockcore::Launch> WindowList::s_pending;
 bool WindowList::s_restartDone = false;
 HWND WindowList::s_lastForeground = nullptr;
 QList<HWND> WindowList::s_recent;
+QHash<HWND, HMONITOR> WindowList::s_monitor;
 
 namespace {
 
@@ -61,6 +62,7 @@ WindowList::WindowList(QObject *parent, bool global)
         {EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE},
         {EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE},
         {EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED},
+        {EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE},
     };
     // Um jogo de ganchos para todas as listas: o evento agenda o refresh de cada uma.
     if (s_hooks.isEmpty()) {
@@ -119,6 +121,15 @@ void WindowList::setDock(const QString &dock)
     loadPins();
     rebuildRows();
     emit dockChanged();
+}
+
+void WindowList::setScreen(const QString &screen)
+{
+    if (screen == m_screen)
+        return;
+    m_screen = screen;
+    rebuildRows();
+    emit screenChanged();
 }
 
 void WindowList::loadPins()
@@ -419,6 +430,9 @@ void WindowList::moveToDock(int row, const QString &dockId)
 
 bool WindowList::shown(HWND hwnd) const
 {
+    // Minimizada: o monitor de onde ela estava antes de minimizar.
+    if (!m_screen.isEmpty() && appwin::screenName(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)) != m_screen)
+        return false;
     if (m_dock.isEmpty())
         return true;
     const Docks *docks = Docks::instance();
@@ -557,6 +571,19 @@ void CALLBACK WindowList::onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG
         if (s_recent.size() > 512)
             s_recent.resize(512);
     }
+    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        // Só interessa trocar de monitor, e só com alguma lista por tela.
+        if (!hwnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF
+            || std::none_of(s_instances.cbegin(), s_instances.cend(), [](WindowList *w) { return !w->m_screen.isEmpty(); }))
+            return;
+        const auto it = s_monitor.find(hwnd);
+        if (it == s_monitor.end())
+            return;
+        const HMONITOR now = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (*it == now)
+            return;
+        *it = now;
+    }
     if (hwnd && idObject == OBJID_WINDOW && idChild == CHILDID_SELF) {
         for (WindowList *w : std::as_const(s_instances))
             w->m_debounce.start();
@@ -599,6 +626,11 @@ QString WindowList::appNameFor(HWND hwnd)
 void WindowList::refresh()
 {
     const QList<Entry> fresh = enumerate();
+    // Monitor de cada janela da lista: o gancho de posição só olha estas.
+    QHash<HWND, HMONITOR> monitors;
+    for (const Entry &f : fresh)
+        monitors.insert(f.hwnd, MonitorFromWindow(f.hwnd, MONITOR_DEFAULTTONEAREST));
+    s_monitor = monitors;
     // Dono de janela que fechou de vez (e não só sumiu da lista por um tempo).
     for (auto it = s_owner.begin(); it != s_owner.end();) {
         if (IsWindow(it.key())) {

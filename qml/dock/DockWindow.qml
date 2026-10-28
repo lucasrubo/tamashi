@@ -13,6 +13,11 @@ Window {
     id: root
 
     required property string dockId
+    // Cópia de uma dock "em todas as telas" (allScreens, Main.qml): a tela
+    // desta cópia, que mostra só as janelas dela; "" = a dock normal.
+    required property string copyScreen
+    // Nome desta janela para a reserva e o trecho da borda (uma por cópia).
+    readonly property string instanceKey: copyScreen !== "" ? dockId + "@" + copyScreen : dockId
     // Main.qml: as janelas das ilhas (soltar em cima da ilha, abrir a Config).
     property var family: null
 
@@ -44,6 +49,8 @@ Window {
     readonly property var targetScreen: {
         const ss = Qt.application.screens
         const named = n => ss.find(s => s && s.name === n) || null
+        if (copyScreen !== "")
+            return named(copyScreen)
         return (cfg.screen ? named(cfg.screen) : null) || named(Shell.primaryScreen) || ss.find(s => s) || null
     }
     screen: targetScreen
@@ -326,8 +333,8 @@ Window {
         // A dock que vigiava o clique fora do seletor saiu: o seletor termina e solta a vigia.
         if (family && family.dockTaskView && family.dockTaskView.watched === root)
             family.dockTaskView.end()
-        Docks.setReserve(dockId, "", "", 0)
-        Docks.setSpan(dockId, "", "", 0, 0, 0)
+        Docks.setReserve(instanceKey, "", "", 0)
+        Docks.setSpan(instanceKey, "", "", 0, 0, 0)
         Docks.registerWindow(root, false)
     }
     // O Shell subiu as ilhas e depois as docks: menus e popover abertos ficam por cima da dock.
@@ -354,7 +361,7 @@ Window {
     readonly property string reserveKey: reserveScreen + "|" + reserveEdge + "|" + reservePx
     onReserveKeyChanged: applyReserve()
     function applyReserve() {
-        Docks.setReserve(dockId, reserveScreen, reserveEdge, reservePx)
+        Docks.setReserve(instanceKey, reserveScreen, reserveEdge, reservePx)
     }
 
     // Trecho do corpo ao longo da borda (o gravado, não o do arraste): os
@@ -367,11 +374,11 @@ Window {
     onMovingChanged: if (!moving) reportSpan()
     function reportSpan() {
         if (!moving)
-            Docks.setSpan(dockId, reserveScreen, reserveEdge, spanStart, spanEnd, screenLong)
+            Docks.setSpan(instanceKey, reserveScreen, reserveEdge, spanStart, spanEnd, screenLong)
     }
 
     // Apps desta dock (janelas dela e os fixados dela).
-    property DockApps apps: DockApps { dock: root.dockId }
+    property DockApps apps: DockApps { dock: root.dockId; screen: root.copyScreen }
 
     // Alt+Tab/Win+Tab nas docks (DockTaskView, no Main.qml): esta dock entra
     // se mostra apps e está na tela; as linhas com janela aberta são as que

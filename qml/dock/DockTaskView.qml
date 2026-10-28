@@ -17,7 +17,8 @@ QtObject {
     // Em andamento: a dock e a janela selecionadas (a janela que representa a
     // linha: o índice muda se outra janela abre ou fecha no meio).
     property bool active: false
-    property string dockId: ""
+    // A janela da dock (uma dock "em todas as telas" tem uma por tela).
+    property var dockWin: null
     property var hwnd: 0
     // A dock que vigia o clique fora (Shell.watchPressOutside vigia uma janela só).
     property var watched: null
@@ -28,7 +29,12 @@ QtObject {
             return []
         const ws = family.dockWindowList().filter(w => w && w.taskCapable)
         const order = [Docks.windowsDock].concat(Docks.list.map(d => d.id).filter(id => id !== Docks.windowsDock))
-        return order.map(id => ws.find(w => w.dockId === id)).filter(w => !!w)
+        const out = []
+        for (const id of order)
+            for (const w of ws)
+                if (w.dockId === id)
+                    out.push(w)
+        return out
     }
     // Tudo que dá para selecionar: [{ w, row, hwnd }]. Com "mais recentes
     // primeiro" (Config > Teclado), na ordem de uso, passando por todas as
@@ -44,7 +50,7 @@ QtObject {
     }
     // A selecionada na lista de agora (pela janela; a linha dela pode ter mudado), ou -1.
     function indexIn(e) {
-        const w = family.dockWindowList().find(x => x && x.dockId === dockId)
+        const w = liveDock()
         const r = w && hwnd ? w.apps.rowOfWindow(hwnd) : -1
         return r < 0 ? -1 : e.findIndex(x => x.w === w && x.row === r)
     }
@@ -57,8 +63,12 @@ QtObject {
         return active || (!islandTaskView() && docks().length > 0)
     }
 
+    // A dock da seleção, se a janela dela ainda existe.
+    function liveDock() {
+        return dockWin && family.dockWindowList().indexOf(dockWin) >= 0 ? dockWin : null
+    }
     function select(e) {
-        dockId = e.w.dockId
+        dockWin = e.w
         hwnd = e.hwnd
         // A dock que recebe a seleção fica à mostra (mesmo uma que entrou no meio).
         e.w.taskHeld = true
@@ -115,7 +125,7 @@ QtObject {
     // Setas: ao longo da dock (esquerda/direita na horizontal, cima/baixo na
     // vertical); a outra direção também anda um, para as setas sempre valerem.
     function arrow(dx, dy) {
-        const w = family.dockWindowList().find(x => x && x.dockId === dockId)
+        const w = liveDock()
         const along = w && w.vertical ? dy : dx
         const other = w && w.vertical ? dx : dy
         const d = along !== 0 ? along : other
@@ -127,7 +137,7 @@ QtObject {
     // está em foco, sozinha no bloco, fica como está (activate minimizaria).
     // A linha sai da janela guardada na hora (sumiu: nada abre).
     function commit() {
-        const w = family.dockWindowList().find(x => x && x.dockId === dockId)
+        const w = liveDock()
         const h = hwnd
         end()
         if (!w || !h)
@@ -147,7 +157,7 @@ QtObject {
         if (!active)
             return
         active = false
-        dockId = ""
+        dockWin = null
         hwnd = 0
         for (const w of family.dockWindowList()) {
             if (!w)

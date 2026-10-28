@@ -93,6 +93,8 @@ Window {
         { what: "addWidget", label: qsTr("Adicionar widget"), glyph: "", current: "",
           sub: addable, disabled: addable.length === 0 }
     ].concat(screenList.length > 1 ? [
+        { what: "allScreens", label: qsTr("Em todas as telas"), glyph: "", checked: dock.cfg.allScreens === true }
+    ] : []).concat(screenList.length > 1 && dock.cfg.allScreens !== true ? [
         { what: "screen", label: qsTr("Mover para a tela"), glyph: "",
           current: dock.targetScreen ? dock.targetScreen.name : "", sub: screenList }
     ] : []).concat([
@@ -171,8 +173,12 @@ Window {
             return
         }
         visible = false
+        // Apagar e "em todas as telas" refazem as janelas das docks, esta inclusive:
+        // direto no Docks, sem passar por uma função desta janela.
         if (what === "remove")
             Qt.callLater(Docks.remove, dock.dockId)
+        else if (what === "allScreens")
+            Qt.callLater(Docks.set, dock.dockId, "allScreens", dock.cfg.allScreens !== true)
         else
             Qt.callLater(menu.apply, what, value)
     }

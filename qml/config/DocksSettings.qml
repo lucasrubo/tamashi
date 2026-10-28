@@ -357,11 +357,23 @@ ConfigSection {
             onPicked: value => sec.setField("iconSize", value)
         }
     }
+    // Uma cópia da dock em cada monitor, cada uma com as janelas que estão
+    // nele; os fixados aparecem em todas.
+    SettingRow {
+        label: qsTr("Em todas as telas")
+        section: sec.key
+        keywords: "dock telas monitores todos vários segunda tela cópia"
+        available: Docks.enabled && sec.screenOptions.length > 2
+        Toggle {
+            checked: sec.dock.allScreens === true
+            onToggled: value => sec.setField("allScreens", value)
+        }
+    }
     SettingRow {
         label: qsTr("Tela")
         section: sec.key
         keywords: "dock tela monitor principal segunda"
-        available: Docks.enabled && sec.screenOptions.length > 2
+        available: Docks.enabled && sec.screenOptions.length > 2 && sec.dock.allScreens !== true
         Choice {
             options: sec.screenOptions
             current: sec.dock.screen || ""

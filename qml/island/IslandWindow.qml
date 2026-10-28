@@ -494,8 +494,10 @@ Window {
     function openDocked(panel, collapse) {
         // Numa dock: abre o popover dela.
         const dockId = Docks.enabled ? Docks.widgetDock(panel) : ""
-        const dw = dockId !== "" && family && family.dockWindowList
-                   ? family.dockWindowList().find(d => d && d.dockId === dockId) : null
+        // Dock "em todas as telas": a cópia desta tela.
+        const docks = dockId !== "" && family && family.dockWindowList
+                      ? family.dockWindowList().filter(d => d && d.dockId === dockId) : []
+        const dw = docks.find(d => d.copyScreen === homeScreen) || docks[0] || null
         if (dw && dw.visible) {
             if (collapse !== false)
                 expanded = false

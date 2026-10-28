@@ -68,7 +68,8 @@ public:
 
     // Área reservada (px lógicos) pela dock `dock`, colada naquela borda daquela tela; uma
     // reserva por dock (a nova substitui a anterior, então trocar borda/tela já zera a velha);
-    // px 0 = não reserva.
+    // px 0 = não reserva. Cada cópia de uma dock "em todas as telas" (allScreens) reserva e
+    // marca o trecho como "<id>@<tela>".
     Q_INVOKABLE void setReserve(const QString &dock, const QString &screen, const QString &edge, qreal px);
     // A maior reserva entre as docks daquela borda daquela tela.
     Q_INVOKABLE int reserveFor(const QString &screen, const QString &edge) const;

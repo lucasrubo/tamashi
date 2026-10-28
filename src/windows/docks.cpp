@@ -19,7 +19,8 @@ namespace {
 
 // Campos que o QML pode trocar com set().
 const QStringList kSettable{"edge", "offset", "attach", "behavior", "style", "shape",
-                            "iconSize", "group", "name", "screen", "pinned", "locked", "apps"};
+                            "iconSize", "group", "name", "screen", "pinned", "locked", "apps",
+                            "allScreens"};
 
 QStringList idsOf(const QVariantList &list)
 {
@@ -298,7 +299,9 @@ void Docks::setSpan(const QString &dock, const QString &screen, const QString &e
         m_spans.erase(it);
     } else {
         // Px inteiros: meio px de diferença (animação, arredondamento) não refaz nada.
-        const dockcore::Span s{dock, screen, edge, double(qRound(start)), double(qRound(end)), double(qRound(length))};
+        // Cópia de uma dock "em todas as telas" ("<id>@<tela>"): o trecho é da dock.
+        const dockcore::Span s{dock.section(u'@', 0, 0), screen, edge, double(qRound(start)), double(qRound(end)),
+                               double(qRound(length))};
         if (it != m_spans.cend() && it->screen == s.screen && it->edge == s.edge && it->start == s.start
             && it->end == s.end && it->length == s.length)
             return;
@@ -313,10 +316,11 @@ QList<dockcore::Span> Docks::spans() const
     QList<dockcore::Span> out;
     if (!m_enabled)
         return out;
+    // As cópias de uma dock "em todas as telas" vêm como "<id>@<tela>".
     for (const QString &id : idsOf(m_list)) {
-        const auto it = m_spans.constFind(id);
-        if (it != m_spans.cend())
-            out << *it;
+        for (auto it = m_spans.cbegin(); it != m_spans.cend(); ++it)
+            if (it.key() == id || it.key().startsWith(id + u'@'))
+                out << *it;
     }
     return out;
 }
