@@ -200,10 +200,32 @@ Window {
     // Segura à mostra: menus e popover abertos, arraste da dock ou de um
     // bloco, a ilha aberta pelo teclado, o Alt+Tab/Win+Tab nas docks.
     readonly property bool held: menuOpen || moving || dragItem !== null || popoverPanel !== "" || islandKeyboard || taskHeld
+                                 || flashHeld
+    // App desta dock começou a piscar: a dock escondida aparece uns segundos
+    // com o bloco dele piscando, como a barra do Windows; depois volta a
+    // esconder e o traço segue vermelho, pulsando devagar (alerting).
+    property bool flashHeld: false
+    Timer {
+        id: flashHold
+        interval: 4000
+        onTriggered: root.flashHeld = false
+    }
+    Connections {
+        target: root.apps
+        property int last: 0
+        function onFlashingChanged() {
+            const grew = root.apps.flashingCount > last
+            last = root.apps.flashingCount
+            if (grew && root.showApps && root.hides && root.visible) {
+                root.flashHeld = true
+                flashHold.restart()
+            }
+        }
+    }
     readonly property bool shown: !hides || revealed || held
     // Pedindo atenção: app desta dock piscando (FlashWindow) ou, com o widget
     // de Notificações nela, notificação não vista. Recolhida, o traço fica
-    // vermelho e pulsa; aberta, o bloco do app já pisca.
+    // vermelho e pulsa devagar; aberta, o bloco do app já pisca.
     readonly property bool alerting: (showApps && apps.flashingCount > 0)
                                      || (widgetIds.indexOf("notifications") >= 0 && Notifications.unread > 0)
     // Passou a esconder com o mouse em cima (maximizou com o mouse na dock): fica.
@@ -861,8 +883,8 @@ Window {
             running: root.alerting && hiddenMark.visible
             loops: Animation.Infinite
             onRunningChanged: if (!running) hiddenMark.scale = 1
-            NumberAnimation { to: 1.35; duration: 650; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1.35; duration: 1400; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 1400; easing.type: Easing.InOutSine }
         }
         // Aparece devagar quando a dock termina de sair; some na hora quando
         // ela volta (syncMark, no onSolidChanged: sem Behavior que, na volta,
