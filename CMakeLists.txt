@@ -196,6 +196,11 @@ qt_add_executable(docks_tests tests/docks/docks_test.cpp src/windows/dockcore.cp
 target_include_directories(docks_tests PRIVATE src)
 target_link_libraries(docks_tests PRIVATE Qt6::Core)
 
+# Testes do núcleo dos presets (console, só QtCore): build\presets_tests.exe
+qt_add_executable(presets_tests tests/presets/presets_test.cpp src/config/presetcore.cpp src/config/presetcore.h)
+target_include_directories(presets_tests PRIVATE src)
+target_link_libraries(presets_tests PRIVATE Qt6::Core)
+
 # Ponte dos hooks do Claude Code (console, sem Gui): build\tamashi-hook.exe
 qt_add_executable(tamashi-hook src/claude/hookclient.cpp src/claude/ancestors.cpp src/claude/ancestors.h)
 target_include_directories(tamashi-hook PRIVATE src/claude)
