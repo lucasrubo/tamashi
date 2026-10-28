@@ -23,7 +23,7 @@ Item {
 
     readonly property string islandSpot: reg.islandPosition
     // Widgets na ilha que dá para mover (Claude e Config não).
-    readonly property var islandWidgets: { void Config.shell; return reg.widgets.filter(w => w.kind !== "fixed" && reg.placeOf(w.id).where === "island").map(w => w.id) }
+    readonly property var islandWidgets: { void Config.shell; return reg.widgets.filter(w => w.kind !== "fixed" && (reg.placeOf(w.id).where === "island" || reg.placeOf(w.id).alsoIsland)).map(w => w.id) }
 
     function ax(spot) { return spot.endsWith("left") ? -1 : spot.endsWith("right") ? 1 : 0 }
     function ay(spot) { return spot.startsWith("top") ? -1 : spot.startsWith("bottom") ? 1 : 0 }
@@ -86,7 +86,8 @@ Item {
                 zoneWhere: "dock"
                 zoneArg: modelData.id
                 dock: true
-                items: map.reg.nameList(modelData.widgets)
+                // A dock das janelas mostra o Apps também.
+                items: { void Config.shell; return (map.reg.placeOf("apps").dock === modelData.id ? ["apps"] : []).concat(map.reg.nameList(modelData.widgets)) }
                 label: modelData.name || "Dock"
                 width: side ? 30 : Math.max(70, 26 * items.length + 50)
                 height: side ? Math.max(70, 26 * items.length + 40) : 30

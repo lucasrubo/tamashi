@@ -133,6 +133,10 @@ QtObject {
         const d = dockOf(id)
         if (d !== "")
             return { where: "dock", dock: d }
+        // Apps: com as docks ligadas as janelas moram na dock das janelas, e a aba
+        // sai da ilha (island.appsTab traz de volta: aí está nos dois).
+        if (id === "apps" && docksAvailable && Docks.windowsDock !== "")
+            return { where: "dock", dock: Docks.windowsDock, alsoIsland: (shell.island || {}).appsTab === true }
         const sp = spotOf(id)
         // No lugar da própria ilha o painel volta para ela.
         if (sp !== "" && sp !== islandPosition)
@@ -177,7 +181,8 @@ QtObject {
             return qsTr("Borda · %1").arg(spotNames[p.spot].toLowerCase())
         if (p.where === "dock") {
             const d = dockList.find(x => x.id === p.dock)
-            return qsTr("Dock · %1").arg(d && d.name ? d.name : p.dock)
+            const name = d && d.name ? d.name : p.dock
+            return p.alsoIsland ? qsTr("Ilha e Dock · %1").arg(name) : qsTr("Dock · %1").arg(name)
         }
         return qsTr("Desligado")
     }
