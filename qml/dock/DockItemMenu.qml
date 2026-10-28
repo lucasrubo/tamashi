@@ -85,6 +85,20 @@ Window {
         onTriggered: menu.apps.activate(hwnd)
     }
 
+    // × (ou clique do meio) numa janela do bloco: fecha só ela. A linha sai
+    // no giro seguinte (o delegate que chamou não pode sumir no meio do
+    // próprio handler); sem nenhuma, o menu fecha.
+    function closeWindow(hwnd) {
+        menu.apps.close(hwnd)
+        Qt.callLater(() => {
+            const rest = groupRows.filter(w => Number(w.hwnd) !== Number(hwnd))
+            if (rest.length === 0)
+                visible = false
+            else
+                groupRows = rest
+        })
+    }
+
     // Ponto do bloco (centro, px lógicos da tela) de onde o menu sai.
     property point anchorAt
     function openFor(tile, windowsOnly) {
@@ -212,6 +226,7 @@ Window {
         Repeater {
             model: menu.groupRows
             delegate: Rectangle {
+                id: groupRow
                 required property var modelData
                 width: menuColumn.width
                 height: menu.groupRowH
@@ -232,7 +247,7 @@ Window {
                 }
                 Text {
                     x: 36
-                    width: parent.width - x - 10
+                    width: parent.width - x - 34
                     anchors.verticalCenter: parent.verticalCenter
                     text: parent.modelData.title
                     elide: Text.ElideRight
@@ -244,13 +259,43 @@ Window {
                     id: windowArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: {
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.MiddleButton) {
+                            menu.closeWindow(groupRow.modelData.hwnd)
+                            return
+                        }
                         // Troca de janela só depois que o menu sumiu (esconder
                         // a janela sem foco devolve a ativação depois do clique).
                         const hwnd = parent.modelData.hwnd
                         menu.visible = false
                         activateLater.hwnd = hwnd
                         activateLater.restart()
+                    }
+
+                    // × no hover: fecha só esta janela (o clique do meio também).
+                    Rectangle {
+                        visible: windowArea.containsMouse
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24
+                        height: 24
+                        radius: 6
+                        color: closeArea.containsMouse ? Qt.alpha("#e81123", 0.85) : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: ""
+                            font.family: "Segoe Fluent Icons"
+                            font.pixelSize: 10
+                            color: closeArea.containsMouse ? "white" : menu.text.secondary
+                        }
+                        MouseArea {
+                            id: closeArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: menu.closeWindow(groupRow.modelData.hwnd)
+                        }
                     }
                 }
             }

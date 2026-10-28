@@ -627,6 +627,19 @@ FocusScope {
             contextMenu.show()
             contextMenu.raise()
         }
+        // × (ou clique do meio) numa janela do bloco: fecha só ela. A linha
+        // sai no giro seguinte (o delegate que chamou não pode sumir no meio
+        // do próprio handler); sem nenhuma, o menu fecha.
+        function closeWindow(hwnd) {
+            Windows.close(hwnd)
+            Qt.callLater(() => {
+                const rest = groupRows.filter(w => Number(w.hwnd) !== Number(hwnd))
+                if (rest.length === 0)
+                    visible = false
+                else
+                    groupRows = rest
+            })
+        }
         function run(what) {
             visible = false
             if (what === "close")
@@ -689,6 +702,7 @@ FocusScope {
             Repeater {
                 model: contextMenu.groupRows
                 delegate: Rectangle {
+                    id: groupRow
                     required property var modelData
                     width: menuColumn.width
                     height: contextMenu.groupRowH
@@ -709,7 +723,7 @@ FocusScope {
                     }
                     Text {
                         x: 36
-                        width: parent.width - x - 10
+                        width: parent.width - x - 34
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData.title
                         elide: Text.ElideRight
@@ -721,7 +735,12 @@ FocusScope {
                         id: windowArea
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: {
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.MiddleButton) {
+                                contextMenu.closeWindow(parent.modelData.hwnd)
+                                return
+                            }
                             // Esconder o menu devolve a ativação à janela da
                             // ilha (que não aceita foco) depois do clique, e o
                             // Windows ficava sem janela na frente: troca de
@@ -730,6 +749,31 @@ FocusScope {
                             contextMenu.visible = false
                             activateLater.hwnd = hwnd
                             activateLater.restart()
+                        }
+
+                        // × no hover: fecha só esta janela (o clique do meio também).
+                        Rectangle {
+                            visible: windowArea.containsMouse
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 24
+                            height: 24
+                            radius: 6
+                            color: closeArea.containsMouse ? Qt.alpha("#e81123", 0.85) : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: ""
+                                font.family: "Segoe Fluent Icons"
+                                font.pixelSize: 10
+                                color: closeArea.containsMouse ? "white" : tab.text.secondary
+                            }
+                            MouseArea {
+                                id: closeArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: contextMenu.closeWindow(groupRow.modelData.hwnd)
+                            }
                         }
                     }
                 }
