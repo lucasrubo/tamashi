@@ -144,21 +144,7 @@ FocusScope {
         interactive: false
         model: Search
 
-        // Sem texto: "Abertas" e "Recentes" separados por título.
-        section.property: Search.query === "" ? "recent" : ""
-        section.delegate: Text {
-            required property string section
-            width: list.width
-            height: tab.sectionHeight
-            leftPadding: 14
-            verticalAlignment: Text.AlignVCenter
-            text: section === "true" ? qsTr("Recentes") : qsTr("Abertas")
-            color: tab.text.secondary
-            font.pixelSize: 11
-            font.weight: Font.DemiBold
-        }
-
-        delegate: Rectangle {
+        delegate: Item {
             id: row
             required property int index
             required property string name
@@ -170,98 +156,122 @@ FocusScope {
             // Recentes mais apagados, para separar dos resultados; a linha
             // escolhida volta inteira.
             readonly property real contentOpacity: recent && index !== tab.selected ? 0.55 : 1
+            // Sem texto: "Abertas" e "Recentes" separados por título (as
+            // recentes vêm sempre depois das abertas). O título fica no próprio
+            // delegate: o section.delegate do ListView derrubava o app no Qt
+            // 6.8 quando o modelo resetava no meio do layout (QTBUG-130819).
+            readonly property bool sectionStart: Search.query === ""
+                && (index === 0 || index === Search.count - Search.recentCount)
 
             width: list.width
-            height: tab.rowHeight
-            radius: 12
-            color: index === tab.selected ? Qt.alpha(tab.text.accent, 0.16) : "transparent"
+            height: tab.rowHeight + (sectionStart ? tab.sectionHeight : 0)
 
-            Image {
-                id: appIcon
-                opacity: row.contentOpacity
-                anchors.verticalCenter: parent.verticalCenter
-                x: 14
-                width: 22
-                height: 22
-                visible: row.kind === "app" || row.kind === "file" || row.kind === "window"
-                source: row.icon
-                sourceSize: Qt.size(48, 48)
-                asynchronous: true
-                smooth: true
-                mipmap: true
-            }
             Text {
-                anchors.centerIn: appIcon
-                opacity: row.contentOpacity
-                visible: !appIcon.visible
-                text: row.kind === "calc" ? "=" : row.kind === "setting" ? "\uE713" : "↗"
-                font.family: row.kind === "setting" ? "Segoe Fluent Icons" : Qt.application.font.family
-                color: tab.text.accent
-                font.pixelSize: 16
+                visible: row.sectionStart
+                width: parent.width
+                height: tab.sectionHeight
+                leftPadding: 14
+                verticalAlignment: Text.AlignVCenter
+                text: row.recent ? qsTr("Recentes") : qsTr("Abertas")
+                color: tab.text.secondary
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                x: 48
-                width: parent.width - x - detailText.implicitWidth - (forgetButton.visible ? forgetButton.width + 6 : 0) - 28
-                text: row.name
-                opacity: row.contentOpacity
-                color: tab.text.primary
-                font.pixelSize: 14
-                font.weight: row.kind === "calc" ? Font.DemiBold : Font.Normal
-                elide: Text.ElideRight
-            }
-            Text {
-                id: detailText
-                opacity: row.contentOpacity
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: forgetButton.visible ? forgetButton.left : parent.right
-                anchors.rightMargin: forgetButton.visible ? 6 : 14
-                // Sem texto, o título da seção já diz se é aberta ou recente.
-                text: row.kind === "calc" ? qsTr("Enter copia")
-                    : tab.sections > 0 ? row.detail
-                    : row.kind === "window" ? qsTr("Aberta · %1").arg(row.detail)
-                    : row.recent ? qsTr("Recente · %1").arg(row.detail) : row.detail
-                color: tab.text.secondary
-                font.pixelSize: 12
-            }
-            MouseArea {
-                id: rowArea
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPositionChanged: mouse => tab.hoverSelect(row.index, rowArea.mapToGlobal(mouse.x, mouse.y))
-                onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton) {
-                        const p = rowArea.mapToGlobal(mouse.x, mouse.y)
-                        contextMenu.openFor(row.index, p.x, p.y)
-                    } else {
-                        tab.run(row.index)
-                    }
-                }
-            }
-            // Recente com o mouse em cima: × tira da lista.
+
             Rectangle {
-                id: forgetButton
-                visible: row.recent && row.hovered
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                width: 22
-                height: 22
-                radius: 11
-                color: forgetArea.containsMouse ? Qt.alpha(tab.text.primary, 0.14) : "transparent"
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: tab.rowHeight
+                radius: 12
+                color: row.index === tab.selected ? Qt.alpha(tab.text.accent, 0.16) : "transparent"
+
+                Image {
+                    id: appIcon
+                    opacity: row.contentOpacity
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 14
+                    width: 22
+                    height: 22
+                    visible: row.kind === "app" || row.kind === "file" || row.kind === "window"
+                    source: row.icon
+                    sourceSize: Qt.size(48, 48)
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true
+                }
                 Text {
-                    anchors.centerIn: parent
-                    text: "\u2715"
-                    color: forgetArea.containsMouse ? tab.text.primary : tab.text.secondary
-                    font.pixelSize: 10
+                    anchors.centerIn: appIcon
+                    opacity: row.contentOpacity
+                    visible: !appIcon.visible
+                    text: row.kind === "calc" ? "=" : row.kind === "setting" ? "\uE713" : "↗"
+                    font.family: row.kind === "setting" ? "Segoe Fluent Icons" : Qt.application.font.family
+                    color: tab.text.accent
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 48
+                    width: parent.width - x - detailText.implicitWidth - (forgetButton.visible ? forgetButton.width + 6 : 0) - 28
+                    text: row.name
+                    opacity: row.contentOpacity
+                    color: tab.text.primary
+                    font.pixelSize: 14
+                    font.weight: row.kind === "calc" ? Font.DemiBold : Font.Normal
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: detailText
+                    opacity: row.contentOpacity
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: forgetButton.visible ? forgetButton.left : parent.right
+                    anchors.rightMargin: forgetButton.visible ? 6 : 14
+                    // Sem texto, o título da seção já diz se é aberta ou recente.
+                    text: row.kind === "calc" ? qsTr("Enter copia")
+                        : tab.sections > 0 ? row.detail
+                        : row.kind === "window" ? qsTr("Aberta · %1").arg(row.detail)
+                        : row.recent ? qsTr("Recente · %1").arg(row.detail) : row.detail
+                    color: tab.text.secondary
+                    font.pixelSize: 12
                 }
                 MouseArea {
-                    id: forgetArea
+                    id: rowArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: tab.forget(row.index)
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onPositionChanged: mouse => tab.hoverSelect(row.index, rowArea.mapToGlobal(mouse.x, mouse.y))
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            const p = rowArea.mapToGlobal(mouse.x, mouse.y)
+                            contextMenu.openFor(row.index, p.x, p.y)
+                        } else {
+                            tab.run(row.index)
+                        }
+                    }
+                }
+                // Recente com o mouse em cima: × tira da lista.
+                Rectangle {
+                    id: forgetButton
+                    visible: row.recent && row.hovered
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: forgetArea.containsMouse ? Qt.alpha(tab.text.primary, 0.14) : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u2715"
+                        color: forgetArea.containsMouse ? tab.text.primary : tab.text.secondary
+                        font.pixelSize: 10
+                    }
+                    MouseArea {
+                        id: forgetArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: tab.forget(row.index)
+                    }
                 }
             }
         }
