@@ -3,6 +3,7 @@
 #include "config/config.h"
 #include "windows/appwindows.h"
 #include "windows/docks.h"
+#include "windows/windowlist.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -266,7 +267,17 @@ void Pins::open(const QVariantMap &entry)
         p.startDetached();
         return;
     }
-    launch::openLater(target);
+    if (type != u"app") {
+        launch::openLater(target);
+        return;
+    }
+    // App já aberto: vai para a janela dele, como a barra do Windows. Fora do
+    // clique do QML (o atalho é lido por COM).
+    QTimer::singleShot(0, this, [target] {
+        const appwin::AppIdentity id = appwin::appIdentity(target);
+        if (!WindowList::focusApp(id.aumid, id.exe))
+            launch::openLater(target);
+    });
 }
 
 void Pins::remove(int index)

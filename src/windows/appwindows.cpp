@@ -15,6 +15,7 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <propsys.h>
+#include <appmodel.h>
 
 namespace {
 
@@ -249,14 +250,16 @@ QHash<QString, QImage> g_iconCache;
 
 namespace appwin {
 
-QString exePath(HWND hwnd)
+namespace {
+
+// Processo do app da janela: no quadro de app da Store (ApplicationFrameHost),
+// o da CoreWindow filha, de outro processo.
+DWORD appProcess(HWND hwnd, QString *path)
 {
     const DWORD pid = processOf(hwnd);
-    QString path = imagePath(pid);
-    if (!path.endsWith(QLatin1StringView("ApplicationFrameHost.exe"), Qt::CaseInsensitive))
-        return path;
-
-    // Quadro de app da Store: o app real é a CoreWindow filha, de outro processo.
+    *path = imagePath(pid);
+    if (!path->endsWith(QLatin1StringView("ApplicationFrameHost.exe"), Qt::CaseInsensitive))
+        return pid;
     struct Find { DWORD frame; DWORD found; } f{pid, 0};
     EnumChildWindows(hwnd, [](HWND child, LPARAM lp) -> BOOL {
         auto *f = reinterpret_cast<Find *>(lp);
@@ -267,7 +270,35 @@ QString exePath(HWND hwnd)
         }
         return TRUE;
     }, reinterpret_cast<LPARAM>(&f));
-    return f.found ? imagePath(f.found) : path;
+    if (!f.found)
+        return pid;
+    *path = imagePath(f.found);
+    return f.found;
+}
+
+// AUMID do pacote do processo (app MSIX, como o Dia ou o Claude): o que a barra
+// do Windows usa quando a janela não declara um.
+QString packageAumid(DWORD pid)
+{
+    HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!p)
+        return {};
+    wchar_t buf[APPLICATION_USER_MODEL_ID_MAX_LENGTH];
+    UINT32 len = UINT32(std::size(buf));
+    QString id;
+    if (GetApplicationUserModelId(p, &len, buf) == ERROR_SUCCESS && len > 1)
+        id = QString::fromWCharArray(buf, int(len - 1));
+    CloseHandle(p);
+    return id;
+}
+
+} // namespace
+
+QString exePath(HWND hwnd)
+{
+    QString path;
+    appProcess(hwnd, &path);
+    return path;
 }
 
 QString friendlyName(const QString &exe)
@@ -307,6 +338,10 @@ QString appUserModelId(HWND hwnd)
             id = QString::fromWCharArray(pv.pwszVal);
         PropVariantClear(&pv);
         store->Release();
+    }
+    if (id.isEmpty()) {
+        QString path;
+        id = packageAumid(appProcess(hwnd, &path));
     }
     return id;
 }
@@ -348,8 +383,10 @@ QImage icon(HWND hwnd, int size)
             img = QImage::fromHICON(reinterpret_cast<HICON>(h));
     }
 
-    QMutexLocker lock(&g_cacheLock);
-    g_iconCache.insert(key, img);
+    if (!img.isNull()) {
+        QMutexLocker lock(&g_cacheLock);
+        g_iconCache.insert(key, img);
+    }
     return img;
 }
 
@@ -369,8 +406,11 @@ QImage appsFolderIcon(const QString &parsingName, int size)
         img = fromShellItem(item, size);
         item->Release();
     }
-    QMutexLocker lock(&g_cacheLock);
-    g_iconCache.insert(key, img);
+    // Vazio não fica no cache: no login o shell ainda não conhece todos os apps.
+    if (!img.isNull()) {
+        QMutexLocker lock(&g_cacheLock);
+        g_iconCache.insert(key, img);
+    }
     return img;
 }
 
@@ -401,6 +441,82 @@ QImage fileIcon(const QString &path, int size)
         item->Release();
     }
     return img;
+}
+
+namespace {
+
+// System.AppUserModel.ID do item do shell (o atalho declara o dele; um item de
+// shell:AppsFolder é o próprio app).
+QString itemAumid(IShellItem *item)
+{
+    QString id;
+    IShellItem2 *item2 = nullptr;
+    if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&item2)))) {
+        PWSTR value = nullptr;
+        if (SUCCEEDED(item2->GetString(kAppUserModelId, &value)) && value) {
+            id = QString::fromWCharArray(value);
+            CoTaskMemFree(value);
+        }
+        item2->Release();
+    }
+    return id;
+}
+
+} // namespace
+
+AppIdentity appIdentity(const QString &target)
+{
+    AppIdentity out;
+    const QString native = QDir::toNativeSeparators(target);
+    static const QString appsFolder = QStringLiteral("shell:AppsFolder\\");
+    if (native.startsWith(appsFolder, Qt::CaseInsensitive)) {
+        out.aumid = native.mid(appsFolder.size());
+        return out;
+    }
+    const QString suffix = QFileInfo(native).suffix().toLower();
+    if (suffix == u"exe") {
+        out.exe = native;
+        out.aumid = aliasAumid(native);
+        return out;
+    }
+    if (suffix != u"lnk")
+        return out;
+    IShellItem *file = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(reinterpret_cast<LPCWSTR>(native.utf16()), nullptr,
+                                              IID_PPV_ARGS(&file)))) {
+        out.aumid = itemAumid(file);
+        file->Release();
+    }
+    IShellLinkW *link = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))))
+        return out;
+    IPersistFile *persist = nullptr;
+    if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&persist)))) {
+        if (SUCCEEDED(persist->Load(reinterpret_cast<LPCOLESTR>(native.utf16()), STGM_READ))) {
+            wchar_t path[MAX_PATH * 2] = {};
+            if (SUCCEEDED(link->GetPath(path, MAX_PATH * 2, nullptr, 0)) && path[0]) {
+                const QString exe = QString::fromWCharArray(path);
+                if (QFileInfo(exe).suffix().compare(u"exe", Qt::CaseInsensitive) == 0) {
+                    out.exe = exe;
+                    if (out.aumid.isEmpty())
+                        out.aumid = aliasAumid(exe);
+                }
+            }
+            // Sem caminho: atalho para um app da Store (item de shell:AppsFolder).
+            PIDLIST_ABSOLUTE pidl = nullptr;
+            if (out.aumid.isEmpty() && out.exe.isEmpty() && SUCCEEDED(link->GetIDList(&pidl)) && pidl) {
+                IShellItem *item = nullptr;
+                if (SUCCEEDED(SHCreateItemFromIDList(pidl, IID_PPV_ARGS(&item)))) {
+                    out.aumid = itemAumid(item);
+                    item->Release();
+                }
+                CoTaskMemFree(pidl);
+            }
+        }
+        persist->Release();
+    }
+    link->Release();
+    return out;
 }
 
 } // namespace appwin

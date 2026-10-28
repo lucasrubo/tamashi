@@ -8,6 +8,8 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QVersionNumber>
 #include <QTimer>
 
 #include <algorithm>
@@ -109,7 +111,38 @@ WindowList::WindowList(QObject *parent, bool global)
 namespace {
 QString normalizedPath(const QString &path)
 {
-    return QDir::cleanPath(QDir::fromNativeSeparators(path)).toLower();
+    QString out = QDir::cleanPath(QDir::fromNativeSeparators(path)).toLower();
+    // App MSIX: a pasta do pacote leva a versão (windowsapps/dia_1.3.1.2_x64__pub/),
+    // que muda a cada atualização. Sem ela, o fixado continua casando com o app.
+    static const QRegularExpression package(QStringLiteral("/windowsapps/([^/_]+)_[^/]*__([^/]+)/"));
+    out.replace(package, QStringLiteral("/windowsapps/\\1__\\2/"));
+    // App do Squirrel (Discord, Slack...): app-1.0.9265/ vira app-1.0.9266/ ao atualizar.
+    static const QRegularExpression squirrel(QStringLiteral("/app-[0-9][0-9.]*/"));
+    out.replace(squirrel, QStringLiteral("/app-*/"));
+    return out;
+}
+
+// Exe de um fixado que sumiu porque o app atualizou para outra pasta de versão
+// (Squirrel: ...\Discord\app-1.0.9265\Discord.exe): o mesmo exe na pasta app-* mais nova.
+QString currentExe(const QString &exe)
+{
+    if (exe.isEmpty() || QFileInfo::exists(exe))
+        return exe;
+    static const QRegularExpression squirrel(QStringLiteral("^(.*)/app-[0-9][0-9.]*/(.*)$"));
+    const QRegularExpressionMatch m = squirrel.match(QDir::fromNativeSeparators(exe));
+    if (!m.hasMatch())
+        return exe;
+    const QDir root(m.captured(1));
+    QStringList versions = root.entryList({QStringLiteral("app-*")}, QDir::Dirs | QDir::NoDotAndDotDot);
+    std::sort(versions.begin(), versions.end(), [](const QString &a, const QString &b) {
+        return QVersionNumber::fromString(a.mid(4)) > QVersionNumber::fromString(b.mid(4));
+    });
+    for (const QString &v : std::as_const(versions)) {
+        const QString candidate = root.filePath(v + u'/' + m.captured(2));
+        if (QFileInfo::exists(candidate))
+            return QDir::toNativeSeparators(candidate);
+    }
+    return exe;
 }
 } // namespace
 
@@ -193,6 +226,24 @@ void WindowList::rebuildRows()
     QList<bool> used(m_items.size(), false);
     for (int i = 0; i < m_items.size(); ++i)
         used[i] = !shown(m_items[i].hwnd);
+    // Fixado só pelo exe (versões antigas, ou app MSIX antes do AUMID do pacote):
+    // a janela aberta dá o AUMID, que abre o app pelo pacote e sobrevive às
+    // atualizações (o exe do MSIX muda de pasta a cada versão).
+    bool upgraded = false;
+    for (Pin &pin : m_pins) {
+        if (!pin.aumid.isEmpty())
+            continue;
+        for (const Entry &e : std::as_const(m_items)) {
+            const QString aumid = m_aumids.value(e.hwnd);
+            if (!aumid.isEmpty() && matches(pin, e.hwnd)) {
+                pin.aumid = aumid;
+                upgraded = true;
+                break;
+            }
+        }
+    }
+    if (upgraded)
+        savePins();
     for (int p = 0; p < m_pins.size(); ++p) {
         bool any = false;
         for (int i = 0; i < m_items.size(); ++i) {
@@ -382,7 +433,7 @@ void WindowList::activateRow(int row)
     }
     // Já numa janela do app: a seguinte dele. Senão, a que representa o
     // bloco (a que esteve em foco por último).
-    const HWND fg = GetForegroundWindow();
+    const HWND fg = appForeground();
     int next = m_rows[row].entry;
     for (int i = 0; i < members.size(); ++i) {
         if (m_items[members[i]].hwnd == fg) {
@@ -497,8 +548,12 @@ void WindowList::launchPin(int pinIndex)
     if (pinIndex < 0 || pinIndex >= m_pins.size())
         return;
     const Pin &p = m_pins[pinIndex];
+    // Aberto em outra tela ou em outra dock: vai para a janela, como a barra do
+    // Windows, em vez de abrir outra cópia.
+    if (focusApp(p.aumid, p.exe))
+        return;
     noteLaunch(p.aumid, p.exe);
-    launch::openLater(p.aumid.isEmpty() ? QDir::toNativeSeparators(p.exe)
+    launch::openLater(p.aumid.isEmpty() ? QDir::toNativeSeparators(currentExe(p.exe))
                                         : QStringLiteral("shell:AppsFolder\\") + p.aumid);
 }
 
@@ -776,7 +831,7 @@ QVariant WindowList::data(const QModelIndex &index, int role) const
         case IconRole: {
             const bool aumid = !p.aumid.isEmpty();
             return QStringLiteral("image://appicon/%1/%2").arg(aumid ? QStringLiteral("app") : QStringLiteral("file"),
-                QString::fromLatin1((aumid ? p.aumid : p.exe).toUtf8()
+                QString::fromLatin1((aumid ? p.aumid : currentExe(p.exe)).toUtf8()
                     .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)));
         }
         case ActiveRole:
@@ -811,11 +866,62 @@ void WindowList::activate(quintptr id)
     const HWND hwnd = reinterpret_cast<HWND>(id);
     if (!IsWindow(hwnd))
         return;
-    if (hwnd == GetForegroundWindow() && !IsIconic(hwnd)) {
+    if (hwnd == appForeground() && !IsIconic(hwnd)) {
         ShowWindow(hwnd, SW_MINIMIZE);
         return;
     }
     bringToFront(hwnd);
+}
+
+HWND WindowList::appForeground()
+{
+    // O clique na dock tira o foco do app: no meio do clique não há janela em foco
+    // (GetForegroundWindow devolve 0) ou o foco está no Tamashi. Vale então o último
+    // app que teve o foco (o gancho não vê o próprio processo), como a barra do
+    // Windows faz para saber se o clique minimiza.
+    const HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg)
+        GetWindowThreadProcessId(fg, &pid);
+    if (fg && pid != GetCurrentProcessId())
+        return fg;
+    return s_recent.isEmpty() ? nullptr : s_recent.first();
+}
+
+bool WindowList::focusApp(const QString &aumid, const QString &exe)
+{
+    if (aumid.isEmpty() && exe.isEmpty())
+        return false;
+    // Da frente para trás (a ordem do EnumWindows).
+    struct Find { QList<HWND> handles; } f;
+    EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
+        if (appwin::isAppWindow(hwnd))
+            reinterpret_cast<Find *>(lp)->handles.append(hwnd);
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&f));
+    const QString wantExe = normalizedPath(exe);
+    QList<HWND> mine;
+    for (HWND hwnd : std::as_const(f.handles)) {
+        const QString id = appwin::appUserModelId(hwnd);
+        if (!aumid.isEmpty() && id.compare(aumid, Qt::CaseInsensitive) == 0)
+            mine.append(hwnd);
+        else if (!wantExe.isEmpty() && normalizedPath(appwin::exePath(hwnd)) == wantExe)
+            mine.append(hwnd);
+    }
+    if (mine.isEmpty())
+        return false;
+    const HWND fg = appForeground();
+    const qsizetype at = mine.indexOf(fg);
+    if (at < 0) {
+        bringToFront(mine.first());
+    } else if (mine.size() == 1) {
+        if (!IsIconic(fg))
+            ShowWindow(fg, SW_MINIMIZE);
+    } else {
+        // A da frente é a primeira: a seguinte é a de trás dela.
+        bringToFront(mine[(at + 1) % mine.size()]);
+    }
+    return true;
 }
 
 void WindowList::bringToFront(HWND hwnd)

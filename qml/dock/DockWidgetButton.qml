@@ -75,12 +75,12 @@ Item {
             font.features: { "tnum": 1 }
         }
         // Atalho: o ícone do app.
-        Image {
+        AppIcon {
             anchors.centerIn: parent
             visible: button.shortcut !== null
             width: Math.round(disc.width * 0.62)
             height: width
-            source: button.shortcut ? button.shortcut.icon : ""
+            icon: button.shortcut ? button.shortcut.icon : ""
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(width * Screen.devicePixelRatio))
             asynchronous: true
             smooth: true

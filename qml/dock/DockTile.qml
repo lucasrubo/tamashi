@@ -93,11 +93,11 @@ Item {
     }
 
     // Menor que a bolha, com folga em volta, como na Pesquisa.
-    Image {
+    AppIcon {
         anchors.centerIn: parent
         width: Math.round(tile.dock.iconSize * 0.66)
         height: width
-        source: tile.icon
+        icon: tile.icon
         // Fonte grande (o dobro dos px físicos, no mínimo 96) e uma redução só,
         // com mipmap: ícone pequeno esticado sai borrado.
         readonly property int px: Math.max(96, Math.round(tile.dock.iconSize * Screen.devicePixelRatio * 2))

@@ -55,6 +55,13 @@ public:
     Q_INVOKABLE void activate(quintptr hwnd);
     // Restaura e traz para frente (sem o minimizar de activate).
     static void bringToFront(HWND hwnd);
+    // Atalho fixado (widget da dock, bolha da ilha), como na barra do Windows: se o
+    // app (pelo AUMID, senão pelo exe) tem janela aberta, vai para ela (já em foco:
+    // a seguinte do app; a única: minimiza) e devolve true. false = abrir o app.
+    static bool focusApp(const QString &aumid, const QString &exe);
+    // Janela em foco para o clique da dock: sem janela em foco (no meio do clique) ou
+    // com o foco no Tamashi, o último app que teve o foco.
+    static HWND appForeground();
 
     // Janelas abertas agora, para a Pesquisa (vazio se a lista ainda não
     // foi criada).

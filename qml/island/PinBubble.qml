@@ -47,7 +47,7 @@ IslandBubble {
     }
 
     // Ícone do item (app, pasta, arquivo, script em arquivo).
-    Image {
+    AppIcon {
         anchors.centerIn: parent
         visible: pin.type !== "widget" && pin.isPath
         // Respiro dentro do disco: o ícone não encosta na borda.
@@ -56,7 +56,7 @@ IslandBubble {
         // No tamanho dos pixels da tela: o Windows escolhe a versão certa do
         // ícone (reduzir um de 32 com mipmap borrava).
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
-        source: visible ? Pins.iconUrl(pin.target) : ""
+        icon: visible ? Pins.iconUrl(pin.target) : ""
         smooth: true
     }
     // Comando sem arquivo: o prompt.

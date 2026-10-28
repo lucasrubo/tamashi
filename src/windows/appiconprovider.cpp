@@ -10,8 +10,10 @@ AppIconProvider::AppIconProvider()
 {
 }
 
-QImage AppIconProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+QImage AppIconProvider::requestImage(const QString &request, QSize *size, const QSize &requestedSize)
 {
+    // O "?r=" do AppIcon.qml só faz o Qt pedir de novo um ícone que veio vazio.
+    const QString id = request.section(u'?', 0, 0);
     const int px = requestedSize.isValid() ? qMax(requestedSize.width(), requestedSize.height()) : 64;
     // Bem pequeno, o Windows devolve a versão de bloco do app (com fundo
     // quadrado): pede pelo menos 32 e reduz aqui, com filtro de qualidade.

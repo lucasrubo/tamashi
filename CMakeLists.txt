@@ -41,9 +41,13 @@ set_source_files_properties(qml/common/Panels.qml PROPERTIES QT_QML_SINGLETON_TY
 # Registro dos widgets: singleton em QML (Organizar widgets, ilha, menu).
 set_source_files_properties(qml/common/WidgetRegistry.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
+# NO_IMPORT_SCAN: o qmlimportscanner varre a pasta do projeto inteira (inclusive
+# .claude/worktrees) e travava o configure; com o Qt compartilhado o scan não
+# serve para nada (o windeployqt acha os imports pelo --qmldir).
 qt_add_qml_module(tamashi
     URI Tamashi
     VERSION 1.0
+    NO_IMPORT_SCAN
     QML_FILES
         qml/Main.qml
         qml/island/AlertBubble.qml
@@ -101,6 +105,7 @@ qt_add_qml_module(tamashi
         qml/config/Stepper.qml
         qml/config/SystemSettings.qml
         qml/config/Toggle.qml
+        qml/common/AppIcon.qml
         qml/common/IconTip.qml
         qml/common/WindowFrame.qml
         qml/common/PanelContent.qml
