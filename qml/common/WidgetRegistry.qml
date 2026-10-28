@@ -14,7 +14,8 @@ QtObject {
     // kind: "fixed" (sempre na ilha), "tab" (aba da ilha), "tabpanel" (aba
     // que também vai para a borda), "panel" (botão da ilha que vai para a
     // borda ou dock), "bubble" (bolha à esquerda). keep: muda de lugar mas
-    // não desliga (a Config: sem ela não haveria como voltar).
+    // não desliga (a Config: sem ela não haveria como voltar). optIn: nasce
+    // desligado; liga com widgets.on (ou morando na borda ou numa dock).
     readonly property var widgets: [
         { id: "claude", name: "Claude", glyph: "", kind: "fixed" },
         { id: "config", name: "Config", glyph: "", kind: "panel", keep: true },
@@ -28,6 +29,7 @@ QtObject {
         { id: "calendar", name: qsTr("Calendário"), glyph: "", kind: "panel" },
         { id: "power", name: qsTr("Energia"), glyph: "", kind: "panel" },
         { id: "controls", name: qsTr("Controles"), glyph: "", kind: "panel" },
+        { id: "presets", name: qsTr("Presets"), glyph: "", kind: "panel", optIn: true },
         { id: "cpu", name: "CPU", glyph: "", kind: "bubble" },
         { id: "ram", name: qsTr("Memória"), glyph: "", kind: "bubble" },
         { id: "battery", name: qsTr("Bateria"), glyph: "", kind: "bubble" }
@@ -66,7 +68,12 @@ QtObject {
     readonly property var shell: Config.shell
     readonly property string islandPosition: (shell.island || {}).position || (shell.island || {}).edge || "top"
     readonly property var tabs: nameList(shell.tabs)
-    readonly property var offList: nameList((shell.widgets || {}).off)
+    // Desligados: os de widgets.off e os optIn que não foram ligados.
+    readonly property var rawOffList: nameList((shell.widgets || {}).off)
+    readonly property var onList: nameList((shell.widgets || {}).on)
+    readonly property var offList: rawOffList.concat(widgets
+        .filter(w => w.optIn && onList.indexOf(w.id) < 0 && rawOffList.indexOf(w.id) < 0 && spotOf(w.id) === "" && dockOf(w.id) === "")
+        .map(w => w.id))
     readonly property bool notifyOn: (shell.notifications || {}).enabled !== false
     readonly property var bubbleList: Array.from(((shell.island || {}).bubbles || {}).left || [])
     readonly property var panelScreens: (shell.widgets || {}).screens || {}
@@ -193,8 +200,8 @@ QtObject {
             Config.setValue("shell", "widgets.beside", beside.filter(p => p !== id))
         if (dockOf(id) !== "")
             Docks.placeWidget(id, "", -1)
-        if (offList.indexOf(id) >= 0)
-            Config.setValue("shell", "widgets.off", offList.filter(p => p !== id))
+        if (rawOffList.indexOf(id) >= 0)
+            Config.setValue("shell", "widgets.off", rawOffList.filter(p => p !== id))
         if (id === "notifications" && !notifyOn)
             Config.setValue("shell", "notifications.enabled", true)
     }
@@ -218,6 +225,8 @@ QtObject {
             where = "island"
         const w = get(id)
         detach(id)
+        if (w.optIn && onList.indexOf(id) < 0)
+            Config.setValue("shell", "widgets.on", onList.concat([id]))
         if (where === "island") {
             ensureNative(id)
         } else if (where === "edge") {
@@ -258,8 +267,10 @@ QtObject {
                 Pins.remove(i)
         } else if (id === "notifications")
             Config.setValue("shell", "notifications.enabled", false)
+        else if (w.optIn)
+            Config.setValue("shell", "widgets.on", onList.filter(p => p !== id))
         else
-            Config.setValue("shell", "widgets.off", offList.filter(p => p !== id).concat([id]))
+            Config.setValue("shell", "widgets.off", rawOffList.filter(p => p !== id).concat([id]))
         console.info("organizar:", id, "-> desligado")
         return true
     }

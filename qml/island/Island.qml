@@ -196,7 +196,8 @@ Item {
     readonly property real tabsTop: 30 + 8 + (claudeOn ? 30 + 6 : 0)
     // Altura da faixa toda (vertical), para a ilha não cortar os botões.
     readonly property real railHeight: tabsTop + tabBar.implicitHeight + 8
-        + (trayPill.visible ? 36 : 0) + (notifyOn ? 36 : 0) + (Media.available ? 36 : 0) + 12 + 3 * cornerSize + 2 * 6
+        + (trayPill.visible ? 36 : 0) + (notifyOn ? 36 : 0) + (Media.available ? 36 : 0) + (isDocked("presets") ? 0 : 36)
+        + 12 + 3 * cornerSize + 2 * 6
         + (mascotOn ? soulHeight + 6 : 0)
 
     // Margem dos dois lados (horizontal): a hora e o botão de energia.
@@ -221,7 +222,7 @@ Item {
     // à esquerda e mídia, sino e bandeja à direita.
     readonly property real topRightWidth: {
         const n = (Tray.count > 0 && !isDocked("tray") ? 1 : 0) + (notifyOn && !isDocked("notifications") ? 1 : 0)
-                + (Media.available && !isDocked("media") ? 1 : 0)
+                + (Media.available && !isDocked("media") ? 1 : 0) + (isDocked("presets") ? 0 : 1)
         return n > 0 ? n * 36 - 6 : 0
     }
     readonly property real minContentWidth: Math.max(120,
@@ -966,7 +967,8 @@ Item {
                            : island.currentName === "Energia" ? powerTab
                            : island.currentName === "Notificações" ? notificationsTab
                            : island.currentName === "Claude" ? claudeTab
-                           : island.currentName === "Mídia" ? mediaTab : placeholder
+                           : island.currentName === "Mídia" ? mediaTab
+                           : island.currentName === "Presets" ? presetsTab : placeholder
         }
     }
 
@@ -1021,6 +1023,15 @@ Item {
         SearchTab {
             tokens: island.tokens
             layoutWidth: island.layoutWidth
+            onDone: island.closeFromContent()
+        }
+    }
+
+    Component {
+        id: presetsTab
+        PresetsTab {
+            tokens: island.tokens
+            layoutWidth: 260
             onDone: island.closeFromContent()
         }
     }
@@ -1323,6 +1334,21 @@ Item {
             smooth: true
             mipmap: true
         }
+    }
+
+    // Presets: à esquerda da mídia (nas laterais, embaixo dela); só quando
+    // ligado (nasce desligado, WidgetRegistry.optIn).
+    PanelButton {
+        id: presetsPill
+        readonly property Item before: mediaPill.visible ? mediaPill : bellPill.visible ? bellPill : trayPill.visible ? trayPill : null
+        island: island
+        panel: "Presets"
+        dockId: "presets"
+        glyph: ""
+        tip: Presets.dirty ? qsTr("Presets · alterado") : qsTr("Presets")
+        x: island.vertical ? island.railX(width)
+         : (before ? before.x - width - 6 : island.width - island.insetRight - 18 - width)
+        y: island.vertical ? (before ? before.y + before.height + 6 : trayPill.y) : trayPill.y
     }
 
     // Bandeja numa bola só: até 4 ícones empilhados dentro (1 no meio, 2

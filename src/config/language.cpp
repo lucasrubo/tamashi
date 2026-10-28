@@ -37,6 +37,7 @@ namespace {
     QT_TRANSLATE_NOOP("Names", "Bandeja"),
     QT_TRANSLATE_NOOP("Names", "Energia"),
     QT_TRANSLATE_NOOP("Names", "Mídia"),
+    QT_TRANSLATE_NOOP("Names", "Presets"),
 };
 
 } // namespace

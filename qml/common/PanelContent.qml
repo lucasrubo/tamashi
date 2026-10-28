@@ -32,7 +32,8 @@ Loader {
              : name === "power" ? powerPanel
              : name === "controls" ? controlsPanel
              : name === "notes" ? notesPanel
-             : name === "desktops" ? desktopsPanel : null
+             : name === "desktops" ? desktopsPanel
+             : name === "presets" ? presetsPanel : null
     }
 
     property Component mediaPanel: Component { MediaCard { tokens: content.tokens; implicitWidth: 380; color: "transparent" } }
@@ -55,5 +56,6 @@ Loader {
         }
     }
     property Component desktopsPanel: Component { DesktopsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.done() } }
+    property Component presetsPanel: Component { PresetsTab { tokens: content.tokens; layoutWidth: 260; onDone: content.done() } }
     property Component controlsPanel: Component { ControlsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.done() } }
 }

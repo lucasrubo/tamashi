@@ -73,6 +73,7 @@ qt_add_qml_module(tamashi
         qml/tabs/NotesTab.qml
         qml/tabs/NotificationsTab.qml
         qml/tabs/PowerTab.qml
+        qml/tabs/PresetsTab.qml
         qml/tabs/SearchTab.qml
         qml/tabs/TrayTab.qml
         qml/tabs/UsageRings.qml

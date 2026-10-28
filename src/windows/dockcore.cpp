@@ -18,11 +18,11 @@ const QStringList kStyles{"frame", "dark", "light", "glass"};
 const QStringList kShapes{"pill", "full"};
 // painéis aceitos numa dock (nunca claude nem apps)
 const QStringList kWidgets{"media", "notifications", "tray", "calendar", "power", "controls",
-                           "notes", "desktops", "cpu", "ram", "battery", "search", "config"};
+                           "notes", "desktops", "cpu", "ram", "battery", "search", "config", "presets"};
 // painéis que aparecem num lugar da borda (os outros ids em widgets.corners, como as
 // abas apps e search ou as bolhas, a borda ignora: não ocupam lugar nenhum)
 const QStringList kEdgePanels{"media", "claude", "notifications", "tray", "calendar", "power",
-                              "controls", "notes", "desktops", "config"};
+                              "controls", "notes", "desktops", "config", "presets"};
 // anotação de lançamento vale 30 s
 constexpr qint64 kLaunchWindowMs = 30000;
 
