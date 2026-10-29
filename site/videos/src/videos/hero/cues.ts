@@ -64,13 +64,13 @@ export const CUES = {
 // Ordem das cores de destaque em theme.ts (ACCENTS): branco, vermelho, azul, roxo, verde.
 export const ACCENT_PICKS = [1, 3, 2] as const;
 
-/** O que a Tama fala em cada cena, de quando a cena começa até a seguinte. */
-export const SPEECH: readonly { from: number; to: number; text: string }[] = [
-  { from: b(3, 1), to: b(5, 1), text: 'Aperte Win e digite: apps, contas e a web.' },
-  { from: b(5, 1), to: b(7, 1), text: 'Seus apps fixados. Arraste para reordenar.' },
-  { from: b(7, 1), to: b(9, 1) - 0.25, text: 'Som, Bluetooth e Wi-Fi sem abrir as Configurações.' },
-  { from: b(10, 1), to: b(12, 1), text: 'O Claude pede permissão aqui. Você responde num clique.' },
-  { from: b(12, 1), to: b(14, 1), text: 'Personalize do seu jeito!' },
+/** Quando a Tama fala em cada cena, de quando a cena começa até a seguinte (os textos em copy.ts). */
+export const SPEECH: readonly { from: number; to: number }[] = [
+  { from: b(3, 1), to: b(5, 1) },
+  { from: b(5, 1), to: b(7, 1) },
+  { from: b(7, 1), to: b(9, 1) - 0.25 },
+  { from: b(10, 1), to: b(12, 1) },
+  { from: b(12, 1), to: b(14, 1) },
   // A cena inteira: a lista que viaja até o canto passa por trás, desfocada pelo véu da fala.
-  { from: b(14, 1), to: b(16, 1), text: 'Clique direito num painel e mande ele para a borda.' },
+  { from: b(14, 1), to: b(16, 1) },
 ];

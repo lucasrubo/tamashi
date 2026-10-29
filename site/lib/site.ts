@@ -80,11 +80,14 @@ export function languageAlternates(path: string): Record<string, string> {
 
 export const OG_IMAGE_ALT = localized({
   pt: 'A Tama ao lado da frase "A barra do Windows virou uma ilha viva.", com a ilha do Tamashi no topo da tela',
-  en: 'Tama next to the line "A barra do Windows virou uma ilha viva." (the Windows taskbar, turned into a living island), with the Tamashi island at the top of the screen',
+  en: 'Tama next to the line "The Windows taskbar, now a living island.", with the Tamashi island at the top of the screen',
 });
 
+// A capa do filme do hero, na língua da página (o filme tem uma versão por língua).
+export const heroPoster = (lang: Lang) => (lang === 'pt' ? '/media/hero.jpg' : `/media/hero-${lang}.jpg`);
+
 export function ogImage(lang: Lang) {
-  return { url: '/media/hero.jpg', width: 1600, height: 900, alt: OG_IMAGE_ALT[lang] };
+  return { url: heroPoster(lang), width: 1600, height: 900, alt: OG_IMAGE_ALT[lang] };
 }
 
 // Metadados que valem para o site inteiro, no idioma da página.
@@ -100,7 +103,7 @@ export function siteMetadata(lang: Lang): Metadata {
     alternates: { canonical: withLang('/', lang), languages: languageAlternates('/') },
     icons: { icon: '/icon.png', apple: '/icon.png' },
     openGraph: { type: 'website', locale: OG_LOCALE[lang], siteName: SITE_NAME, title, description: DESCRIPTION[lang], url: withLang('/', lang), images: [ogImage(lang)] },
-    twitter: { card: 'summary_large_image', title, description: DESCRIPTION[lang], images: ['/media/hero.jpg'] },
+    twitter: { card: 'summary_large_image', title, description: DESCRIPTION[lang], images: [heroPoster(lang)] },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-video-preview': -1 } },
   };
 }

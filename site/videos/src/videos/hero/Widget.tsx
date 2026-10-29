@@ -5,6 +5,7 @@ import { NOTIF, NotifList, notifFrom } from './Island';
 import { accentAt, C, ISLAND_SPRING } from './theme';
 import { bandOf, useLayout, type Layout } from './layout';
 import { text } from './ui';
+import { useCopy } from './copy';
 
 // O widget de borda: clique direito no sino, o menu "Enviar Notificações para" escolhe
 // um canto, e o painel sai da ilha e passa a morar na borda (qml/island/SendMenu.qml, EdgeWidget.qml).
@@ -36,13 +37,14 @@ export function targetCell(click: { x: number; y: number }, L: Layout) {
 
 export function SendMenu({ t, click }: { t: number; click: { x: number; y: number } }) {
   const L = useLayout();
+  const copy = useCopy().send;
   const s = swapIn(t, CUES.menuOpen - 0.18, CUES.sendClick, 0.18, 0.08);
   if (!s.visible) return null;
   const m = menuAt(click, L);
   const hover = t >= CUES.menuHover;
   return (
     <div style={{ position: 'absolute', left: m.x, top: m.y, width: MENU.w, height: MENU.h, scale: String(L.zoom), transformOrigin: '0 0', opacity: s.opacity, filter: s.filter, borderRadius: 12, background: '#0c0c0f', border: '1px solid rgb(236 236 241 / 0.1)', boxShadow: '0 16px 40px -16px rgb(0 0 0 / 0.7)' }}>
-      <div style={{ position: 'absolute', left: 14, top: 8, height: 24, display: 'flex', alignItems: 'center', ...text(11, C.muted, 500) }}>Enviar Notificações para</div>
+      <div style={{ position: 'absolute', left: 14, top: 8, height: 24, display: 'flex', alignItems: 'center', ...text(11, C.muted, 500) }}>{copy.title}</div>
       <div style={{ position: 'absolute', left: 4 + (MENU.w - 8 - 144) / 2, top: 32, width: 144, height: 102, borderRadius: 10, background: 'rgb(236 236 241 / 0.04)', border: '1px solid rgb(236 236 241 / 0.12)', display: 'grid', gridTemplateColumns: `repeat(3, ${MENU.cellW}px)`, gridAutoRows: MENU.cellH, padding: 6, boxSizing: 'border-box', placeContent: 'center' }}>
         {SPOTS.map((spot, i) => {
           const island = spot === 'top';
@@ -55,7 +57,7 @@ export function SendMenu({ t, click }: { t: number; click: { x: number; y: numbe
         })}
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 140, height: 20, display: 'grid', placeItems: 'center', ...text(11, hover ? C.fg : C.muted, 500) }}>
-        {hover ? 'Canto inferior direito' : 'Escolha um lugar da borda'}
+        {hover ? copy.hover : copy.pick}
       </div>
     </div>
   );

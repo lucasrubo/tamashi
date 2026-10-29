@@ -15,6 +15,7 @@ describe('site', () => {
     expect(m.alternates.languages).toEqual({ 'pt-BR': '/recursos', en: '/en/recursos', 'x-default': '/recursos' });
     expect(m.openGraph.locale).toBe('en_US');
     expect(m.title).toBe('Features');
+    expect(m.openGraph.images[0].url).toBe('/media/hero-en.jpg');
   });
   it('sitemap tem uma entrada por página em cada idioma, sem barra sobrando na home', () => {
     const urls = sitemap().map((e) => e.url);

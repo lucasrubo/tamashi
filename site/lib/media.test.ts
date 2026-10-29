@@ -9,6 +9,10 @@ describe('mediaFor', () => {
       webm: '/media/hero.webm', mp4: '/media/hero.mp4', poster: '/media/hero.jpg', alt: MEDIA.hero.alt.pt,
     });
   });
+  it('take com versão por língua → arquivos -en em inglês', () => {
+    expect(mediaFor('hero', 'en')).toMatchObject({ webm: '/media/hero-en.webm', mp4: '/media/hero-en.mp4', poster: '/media/hero-en.jpg' });
+    expect(mediaFor('pesquisa', 'en')).toMatchObject({ webm: '/media/pesquisa.webm' });
+  });
   it('take ainda não gravado → null (página usa a animação)', () => {
     const m = MEDIA as Record<TakeId, { ready: boolean }>;
     m['atalho-alt'].ready = false;

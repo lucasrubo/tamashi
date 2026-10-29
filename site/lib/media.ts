@@ -2,9 +2,10 @@ import type { Lang } from './i18n';
 
 // Manifesto dos takes gravados (site/media-src/takes.json gera os arquivos).
 // ready=false → a página mostra a animação recriada no lugar do vídeo.
+// perLang: o take tem uma versão por língua (o hero, com textos na tela): em inglês, `<id>-en`.
 export const MEDIA = {
   // O hero é o filme de site/videos (Remotion), não mais a montagem de media-src: rodar montage.ts sobrescreve.
-  hero:         { ready: true, alt: { pt: 'A Tama apresenta a ilha do Tamashi: pesquisa, apps, controles, o Claude pedindo permissão, temas de cor e um painel enviado para a borda da tela', en: 'Tama introduces the Tamashi island: search, apps, controls, Claude asking for permission, color themes and a panel sent to the edge of the screen' } },
+  hero:         { ready: true, perLang: true, alt: { pt: 'A Tama apresenta a ilha do Tamashi: pesquisa, apps, controles, o Claude pedindo permissão, temas de cor e um painel enviado para a borda da tela', en: 'Tama introduces the Tamashi island: search, apps, controls, Claude asking for permission, color themes and a panel sent to the edge of the screen' } },
   pesquisa:     { ready: true, alt: { pt: 'Pesquisa da ilha filtrando enquanto se digita, com clique direito para executar como administrador', en: 'Island search filtering as you type, with a right-click to run as administrator' } },
   apps:         { ready: true, alt: { pt: 'Arrastando a Calculadora para outra posição entre os apps da ilha', en: 'Dragging Calculator to another spot among the island apps' } },
   jumplist:     { ready: true, alt: { pt: 'Clique direito num app abre o menu com as ações da janela', en: 'Right-clicking an app opens the menu with the window actions' } },
@@ -30,7 +31,8 @@ export const MEDIA = {
 export type TakeId = keyof typeof MEDIA;
 
 export function mediaFor(id: TakeId, lang: Lang = 'pt') {
-  const m = MEDIA[id];
+  const m: { ready: boolean; perLang?: boolean; alt: Record<Lang, string> } = MEDIA[id];
   if (!m.ready) return null;
-  return { webm: `/media/${id}.webm`, mp4: `/media/${id}.mp4`, poster: `/media/${id}.jpg`, alt: m.alt[lang] };
+  const file = m.perLang && lang !== 'pt' ? `${id}-${lang}` : id;
+  return { webm: `/media/${file}.webm`, mp4: `/media/${file}.mp4`, poster: `/media/${file}.jpg`, alt: m.alt[lang] };
 }

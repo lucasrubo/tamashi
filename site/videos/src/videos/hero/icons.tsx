@@ -26,7 +26,7 @@ export const IconWeb = () => (
 );
 
 /** O asterisco do Claude como em qml/island/ClaudeGlyph.qml: 8 gotas a partir do centro exato. */
-export function ClaudeGlyph({ size, rotate = 0, color = C.claude }: { size: number; rotate?: number; color?: string }) {
+export function ClaudeGlyph({ size, rotate = 0, color = C.claude }: { size: number | string; rotate?: number; color?: string }) {
   const r = 50, b = r * 0.2, cy = -r + b, a = 0.45;
   const petal = `M0 ${-r * 0.08} Q${b * 0.25} ${-r * 0.4} ${b * Math.cos(a)} ${cy + b * Math.sin(a)} A${b} ${b} 0 1 0 ${-b * Math.cos(a)} ${cy + b * Math.sin(a)} Q${-b * 0.25} ${-r * 0.4} 0 ${-r * 0.08}Z`;
   return (

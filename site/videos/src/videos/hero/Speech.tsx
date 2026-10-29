@@ -2,6 +2,7 @@ import { Easing } from 'remotion';
 import { swapIn } from '../../kit/move';
 import { clamp01 } from '../../kit/time';
 import { SPEECH } from './cues';
+import { useCopy } from './copy';
 import { C, FONT } from './theme';
 
 // A fala da Tama: ela é uma alma, então nada de caixa de chat. As palavras flutuam numa
@@ -28,11 +29,13 @@ function Embers({ t, from, to, glow, alpha }: { t: number; from: { x: number; y:
 }
 
 export function Speech({ t, x, y, from, glow, size = 34, maxWidth = 660 }: { t: number; x: number; y: number; from: { x: number; y: number }; glow: string; size?: number; maxWidth?: number }) {
-  const line = SPEECH.find((s) => t >= s.from - 0.3 && t < s.to + 0.3);
-  if (!line) return null;
+  const copy = useCopy();
+  const index = SPEECH.findIndex((s) => t >= s.from - 0.3 && t < s.to + 0.3);
+  if (index < 0) return null;
+  const line = SPEECH[index];
   const box = swapIn(t, line.from - 0.3, line.to, 0.1, 0.3);
   if (!box.visible) return null;
-  const words = line.text.split(' ');
+  const words = copy.speech[index].split(' ');
   const start = line.from + 0.1;
   const breathe = 6 * Math.sin(t * 1.4);
   return (

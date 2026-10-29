@@ -8,6 +8,7 @@ import { AppCalc, AppFolder, AppSnip, ClaudeGlyph, IconWeb } from './icons';
 import { Apps, Config, Controls, PANEL_SIZES } from './Panels';
 import { C, ISLAND_SPRING } from './theme';
 import { bandOf, useLayout } from './layout';
+import { useCopy } from './copy';
 import { Header, HEADER, text } from './ui';
 
 // A ilha do app redesenhada dos prints de 2026-10-21 (videos/ref e os da pessoa): o IslandDemo
@@ -61,17 +62,18 @@ function Layer({ t, from, to, children }: { t: number; from: number; to: number;
 const timer = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 function Search({ t }: { t: number }) {
+  const copy = useCopy().search;
   const typed = 'calc'.slice(0, CUES.typed.filter((at) => t >= at).length);
   const caret = Math.floor(t * 2) % 2 === 0;
   const rows = [
-    { icon: <AppCalc size={20} />, title: 'Calculadora', note: 'App' },
-    { icon: <div style={{ width: 18, height: 18, color: C.muted }}><IconWeb /></div>, title: 'calc', note: 'Pesquisar na web' },
+    { icon: <AppCalc size={20} />, title: copy.app, note: copy.appNote },
+    { icon: <div style={{ width: 18, height: 18, color: C.muted }}><IconWeb /></div>, title: 'calc', note: copy.web },
   ];
   return (
     <>
       <Header tab={3} />
       <div style={{ position: 'absolute', left: 74, right: 74, top: 56, height: 42, borderRadius: 21, background: C.field, border: `1px solid ${C.selected}`, display: 'flex', alignItems: 'center', paddingLeft: 20 }}>
-        <span style={text(15, typed ? C.fg : C.muted, 400)}>{typed || 'Pesquisar apps, fazer uma conta ou buscar na web'}</span>
+        <span style={text(15, typed ? C.fg : C.muted, 400)}>{typed || copy.placeholder}</span>
         {typed && caret ? <span style={{ width: 1.5, height: 18, background: C.fg, marginLeft: 1 }} /> : null}
       </div>
       {rows.map((row, i) => {
@@ -90,16 +92,18 @@ function Search({ t }: { t: number }) {
 }
 
 function Live({ t }: { t: number }) {
+  const copy = useCopy();
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 10 }}>
       <ClaudeGlyph size={15} rotate={(t * 225) % 360} />
-      <span style={{ ...text(13.5, C.fg, 600), flex: 1 }}>Editando Island.qml</span>
+      <span style={{ ...text(13.5, C.fg, 600), flex: 1 }}>{copy.live}</span>
       <span style={text(13.5, C.claude, 600)}>{timer(12 + t - CUES.claudeLive)}</span>
     </div>
   );
 }
 
 function Permission({ t }: { t: number }) {
+  const copy = useCopy().perm;
   const pressed = t >= CUES.permClick && t < CUES.permClick + 0.16;
   const button = (label: string, primary: boolean) => (
     <div style={{ flex: primary ? 1.1 : 1, height: 40, borderRadius: 20, display: 'grid', placeItems: 'center', background: primary ? '#f4f4f6' : C.field, scale: primary && pressed ? '0.96' : undefined, ...text(13.5, primary ? '#0e0e12' : C.fg, 600) }}>{label}</div>
@@ -108,20 +112,21 @@ function Permission({ t }: { t: number }) {
     <div style={{ position: 'absolute', inset: 0, padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <ClaudeGlyph size={16} />
-        <span style={text(14.5, C.fg, 600)}>O Claude Code quer executar</span>
+        <span style={text(14.5, C.fg, 600)}>{copy.title}</span>
         <span style={text(14.5, C.muted, 500)}>tamashi</span>
       </div>
       <div style={{ height: 44, borderRadius: 12, background: C.field, display: 'flex', alignItems: 'center', padding: '0 16px', fontFamily: 'Consolas, monospace', fontSize: 14, color: C.fg, fontWeight: 600 }}>bun run build</div>
-      <div style={{ display: 'flex', gap: 8 }}>{button('Permitir', true)}{button('Sempre permitir', false)}{button('Negar', false)}</div>
+      <div style={{ display: 'flex', gap: 8 }}>{button(copy.allow, true)}{button(copy.always, false)}{button(copy.deny, false)}</div>
     </div>
   );
 }
 
 function Done() {
+  const copy = useCopy();
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', padding: '0 16px', gap: 10 }}>
       <svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill={C.done} /><path d="m4.6 8.2 2.2 2.2 4.6-4.8" fill="none" stroke={C.page} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      <span style={{ ...text(13.5, C.fg, 600), flex: 1 }}>Pronto</span>
+      <span style={{ ...text(13.5, C.fg, 600), flex: 1 }}>{copy.done}</span>
       <span style={text(13.5, C.done, 600)}>{timer(41)}</span>
     </div>
   );
@@ -132,20 +137,21 @@ const Clock = () => <div style={{ position: 'absolute', inset: 0, display: 'grid
 /** O painel de Notificações, como no print: título, "Limpar tudo" e um card. Viaja até a borda (Widget.tsx). */
 export const NOTIF = { w: 468, h: 112 };
 export function NotifList() {
+  const copy = useCopy().notif;
   return (
     <div style={{ width: NOTIF.w, height: NOTIF.h, position: 'relative' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 24 }}>
-        <span style={text(14, C.fg, 600)}>Notificações</span>
-        <span style={text(12.5, C.muted, 500)}>Limpar tudo</span>
+        <span style={text(14, C.fg, 600)}>{copy.title}</span>
+        <span style={text(12.5, C.muted, 500)}>{copy.clear}</span>
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 34, height: 76, borderRadius: 12, background: C.card, padding: '12px 14px 0 44px' }}>
         <div style={{ position: 'absolute', left: 14, top: 13 }}><AppSnip size={20} /></div>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={text(12, C.muted, 500)}>Ferramenta de Captura</span>
-          <span style={text(12, C.muted, 500)}>agora</span>
+          <span style={text(12, C.muted, 500)}>{copy.app}</span>
+          <span style={text(12, C.muted, 500)}>{copy.when}</span>
         </div>
-        <div style={{ ...text(14, C.fg, 600), marginTop: 2 }}>O texto foi copiado para a área de transferência.</div>
-        <div style={{ ...text(12, C.muted, 400), marginTop: 2 }}>Salvo automaticamente na pasta de capturas de tela.</div>
+        <div style={{ ...text(14, C.fg, 600), marginTop: 2 }}>{copy.text}</div>
+        <div style={{ ...text(12, C.muted, 400), marginTop: 2 }}>{copy.detail}</div>
       </div>
     </div>
   );

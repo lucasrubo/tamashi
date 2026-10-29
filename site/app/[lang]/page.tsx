@@ -16,7 +16,7 @@ import { fetchReleases, formatDate } from '@/lib/releases';
 import { JsonLd } from '@/components/JsonLd';
 import { homeStructuredData } from '@/lib/structured';
 import { Faq } from '@/components/Faq';
-import { localized, withLang } from '@/lib/i18n';
+import { localized, withLang, type Lang } from '@/lib/i18n';
 import { getLang } from '@/lib/i18n-server';
 
 export const revalidate = 600;
@@ -28,8 +28,12 @@ const HERO_SCENES = [
   { expanded: true, tab: 'Controles' },
 ];
 
-// O mesmo filme em 4:5 para o celular, onde o 16:9 encolhe demais para ler (site/videos, HeroVertical).
-const HERO_NARROW = { webm: '/media/hero-vertical.webm', mp4: '/media/hero-vertical.mp4', poster: '/media/hero-vertical.jpg' };
+// O mesmo filme em 4:5 para o celular, onde o 16:9 encolhe demais para ler (site/videos, HeroVertical),
+// com os textos na língua da página, como o 16:9 (lib/media, perLang).
+const heroNarrow = (lang: Lang) => {
+  const file = lang === 'pt' ? 'hero-vertical' : `hero-vertical-${lang}`;
+  return { webm: `/media/${file}.webm`, mp4: `/media/${file}.mp4`, poster: `/media/${file}.jpg` };
+};
 
 // Textos da página fora dos capítulos (os capítulos estão em content/home).
 const T = localized({
@@ -84,7 +88,7 @@ export default async function Home() {
             Tama embaixo. O convite fica no menu ("Entrar na lista") e no fim da página. */}
         <div className="relative left-1/2 w-screen -translate-x-1/2">
           <DemoVideo
-            take="hero" priority narrow={HERO_NARROW}
+            take="hero" priority narrow={heroNarrow(lang)}
             className="mx-auto block aspect-[4/5] max-h-[calc(100svh-9rem)] w-full bg-bg object-contain sm:aspect-video"
             fallback={<div className="mx-auto max-w-page px-4 sm:px-6"><div className="rounded-island bg-surface px-4 pt-4 pb-8 sm:px-8 sm:pt-8 md:pb-16"><IslandLoop scenes={HERO_SCENES} /></div></div>}
           />

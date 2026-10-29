@@ -4,6 +4,7 @@
 //
 //   bun scripts/render.ts Hero hero --duration 34 --poster 32.7
 //   bun scripts/render.ts HeroVertical hero-vertical --duration 34 --poster 32.7 --site 864x1080
+//   Em inglês (o site em /en): HeroEn hero-en e HeroVerticalEn hero-vertical-en, com as mesmas opções.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

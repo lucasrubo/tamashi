@@ -14,6 +14,7 @@ import { accentAt, C, FONT } from './theme';
 import { bandOf, LANDSCAPE, LayoutContext, PORTRAIT, type Layout } from './layout';
 import { Speech } from './Speech';
 import { Wallpaper } from './Wallpaper';
+import { COPY, CopyContext, type Copy, type Lang } from './copy';
 
 // A Tama pensa (roxo) enquanto o Claude trabalha e fica azul com o destaque escolhido nos temas.
 const MOODS: Moods = [[0, 'calm'], [CUES.claudeLive, 'thinking'], [CUES.claudeDone, 'calm'], [CUES.accentPicks[2], 'happy']];
@@ -72,26 +73,23 @@ function wallOpacity(t: number) {
   return 1 - 0.75 * Math.max(dim(0, CUES.line1Out), dim(CUES.line2[0], CUES.line2Out), dim(CUES.line3[0], Infinity));
 }
 
-const words = (list: string[], at: readonly number[], accent: string[] = []) => list.map((text, i) => ({ text, at: at[i], accent: accent.includes(text) }));
+// Cada linha pega os tempos dela na ordem; a segunda continua de onde a primeira parou.
+const words = ({ words: list, accent = [] }: { words: string[]; accent?: string[] }, at: readonly number[]) => list.map((text, i) => ({ text, at: at[i], accent: accent.includes(text) }));
+const twoLines = (lines: Copy['line1'], at: readonly number[]) => [words(lines[0], at), words(lines[1], at.slice(lines[0].words.length))];
 
-const cardsOf = ({ punch }: Layout): Card[] => [
-  {
-    lines: [words(['Tudo', 'a', 'um', 'gesto'], CUES.line1), words(['de', 'distância'], CUES.line1.slice(4), ['distância'])],
-    out: CUES.line1Out, y: punch.y, size: punch.size,
-  },
-  {
-    lines: [
-      [{ text: 'O', at: CUES.line2[0] }, { text: 'Claude', at: CUES.line2[0], logo: <ClaudeGlyph size={96} /> }, { text: 'trabalha.', at: CUES.line2[1] }],
-      [{ text: 'Você', at: CUES.line2[2] }, { text: 'acompanha.', at: CUES.line2[3], accent: true }],
-    ],
-    out: CUES.line2Out, y: punch.y, size: punch.size,
-  },
-  {
-    lines: [words(['A', 'barra', 'do', 'Windows'], CUES.line3), words(['virou', 'uma', 'ilha', 'viva.'], CUES.line3.slice(4), ['ilha', 'viva.'])],
-    out: CUES.line3Out, y: punch.y, size: punch.finalSize,
-  },
-];
-const CARDS = { landscape: cardsOf(LANDSCAPE), portrait: cardsOf(PORTRAIT) };
+// O logo ocupa a caixa de 0,82em das frases (kit/punchlines): com tamanho fixo, no celular
+// a letra menor deixava a caixa estreita e o logo passava por cima do "C".
+const cardsOf = ({ punch }: Layout, copy: Copy): Card[] => {
+  const { before, name, after, line2 } = copy.claude;
+  // O tempo 0 é o do nome; o artigo (só em pt) entra junto com ele.
+  const claude = [...(before ? [{ text: before, at: CUES.line2[0] }] : []), { text: name, at: CUES.line2[0], logo: <ClaudeGlyph size="100%" /> }, { text: after, at: CUES.line2[1] }];
+  return [
+    { lines: twoLines(copy.line1, CUES.line1), out: CUES.line1Out, y: punch.y, size: punch.size },
+    { lines: [claude, words(line2, CUES.line2.slice(2))], out: CUES.line2Out, y: punch.y, size: punch.size },
+    { lines: twoLines(copy.line3, CUES.line3), out: CUES.line3Out, y: punch.y, size: punch.finalSize },
+  ];
+};
+const CARDS = Object.fromEntries((['pt', 'en'] as const).map((lang) => [lang, { landscape: cardsOf(LANDSCAPE, COPY[lang]), portrait: cardsOf(PORTRAIT, COPY[lang]) }])) as Record<Lang, Record<Format, Card[]>>;
 
 function WinKey({ t, at }: { t: number; at: { x: number; y: number } }) {
   const s = swapIn(t, CUES.winKey - 0.18, CUES.searchOpen + 0.3);
@@ -168,8 +166,8 @@ const cursorShown = (t: number) => (t > CUES.searchClose - 0.1 && t < CUES.contr
 
 export type Format = 'landscape' | 'portrait';
 
-/** O filme do hero; `format` escolhe o layout (16:9 para o computador, 4:5 para o celular). */
-export function Hero({ format = 'landscape' }: { format?: Format }) {
+/** O filme do hero; `format` escolhe o layout (16:9 para o computador, 4:5 para o celular) e `lang` a língua. */
+export function Hero({ format = 'landscape', lang = 'pt' }: { format?: Format; lang?: Lang }) {
   const L = format === 'portrait' ? PORTRAIT : LANDSCAPE;
   const t = useTime();
   const { W, H } = L;
@@ -181,6 +179,7 @@ export function Hero({ format = 'landscape' }: { format?: Format }) {
 
   return (
     <LayoutContext.Provider value={L}>
+    <CopyContext.Provider value={COPY[lang]}>
       <AbsoluteFill style={{ background: C.frame, fontFamily: FONT }}>
         {/* A tela: o papel de parede do filme dentro da moldura do Tamashi. */}
         <div style={{ position: 'absolute', left: band, right: band, top: band, bottom: band, borderRadius: 25 * L.zoom, overflow: 'hidden', background: C.wall }}>
@@ -197,10 +196,11 @@ export function Hero({ format = 'landscape' }: { format?: Format }) {
         <Speech t={t} x={L.speech.x} y={L.speech.y} size={L.speech.size} maxWidth={L.speech.maxWidth} from={{ x: tama.x + tama.w * 0.55, y: tama.y + tama.h * 0.5 }} glow={glowAt(t)} />
         <WinKey t={t} at={L.winKey} />
         <div style={{ position: 'absolute', inset: 0, left: besideTama ? L.punch.besideX : 0 }}>
-          <Punchlines t={t} cards={CARDS[format]} theme={{ font: FONT, color: C.fg, accent: accentAt(t) }} />
+          <Punchlines t={t} cards={CARDS[lang][format]} theme={{ font: FONT, color: C.fg, accent: accentAt(t) }} />
         </div>
         {cursorShown(t) ? <WinCursor x={cursor.x} y={cursor.y} squash={cursor.squash} /> : null}
       </AbsoluteFill>
+    </CopyContext.Provider>
     </LayoutContext.Provider>
   );
 }

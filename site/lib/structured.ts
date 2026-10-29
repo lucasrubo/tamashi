@@ -1,7 +1,7 @@
 import { FAQ } from '@/content/faq';
 import { RECURSOS } from '@/content/recursos';
 import { HTML_LANG, withLang, type Lang } from '@/lib/i18n';
-import { DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl } from '@/lib/site';
+import { DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl, heroPoster } from '@/lib/site';
 
 export function homeStructuredData(lang: Lang, latestVersion?: string) {
   const url = absoluteUrl(withLang('/', lang));
@@ -25,8 +25,8 @@ export function homeStructuredData(lang: Lang, latestVersion?: string) {
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'Windows 11',
         inLanguage: HTML_LANG[lang],
-        image: `${SITE_URL}/media/hero.jpg`,
-        screenshot: `${SITE_URL}/media/hero.jpg`,
+        image: `${SITE_URL}${heroPoster(lang)}`,
+        screenshot: `${SITE_URL}${heroPoster(lang)}`,
         ...(latestVersion ? { softwareVersion: latestVersion } : {}),
         featureList: RECURSOS[lang].map((r) => r.title),
       },

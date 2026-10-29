@@ -6,6 +6,7 @@ import { CUES } from './cues';
 import { AppBrowser, AppCalc, AppFolder, AppMusic, AppNotes, AppTerminal, IconBluetooth, IconPalette, IconPlane, IconSound, IconSun, IconWifi } from './icons';
 import { ACCENTS, accentAt, accentIndex, C } from './theme';
 import { Header, HEADER, text } from './ui';
+import { useCopy } from './copy';
 
 // As abas Apps, Controles e Config, redesenhadas dos prints e de qml/tabs (AppsTab, ControlsTab,
 // config/AppearanceSettings). Medidas em px do app (1x); `frameAt` leva um ponto para o quadro.
@@ -109,15 +110,16 @@ function Bar({ y, value, icon, accent }: { y: number; value: number; icon: React
 }
 
 export function Controls({ t }: { t: number }) {
+  const copy = useCopy().controls;
   const accent = accentAt(t);
   const bt = progress(t, CUES.tileClick, 0.16);
   return (
     <>
       <Header tab={-1} panel="controls" />
-      <Tile x={tileX(0)} label="Wi-Fi" detail="Casa" on={1} icon={<IconWifi />} accent={accent} />
-      <Tile x={tileX(1)} label="Bluetooth" detail={bt >= 0.5 ? 'Ligado' : 'Desligado'} on={bt} icon={<IconBluetooth />} accent={accent} />
-      <Tile x={tileX(2)} label="Som" detail="Fones" on={1} icon={<IconSound />} accent={accent} />
-      <Tile x={tileX(3)} label="Modo avião" detail="Desligado" on={0} icon={<IconPlane />} accent={accent} more={false} />
+      <Tile x={tileX(0)} label="Wi-Fi" detail={copy.home} on={1} icon={<IconWifi />} accent={accent} />
+      <Tile x={tileX(1)} label="Bluetooth" detail={bt >= 0.5 ? copy.on : copy.off} on={bt} icon={<IconBluetooth />} accent={accent} />
+      <Tile x={tileX(2)} label={copy.sound} detail={copy.headphones} on={1} icon={<IconSound />} accent={accent} />
+      <Tile x={tileX(3)} label={copy.plane} detail={copy.off} on={0} icon={<IconPlane />} accent={accent} more={false} />
       <Bar y={BAR.y[0]} value={volumeAt(t)} icon={<IconSound />} accent={accent} />
       <Bar y={BAR.y[1]} value={0.8} icon={<IconSun />} accent={accent} />
     </>
@@ -132,35 +134,36 @@ const dotX = (i: number) => ROW.right - 5 * DOT.d - 4 * DOT.gap + i * (DOT.d + D
 export const accentDot = (i: number) => ({ x: dotX(i), y: ROW.y[2] });
 
 export function Config({ t }: { t: number }) {
+  const copy = useCopy().config;
   const picked = accentIndex(t);
   const pickedAt = [...CUES.accentPicks].reverse().find((at) => t >= at) ?? -1;
   const pop = pickedAt < 0 ? 0 : Math.sin(Math.PI * progress(t, pickedAt, 0.18));
-  const nav = ['Tema e cores', 'Ilha', 'Moldura', 'Tama'];
+  const nav = copy.nav;
   const label = (y: number, s: string) => <div style={{ position: 'absolute', left: ROW.x, top: y - 9, ...text(13, C.fg, 500) }}>{s}</div>;
   return (
     <>
       <Header tab={-1} gear />
       <div style={{ position: 'absolute', left: 30, top: HEADER + 6, display: 'flex', alignItems: 'center', gap: 8, ...text(13, C.fg, 600) }}>
-        <div style={{ width: 16, height: 16, color: C.fg }}><IconPalette /></div>Aparência
+        <div style={{ width: 16, height: 16, color: C.fg }}><IconPalette /></div>{copy.section}
       </div>
       {nav.map((s, i) => (
         <div key={s} style={{ position: 'absolute', left: 40, top: HEADER + 32 + i * 28, width: 150, height: 26, borderRadius: 8, background: i === 0 ? C.selected : 'transparent', display: 'flex', alignItems: 'center', paddingLeft: 12, ...text(12, i === 0 ? C.fg : C.muted, 500) }}>{s}</div>
       ))}
-      {label(ROW.y[0], 'Tema')}
+      {label(ROW.y[0], copy.theme)}
       <div style={{ position: 'absolute', right: 30, top: ROW.y[0] - 13, display: 'flex', gap: 6 }}>
-        {['Escuro', 'Claro (beta)', 'Do Windows (beta)'].map((s, i) => (
+        {copy.themes.map((s, i) => (
           <div key={s} style={{ height: 26, borderRadius: 13, padding: '0 12px', display: 'grid', placeItems: 'center', background: i === 0 ? C.selected : C.field, ...text(11, i === 0 ? C.fg : C.muted, 500) }}>{s}</div>
         ))}
       </div>
-      {label(ROW.y[1], 'Cor da ilha')}
+      {label(ROW.y[1], copy.islandColor)}
       {['#0e0e12', '#141a2a', '#1a1a1d', '#121a16', '#000000'].map((c, i) => (
         <div key={c} style={{ position: 'absolute', left: dotX(i) - DOT.d / 2, top: ROW.y[1] - DOT.d / 2, width: DOT.d, height: DOT.d, borderRadius: DOT.d / 2, background: c, boxShadow: i === 0 ? `0 0 0 2px ${C.fg}` : `0 0 0 1px ${C.line}` }} />
       ))}
-      {label(ROW.y[2], 'Cor de destaque')}
+      {label(ROW.y[2], copy.accent)}
       {ACCENTS.map((c, i) => (
         <div key={c} style={{ position: 'absolute', left: dotX(i) - DOT.d / 2, top: ROW.y[2] - DOT.d / 2, width: DOT.d, height: DOT.d, borderRadius: DOT.d / 2, background: c, scale: i === picked ? String(1 + 0.15 * pop) : undefined, boxShadow: i === picked ? `0 0 0 2px ${C.island}, 0 0 0 4px ${C.fg}` : undefined }} />
       ))}
-      {label(ROW.y[3], 'Transparência')}
+      {label(ROW.y[3], copy.transparency)}
       <div style={{ position: 'absolute', right: 30, top: ROW.y[3] - 13, display: 'flex', alignItems: 'center', gap: 14, ...text(12, C.fg, 500) }}>
         <div style={{ width: 26, height: 26, borderRadius: 13, background: C.field, display: 'grid', placeItems: 'center' }}>−</div>2%
         <div style={{ width: 26, height: 26, borderRadius: 13, background: C.field, display: 'grid', placeItems: 'center' }}>+</div>
