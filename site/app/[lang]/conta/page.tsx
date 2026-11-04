@@ -13,6 +13,7 @@ import { AvatarForm } from '@/components/conta/AvatarForm';
 import { Invites, type Convite } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
 import { fetchReleases } from '@/lib/releases';
+import { precoTexto } from '@/lib/compra';
 import { HTML_LANG, localized, withLang, type Lang } from '@/lib/i18n';
 import { getLang } from '@/lib/i18n-server';
 
@@ -23,6 +24,10 @@ const T = localized({
     profile: 'Perfil', connected: 'Contas conectadas', connectedLead: 'Entre com qualquer uma delas. O link no e-mail também continua valendo.',
     released: (quando: string) => `Liberado${quando ? ` em ${quando}` : ''}.`, position: (p: number, t: number) => `Na fila: posição ${p} de ${t}.`, inQueue: 'Na fila.',
     download: 'Baixar o Tamashi', changes: 'O que mudou', invites: 'Convites', signOut: 'Sair',
+    license: 'Licença', owned: (quando: string) => `Vitalícia, comprada em ${quando}. Todas as versões futuras inclusas.`,
+    notOwned: 'Pague uma vez e o Tamashi é seu: todas as versões futuras, sem assinatura.', buy: (p: string) => `Comprar por ${p}`,
+    bought: 'Pagamento recebido, obrigado! A licença aparece aqui assim que o Stripe confirmar (leva alguns segundos).',
+    already: 'Você já tem a licença.', buyError: 'Não deu para abrir o pagamento agora. Tenta de novo em instantes.',
   },
   en: {
     meta: 'My account', loadError: 'Couldn\u2019t load your account right now. Try again in a moment.', admin: 'Admin panel →',
@@ -30,6 +35,10 @@ const T = localized({
     profile: 'Profile', connected: 'Connected accounts', connectedLead: 'Sign in with any of them. The email link keeps working too.',
     released: (quando: string) => `In the beta${quando ? ` since ${quando}` : ''}.`, position: (p: number, t: number) => `On the waitlist: number ${p} of ${t}.`, inQueue: 'On the waitlist.',
     download: 'Download Tamashi', changes: 'What changed', invites: 'Invites', signOut: 'Sign out',
+    license: 'License', owned: (quando: string) => `Lifetime, bought on ${quando}. Every future version included.`,
+    notOwned: 'Pay once and Tamashi is yours: every future version, no subscription.', buy: (p: string) => `Buy for ${p}`,
+    bought: 'Payment received, thank you! Your license shows up here as soon as Stripe confirms it (a few seconds).',
+    already: 'You already own the license.', buyError: 'Couldn’t open checkout right now. Try again in a moment.',
   },
 });
 
@@ -49,7 +58,7 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   if (!auth.user) redirect(withLang(`/entrar?voltar=${encodeURIComponent(withLang('/conta', lang))}`, lang));
 
   const { data: perfil } = await supabase.from('profiles')
-    .select('username, avatar_url, beta, liberado_em, convites').eq('id', auth.user.id).single();
+    .select('username, avatar_url, beta, liberado_em, convites, comprado_em').eq('id', auth.user.id).single();
   if (!perfil) return <p className="mx-auto max-w-text px-4 pt-block text-danger">{t.loadError}</p>;
 
   const liberado = perfil.beta === 'liberado';
@@ -76,6 +85,9 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
       </div>
       {sp.bemvindo && <p className="mt-6 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.welcome}</p>}
       {sp.download === 'fila' && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.queued}</p>}
+      {sp.compra === 'ok' && !perfil.comprado_em && <p role="status" className="mt-4 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.bought}</p>}
+      {sp.compra === 'ja' && <p role="status" className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.already}</p>}
+      {sp.compra === 'erro' && <p role="status" className="mt-4 rounded-tile border border-danger/40 px-4 py-3 text-small text-danger">{t.buyError}</p>}
       {resgate && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{resgateMessage(resgate, lang)}</p>}
 
       <section className="mt-block flex flex-col gap-6 border-t border-line pt-8">
@@ -91,6 +103,15 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
           <p role="status" className={`mb-4 rounded-tile border px-4 py-3 text-small ${vinculo.ok ? 'border-line' : 'border-danger/40 text-danger'}`}>{vinculo.message}</p>
         )}
         <ConnectedAccounts conectados={identities.map((i) => i.provider)} total={identities.length} />
+      </section>
+
+      <section id="licenca" className="mt-block scroll-mt-24 border-t border-line pt-8">
+        <h2 className="text-title font-semibold">{t.license}</h2>
+        <p className="mt-2 text-muted">{perfil.comprado_em ? t.owned(data(perfil.comprado_em, lang)) : t.notOwned}</p>
+        {!perfil.comprado_em && (
+          // eslint-disable-next-line @next/next/no-html-link-for-pages -- /comprar é route handler (redirect para o Stripe), não página
+          <a href="/comprar" className="mt-6 inline-flex rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg">{t.buy(precoTexto(lang))}</a>
+        )}
       </section>
 
       <section className="mt-block border-t border-line pt-8">

@@ -15,15 +15,29 @@ npm run build
 
 ## Variáveis de ambiente
 
-Copie `.env.example` para `.env.local`. As três só são lidas no servidor:
+Copie `.env.example` para `.env.local`. Todas só são lidas no servidor:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SECRET_KEY` (só no servidor; usada para excluir conta)
+- `SUPABASE_SECRET_KEY` (usada para excluir conta e registrar compras)
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
 
 Contas: veja `docs/contas-setup.md`.
 
 Sem elas, a lista de espera responde com erro e `/versoes` mostra o aviso de falha.
+
+## Pagamento
+
+A licença vitalícia custa US$ 5,99 (`lib/compra.ts`). `/comprar` exige login, abre o Stripe Checkout e volta para `/conta?compra=ok`. O webhook `/api/stripe` recebe `checkout.session.completed` e `checkout.session.async_payment_succeeded` e chama `registrar_compra` (migração `20261104000000_compras.sql`), que marca `profiles.comprado_em` e libera o beta.
+
+No Stripe, crie o endpoint `https://<domínio>/api/stripe` com esses dois eventos. Para testar local:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe   # imprime o whsec_ para STRIPE_WEBHOOK_SECRET
+```
+
+Cartão de teste: `4242 4242 4242 4242`. Confira o banco com `supabase/tests/compras.sql`.
 
 ## Vídeos
 

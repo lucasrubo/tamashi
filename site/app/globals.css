@@ -77,3 +77,17 @@ html, body { height: 100%; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Home: grade de pixels (como a área de trabalho em células) e o letreiro que corre. */
+@utility bg-pixels {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@keyframes letreiro { to { transform: translateX(-50%); } }
+@utility animate-letreiro { animation: letreiro 60s linear infinite; }
+
+/* De ponta a ponta dentro da moldura (lib/tokens FRAME.thickness de cada lado): 100vw vazaria para o lado. */
+@utility w-sangria { width: calc(100vw - 20px); }
