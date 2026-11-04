@@ -1,12 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createAdminClient } from '@/lib/auth/admin';
-import { compraDoEvento } from '@/lib/compra';
-import { stripe } from '@/lib/stripe';
+import { EVENTOS_COMPRA } from '@/lib/compra';
+import { concluirCompra, stripe } from '@/lib/stripe';
 
 export const dynamic = 'force-dynamic';
 
-// Webhook do Stripe: confere a assinatura e registra a compra paga. Erro no
-// banco responde 500 para o Stripe tentar de novo; o registro é idempotente.
+// Webhook do Stripe: confere a assinatura e conclui a compra. Erro responde 500
+// para o Stripe tentar de novo; concluirCompra é idempotente.
 export async function POST(request: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const assinatura = request.headers.get('stripe-signature');
@@ -18,16 +17,14 @@ export async function POST(request: NextRequest) {
   } catch {
     return new NextResponse('assinatura inválida', { status: 400 });
   }
+  if (!EVENTOS_COMPRA.includes(evento.type)) return NextResponse.json({ ok: true });
 
-  const compra = compraDoEvento(evento as Parameters<typeof compraDoEvento>[0]);
-  if (!compra) return NextResponse.json({ ok: true });
-
-  const { data, error } = await createAdminClient().rpc('registrar_compra', {
-    p_session: compra.session, p_user: compra.user, p_valor: compra.valor, p_moeda: compra.moeda,
-  });
-  if (error) {
-    console.error('stripe: registrar_compra', error);
+  const sessao = evento.data.object as { id: string };
+  try {
+    const { resultado } = await concluirCompra(sessao.id);
+    return NextResponse.json({ ok: true, resultado });
+  } catch (err) {
+    console.error('stripe: concluirCompra', err);
     return new NextResponse('erro', { status: 500 });
   }
-  return NextResponse.json({ ok: true, resultado: data });
 }

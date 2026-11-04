@@ -33,7 +33,8 @@ export async function GET(request: NextRequest) {
         quantity: 1,
         price_data: { currency: PRECO.moeda, unit_amount: PRECO.valor, product_data: { name: PRODUTO[lang] } },
       }],
-      success_url: `${origin}${withLang('/conta?compra=ok', lang)}`,
+      // O id da sessão volta na URL: a conta conclui a compra na hora, sem esperar o webhook.
+      success_url: `${origin}${withLang('/conta?compra=ok', lang)}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}${withLang('/#preco', lang)}`,
     });
     if (!session.url) return para('/conta?compra=erro');

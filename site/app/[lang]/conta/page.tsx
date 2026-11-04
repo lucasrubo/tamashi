@@ -13,7 +13,8 @@ import { AvatarForm } from '@/components/conta/AvatarForm';
 import { Invites, type Convite } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
 import { fetchReleases } from '@/lib/releases';
-import { precoTexto } from '@/lib/compra';
+import { isSessionId, precoTexto } from '@/lib/compra';
+import { concluirCompra } from '@/lib/stripe';
 import { HTML_LANG, localized, withLang, type Lang } from '@/lib/i18n';
 import { getLang } from '@/lib/i18n-server';
 
@@ -56,6 +57,12 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect(withLang(`/entrar?voltar=${encodeURIComponent(withLang('/conta', lang))}`, lang));
+
+  // Volta do Checkout: conclui a compra já, sem esperar o webhook (que também conclui;
+  // o registro só grava uma vez). Falhou aqui, o webhook resolve depois.
+  if (sp.compra === 'ok' && isSessionId(sp.session_id)) {
+    await concluirCompra(sp.session_id).catch((err) => console.error('conta: concluirCompra', err));
+  }
 
   const { data: perfil } = await supabase.from('profiles')
     .select('username, avatar_url, beta, liberado_em, convites, comprado_em').eq('id', auth.user.id).single();

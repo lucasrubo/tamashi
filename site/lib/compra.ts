@@ -11,18 +11,21 @@ export function precoTexto(lang: Lang): string {
 
 export type Compra = { session: string; user: string; valor: number; moeda: string };
 
-// O pedaço do evento do Stripe que interessa; tipado à parte para testar sem o SDK.
-type Evento = {
-  type: string;
-  data: { object: { id?: string; payment_status?: string; client_reference_id?: string | null; amount_total?: number | null; currency?: string | null } };
-};
+// O pedaço da sessão do Checkout que interessa; tipado à parte para testar sem o SDK.
+export type Sessao = { id?: string; payment_status?: string; client_reference_id?: string | null; amount_total?: number | null; currency?: string | null };
+
+// Eventos que podem concluir uma compra. Boleto e afins chegam depois, em async_payment_succeeded.
+export const EVENTOS_COMPRA = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Só o checkout pago vira compra. Boleto e afins chegam depois, em async_payment_succeeded.
-export function compraDoEvento(e: Evento): Compra | null {
-  if (e.type !== 'checkout.session.completed' && e.type !== 'checkout.session.async_payment_succeeded') return null;
-  const s = e.data.object;
-  if (s.payment_status !== 'paid' || !s.id || !s.client_reference_id || !UUID.test(s.client_reference_id)) return null;
+// Só sessão paga (ou sem pagamento devido, como cupom de 100%) vira compra.
+export function compraDaSessao(s: Sessao): Compra | null {
+  if (!s.payment_status || s.payment_status === 'unpaid' || !s.id || !s.client_reference_id || !UUID.test(s.client_reference_id)) return null;
   return { session: s.id, user: s.client_reference_id, valor: s.amount_total ?? 0, moeda: s.currency ?? PRECO.moeda };
+}
+
+// O id que o Stripe põe no success_url ({CHECKOUT_SESSION_ID}).
+export function isSessionId(s: string | undefined): s is string {
+  return !!s && /^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(s);
 }
