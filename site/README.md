@@ -31,6 +31,8 @@ Sem elas, a lista de espera responde com erro e `/versoes` mostra o aviso de fal
 
 A licença vitalícia custa US$ 5,99 (`lib/compra.ts`). `/comprar` exige login, abre o Stripe Checkout e volta para `/conta?compra=ok`. O webhook `/api/stripe` recebe `checkout.session.completed` e `checkout.session.async_payment_succeeded` e chama `registrar_compra` (migração `20261104000000_compras.sql`), que marca `profiles.comprado_em` e libera o beta.
 
+Criar conta é grátis; o download (`/baixar`) exige licença: paga (`comprado_em`) ou de brinde (`brinde_em`, migração `20261104010000_licencas.sql`, que deu o brinde a todas as contas que existiam). No admin, Usuários mostra quem pagou, quem tem brinde e quem não tem licença, e dá ou revoga o brinde.
+
 No Stripe, crie o endpoint `https://<domínio>/api/stripe` com esses dois eventos. Para testar local:
 
 ```bash

@@ -29,3 +29,11 @@ export function compraDaSessao(s: Sessao): Compra | null {
 export function isSessionId(s: string | undefined): s is string {
   return !!s && /^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(s);
 }
+
+// Quem pode baixar: pagou (vale para sempre) ou ganhou o brinde (o admin revoga).
+export type Licenca = 'paga' | 'brinde' | null;
+export function temLicenca(p: { comprado_em?: string | null; brinde_em?: string | null }): Licenca {
+  if (p.comprado_em) return 'paga';
+  if (p.brinde_em) return 'brinde';
+  return null;
+}

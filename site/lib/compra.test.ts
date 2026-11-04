@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compraDaSessao, isSessionId, precoTexto } from './compra';
+import { compraDaSessao, isSessionId, precoTexto, temLicenca } from './compra';
 
 const USER = '00000000-0000-0000-0000-0000000000c1';
 const sessao = (extra: Record<string, unknown> = {}) => ({
@@ -36,5 +36,14 @@ describe('precoTexto', () => {
   it('formata em dólar nas duas línguas', () => {
     expect(precoTexto('en')).toBe('$5.99');
     expect(precoTexto('pt')).toBe('US$ 5,99');
+  });
+});
+
+describe('temLicenca', () => {
+  it('a compra vale mais que o brinde, e sem nenhum não há licença', () => {
+    expect(temLicenca({ comprado_em: '2026-11-04', brinde_em: '2026-11-04' })).toBe('paga');
+    expect(temLicenca({ comprado_em: null, brinde_em: '2026-11-04' })).toBe('brinde');
+    expect(temLicenca({ comprado_em: null, brinde_em: null })).toBeNull();
+    expect(temLicenca({})).toBeNull();
   });
 });

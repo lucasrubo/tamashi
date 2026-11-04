@@ -3,14 +3,17 @@ import { requireAdmin, adminRpc } from '@/lib/admin/guard';
 import { isProvider } from '@/lib/auth/identities';
 import { ProviderIcon } from '@/components/auth/ProviderIcon';
 import { LiberarButton } from '@/components/admin/LiberarButton';
+import { BrindeButton } from '@/components/admin/BrindeButton';
 
 type Usuario = {
   id: string; username: string | null; email: string | null; avatar_url: string | null;
   beta: string; liberado_em: string | null; convites: number | null; created_at: string;
   provedores: string[] | null; dispositivos: number | null; ultimo_uso: string | null; versao: string | null;
+  comprado_em: string | null; brinde_em: string | null;
   total: number | string;
 };
-type Filtro = 'todos' | 'fila' | 'liberado';
+type Filtro = 'todos' | 'fila' | 'liberado' | 'pago' | 'brinde' | 'sem_licenca';
+type Licencas = { pagos: number | string; brinde: number | string; sem_licenca: number | string };
 type Params = { busca?: string | string[]; filtro?: string | string[]; pagina?: string | string[] };
 
 const POR_PAGINA = 50;
@@ -19,6 +22,9 @@ const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: 'todos', nome: 'Todos' },
   { valor: 'fila', nome: 'Na fila' },
   { valor: 'liberado', nome: 'Liberados' },
+  { valor: 'pago', nome: 'Pagaram' },
+  { valor: 'brinde', nome: 'Brinde' },
+  { valor: 'sem_licenca', nome: 'Sem licença' },
 ];
 const um = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
 // "agora", "há 5 min", "há 3 h", "há 2 dias" ou a data.
@@ -47,7 +53,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const busca = um(sp.busca).trim().slice(0, 200);
   const f = um(sp.filtro);
-  const filtro: Filtro = f === 'fila' || f === 'liberado' ? f : 'todos';
+  const filtro: Filtro = FILTROS.find((x) => x.valor === f)?.valor ?? 'todos';
   const pagina = Math.min(Math.max(Math.floor(Number(um(sp.pagina))) || 1, 1), 10000);
 
   let usuarios: Usuario[] | null = null;
@@ -56,6 +62,10 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
       p_busca: busca, p_filtro: filtro, p_limite: POR_PAGINA, p_offset: (pagina - 1) * POR_PAGINA,
     })) ?? [];
   } catch { usuarios = null; }
+  let licencas: Licencas | null = null;
+  try {
+    licencas = (await adminRpc<Licencas[] | null>(supabase, 'admin_licencas'))?.[0] ?? null;
+  } catch { licencas = null; }
 
   const total = usuarios && usuarios.length > 0 ? Number(usuarios[0].total) : 0;
   const temProxima = pagina * POR_PAGINA < total;
@@ -78,7 +88,10 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
         <p role="alert" className="text-danger">{ERRO}</p>
       ) : (
         <>
-          <p className="text-small text-muted">{total.toLocaleString('pt-BR')} {total === 1 ? 'usuário' : 'usuários'}</p>
+          <p className="text-small text-muted">
+            {total.toLocaleString('pt-BR')} {total === 1 ? 'usuário' : 'usuários'}
+            {licencas && ` · ${Number(licencas.pagos).toLocaleString('pt-BR')} pagaram · ${Number(licencas.brinde).toLocaleString('pt-BR')} com brinde · ${Number(licencas.sem_licenca).toLocaleString('pt-BR')} sem licença`}
+          </p>
           {usuarios.length === 0 ? (
             <p className="text-muted">{busca || filtro !== 'todos' ? 'Ninguém encontrado com esse filtro.' : 'Nenhum usuário ainda.'}</p>
           ) : (
@@ -90,6 +103,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                     <th className="py-2 pr-4 font-medium">E-mail</th>
                     <th className="py-2 pr-4 font-medium">Cadastro</th>
                     <th className="py-2 pr-4 font-medium">Entra com</th>
+                    <th className="py-2 pr-4 font-medium">Licença</th>
                     <th className="py-2 pr-4 font-medium">Beta</th>
                     <th className="py-2 pr-4 text-right font-medium">Convites</th>
                     <th className="py-2 pr-4 text-right font-medium">Dispositivos</th>
@@ -120,6 +134,11 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                         </span>
                       </td>
                       <td className="py-3 pr-4 whitespace-nowrap">
+                        {u.comprado_em
+                          ? <span className="text-accent">Pagou em {diaBr(u.comprado_em)}</span>
+                          : u.brinde_em ? `Brinde desde ${diaBr(u.brinde_em)}` : <span className="text-muted">Não pagou</span>}
+                      </td>
+                      <td className="py-3 pr-4 whitespace-nowrap">
                         {u.beta === 'liberado' ? (u.liberado_em ? `Liberado em ${diaBr(u.liberado_em)}` : 'Liberado') : 'Na fila'}
                       </td>
                       <td className="py-3 pr-4 text-right tabular-nums">{u.convites ?? 0}</td>
@@ -135,7 +154,12 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                           <span className="text-muted" title="Ainda não entrou no app">—</span>
                         )}
                       </td>
-                      <td className="py-3 text-right">{u.beta === 'fila' && <LiberarButton userId={u.id} />}</td>
+                      <td className="py-3 text-right">
+                        <span className="inline-flex items-center gap-2">
+                          {u.beta === 'fila' && <LiberarButton userId={u.id} />}
+                          {!u.comprado_em && <BrindeButton userId={u.id} temBrinde={!!u.brinde_em} />}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
