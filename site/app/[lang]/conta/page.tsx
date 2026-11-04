@@ -13,8 +13,8 @@ import { AvatarForm } from '@/components/conta/AvatarForm';
 import { Invites, type Convite } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
 import { fetchReleases } from '@/lib/releases';
-import { isSessionId, precoTexto, temLicenca } from '@/lib/compra';
-import { concluirCompra } from '@/lib/stripe';
+import { DOACAO, dolares, isSessionId, precoTexto, temLicenca } from '@/lib/compra';
+import { concluirSessao } from '@/lib/stripe';
 import { HTML_LANG, localized, withLang, type Lang } from '@/lib/i18n';
 import { getLang } from '@/lib/i18n-server';
 
@@ -29,6 +29,9 @@ const T = localized({
     notOwned: 'Pague uma vez e o Tamashi é seu: todas as versões futuras, sem assinatura.',
     gift: 'De brinde: você chegou antes do lançamento. Obrigado por testar!', buy: (p: string) => `Comprar por ${p}`,
     bought: 'Pagamento recebido, obrigado! A licença aparece aqui assim que o Stripe confirmar (leva alguns segundos).',
+    support: 'Apoiar o Tamashi', supportText: (min: string) => `Gostou? Uma doação, além da licença, ajuda a manter o Tamashi crescendo. Você escolhe o valor, a partir de ${min}.`,
+    donate: 'Fazer uma doação', donated: (total: string) => `Você já doou ${total}. Muito obrigado!`,
+    thanks: 'Doação recebida. Muito obrigado por apoiar o Tamashi!', donateError: 'Não deu para abrir a doação agora. Tenta de novo em instantes.',
     already: 'Você já tem a licença.', buyError: 'Não deu para abrir o pagamento agora. Tenta de novo em instantes.',
   },
   en: {
@@ -41,6 +44,9 @@ const T = localized({
     notOwned: 'Pay once and Tamashi is yours: every future version, no subscription.',
     gift: 'On the house: you got here before launch. Thanks for testing!', buy: (p: string) => `Buy for ${p}`,
     bought: 'Payment received, thank you! Your license shows up here as soon as Stripe confirms it (a few seconds).',
+    support: 'Support Tamashi', supportText: (min: string) => `Enjoying it? A donation, on top of the license, helps keep Tamashi growing. You pick the amount, from ${min}.`,
+    donate: 'Make a donation', donated: (total: string) => `You’ve donated ${total} so far. Thank you so much!`,
+    thanks: 'Donation received. Thank you so much for supporting Tamashi!', donateError: 'Couldn’t open the donation right now. Try again in a moment.',
     already: 'You already own the license.', buyError: 'Couldn’t open checkout right now. Try again in a moment.',
   },
 });
@@ -60,10 +66,10 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect(withLang(`/entrar?voltar=${encodeURIComponent(withLang('/conta', lang))}`, lang));
 
-  // Volta do Checkout: conclui a compra já, sem esperar o webhook (que também conclui;
-  // o registro só grava uma vez). Falhou aqui, o webhook resolve depois.
-  if (sp.compra === 'ok' && isSessionId(sp.session_id)) {
-    await concluirCompra(sp.session_id).catch((err) => console.error('conta: concluirCompra', err));
+  // Volta do Checkout: conclui a compra ou a doação já, sem esperar o webhook (que também
+  // conclui; o registro só grava uma vez). Falhou aqui, o webhook resolve depois.
+  if ((sp.compra === 'ok' || sp.doacao === 'ok') && isSessionId(sp.session_id)) {
+    await concluirSessao(sp.session_id).catch((err) => console.error('conta: concluirSessao', err));
   }
 
   const { data: perfil } = await supabase.from('profiles')
@@ -81,6 +87,8 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const vinculo = vinculoMessage(sp.vinculo, lang);
   const { data: ehAdmin } = await supabase.rpc('is_admin');
   const licenca = temLicenca(perfil);
+  const { data: doou } = await supabase.rpc('minhas_doacoes');
+  const doado = Number((doou as { total: number | string }[] | null)?.[0]?.total ?? 0);
   const ultima = licenca ? (await fetchReleases())?.[0] : undefined;
 
   return (
@@ -96,6 +104,8 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
       {sp.bemvindo && <p className="mt-6 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.welcome}</p>}
       {(sp.download === 'licenca' || sp.download === 'fila') && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.queued}</p>}
       {sp.compra === 'ok' && !perfil.comprado_em && <p role="status" className="mt-4 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.bought}</p>}
+      {sp.doacao === 'ok' && <p role="status" className="mt-4 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.thanks}</p>}
+      {sp.doacao === 'erro' && <p role="status" className="mt-4 rounded-tile border border-danger/40 px-4 py-3 text-small text-danger">{t.donateError}</p>}
       {sp.compra === 'ja' && <p role="status" className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.already}</p>}
       {sp.compra === 'erro' && <p role="status" className="mt-4 rounded-tile border border-danger/40 px-4 py-3 text-small text-danger">{t.buyError}</p>}
       {resgate && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{resgateMessage(resgate, lang)}</p>}
@@ -132,6 +142,14 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
           // eslint-disable-next-line @next/next/no-html-link-for-pages -- /comprar é route handler (redirect para o Stripe), não página
           <a href="/comprar" className="mt-6 inline-flex rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg">{t.buy(precoTexto(lang))}</a>
         )}
+      </section>
+
+      <section id="apoiar" className="mt-block scroll-mt-24 border-t border-line pt-8">
+        <h2 className="text-title font-semibold">{t.support}</h2>
+        <p className="mt-2 text-muted">{t.supportText(dolares(DOACAO.minimo, lang))}</p>
+        {doado > 0 && <p className="mt-2 text-small">{t.donated(dolares(doado, lang))}</p>}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /doar é route handler (redirect para o Stripe), não página */}
+        <a href="/doar" className="mt-6 inline-flex rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.donate}</a>
       </section>
 
       <section className="mt-block border-t border-line pt-8">

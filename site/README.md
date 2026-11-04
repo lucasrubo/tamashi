@@ -33,6 +33,8 @@ A licença vitalícia custa US$ 5,99 (`lib/compra.ts`). `/comprar` exige login, 
 
 Criar conta é grátis; o download (`/baixar`) exige licença: paga (`comprado_em`) ou de brinde (`brinde_em`, migração `20261104010000_licencas.sql`, que deu o brinde a todas as contas que existiam). No admin, Usuários mostra quem pagou, quem tem brinde e quem não tem licença, e dá ou revoga o brinde.
 
+Doação: `/doar` (exige login) abre o Checkout com valor livre (US$ 1 a US$ 1.000, sugerido US$ 5). O preço é um Price com `custom_unit_amount` achado pelo `lookup_key` `tamashi_doacao` e criado na primeira vez, em teste e em produção. A sessão leva `metadata.tipo = doacao`; o webhook a registra em `doacoes` (migração `20261104020000_doacoes.sql`) e ela nunca vira licença.
+
 No Stripe, crie o endpoint `https://<domínio>/api/stripe` com esses dois eventos. Para testar local:
 
 ```bash

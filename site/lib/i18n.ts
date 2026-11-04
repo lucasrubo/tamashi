@@ -52,7 +52,7 @@ export function prefersPortuguese(acceptLanguage: string | null | undefined): bo
 }
 
 // Fora de [lang]: admin (só pt-BR), rotas de API e arquivos de metadados.
-const UNLOCALIZED = ['/admin', '/auth', '/api', '/baixar', '/comprar', '/llms.txt', '/sitemap.xml', '/robots.txt', '/manifest.webmanifest'];
+const UNLOCALIZED = ['/admin', '/auth', '/api', '/baixar', '/comprar', '/doar', '/llms.txt', '/sitemap.xml', '/robots.txt', '/manifest.webmanifest'];
 
 export function isLocalizedPath(pathname: string): boolean {
   return !UNLOCALIZED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
