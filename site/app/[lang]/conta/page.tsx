@@ -12,6 +12,8 @@ import { vinculoMessage } from '@/lib/auth/identities';
 import { AvatarForm } from '@/components/conta/AvatarForm';
 import { Invites, type Convite } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
+import { ContaNav } from '@/components/conta/ContaNav';
+import { CardLuz, PixelRastro } from '@/components/home/Pixels';
 import { fetchReleases } from '@/lib/releases';
 import { DOACAO, dolares, isSessionId, precoTexto, temLicenca } from '@/lib/compra';
 import { concluirSessao } from '@/lib/stripe';
@@ -32,6 +34,10 @@ const T = localized({
     support: 'Apoiar o Tamashi', supportText: (min: string) => `Gostou? Uma doação, além da licença, ajuda a manter o Tamashi crescendo. Você escolhe o valor, a partir de ${min}.`,
     donate: 'Fazer uma doação', donated: (total: string) => `Você já doou ${total}. Muito obrigado!`,
     thanks: 'Doação recebida. Muito obrigado por apoiar o Tamashi!', donateError: 'Não deu para abrir a doação agora. Tenta de novo em instantes.',
+    nav: { licenca: 'Licença', apoiar: 'Apoiar', perfil: 'Perfil', contas: 'Contas conectadas', beta: 'Beta e convites', sessao: 'Sessão' },
+    badge: { paga: 'Licença vitalícia', brinde: 'Brinde', nenhuma: 'Sem licença' }, member: (d: string) => `Conta desde ${d}`,
+    profileLead: 'Como você aparece no mural de feedback e no app.', betaLead: 'Sua vez no beta e os convites para chamar amigos.',
+    sessionLead: 'Sair deste navegador ou apagar a conta de vez.', supportBadge: 'Opcional',
     already: 'Você já tem a licença.', buyError: 'Não deu para abrir o pagamento agora. Tenta de novo em instantes.',
   },
   en: {
@@ -47,6 +53,10 @@ const T = localized({
     support: 'Support Tamashi', supportText: (min: string) => `Enjoying it? A donation, on top of the license, helps keep Tamashi growing. You pick the amount, from ${min}.`,
     donate: 'Make a donation', donated: (total: string) => `You’ve donated ${total} so far. Thank you so much!`,
     thanks: 'Donation received. Thank you so much for supporting Tamashi!', donateError: 'Couldn’t open the donation right now. Try again in a moment.',
+    nav: { licenca: 'License', apoiar: 'Support', perfil: 'Profile', contas: 'Connected accounts', beta: 'Beta & invites', sessao: 'Session' },
+    badge: { paga: 'Lifetime license', brinde: 'On the house', nenhuma: 'No license' }, member: (d: string) => `Member since ${d}`,
+    profileLead: 'How you show up on the feedback board and in the app.', betaLead: 'Your spot in the beta and invites to bring friends.',
+    sessionLead: 'Sign out of this browser or delete your account for good.', supportBadge: 'Optional',
     already: 'You already own the license.', buyError: 'Couldn’t open checkout right now. Try again in a moment.',
   },
 });
@@ -91,86 +101,136 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const doado = Number((doou as { total: number | string }[] | null)?.[0]?.total ?? 0);
   const ultima = licenca ? (await fetchReleases())?.[0] : undefined;
 
+  const avisos = [
+    sp.bemvindo && { tom: 'destaque', texto: t.welcome },
+    (sp.download === 'licenca' || sp.download === 'fila') && { tom: 'neutro', texto: t.queued },
+    sp.compra === 'ok' && !perfil.comprado_em && { tom: 'destaque', texto: t.bought },
+    sp.doacao === 'ok' && { tom: 'destaque', texto: t.thanks },
+    sp.doacao === 'erro' && { tom: 'erro', texto: t.donateError },
+    sp.compra === 'ja' && { tom: 'neutro', texto: t.already },
+    sp.compra === 'erro' && { tom: 'erro', texto: t.buyError },
+    resgate && { tom: 'neutro', texto: resgateMessage(resgate, lang) },
+  ].filter((a): a is { tom: string; texto: string } => !!a);
+  const nav = (['licenca', 'apoiar', 'perfil', 'contas', 'beta', 'sessao'] as const).map((id) => ({ id, nome: t.nav[id] }));
+  const selo = licenca === 'paga' ? t.badge.paga : licenca === 'brinde' ? t.badge.brinde : t.badge.nenhuma;
+
   return (
-    <div className="mx-auto box-content max-w-text px-4 pt-block sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-headline font-semibold tracking-tight">{t.meta}</h1>
-        {ehAdmin === true && (
-          <Link href="/admin" className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-small font-medium transition-colors hover:border-accent hover:text-accent">
-            {t.admin}
-          </Link>
-        )}
+    <div className="mx-auto max-w-page px-4 pt-block sm:px-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-12">
+        {/* Lateral: quem é você e o menu das seções. No celular vira um cartão com o menu em pílulas. */}
+        <aside className="min-w-0 md:sticky md:top-24 md:self-start">
+          <div className="flex items-center gap-4 md:flex-col md:items-start">
+            <div className="size-16 shrink-0 overflow-hidden rounded-full bg-surface ring-1 ring-line md:size-20">
+              {perfil.avatar_url
+                // eslint-disable-next-line @next/next/no-img-element -- foto do Storage, Google ou Discord
+                ? <img src={perfil.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
+                : <span className="flex size-full items-center justify-center text-heading font-semibold">{perfil.username[0].toUpperCase()}</span>}
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-title font-semibold">@{perfil.username}</h1>
+              <p className="truncate text-small text-muted">{auth.user.email}</p>
+              <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium ${licenca ? 'border-accent/40 text-accent' : 'border-line text-muted'}`}>
+                <span aria-hidden className={`size-1.5 rounded-full ${licenca ? 'bg-accent' : 'bg-muted'}`} />
+                {selo}
+              </span>
+            </div>
+          </div>
+          <div className="mt-6 border-t border-line pt-4 md:mt-8">
+            <ContaNav itens={nav} />
+          </div>
+          {ehAdmin === true && (
+            <Link href="/admin" className="mt-4 hidden rounded-tile border border-line px-3.5 py-2 text-small font-medium transition-colors hover:border-accent hover:text-accent md:block">
+              {t.admin}
+            </Link>
+          )}
+          <p className="mt-6 hidden text-caption text-muted md:block">{t.member(data(auth.user.created_at, lang))}</p>
+        </aside>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          {avisos.map((a) => (
+            <p key={a.texto} role="status" className={`rounded-tile border px-4 py-3 text-small ${a.tom === 'destaque' ? 'border-accent/40' : a.tom === 'erro' ? 'border-danger/40 text-danger' : 'border-line'}`}>{a.texto}</p>
+          ))}
+
+          <section id="licenca" aria-labelledby="licenca-titulo" className="scroll-mt-24">
+            <CardLuz className="bg-bg">
+              <div aria-hidden className="absolute inset-0 bg-pixels" />
+              <PixelRastro />
+              <div className="relative p-6 sm:p-8">
+                <p className="text-small font-medium text-accent">{selo}</p>
+                <h2 id="licenca-titulo" className="mt-1 text-heading font-semibold tracking-tight">{t.license}</h2>
+                <p className="mt-3 max-w-text text-muted">
+                  {licenca === 'paga' ? t.owned(data(perfil.comprado_em!, lang)) : licenca === 'brinde' ? t.gift : t.notOwned}
+                </p>
+                {licenca ? (
+                  <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /baixar é route handler (redirect para o instalador), não página; o catch-all [...resto] confunde a regra */}
+                    <a href="/baixar" className="rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg transition-colors hover:bg-fg">
+                      {t.download}{ultima ? ` v${ultima.version}` : ''}
+                    </a>
+                    <Link href={withLang('/versoes', lang)} className="text-small text-muted hover:text-accent">{t.changes}</Link>
+                  </div>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-html-link-for-pages -- /comprar é route handler (redirect para o Stripe), não página
+                  <a href="/comprar" className="mt-6 inline-flex rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg transition-colors hover:bg-fg">{t.buy(precoTexto(lang))}</a>
+                )}
+              </div>
+            </CardLuz>
+          </section>
+
+          <Secao id="apoiar" titulo={t.support} lead={t.supportText(dolares(DOACAO.minimo, lang))} selo={t.supportBadge}>
+            {doado > 0 && <p className="text-small">{t.donated(dolares(doado, lang))}</p>}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /doar é route handler (redirect para o Stripe), não página */}
+            <a href="/doar" className="inline-flex self-start rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.donate}</a>
+          </Secao>
+
+          <Secao id="perfil" titulo={t.profile} lead={t.profileLead}>
+            <AvatarForm url={perfil.avatar_url} username={perfil.username} />
+            <ProfileForm username={perfil.username} email={auth.user.email ?? ''} />
+          </Secao>
+
+          <Secao id="contas" titulo={t.connected} lead={t.connectedLead}>
+            {vinculo && (
+              <p role="status" className={`rounded-tile border px-4 py-3 text-small ${vinculo.ok ? 'border-line' : 'border-danger/40 text-danger'}`}>{vinculo.message}</p>
+            )}
+            <ConnectedAccounts conectados={identities.map((i) => i.provider)} total={identities.length} />
+          </Secao>
+
+          <Secao id="beta" titulo={t.nav.beta} lead={t.betaLead}>
+            <p className="text-muted">
+              {liberado
+                ? t.released(perfil.liberado_em ? data(perfil.liberado_em, lang) : '')
+                : posicao ? t.position(posicao.posicao, posicao.total) : t.inQueue}
+            </p>
+            {liberado && (
+              <div>
+                <h3 className="mb-3 font-medium">{t.invites}</h3>
+                <Invites convites={(convites as Convite[] | null) ?? []} saldo={perfil.convites} origin={origin} />
+              </div>
+            )}
+          </Secao>
+
+          <Secao id="sessao" titulo={t.nav.sessao} lead={t.sessionLead}>
+            <form action={signOut}><button type="submit" className="rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.signOut}</button></form>
+            <div className="border-t border-line pt-5"><DeleteAccount username={perfil.username} /></div>
+          </Secao>
+        </div>
       </div>
-      {sp.bemvindo && <p className="mt-6 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.welcome}</p>}
-      {(sp.download === 'licenca' || sp.download === 'fila') && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.queued}</p>}
-      {sp.compra === 'ok' && !perfil.comprado_em && <p role="status" className="mt-4 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.bought}</p>}
-      {sp.doacao === 'ok' && <p role="status" className="mt-4 rounded-tile border border-accent/40 px-4 py-3 text-small">{t.thanks}</p>}
-      {sp.doacao === 'erro' && <p role="status" className="mt-4 rounded-tile border border-danger/40 px-4 py-3 text-small text-danger">{t.donateError}</p>}
-      {sp.compra === 'ja' && <p role="status" className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{t.already}</p>}
-      {sp.compra === 'erro' && <p role="status" className="mt-4 rounded-tile border border-danger/40 px-4 py-3 text-small text-danger">{t.buyError}</p>}
-      {resgate && <p className="mt-4 rounded-tile border border-line px-4 py-3 text-small">{resgateMessage(resgate, lang)}</p>}
-
-      <section className="mt-block flex flex-col gap-6 border-t border-line pt-8">
-        <h2 className="text-title font-semibold">{t.profile}</h2>
-        <AvatarForm url={perfil.avatar_url} username={perfil.username} />
-        <ProfileForm username={perfil.username} email={auth.user.email ?? ''} />
-      </section>
-
-      <section className="mt-block border-t border-line pt-8">
-        <h2 className="text-title font-semibold">{t.connected}</h2>
-        <p className="mt-2 mb-4 text-small text-muted">{t.connectedLead}</p>
-        {vinculo && (
-          <p role="status" className={`mb-4 rounded-tile border px-4 py-3 text-small ${vinculo.ok ? 'border-line' : 'border-danger/40 text-danger'}`}>{vinculo.message}</p>
-        )}
-        <ConnectedAccounts conectados={identities.map((i) => i.provider)} total={identities.length} />
-      </section>
-
-      <section id="licenca" className="mt-block scroll-mt-24 border-t border-line pt-8">
-        <h2 className="text-title font-semibold">{t.license}</h2>
-        <p className="mt-2 text-muted">
-          {licenca === 'paga' ? t.owned(data(perfil.comprado_em!, lang)) : licenca === 'brinde' ? t.gift : t.notOwned}
-        </p>
-        {licenca ? (
-          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /baixar é route handler (redirect para o instalador), não página; o catch-all [...resto] confunde a regra */}
-            <a href="/baixar" className="rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg">
-              {t.download}{ultima ? ` v${ultima.version}` : ''}
-            </a>
-            <Link href={withLang('/versoes', lang)} className="text-small text-muted hover:text-accent">{t.changes}</Link>
-          </div>
-        ) : (
-          // eslint-disable-next-line @next/next/no-html-link-for-pages -- /comprar é route handler (redirect para o Stripe), não página
-          <a href="/comprar" className="mt-6 inline-flex rounded-full bg-accent px-5 py-2.5 text-small font-medium text-bg">{t.buy(precoTexto(lang))}</a>
-        )}
-      </section>
-
-      <section id="apoiar" className="mt-block scroll-mt-24 border-t border-line pt-8">
-        <h2 className="text-title font-semibold">{t.support}</h2>
-        <p className="mt-2 text-muted">{t.supportText(dolares(DOACAO.minimo, lang))}</p>
-        {doado > 0 && <p className="mt-2 text-small">{t.donated(dolares(doado, lang))}</p>}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /doar é route handler (redirect para o Stripe), não página */}
-        <a href="/doar" className="mt-6 inline-flex rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.donate}</a>
-      </section>
-
-      <section className="mt-block border-t border-line pt-8">
-        <h2 className="text-title font-semibold">Beta</h2>
-        <p className="mt-2 text-muted">
-          {liberado
-            ? t.released(perfil.liberado_em ? data(perfil.liberado_em, lang) : '')
-            : posicao ? t.position(posicao.posicao, posicao.total) : t.inQueue}
-        </p>
-        {liberado && (
-          <div className="mt-6">
-            <h3 className="mb-3 font-medium">{t.invites}</h3>
-            <Invites convites={(convites as Convite[] | null) ?? []} saldo={perfil.convites} origin={origin} />
-          </div>
-        )}
-      </section>
-
-      <section className="mt-block flex flex-col items-start gap-4 border-t border-line pt-8">
-        <form action={signOut}><button type="submit" className="text-small font-medium hover:text-accent">{t.signOut}</button></form>
-        <DeleteAccount username={perfil.username} />
-      </section>
     </div>
+  );
+}
+
+// Uma seção da conta: um cartão com título, uma linha explicando e o conteúdo.
+function Secao({ id, titulo, lead, selo, children }: { id: string; titulo: string; lead: string; selo?: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-titulo`} className="scroll-mt-24 rounded-island border border-line bg-surface p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id={`${id}-titulo`} className="text-title font-semibold">{titulo}</h2>
+          <p className="mt-1 max-w-text text-small text-muted">{lead}</p>
+        </div>
+        {selo && <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-caption text-muted">{selo}</span>}
+      </div>
+      <div className="mt-6 flex flex-col gap-5">{children}</div>
+    </section>
   );
 }
