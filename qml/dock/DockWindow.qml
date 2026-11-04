@@ -163,8 +163,10 @@ Window {
         : Qt.rect(fillet, stripAcross, bodyLong, stripDeep)
 
     // App em tela cheia nesta tela: a dock sai de cena de vez (como a ilha).
+    // Com a ilha por cima do jogo (atalho, Win, Alt+Tab), volta junto: o
+    // Alt+Tab com dock de apps é sempre dela, em tela cheia também.
     readonly property bool fullscreenHere: targetScreen !== null && Shell.fullscreenScreen !== ""
-                                           && Shell.fullscreenScreen === targetScreen.name
+                                           && Shell.fullscreenScreen === targetScreen.name && !Shell.overGame
     visible: targetScreen !== null && !fullscreenHere
     color: "transparent"
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus

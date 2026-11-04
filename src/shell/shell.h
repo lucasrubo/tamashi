@@ -37,6 +37,9 @@ class Shell : public QObject
     Q_PROPERTY(bool fullscreenApp READ fullscreenApp NOTIFY fullscreenAppChanged)
     // Tela (QScreen::name) do app em tela cheia; "" se nenhum.
     Q_PROPERTY(QString fullscreenScreen READ fullscreenScreen NOTIFY fullscreenAppChanged)
+    // Ilha aberta por cima do app em tela cheia (atalho, Win, Alt+Tab): as
+    // docks daquela tela voltam à cena junto até ela recolher.
+    Q_PROPERTY(bool overGame READ overGame NOTIFY overGameChanged)
     // Nome (QScreen::name) do monitor principal do Windows.
     Q_PROPERTY(QString primaryScreen READ primaryScreen NOTIFY primaryScreenChanged)
 
@@ -119,11 +122,13 @@ public:
     void setAdminMode(bool on);
 
     bool fullscreenApp() const { return m_fullscreenApp; }
+    bool overGame() const { return m_overGame; }
     QString fullscreenScreen() const { return m_fullscreenScreen; }
     QString primaryScreen() const;
 
 signals:
     void fullscreenAppChanged();
+    void overGameChanged();
     void primaryScreenChanged();
     void toggleIslandRequested();
     void searchRequested();

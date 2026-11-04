@@ -907,6 +907,7 @@ void Shell::showOverGame()
     if (m_fullscreenApp && !m_overGame) {
         m_overGame = true;
         checkFullscreen();
+        emit overGameChanged();
     }
 }
 
@@ -918,6 +919,7 @@ void Shell::islandCollapsed()
         return;
     m_overGame = false;
     checkFullscreen();
+    emit overGameChanged();
 }
 
 void Shell::trimMemory()

@@ -3,7 +3,8 @@ import Tamashi
 
 // Alt+Tab e Win+Tab com docks: a seleção anda pelas janelas das docks em vez
 // de abrir a aba Apps da ilha (Main.qml cria um só). Entram as docks que
-// mostram apps e estão na tela (sem app em tela cheia na tela delas): a das
+// mostram apps e estão na tela (com app em tela cheia, o passo traz a dock
+// de volta por cima dele: Shell.overGame): a das
 // janelas primeiro, depois as outras na ordem do Docks.list; em cada uma,
 // as linhas com janela aberta, na ordem (fixados parados ficam de fora, como
 // no AppsTab.runningStep). Sem nenhuma dock assim, a ilha faz como antes
