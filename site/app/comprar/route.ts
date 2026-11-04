@@ -33,6 +33,16 @@ export async function GET(request: NextRequest) {
         quantity: 1,
         price_data: { currency: PRECO.moeda, unit_amount: PRECO.valor, product_data: { name: PRODUTO[lang] } },
       }],
+      // A página do Stripe no visual do site: fundo escuro, botão na cor de destaque padrão, pílulas.
+      // O ícone só vai de um domínio público: o Stripe não alcança o localhost.
+      branding_settings: {
+        display_name: 'Tamashi',
+        background_color: '#0e0e12',
+        button_color: '#d6dae3',
+        border_style: 'pill',
+        font_family: 'inter',
+        ...(origin.startsWith('https://') ? { icon: { type: 'url' as const, url: `${origin}/icon.png` } } : {}),
+      },
       // O id da sessão volta na URL: a conta conclui a compra na hora, sem esperar o webhook.
       success_url: `${origin}${withLang('/conta?compra=ok', lang)}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}${withLang('/#preco', lang)}`,
