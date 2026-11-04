@@ -51,20 +51,14 @@ function descreve(a: Acao): string {
 export default async function AdminPage() {
   const supabase = await requireAdmin();
 
-  let resumo: Resumo | null = null;
-  let acoes: Acao[] | null = null;
-  try {
-    const rows = await adminRpc<Resumo[] | Resumo | null>(supabase, 'admin_resumo');
-    resumo = (Array.isArray(rows) ? rows[0] : rows) ?? null;
-  } catch { resumo = null; }
-  try {
-    acoes = (await adminRpc<Acao[] | null>(supabase, 'admin_log_recente', { p_limite: 10 })) ?? [];
-  } catch { acoes = null; }
-
+  // Tudo de uma vez: cada consulta é uma ida ao banco, e em fila elas somavam.
   const hoje = new Date();
   const mes = janelaPadrao('dia', hoje);
   const deCrashes = diasCompletos([], mes.ate, 90)[0].periodo;
-  const [crescimento, crashes, feedback] = await Promise.all([
+  const [resumo, acoes, crescimento, crashes, feedback] = await Promise.all([
+    adminRpc<Resumo[] | Resumo | null>(supabase, 'admin_resumo')
+      .then((rows): Resumo | null => (Array.isArray(rows) ? rows[0] : rows) ?? null).catch(() => null),
+    adminRpc<Acao[] | null>(supabase, 'admin_log_recente', { p_limite: 10 }).then((rows) => rows ?? []).catch(() => null),
     Promise.all([
       adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'cadastros', p_grao: 'dia', p_de: mes.de, p_ate: mes.ate }),
       adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'ativos', p_grao: 'dia', p_de: mes.de, p_ate: mes.ate }),

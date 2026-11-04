@@ -22,15 +22,11 @@ export default async function CrashesPage() {
   const { ate } = janelaPadrao('dia', new Date());
   const de = diasCompletos([], ate, 90)[0].periodo;
 
-  let pontos: { periodo: string; valor: number }[] | null = null;
-  let grupos: Grupo[] | null = null;
-  try {
-    const serie = await adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'crashes', p_grao: 'dia', p_de: de, p_ate: ate });
-    pontos = diasCompletos((serie ?? []).map((r) => ({ periodo: r.periodo, valor: Number(r.valor) })), ate, 90);
-  } catch { pontos = null; }
-  try {
-    grupos = (await adminRpc<Grupo[] | null>(supabase, 'admin_crash_grupos', { p_dias: 90 })) ?? [];
-  } catch { grupos = null; }
+  const [pontos, grupos] = await Promise.all([
+    adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'crashes', p_grao: 'dia', p_de: de, p_ate: ate })
+      .then((serie) => diasCompletos((serie ?? []).map((r) => ({ periodo: r.periodo, valor: Number(r.valor) })), ate, 90)).catch(() => null),
+    adminRpc<Grupo[] | null>(supabase, 'admin_crash_grupos', { p_dias: 90 }).then((rows) => rows ?? []).catch((): Grupo[] | null => null),
+  ]);
 
   return (
     <div className="flex flex-col gap-8">
