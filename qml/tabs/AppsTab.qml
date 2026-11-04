@@ -210,9 +210,10 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         // Rolagem: a ilha pode ser mais alta que as fileiras (Alma, botões dos
-        // cantos); sem prender a altura a fileira seguinte vazaria.
-        anchors.bottom: tab.rolling ? undefined : parent.bottom
-        height: tab.rolling ? tab.rows * cellHeight : undefined
+        // cantos); sem prender a altura a fileira seguinte vazaria. Só a
+        // altura muda entre os modos: soltar anchors.bottom guardava a altura
+        // ancorada (0 com a ilha fechada) e a rolagem ficava vazia.
+        height: tab.rolling ? tab.rows * cellHeight : tab.height
         // Todos os blocos criados: revealActive acha a janela em foco mesmo
         // fora da vista.
         cacheBuffer: tab.rolling ? 4000 : 0

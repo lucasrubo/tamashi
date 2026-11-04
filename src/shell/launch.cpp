@@ -16,6 +16,8 @@
 #include <QDesktopServices>
 #include <QDir>
 
+#include <thread>
+
 namespace {
 
 template <typename T>
@@ -170,10 +172,16 @@ bool shellExecute(const QString &file, const QString &args, const QString &dir, 
 
 void openLater(const QString &file, const QString &args, const QString &dir, const QString &verb)
 {
-    QMetaObject::invokeMethod(QCoreApplication::instance(), [file, args, dir, verb] {
+    // Numa thread só dela: o ShellExecute (e a chamada COM ao Explorer) pode
+    // levar segundos com o Explorer ou o app ocupados, e na thread da tela
+    // a ilha congelava junto (só saía pelo Gerenciador de Tarefas).
+    std::thread([file, args, dir, verb] {
+        const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         if (!shellExecute(file, args, dir, verb))
             qWarning() << "launch: não abriu" << file;
-    }, Qt::QueuedConnection);
+        if (SUCCEEDED(init))
+            CoUninitialize();
+    }).detach();
 }
 
 void allowMessages(void *hwnd, std::initializer_list<unsigned> messages)

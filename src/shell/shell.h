@@ -165,6 +165,13 @@ private:
     TaskbarController m_taskbar;
     WindowBorders m_borders{nullptr};
     HWND m_hotkeyWindow = nullptr;
+    // Atalho registrado por id: mudar outra config não solta o atalho (no
+    // vão entre soltar e pegar de novo, outro app ficava com ele).
+    QHash<int, QString> m_hotkeys;
+    // Atalho tomado por outro app: tenta de novo de tempos em tempos e ao
+    // desbloquear a tela; o aviso no log sai uma vez por atalho.
+    QHash<int, QString> m_hotkeyFailed;
+    QTimer m_hotkeyRetry;
     // Ouve o gancho do shell (RegisterShellHookWindow): o Windows pergunta
     // a ele para onde a janela encolhe ao minimizar.
     HWND m_shellHookWindow = nullptr;

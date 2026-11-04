@@ -458,9 +458,9 @@ void NotificationService::openNow(uint id)
         // imagem no app de captura); sem link, só o app.
         const QString launch = toastLaunch(id, aumid, qint64(m.value(QStringLiteral("time")).toDouble()));
         if (!launch.isEmpty())
-            launch::shellExecute(launch);
+            launch::openLater(launch);
         else if (!aumid.isEmpty())
-            launch::shellExecute(QStringLiteral("shell:AppsFolder\\") + aumid);
+            launch::openLater(QStringLiteral("shell:AppsFolder\\") + aumid);
         break;
     }
     dismiss(id);

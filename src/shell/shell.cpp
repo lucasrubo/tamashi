@@ -660,6 +660,8 @@ Shell::Shell(QObject *parent)
             m_raiseTimer.start(1000);
     });
 
+    m_hotkeyRetry.setInterval(30000);
+    connect(&m_hotkeyRetry, &QTimer::timeout, this, &Shell::registerHotkeys);
     connect(Config::instance(), &Config::changed, this, &Shell::applyConfig);
     registerHotkeys();
     applyBorders();
@@ -1151,6 +1153,8 @@ void Shell::setLocked(bool locked)
         return;
     m_locked = locked;
     qInfo() << "shell: tela" << (locked ? "bloqueada" : "desbloqueada");
+    if (!locked && !m_hotkeyFailed.isEmpty())
+        registerHotkeys();
     m_taskbar.setPaused(idle());
     if (!idle())
         scheduleRecover();
@@ -1542,24 +1546,37 @@ void Shell::registerHotkeys()
     g_altTabOpensIsland = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap()
                               .value(QStringLiteral("altTab"), QStringLiteral("island")).toString() == u"island";
 
-    UnregisterHotKey(m_hotkeyWindow, ToggleIsland);
-    UnregisterHotKey(m_hotkeyWindow, Panic);
-
     const QVariantMap keys = Config::instance()->shell().value(QStringLiteral("hotkeys")).toMap();
     const std::pair<int, QString> wanted[] = {
         {ToggleIsland, keys.value(QStringLiteral("toggleIsland"), QStringLiteral("Ctrl+Alt+Space")).toString()},
         {Panic, keys.value(QStringLiteral("panic"), QStringLiteral("Ctrl+Alt+Shift+T")).toString()},
     };
+    bool missing = false;
     for (const auto &[id, text] : wanted) {
+        if (m_hotkeys.value(id) == text)
+            continue;
+        if (m_hotkeys.remove(id))
+            UnregisterHotKey(m_hotkeyWindow, id);
         UINT mods = 0, vk = 0;
-        if (!parseHotkey(text, mods, vk))
+        if (!parseHotkey(text, mods, vk)) {
             qWarning() << "shell: atalho inválido" << text;
-        else if (!RegisterHotKey(m_hotkeyWindow, id, mods, vk)) {
+        } else if (RegisterHotKey(m_hotkeyWindow, id, mods, vk)) {
+            m_hotkeys.insert(id, text);
+            if (m_hotkeyFailed.remove(id))
+                qInfo() << "shell: atalho" << text << "registrado";
+        } else {
+            missing = true;
             const DWORD err = GetLastError();
-            qWarning() << "shell: RegisterHotKey falhou" << text << "erro" << err
-                       << "mods" << Qt::hex << mods << "vk" << vk;
+            if (m_hotkeyFailed.value(id) != text)
+                qWarning() << "shell: RegisterHotKey falhou" << text << "erro" << err
+                           << "mods" << Qt::hex << mods << "vk" << vk;
+            m_hotkeyFailed.insert(id, text);
         }
     }
+    if (missing)
+        m_hotkeyRetry.start();
+    else
+        m_hotkeyRetry.stop();
 }
 
 int Shell::thicknessPx(QQuickWindow *window) const
