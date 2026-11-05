@@ -9,8 +9,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const T = localized({
-  pt: { title: 'Atalhos', lead: 'O Tamashi foi feito para o teclado. Estes são os atalhos que já funcionam no beta.', gestures: 'Gestos com o mouse' },
-  en: { title: 'Shortcuts', lead: 'Tamashi was made for the keyboard. These are the shortcuts that already work in the beta.', gestures: 'Mouse gestures' },
+  pt: { title: 'Atalhos', lead: 'O Tamashi foi feito para o teclado. Estes são os atalhos que já funcionam.', gestures: 'Gestos com o mouse' },
+  en: { title: 'Shortcuts', lead: 'Tamashi was made for the keyboard. These are the shortcuts that already work.', gestures: 'Mouse gestures' },
 });
 
 export default async function AtalhosPage() {

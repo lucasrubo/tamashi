@@ -11,12 +11,12 @@ import { getLang } from '@/lib/i18n-server';
 const T = localized({
   pt: {
     meta: 'Entrar no app', as: (u: string) => `Entrar como @${u}`, title: 'Entrar no Tamashi',
-    released: 'Seu navegador vai pedir para abrir o Tamashi.', queued: 'Você ainda está na fila do beta: o Tamashi entra na sua conta e libera assim que chegar a sua vez.',
+    released: 'Seu navegador vai pedir para abrir o Tamashi.', queued: 'Sua conta ainda não tem a licença: o Tamashi entra na sua conta e libera assim que você comprar.',
     fromApp: 'Abra este link pelo Tamashi (botão Entrar na ilha).', notYou: 'Não é você?', switch: 'Trocar de conta',
   },
   en: {
     meta: 'Sign in to the app', as: (u: string) => `Sign in as @${u}`, title: 'Sign in to Tamashi',
-    released: 'Your browser will ask to open Tamashi.', queued: 'You\u2019re still on the beta waitlist: Tamashi signs in to your account and unlocks as soon as it\u2019s your turn.',
+    released: 'Your browser will ask to open Tamashi.', queued: 'Your account doesn\u2019t have the license yet: Tamashi signs in to your account and unlocks as soon as you buy it.',
     fromApp: 'Open this link from Tamashi (the Sign in button on the island).', notYou: 'Not you?', switch: 'Switch account',
   },
 });

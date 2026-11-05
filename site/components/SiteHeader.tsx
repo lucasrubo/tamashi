@@ -20,8 +20,8 @@ const NAV = [
 ] as const;
 
 const TXT = localized({
-  pt: { home: 'Tamashi, página inicial', nav: 'Principal', account: 'Minha conta', join: 'Entrar na lista', joinLong: 'Entrar na lista de espera' },
-  en: { home: 'Tamashi, home page', nav: 'Main', account: 'My account', join: 'Join the waitlist', joinLong: 'Join the waitlist' },
+  pt: { home: 'Tamashi, página inicial', nav: 'Principal', account: 'Minha conta', joinLong: 'Entrar' },
+  en: { home: 'Tamashi, home page', nav: 'Main', account: 'My account', joinLong: 'Sign in' },
 });
 
 const { thickness: T, radius: R, fillet: S, islandRadius: IR } = FRAME;
@@ -184,12 +184,10 @@ export function SiteHeader() {
                     ? <img src={me.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
                     : <span className="flex size-full items-center justify-center bg-accent text-caption font-semibold text-bg">{me.username[0].toUpperCase()}</span>}
                 </Link>
-              ) : me === null ? (
-                <Link href={withLang('/entrar', lang)} className="ml-1.5 block whitespace-nowrap rounded-full bg-accent px-3 py-1 font-medium text-bg">{t.join}</Link>
-              ) : (
-                // Ainda não se sabe quem é: espaço do avatar vazio, sem piscar "Entrar".
+              ) : me === undefined ? (
+                // Ainda não se sabe quem é: espaço do avatar vazio, sem pular o menu.
                 <span aria-hidden className="ml-1.5 block size-7" />
-              )}
+              ) : null}
             </motion.div>
           </nav>
         </div>
@@ -200,7 +198,7 @@ export function SiteHeader() {
 }
 
 // Celular: o menu vira uma ilha encaixada embaixo, só com ícones, e a Tama
-// num círculo branco no meio leva para a lista de espera.
+// num círculo branco no meio leva para a conta (ou para entrar).
 const DOCK_LEFT = NAV.slice(0, 2);
 const DOCK_RIGHT = NAV.slice(2);
 

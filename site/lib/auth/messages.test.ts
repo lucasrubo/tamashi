@@ -3,11 +3,11 @@ import { resgateMessage, loginErrorMessage } from './messages';
 
 describe('mensagens', () => {
   it('resgate', () => {
-    expect(resgateMessage('ok')).toBe('Convite aceito: você já está liberado no beta.');
-    expect(resgateMessage('usado')).toBe('Esse convite já foi usado. Você entrou na fila.');
-    expect(resgateMessage('invalido')).toBe('Esse convite não existe. Você entrou na fila.');
+    expect(resgateMessage('ok')).toBe('Convite aceito: sua conta ficou ligada a quem te convidou.');
+    expect(resgateMessage('invalido')).toBe('Esse convite não existe.');
     expect(resgateMessage('proprio')).toBe('Esse convite é seu: mande para um amigo.');
-    expect(resgateMessage('ja_liberado')).toBe('Você já está liberado; o convite continua livre.');
+    expect(resgateMessage('ja_vinculado')).toBe('Sua conta já está ligada a outro convite.');
+    expect(resgateMessage('ok', 'en')).toBe('Invite accepted: your account is now linked to whoever invited you.');
   });
   it('erros de login', () => {
     expect(loginErrorMessage('otp_expired')).toBe('O link expirou. Peça outro.');

@@ -54,10 +54,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // getClaims renova a sessão se preciso e confere o JWT localmente (chaves assimétricas):
+  // sem ida ao servidor de Auth em toda página.
+  const { data } = await supabase.auth.getClaims();
 
   const { path } = splitLang(pathname);
-  if (!data.user && needsLogin(path)) {
+  if (!data?.claims?.sub && needsLogin(path)) {
     const to = request.nextUrl.clone();
     to.pathname = withLang('/entrar', lang);
     to.search = `?voltar=${encodeURIComponent(pathname + search)}`;

@@ -1,21 +1,20 @@
 import { localized, type Lang } from '@/lib/i18n';
 
-export type Resgate = 'ok' | 'invalido' | 'usado' | 'proprio' | 'ja_liberado';
+export type Resgate = 'ok' | 'invalido' | 'proprio' | 'ja_vinculado';
 
+// O convite só liga a conta a quem convidou; não libera nada.
 const RESGATE = localized<Record<Resgate, string>>({
   pt: {
-    ok: 'Convite aceito: você já está liberado no beta.',
-    usado: 'Esse convite já foi usado. Você entrou na fila.',
-    invalido: 'Esse convite não existe. Você entrou na fila.',
+    ok: 'Convite aceito: sua conta ficou ligada a quem te convidou.',
+    invalido: 'Esse convite não existe.',
     proprio: 'Esse convite é seu: mande para um amigo.',
-    ja_liberado: 'Você já está liberado; o convite continua livre.',
+    ja_vinculado: 'Sua conta já está ligada a outro convite.',
   },
   en: {
-    ok: 'Invite accepted: you\u2019re in the beta.',
-    usado: 'That invite has already been used. You\u2019re on the waitlist.',
-    invalido: 'That invite doesn\u2019t exist. You\u2019re on the waitlist.',
+    ok: 'Invite accepted: your account is now linked to whoever invited you.',
+    invalido: 'That invite doesn\u2019t exist.',
     proprio: 'That invite is yours: send it to a friend.',
-    ja_liberado: 'You\u2019re already in; the invite is still free.',
+    ja_vinculado: 'Your account is already linked to another invite.',
   },
 });
 

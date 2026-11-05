@@ -1,16 +1,10 @@
 import Link from 'next/link';
 import { requireAdmin, adminRpc } from '@/lib/admin/guard';
-import { isProvider } from '@/lib/auth/identities';
-import { ProviderIcon } from '@/components/auth/ProviderIcon';
-import { LiberarButton } from '@/components/admin/LiberarButton';
+import { TabelaUsuarios, type Usuario } from '@/components/admin/TabelaUsuarios';
 
-type Usuario = {
-  id: string; username: string | null; email: string | null; avatar_url: string | null;
-  beta: string; liberado_em: string | null; convites: number | null; created_at: string;
-  provedores: string[] | null; dispositivos: number | null; ultimo_uso: string | null; versao: string | null;
-  total: number | string;
-};
-type Filtro = 'todos' | 'fila' | 'liberado';
+type Filtro = 'todos' | 'fila' | 'liberado' | 'pago' | 'brinde' | 'sem_licenca';
+type Licencas = { pagos: number | string; brinde: number | string; sem_licenca: number | string };
+type Doacoes = { quantas: number | string; doadores: number | string; total: number | string };
 type Params = { busca?: string | string[]; filtro?: string | string[]; pagina?: string | string[] };
 
 const POR_PAGINA = 50;
@@ -19,20 +13,11 @@ const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: 'todos', nome: 'Todos' },
   { valor: 'fila', nome: 'Na fila' },
   { valor: 'liberado', nome: 'Liberados' },
+  { valor: 'pago', nome: 'Pagaram' },
+  { valor: 'brinde', nome: 'Brinde' },
+  { valor: 'sem_licenca', nome: 'Sem licença' },
 ];
 const um = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
-// "agora", "há 5 min", "há 3 h", "há 2 dias" ou a data.
-function quando(s: string): string {
-  const min = Math.max(0, Math.round((Date.now() - new Date(s).getTime()) / 60000));
-  if (min < 2) return 'agora';
-  if (min < 60) return `há ${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `há ${h} h`;
-  const d = Math.round(h / 24);
-  return d < 30 ? `há ${d} ${d === 1 ? 'dia' : 'dias'}` : diaBr(s);
-}
-const diaBr = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' });
-
 function linkPagina(busca: string, filtro: Filtro, pagina: number): string {
   const q = new URLSearchParams();
   if (busca) q.set('busca', busca);
@@ -47,15 +32,16 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const busca = um(sp.busca).trim().slice(0, 200);
   const f = um(sp.filtro);
-  const filtro: Filtro = f === 'fila' || f === 'liberado' ? f : 'todos';
+  const filtro: Filtro = FILTROS.find((x) => x.valor === f)?.valor ?? 'todos';
   const pagina = Math.min(Math.max(Math.floor(Number(um(sp.pagina))) || 1, 1), 10000);
 
-  let usuarios: Usuario[] | null = null;
-  try {
-    usuarios = (await adminRpc<Usuario[] | null>(supabase, 'admin_usuarios', {
+  const [usuarios, licencas, doacoes] = await Promise.all([
+    adminRpc<Usuario[] | null>(supabase, 'admin_usuarios', {
       p_busca: busca, p_filtro: filtro, p_limite: POR_PAGINA, p_offset: (pagina - 1) * POR_PAGINA,
-    })) ?? [];
-  } catch { usuarios = null; }
+    }).then((rows) => rows ?? []).catch((): Usuario[] | null => null),
+    adminRpc<Licencas[] | null>(supabase, 'admin_licencas').then((rows) => rows?.[0] ?? null).catch(() => null),
+    adminRpc<Doacoes[] | null>(supabase, 'admin_doacoes').then((rows) => rows?.[0] ?? null).catch(() => null),
+  ]);
 
   const total = usuarios && usuarios.length > 0 ? Number(usuarios[0].total) : 0;
   const temProxima = pagina * POR_PAGINA < total;
@@ -78,69 +64,15 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
         <p role="alert" className="text-danger">{ERRO}</p>
       ) : (
         <>
-          <p className="text-small text-muted">{total.toLocaleString('pt-BR')} {total === 1 ? 'usuário' : 'usuários'}</p>
+          <p className="text-small text-muted">
+            {total.toLocaleString('pt-BR')} {total === 1 ? 'usuário' : 'usuários'}
+            {licencas && ` · ${Number(licencas.pagos).toLocaleString('pt-BR')} pagaram · ${Number(licencas.brinde).toLocaleString('pt-BR')} com brinde · ${Number(licencas.sem_licenca).toLocaleString('pt-BR')} sem licença`}
+            {doacoes && Number(doacoes.quantas) > 0 && ` · ${Number(doacoes.quantas).toLocaleString('pt-BR')} doações de ${Number(doacoes.doadores).toLocaleString('pt-BR')} pessoas, ${(Number(doacoes.total) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}`}
+          </p>
           {usuarios.length === 0 ? (
             <p className="text-muted">{busca || filtro !== 'todos' ? 'Ninguém encontrado com esse filtro.' : 'Nenhum usuário ainda.'}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-small">
-                <thead className="text-muted">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Usuário</th>
-                    <th className="py-2 pr-4 font-medium">E-mail</th>
-                    <th className="py-2 pr-4 font-medium">Cadastro</th>
-                    <th className="py-2 pr-4 font-medium">Entra com</th>
-                    <th className="py-2 pr-4 font-medium">Beta</th>
-                    <th className="py-2 pr-4 text-right font-medium">Convites</th>
-                    <th className="py-2 pr-4 text-right font-medium">Dispositivos</th>
-                    <th className="py-2"><span className="sr-only">Ações</span></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {usuarios.map((u) => (
-                    <tr key={u.id}>
-                      <td className="py-3 pr-4">
-                        <span className="flex items-center gap-3 whitespace-nowrap">
-                          {u.avatar_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- fotos vêm de domínios variados (Google, Discord, Supabase)
-                            <img src={u.avatar_url} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full object-cover" />
-                          ) : (
-                            <span aria-hidden className="size-8 rounded-full bg-line" />
-                          )}
-                          {u.username ? `@${u.username}` : <span className="text-muted">sem username</span>}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-4 break-all">{u.email ?? '—'}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">{diaBr(u.created_at)}</td>
-                      <td className="py-3 pr-4">
-                        <span className="flex items-center gap-2">
-                          {(u.provedores ?? []).map((p) =>
-                            isProvider(p) ? <ProviderIcon key={p} provider={p} className="size-4" /> : <span key={p} className="text-muted">{p === 'email' ? 'e-mail' : p}</span>,
-                          )}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
-                        {u.beta === 'liberado' ? (u.liberado_em ? `Liberado em ${diaBr(u.liberado_em)}` : 'Liberado') : 'Na fila'}
-                      </td>
-                      <td className="py-3 pr-4 text-right tabular-nums">{u.convites ?? 0}</td>
-                      <td className="py-3 pr-4 text-right">
-                        {u.dispositivos ? (
-                          <span className="flex flex-col items-end whitespace-nowrap">
-                            <span className="tabular-nums">{u.dispositivos}</span>
-                            <span className="text-caption text-muted">
-                              {[u.versao ? `v${u.versao}` : '', u.ultimo_uso ? `usou ${quando(u.ultimo_uso)}` : ''].filter(Boolean).join(' · ')}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-muted" title="Ainda não entrou no app">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 text-right">{u.beta === 'fila' && <LiberarButton userId={u.id} />}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TabelaUsuarios usuarios={usuarios} />
           )}
           {(pagina > 1 || temProxima) && (
             <nav aria-label="Páginas" className="flex items-center justify-between text-small">

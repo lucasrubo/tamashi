@@ -28,6 +28,28 @@ export async function liberarUsuario(userId: string): Promise<{ ok: boolean; mes
   return MENSAGENS[res] ?? FALHA;
 }
 
+const MENSAGENS_BRINDE: Record<string, { ok: boolean; message: string }> = {
+  inexistente: { ok: false, message: 'Usuário não encontrado.' },
+};
+const FALHA_BRINDE = { ok: false, message: 'Não deu para salvar agora.' };
+
+// Dá ou revoga o Tamashi de brinde (a licença sem pagamento). Revogar não mexe em quem pagou.
+export async function brindeUsuario(userId: string, dar: boolean): Promise<{ ok: boolean; message: string }> {
+  const supabase = await requireAdmin();
+  if (typeof userId !== 'string' || !UUID.test(userId)) return MENSAGENS_BRINDE.inexistente;
+  if (typeof dar !== 'boolean') return FALHA_BRINDE;
+  let res: string;
+  try {
+    res = await adminRpc<string>(supabase, 'admin_brinde', { p_user: userId, p_dar: dar });
+  } catch {
+    return FALHA_BRINDE;
+  }
+  revalidatePath('/admin/usuarios');
+  if (res === 'ok') return { ok: true, message: dar ? 'Brinde dado.' : 'Brinde revogado.' };
+  if (res === 'ja_estava') return { ok: true, message: dar ? 'Já tinha brinde.' : 'Já estava sem brinde.' };
+  return MENSAGENS_BRINDE[res] ?? FALHA_BRINDE;
+}
+
 const MENSAGENS_FEEDBACK: Record<string, { ok: boolean; message: string }> = {
   ok: { ok: true, message: 'Salvo.' },
   inexistente: { ok: false, message: 'Feedback não encontrado.' },

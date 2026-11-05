@@ -55,6 +55,25 @@ export function rank(items: FeedbackItem[]): FeedbackItem[] {
   return [...items].sort((a, b) => (b.ups - b.downs) - (a.ups - a.downs) || +b.createdAt - +a.createdAt);
 }
 
+// Compara versões "0.7.2" número a número (texto puro erraria "0.10" < "0.9").
+function versao(v: string): number[] {
+  return v.split('.').map((n) => Number.parseInt(n, 10) || 0);
+}
+export function compararVersoes(a: string, b: string): number {
+  const x = versao(a), y = versao(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// "Já incluídos": o que entrou na versão mais nova primeiro; sem versão vai para o fim.
+export function maisRecentes(items: FeedbackItem[]): FeedbackItem[] {
+  return [...items].sort((a, b) =>
+    (!a.fixedIn ? 1 : 0) - (!b.fixedIn ? 1 : 0) || compararVersoes(b.fixedIn, a.fixedIn) || +b.createdAt - +a.createdAt);
+}
+
 // Aplica um voto na contagem local (para a tela responder na hora).
 export function applyVote(item: FeedbackItem, next: Vote): FeedbackItem {
   const ups = item.ups - (item.myVote === 1 ? 1 : 0) + (next === 1 ? 1 : 0);

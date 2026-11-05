@@ -1,7 +1,7 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { voteFeedback } from '@/app/actions';
-import { applyVote, stageOf, type FeedbackItem, type Stage, type Vote } from '@/lib/feedback';
+import { applyVote, maisRecentes, stageOf, type FeedbackItem, type Stage, type Vote } from '@/lib/feedback';
 import { formatDate } from '@/lib/releases';
 import { useLang } from '@/lib/i18n-client';
 import { localized, type Lang } from '@/lib/i18n';
@@ -13,12 +13,12 @@ const T = localized({
   pt: {
     filters: { todos: 'Todos', ideia: 'Ideias', bug: 'Bugs', incluidos: 'Já incluídos' } as Record<Filter, string>,
     filter: 'Filtrar', bug: 'Bug', idea: 'Ideia', vote: 'Votar', up: 'Curtir', down: 'Não curtir',
-    voteError: 'Não deu para registrar o voto. Tenta de novo?', empty: 'Nada por aqui ainda.',
+    voteError: 'Não deu para registrar o voto. Tenta de novo?', empty: 'Nada por aqui ainda.', more: 'Ver mais', less: 'Ver menos',
   },
   en: {
     filters: { todos: 'All', ideia: 'Ideas', bug: 'Bugs', incluidos: 'Already shipped' },
     filter: 'Filter', bug: 'Bug', idea: 'Idea', vote: 'Vote', up: 'Upvote', down: 'Downvote',
-    voteError: 'Couldn\u2019t record your vote. Try again?', empty: 'Nothing here yet.',
+    voteError: 'Couldn\u2019t record your vote. Try again?', empty: 'Nothing here yet.', more: 'See more', less: 'See less',
   },
 });
 
@@ -38,6 +38,36 @@ function Thumb({ down }: { down?: boolean }) {
   );
 }
 
+// Texto longo corta em 3 linhas; "Ver mais" só aparece quando passa disso de verdade.
+export function Texto({ texto, lang }: { texto: string; lang: Lang }) {
+  const t = T[lang];
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [aberto, setAberto] = useState(false);
+  const [corta, setCorta] = useState(false);
+
+  useEffect(() => {
+    const p = ref.current;
+    if (!p || aberto) return;
+    const medir = () => setCorta(p.scrollHeight > p.clientHeight + 1);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(p);
+    return () => ro.disconnect();
+  }, [aberto, texto]);
+
+  return (
+    <div className="mt-2">
+      <p ref={ref} className={`whitespace-pre-line break-words ${aberto ? '' : 'line-clamp-3'}`}>{texto}</p>
+      {(corta || aberto) && (
+        <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}
+          className="mt-1 text-small font-medium text-accent hover:underline">
+          {aberto ? t.less : t.more}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Card({ item, onVote, lang }: { item: FeedbackItem; onVote: (v: Vote) => void; lang: Lang }) {
   const t = T[lang];
   const stage = stageOf(item.status, item.fixedIn, lang);
@@ -53,7 +83,7 @@ function Card({ item, onVote, lang }: { item: FeedbackItem; onVote: (v: Vote) =>
             <span className={`rounded-full px-2.5 py-0.5 font-medium ${TONE[stage.tone]}`}>{stage.label}</span>
             <time className="text-muted" dateTime={item.createdAt.toISOString()}>{formatDate(item.createdAt, lang)}</time>
           </div>
-          <p className="mt-2 whitespace-pre-line break-words">{item.title}</p>
+          <Texto texto={item.title} lang={lang} />
         </div>
         <div className="flex shrink-0 gap-1" role="group" aria-label={t.vote}>
           <button type="button" aria-pressed={item.myVote === 1} aria-label={`${t.up} (${item.ups})`}
@@ -89,9 +119,11 @@ export function FeedbackBoard({ items: initial }: { items: FeedbackItem[] }) {
     });
   };
 
-  // O que já entrou fica só em "Já incluídos"; os outros filtros mostram o que está em aberto.
-  const shown = items.filter((x) =>
-    filter === 'incluidos' ? x.status === 'resolvido' : x.status !== 'resolvido' && (filter === 'todos' || x.kind === filter));
+  // O que já entrou fica só em "Já incluídos", do mais recente para o mais antigo; os outros
+  // filtros mostram o que está em aberto, na ordem dos votos.
+  const shown = filter === 'incluidos'
+    ? maisRecentes(items.filter((x) => x.status === 'resolvido'))
+    : items.filter((x) => x.status !== 'resolvido' && (filter === 'todos' || x.kind === filter));
 
   return (
     <section className="mt-block max-w-text">

@@ -15,20 +15,15 @@ export default async function CrescimentoPage({ searchParams }: { searchParams: 
   const grao: Grao = isGrao(g) ? g : 'dia';
   const { de, ate } = janelaPadrao(grao, new Date());
 
-  let pontos: Ponto[] | null = null;
-  let usoDesde: string | null = null;
-  try {
-    const args = { p_grao: grao, p_de: de, p_ate: ate };
-    const [cad, ativ] = await Promise.all([
+  const args = { p_grao: grao, p_de: de, p_ate: ate };
+  const [pontos, usoDesde] = await Promise.all([
+    Promise.all([
       adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'cadastros', ...args }),
       adminRpc<Serie | null>(supabase, 'admin_serie', { p_metrica: 'ativos', ...args }),
-    ]);
-    pontos = juntarSeries(num(cad ?? []), num(ativ ?? []));
-  } catch { pontos = null; }
-  try {
-    const rows = await adminRpc<{ uso_desde: string | null }[] | { uso_desde: string | null } | null>(supabase, 'admin_resumo');
-    usoDesde = ((Array.isArray(rows) ? rows[0] : rows)?.uso_desde ?? null);
-  } catch { usoDesde = null; }
+    ]).then(([cad, ativ]): Ponto[] => juntarSeries(num(cad ?? []), num(ativ ?? []))).catch(() => null),
+    adminRpc<{ uso_desde: string | null }[] | { uso_desde: string | null } | null>(supabase, 'admin_resumo')
+      .then((rows): string | null => (Array.isArray(rows) ? rows[0] : rows)?.uso_desde ?? null).catch(() => null),
+  ]);
 
   const historicoCurto = usoDesde !== null && usoDesde.slice(0, 10) > de;
 

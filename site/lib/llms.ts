@@ -14,7 +14,7 @@ export function buildLlmsTxt(): string {
     '',
     `> ${DESCRIPTION.pt}`,
     '',
-    'Tamashi é um app para Windows 11 que esconde a barra de tarefas e põe no topo da tela uma ilha que se abre com o mouse ou com a tecla Windows. Está em beta fechado: não há download público, só lista de espera no site. O site é em português do Brasil, com versão em inglês em /en.',
+    'Tamashi é um app para Windows 11 que esconde a barra de tarefas e põe no topo da tela uma ilha que se abre com o mouse ou com a tecla Windows. É vendido por licença vitalícia (US$ 5,99, pagamento único) na conta do site, onde fica o download. O site é em português do Brasil, com versão em inglês em /en.',
     '',
     '## Páginas',
     '',

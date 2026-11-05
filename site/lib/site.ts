@@ -16,8 +16,8 @@ export const TAGLINE = localized({
   en: 'The Windows taskbar, turned into a living island',
 });
 export const DESCRIPTION = localized({
-  pt: 'Tamashi troca a barra de tarefas do Windows 11 por uma ilha que abre quando você precisa: apps, pesquisa, controles, mídia e notificações, com animação de verdade. Beta fechado.',
-  en: 'Tamashi swaps the Windows 11 taskbar for an island that opens when you need it: apps, search, controls, media and notifications, with real animation. Closed beta.',
+  pt: 'Tamashi troca a barra de tarefas do Windows 11 por uma ilha que abre quando você precisa: apps, pesquisa, controles, mídia e notificações, com animação de verdade. Licença vitalícia, sem assinatura.',
+  en: 'Tamashi swaps the Windows 11 taskbar for an island that opens when you need it: apps, search, controls, media and notifications, with real animation. Lifetime license, no subscription.',
 });
 export const SITE_TAGLINE = TAGLINE.pt;
 export const SITE_DESCRIPTION = DESCRIPTION.pt;

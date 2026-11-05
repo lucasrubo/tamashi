@@ -127,14 +127,14 @@ export const HOME = localized<HomeTexto>({
     },
     JUNTO: {
       titulo: 'Você pede, a gente faz',
-      texto: 'Quem testa o beta manda ideias e bugs pelo próprio app. O que faz sentido entra na fila e sai numa versão.',
+      texto: 'Quem usa o Tamashi manda ideias e bugs pelo próprio app. O que faz sentido entra na fila e sai numa versão.',
       caminho: ['Você manda o feedback', 'Ele entra no backlog', 'Sai numa versão nova'],
       link: 'Mandar feedback',
       versoesTitulo: 'Últimas versões',
       ritmo: (n) => (n === 1 ? '1 versão nos últimos 30 dias' : `${n} versões nos últimos 30 dias`),
       todas: 'Ver todas as versões',
     },
-    PRECO: 'Quando sair do beta, você paga uma vez e o Tamashi é seu. Sem assinatura.',
+    PRECO: 'Pague uma vez e o Tamashi é seu. Sem assinatura.',
   },
   en: {
     VIVA: {
@@ -211,13 +211,13 @@ export const HOME = localized<HomeTexto>({
     },
     JUNTO: {
       titulo: 'You ask, we build it',
-      texto: 'Beta testers send ideas and bugs right from the app. What makes sense goes into the queue and ships in a release.',
+      texto: 'People who use Tamashi send ideas and bugs right from the app. What makes sense goes into the queue and ships in a release.',
       caminho: ['You send feedback', 'It goes into the backlog', 'It ships in a new version'],
       link: 'Send feedback',
       versoesTitulo: 'Latest versions',
       ritmo: (n) => (n === 1 ? '1 version in the last 30 days' : `${n} versions in the last 30 days`),
       todas: 'See all versions',
     },
-    PRECO: 'When the beta ends, you pay once and Tamashi is yours. No subscription.',
+    PRECO: 'Pay once and Tamashi is yours. No subscription.',
   },
 });

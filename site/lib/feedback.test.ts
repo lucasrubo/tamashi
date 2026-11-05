@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { applyVote, fetchBoard, isVoterId, rank, sendVote, stageOf, toItem, type FeedbackItem } from './feedback';
+import { applyVote, compararVersoes, fetchBoard, isVoterId, maisRecentes, rank, sendVote, stageOf, toItem, type FeedbackItem } from './feedback';
 
 beforeEach(() => {
   process.env.SUPABASE_URL = 'https://x.supabase.co';
@@ -42,6 +42,23 @@ describe('rank', () => {
       item({ id: 3, ups: 2, downs: 1, createdAt: new Date('2026-10-15') }),
     ];
     expect(rank(xs).map((x) => x.id)).toEqual([2, 3, 1]);
+  });
+});
+
+describe('maisRecentes', () => {
+  it('versão mais nova primeiro, mesma versão pelo mais novo, sem versão no fim', () => {
+    const xs = [
+      item({ id: 1, fixedIn: '0.9.0' }),
+      item({ id: 2, fixedIn: '0.10.1' }),
+      item({ id: 3, fixedIn: '' }),
+      item({ id: 4, fixedIn: '0.10.1', createdAt: new Date('2026-10-20') }),
+      item({ id: 5, fixedIn: '0.7.2', ups: 99 }),
+    ];
+    expect(maisRecentes(xs).map((x) => x.id)).toEqual([4, 2, 1, 5, 3]);
+  });
+  it('compara versões número a número', () => {
+    expect(compararVersoes('0.10.0', '0.9.9')).toBeGreaterThan(0);
+    expect(compararVersoes('1.0', '1.0.0')).toBe(0);
   });
 });
 

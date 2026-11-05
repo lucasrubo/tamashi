@@ -22,13 +22,11 @@ const T = localized({
   pt: {
     taken: 'Esse username já está em uso.', saveError: 'Não deu para salvar agora.', saved: 'Salvo.',
     pick: 'Escolha uma imagem.', uploadError: 'Não deu para enviar a foto.', swapError: 'Não deu para trocar a foto.', swapped: 'Foto trocada.',
-    noInvites: 'Você não tem convites sobrando.', inviteError: 'Não deu para criar o convite agora.',
     confirm: 'Digite seu username para confirmar.', deleteError: 'Não deu para excluir agora. Tenta de novo?',
   },
   en: {
     taken: 'That username is already taken.', saveError: 'Couldn\u2019t save right now.', saved: 'Saved.',
     pick: 'Pick an image.', uploadError: 'Couldn\u2019t upload the photo.', swapError: 'Couldn\u2019t change the photo.', swapped: 'Photo changed.',
-    noInvites: 'You have no invites left.', inviteError: 'Couldn\u2019t create the invite right now.',
     confirm: 'Type your username to confirm.', deleteError: 'Couldn\u2019t delete it right now. Try again?',
   },
 });
@@ -79,17 +77,6 @@ export async function uploadAvatar(_prev: FieldState, form: FormData): Promise<F
 
   revalidateConta();
   return { ok: true, message: t.swapped };
-}
-
-export async function createInvite(): Promise<FieldState> {
-  const { supabase, t } = await session();
-  const { error } = await supabase.rpc('criar_convite');
-  if (error) {
-    console.error('criar_convite', error);
-    return { ok: false, message: error.message === 'sem convites' ? t.noInvites : t.inviteError };
-  }
-  revalidateConta();
-  return { ok: true, message: '' };
 }
 
 export async function deleteAccount(_prev: FieldState, form: FormData): Promise<FieldState> {
