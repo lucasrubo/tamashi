@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Geist } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
 import { SiteScroll } from './SiteScroll';
@@ -23,6 +24,7 @@ export function SiteShell({ lang, children }: { lang: Lang; children: ReactNode 
           </SiteScroll>
         </LangProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
