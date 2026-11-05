@@ -21,6 +21,13 @@ Loader {
     signal done()
     // Notas em tela cheia.
     signal popOut(string path)
+    // Quem mostra fecha no done/popOut, e fechar descarrega o painel (o
+    // botão da borda zera, o popover da dock some): na hora, o item que
+    // avisou (o cartão da notificação) morria com o onClicked dele ainda
+    // rodando e o Qt abortava o Tamashi. Avisa na próxima volta.
+    function finish() {
+        Qt.callLater(() => content.done())
+    }
 
     sourceComponent: componentFor(name)
     function componentFor(name) {
@@ -38,24 +45,24 @@ Loader {
 
     property Component mediaPanel: Component { MediaCard { tokens: content.tokens; implicitWidth: 380; color: "transparent" } }
     property Component claudePanel: Component {
-        ClaudeTab { tokens: content.tokens; layoutWidth: content.layoutWidth; maxHeight: content.maxHeight; onDone: content.done() }
+        ClaudeTab { tokens: content.tokens; layoutWidth: content.layoutWidth; maxHeight: content.maxHeight; onDone: content.finish() }
     }
     property Component notificationsPanel: Component {
-        NotificationsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; maxHeight: content.maxHeight; onDone: content.done() }
+        NotificationsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; maxHeight: content.maxHeight; onDone: content.finish() }
     }
-    property Component trayPanel: Component { TrayTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.done() } }
+    property Component trayPanel: Component { TrayTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.finish() } }
     property Component calendarPanel: Component { CalendarTab { tokens: content.tokens; layoutWidth: content.layoutWidth } }
-    property Component powerPanel: Component { PowerTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.done() } }
+    property Component powerPanel: Component { PowerTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.finish() } }
     property Component notesPanel: Component {
         NotesTab {
             tokens: content.tokens
             layoutWidth: content.wideWidth
             mode: "widget"
             maxHeight: content.maxHeight
-            onPopOut: path => content.popOut(path)
+            onPopOut: path => Qt.callLater(() => content.popOut(path))
         }
     }
-    property Component desktopsPanel: Component { DesktopsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.done() } }
-    property Component presetsPanel: Component { PresetsTab { tokens: content.tokens; layoutWidth: 260; onDone: content.done() } }
-    property Component controlsPanel: Component { ControlsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.done() } }
+    property Component desktopsPanel: Component { DesktopsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.finish() } }
+    property Component presetsPanel: Component { PresetsTab { tokens: content.tokens; layoutWidth: 260; onDone: content.finish() } }
+    property Component controlsPanel: Component { ControlsTab { tokens: content.tokens; layoutWidth: content.layoutWidth; onDone: content.finish() } }
 }

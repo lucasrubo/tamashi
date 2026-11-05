@@ -139,6 +139,7 @@ Window {
         width: item ? (item.implicitWidth > 0 ? item.implicitWidth : 300) : 0
         height: item ? Math.max(40, item.implicitHeight) : 0
         onStatusChanged: if (status === Loader.Error) console.warn("painel da dock não carregou:", name)
+        // O PanelContent já avisa na próxima volta (fechar descarrega o painel).
         onDone: pop.dock.closePopover()
         onPopOut: path => {
             pop.dock.closePopover()

@@ -150,8 +150,9 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                // O open() tira a notificação da lista e este cartão morre na
-                // hora: depois dele, nem card nem tab existem mais aqui.
+                // O open() tira a notificação da lista na próxima volta, e o
+                // done() de quem mostra também não pode descarregar a aba na
+                // hora (DockPopover adia): depois daqui, nada de card ou tab.
                 onClicked: {
                     const id = card.modelData.id
                     const owner = tab
@@ -181,7 +182,13 @@ Item {
                     id: closeArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: Notifications.dismiss(card.modelData.id)
+                    // Tirar da lista destrói este cartão: na próxima volta, não
+                    // com o onClicked dele ainda rodando (o Qt abortaria).
+                    onClicked: {
+                        const id = card.modelData.id
+                        const service = Notifications
+                        Qt.callLater(() => service.dismiss(id))
+                    }
                 }
             }
         }
