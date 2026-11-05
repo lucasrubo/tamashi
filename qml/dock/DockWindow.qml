@@ -967,6 +967,9 @@ Window {
             hiddenMark.opacity = 0
         } else {
             markIn.restart()
+            // A ilha pode ter subido por cima enquanto a dock estava à mostra:
+            // a moldura dela cobriria o traço até o próximo hover.
+            Docks.raiseWindows()
         }
     }
 

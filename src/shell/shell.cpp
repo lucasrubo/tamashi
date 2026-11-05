@@ -1384,6 +1384,9 @@ void Shell::setInteractive(QQuickWindow *window, bool on)
         SetFocus(self);
         AttachThreadInput(me, fgThread, FALSE);
         window->requestActivate();
+        // Ativar sobe a ilha no topo e a moldura dela cobria o traço da dock
+        // escondida (só voltava com o hover): as docks voltam para cima.
+        raiseDocks();
     } else {
         window->setFlag(Qt::WindowDoesNotAcceptFocus, true);
         SetWindowLongW(self, GWL_EXSTYLE, GetWindowLongW(self, GWL_EXSTYLE) | WS_EX_NOACTIVATE);
