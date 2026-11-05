@@ -19,6 +19,8 @@ Item {
     property var tokens
     // Espera antes de aparecer (a dock mostra quase na hora o bloco do Alt+Tab).
     property int delay: 450
+    // Texto comprido (as dicas "?" da Config): quebra em linhas, sem cortar.
+    property bool wrap: false
 
     property bool shown: false
     Timer {
@@ -100,9 +102,9 @@ Item {
 
         Rectangle {
             id: bubble
-            width: label.width + 16
-            height: label.implicitHeight + 8
-            radius: height / 2
+            width: label.width + (tip.wrap ? 20 : 16)
+            height: tip.wrap ? label.contentHeight + 14 : label.implicitHeight + 8
+            radius: tip.wrap ? 10 : height / 2
             color: tip.tokens && tip.tokens.surface ? tip.tokens.surface : tip.tokens ? Qt.lighter(tip.tokens.frame.color, 1.9) : "#24242c"
             border.width: 1
             border.color: tip.tokens ? Qt.alpha(tip.tokens.text.primary, 0.1) : Qt.rgba(1, 1, 1, 0.08)
@@ -113,8 +115,10 @@ Item {
                 id: label
                 anchors.centerIn: parent
                 // Títulos de janela compridos: corta com reticências.
-                width: Math.min(implicitWidth, 320)
-                elide: Text.ElideRight
+                width: Math.min(implicitWidth, tip.wrap ? 300 : 320)
+                elide: tip.wrap ? Text.ElideNone : Text.ElideRight
+                wrapMode: tip.wrap ? Text.WordWrap : Text.NoWrap
+                lineHeight: tip.wrap ? 1.2 : 1
                 text: tip.text
                 color: tip.tokens ? tip.tokens.text.primary : "#ececf1"
                 font.pixelSize: 11

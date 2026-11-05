@@ -56,6 +56,7 @@ ConfigSection {
         }
     }
     SettingRow {
+        id: limitsRow
         label: qsTr("Limites de 5 h e da semana")
         section: "Funcionalidades · Claude"
         keywords: "claude limite plano sessão semana login anthropic api"
@@ -69,6 +70,7 @@ ConfigSection {
     }
     // O que ligar os limites faz com o login.
     SettingNote {
+        target: limitsRow
         section: "Funcionalidades · Claude"
         text: qsTr("Os tokens vêm do histórico que o Claude grava neste PC. Os limites usam o login do Claude "
             + "(~/.claude/.credentials.json) numa consulta só para api.anthropic.com, a mesma do /usage, "
@@ -130,6 +132,7 @@ ConfigSection {
         }
     }
     SettingRow {
+        id: holdRow
         label: qsTr("Segurar permissão e pergunta")
         section: sec.sectionName
         keywords: "claude segurar tempo espera permissão pergunta segundos"
@@ -150,6 +153,7 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: holdRow
         section: sec.sectionName
         text: qsTr("Passado o tempo, a decisão volta para o Claude Code, que pergunta no terminal como sempre. "
             + "Em Silêncio, projeto escondido ou com a janela da sessão em foco, o aviso não segura nada.")
@@ -222,6 +226,7 @@ ConfigSection {
         }
     }
     SettingRow {
+        id: desktopRow
         label: qsTr("Responder pela ilha também no Claude Desktop (experimental)")
         section: sec.sectionName
         keywords: "claude desktop aba code responder interativo experimental"
@@ -231,6 +236,7 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: desktopRow
         section: sec.sectionName
         text: qsTr("No Claude Desktop, o aviso só segura a resposta depois de conferir a aba Code; "
             + "por isso é experimental. Sem isso, o Desktop só mostra o aviso e responde no próprio app.")
@@ -325,6 +331,7 @@ ConfigSection {
 
     // Os hooks no ~/.claude/settings.json.
     SettingRow {
+        id: hooksRow
         label: qsTr("Integração com o Claude Code")
         section: sec.sectionName
         keywords: "claude integração hooks instalar remover atualizar settings"
@@ -364,6 +371,7 @@ ConfigSection {
         bottomPadding: 6
     }
     SettingNote {
+        target: hooksRow
         section: sec.sectionName
         text: qsTr("Instalar acrescenta hooks do Tamashi em ~/.claude/settings.json, com cópia em "
             + "~/.claude/settings.json.tamashi-bak. O Tamashi regrava o arquivo formatado (chaves em ordem "

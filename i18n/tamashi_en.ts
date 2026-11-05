@@ -1328,6 +1328,10 @@
         <source>As áreas são as do Windows (Win+Tab): clicar numa troca, o + cria outra. O meio da mini tela é a ilha; o resto, um lugar da borda. Na borda, o traço mostra o número da área atual.</source>
         <translation>These are the Windows desktops (Win+Tab): click one to switch, + creates another. The middle of the mini screen is the island; the rest are spots on the edge. On the edge, the hairline shows the current desktop number.</translation>
     </message>
+    <message>
+        <source>Agora está na dock &quot;%1&quot;. Clicar na mini tela tira de lá.</source>
+        <translation>It is in the &quot;%1&quot; dock right now. Clicking the mini screen takes it out.</translation>
+    </message>
 </context>
 <context>
     <name>DesktopsTab</name>
@@ -1576,10 +1580,6 @@
         <translation>Docks</translation>
     </message>
     <message>
-        <source>Dock</source>
-        <translation>Dock</translation>
-    </message>
-    <message>
         <source>Nova dock</source>
         <translation>New dock</translation>
     </message>
@@ -1719,6 +1719,10 @@
         <source>Todas</source>
         <translation>All</translation>
     </message>
+    <message>
+        <source>A dock das janelas sempre mostra os apps. Para tirar, escolha outra como &quot;Dock das janelas&quot;.</source>
+        <translation>The windows dock always shows apps. To turn this off, pick another dock as the &quot;Windows dock&quot;.</translation>
+    </message>
 </context>
 <context>
     <name>EdgeWidget</name>
@@ -1847,6 +1851,10 @@
         <source>Mostrar a aba Apps na ilha</source>
         <translation>Show the Apps tab on the island</translation>
     </message>
+    <message>
+        <source>As janelas estão na dock. Ligue &quot;Mostrar a aba Apps na ilha&quot; para usar aqui; a dock tem as opções dela em Docks.</source>
+        <translation>Your windows live in the dock. Turn on &quot;Show the Apps tab on the island&quot; to use these here; the dock has its own options under Docks.</translation>
+    </message>
 </context>
 <context>
     <name>IslandWindow</name>
@@ -1900,6 +1908,18 @@
     <message>
         <source>Mais recentes primeiro</source>
         <translation>Most recent first</translation>
+    </message>
+    <message>
+        <source>Abre a dock</source>
+        <translation>Opens the dock</translation>
+    </message>
+    <message>
+        <source>Da dock</source>
+        <translation>Dock order</translation>
+    </message>
+    <message>
+        <source>Com as docks ligadas, o Win+Tab e o Alt+Tab andam pelos apps da dock das janelas, no lugar de abrir a ilha.</source>
+        <translation>With docks on, Win+Tab and Alt+Tab step through the apps in the windows dock instead of opening the island.</translation>
     </message>
 </context>
 <context>
@@ -2069,6 +2089,10 @@
     <message>
         <source>Presets</source>
         <translation>Presets</translation>
+    </message>
+    <message>
+        <source>Janelas</source>
+        <translation>Windows</translation>
     </message>
 </context>
 <context>
@@ -2732,7 +2756,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>%1 não é um preset do Tamashi</source>
-        <translation>%1 isn't a Tamashi preset</translation>
+        <translation>%1 isn&apos;t a Tamashi preset</translation>
     </message>
 </context>
 <context>
@@ -2815,7 +2839,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Preset de um amigo</source>
-        <translation>A friend's preset</translation>
+        <translation>A friend&apos;s preset</translation>
     </message>
     <message>
         <source>Importar…</source>
@@ -2831,7 +2855,7 @@ Click + to create one.</translation>
     </message>
     <message>
         <source>Um preset guarda onde mora cada widget (ilha, bordas, docks), as docks, a ilha e a aparência. Ficam de fora o que é seu: apps fixados, bandeja, notas, Claude, atalhos, idioma e telas. Para mandar o seu a um amigo, exporte o arquivo; ele importa aqui.</source>
-        <translation>A preset keeps where each widget lives (island, edges, docks), the docks, the island and the look. What's yours stays out: pinned apps, tray, notes, Claude, shortcuts, language and screens. To send yours to a friend, export the file; they import it here.</translation>
+        <translation>A preset keeps where each widget lives (island, edges, docks), the docks, the island and the look. What&apos;s yours stays out: pinned apps, tray, notes, Claude, shortcuts, language and screens. To send yours to a friend, export the file; they import it here.</translation>
     </message>
 </context>
 <context>
@@ -2902,6 +2926,10 @@ Click + to create one.</translation>
     <message>
         <source>Em Estender, cada widget da borda mora numa tela: o Enviar para (botão direito no painel) mostra uma mini tela por monitor. Sem tela escolhida, ou com ela desligada, o widget fica na principal. Com a ilha só na principal, as outras telas ficam com a moldura e os widgets mandados para elas.</source>
         <translation>In Extend, each edge widget lives on one screen: Send to (right-click the panel) shows a mini screen per monitor. With no screen chosen, or with it turned off, the widget stays on the main one. With the island on the main screen only, the other screens keep the frame and the widgets sent to them.</translation>
+    </message>
+    <message>
+        <source>Só vale com mais de um monitor conectado.</source>
+        <translation>Only applies with more than one monitor connected.</translation>
     </message>
 </context>
 <context>

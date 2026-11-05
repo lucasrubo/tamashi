@@ -25,6 +25,7 @@ ConfigSection {
     }
 
     SettingRow {
+        id: organizeRow
         label: qsTr("Organizar widgets")
         section: "Funcionalidades · Bolhas e widgets"
         keywords: "organizar widgets mapa arrastar ligar desligar mover borda dock canto"
@@ -91,6 +92,7 @@ ConfigSection {
     }
     // Como mandar um painel para fora.
     SettingNote {
+        target: organizeRow
         section: "Funcionalidades · Bolhas e widgets"
         text: qsTr("Em Organizar widgets, arraste cada widget para a ilha, um lugar da borda ou para fora (desliga). "
             + "Atalho: botão direito no sino, na bandeja, na hora, na energia, nos controles ou na mídia. "
@@ -114,7 +116,9 @@ ConfigSection {
                 delegate: RemovableChip {
                     required property var modelData
                     required property int index
-                    label: modelData.name || modelData.target
+                    // Widget: o nome no idioma de agora (o gravado é o português de quando fixou).
+                    label: modelData.type === "widget" ? Panels.nameOf(modelData.target) || modelData.name || modelData.target
+                                                       : modelData.name || modelData.target
                     canMove: index > 0
                     onMovedUp: Pins.move(index, index - 1)
                     onRemoved: Pins.remove(index)

@@ -34,6 +34,7 @@ ConfigSection {
     }
 
     SettingRow {
+        id: docksRow
         label: qsTr("Docks")
         section: sec.key
         keywords: "dock docks barra tarefas janelas ligar desligar"
@@ -87,7 +88,7 @@ ConfigSection {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: dockTab.modelData.name || qsTr("Dock")
+                            text: WidgetRegistry.dockName(dockTab.modelData)
                             color: dockTab.on ? sec.text.accent : sec.text.primary
                             font.pixelSize: 12
                             font.weight: dockTab.on ? Font.DemiBold : Font.Normal
@@ -169,7 +170,7 @@ ConfigSection {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 verticalAlignment: TextInput.AlignVCenter
-                text: sec.dock.name || ""
+                text: sec.dock.name ? WidgetRegistry.dockName(sec.dock) : ""
                 color: sec.text.primary
                 selectionColor: Qt.alpha(sec.text.accent, 0.4)
                 font.pixelSize: 12
@@ -183,7 +184,7 @@ ConfigSection {
                     focus = false
                     sec.tab.editingField = false
                 }
-                Keys.onEscapePressed: { text = Qt.binding(() => sec.dock.name || ""); focus = false; sec.tab.editingField = false }
+                Keys.onEscapePressed: { text = Qt.binding(() => sec.dock.name ? WidgetRegistry.dockName(sec.dock) : ""); focus = false; sec.tab.editingField = false }
             }
             // Até o clique a ilha não aceita teclado: pede como na pesquisa.
             MouseArea {
@@ -391,6 +392,7 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: docksRow
         section: sec.key
         text: Docks.enabled
             ? qsTr("As mesmas opções ficam no botão direito no fundo de cada dock. Presa e sempre aberta, "

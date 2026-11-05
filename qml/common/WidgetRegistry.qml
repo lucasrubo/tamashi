@@ -98,6 +98,12 @@ QtObject {
     // Docks (outra branch): só com o singleton C++ presente.
     readonly property bool docksAvailable: typeof Docks !== "undefined" && Docks.enabled !== false
     readonly property var dockList: docksAvailable ? Array.from(Docks.list || []) : []
+    // Nome da dock para mostrar: o padrão gravado ("Janelas", em português)
+    // sai no idioma de agora; nome dado pela pessoa fica como está.
+    function dockName(d) {
+        const n = d && d.name ? d.name : "Dock"
+        return n === "Janelas" ? qsTranslate("Names", n) : n
+    }
     function dockOf(id) {
         return docksAvailable ? Docks.widgetDock(id) || "" : ""
     }
@@ -181,7 +187,7 @@ QtObject {
             return qsTr("Borda · %1").arg(spotNames[p.spot].toLowerCase())
         if (p.where === "dock") {
             const d = dockList.find(x => x.id === p.dock)
-            const name = d && d.name ? d.name : p.dock
+            const name = d ? dockName(d) : p.dock
             return p.alsoIsland ? qsTr("Ilha e Dock · %1").arg(name) : qsTr("Dock · %1").arg(name)
         }
         return qsTr("Desligado")

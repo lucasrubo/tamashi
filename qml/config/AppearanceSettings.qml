@@ -103,6 +103,7 @@ ConfigSection {
 
     // ---- Ilha --------------------------------------------------------------
     SettingRow {
+        id: styleRow
         label: qsTr("Estilo da ilha")
         section: "Aparência · Ilha"
         keywords: "notch flutuante pílula solta windows island aro"
@@ -218,8 +219,9 @@ ConfigSection {
     }
     // O aro só existe na ilha solta.
     SettingNote {
+        target: styleRow
         section: "Aparência · Ilha"
-        visible: !sec.floating && !sec.tab.filtering && sec.tab.section === section
+        shownWhen: !sec.floating && !sec.tab.filtering && sec.tab.section === section
         text: qsTr("Com a ilha flutuante aparecem as opções do aro (cor, espessura, degradê e brilho).")
     }
 

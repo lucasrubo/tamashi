@@ -84,7 +84,7 @@ Item {
             return WidgetRegistry.spotNames[z.zoneArg]
         if (z.zoneWhere === "dock") {
             const d = WidgetRegistry.dockList.find(x => x.id === z.zoneArg)
-            return qsTr("Dock · %1").arg(d && d.name ? d.name : z.zoneArg)
+            return qsTr("Dock · %1").arg(d ? WidgetRegistry.dockName(d) : z.zoneArg)
         }
         return qsTr("Nova dock aqui")
     }
@@ -251,7 +251,7 @@ Item {
                         height: 26
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: dockPanel.dock ? (dockPanel.dock.name || "Dock") : ""
+                            text: dockPanel.dock ? WidgetRegistry.dockName(dockPanel.dock) : ""
                             color: win.text.primary
                             font.pixelSize: 14
                             font.weight: Font.DemiBold

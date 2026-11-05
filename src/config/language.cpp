@@ -38,6 +38,8 @@ namespace {
     QT_TRANSLATE_NOOP("Names", "Energia"),
     QT_TRANSLATE_NOOP("Names", "Mídia"),
     QT_TRANSLATE_NOOP("Names", "Presets"),
+    // Nome padrão da dock das janelas (dockcore::defaultDock), gravado na config.
+    QT_TRANSLATE_NOOP("Names", "Janelas"),
 };
 
 } // namespace

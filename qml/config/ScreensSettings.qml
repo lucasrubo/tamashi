@@ -12,6 +12,7 @@ ConfigSection {
     readonly property string oneScreen: screenCount > 1 ? "" : qsTr("Só vale com mais de um monitor conectado.")
 
     SettingRow {
+        id: widgetsRow
         label: qsTr("Widgets em várias telas")
         section: "Funcionalidades · Telas"
         disabledReason: sec.oneScreen
@@ -34,6 +35,7 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: widgetsRow
         section: "Funcionalidades · Telas"
         text: (sec.screenCount > 1 ? qsTr("%1 telas conectadas.").arg(sec.screenCount) : qsTr("Só uma tela conectada agora."))
             + " " + qsTr("Em Estender, cada widget da borda mora numa tela: o Enviar para (botão direito no painel) mostra "

@@ -12,7 +12,8 @@ IslandBubble {
 
     readonly property string type: entry.type || "file"
     readonly property string target: entry.target || ""
-    readonly property string name: entry.name || target
+    // Widget fixado: o nome no idioma de agora (o gravado é o português de quando fixou).
+    readonly property string name: type === "widget" ? Panels.nameOf(target) || entry.name || target : entry.name || target
     // Comando escrito na config (não é caminho): sem ícone de arquivo. App
     // da Store fixado pelo menu (shell:AppsFolder\...) tem ícone.
     readonly property bool isPath: /^([a-zA-Z]:\\|\\\\|shell:)/i.test(target)

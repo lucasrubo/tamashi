@@ -90,6 +90,7 @@ qt_add_qml_module(tamashi
         qml/config/ConfigTab.qml
         qml/config/DesktopsSettings.qml
         qml/config/DocksSettings.qml
+        qml/config/InfoDot.qml
         qml/config/IslandSettings.qml
         qml/config/KeyboardSettings.qml
         qml/config/NotesSettings.qml

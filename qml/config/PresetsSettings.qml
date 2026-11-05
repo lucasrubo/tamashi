@@ -60,6 +60,7 @@ ConfigSection {
 
     // Guardar a config de agora com um nome.
     SettingRow {
+        id: saveRow
         label: qsTr("Salvar a config atual")
         section: sec.here
         keywords: "preset salvar guardar novo layout perfil"
@@ -295,11 +296,13 @@ ConfigSection {
     }
     SettingNote {
         section: sec.here
-        visible: sec.notice !== "" && !sec.tab.filtering && sec.tab.section === sec.here
+        shownWhen: sec.notice !== "" && !sec.tab.filtering && sec.tab.section === sec.here
         text: sec.notice
+        pinned: true
         color: sec.text.accent
     }
     SettingNote {
+        target: saveRow
         section: sec.here
         text: qsTr("Um preset guarda onde mora cada widget (ilha, bordas, docks), as docks, a ilha e a aparência. "
                  + "Ficam de fora o que é seu: apps fixados, bandeja, notas, Claude, atalhos, idioma e telas. "

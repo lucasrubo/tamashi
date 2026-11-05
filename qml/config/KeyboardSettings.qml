@@ -9,6 +9,7 @@ ConfigSection {
     readonly property string switcher: Docks.enabled ? qsTr("Abre a dock") : qsTr("Abre a ilha")
 
     SettingRow {
+        id: winTabRow
         label: "Win+Tab"
         section: "Teclado"
         keywords: "atalho visão de tarefas alternar janelas"
@@ -49,8 +50,9 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: winTabRow
         section: "Teclado"
-        visible: Docks.enabled && !sec.tab.filtering && sec.tab.section === section
+        shownWhen: Docks.enabled && !sec.tab.filtering && sec.tab.section === section
         text: qsTr("Com as docks ligadas, o Win+Tab e o Alt+Tab andam pelos apps da dock das janelas, no lugar de abrir a ilha.")
     }
 }

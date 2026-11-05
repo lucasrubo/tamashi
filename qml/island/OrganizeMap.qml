@@ -88,7 +88,7 @@ Item {
                 dock: true
                 // A dock das janelas mostra o Apps também.
                 items: { void Config.shell; return (map.reg.placeOf("apps").dock === modelData.id ? ["apps"] : []).concat(map.reg.nameList(modelData.widgets)) }
-                label: modelData.name || "Dock"
+                label: map.reg.dockName(modelData)
                 width: side ? 30 : Math.max(70, 26 * items.length + 50)
                 height: side ? Math.max(70, 26 * items.length + 40) : 30
                 x: side ? (modelData.edge === "left" ? 2 : screenRect.width - width - 2)

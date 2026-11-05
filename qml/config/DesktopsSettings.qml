@@ -16,7 +16,7 @@ ConfigSection {
         if (place.where !== "dock")
             return ""
         const d = WidgetRegistry.dockList.find(x => x && x.id === place.dock)
-        return d && d.name ? d.name : place.dock
+        return d ? WidgetRegistry.dockName(d) : place.dock
     }
     // Num lugar da borda ou, com "", na ilha (sai da dock, se estava numa).
     function placeAt(to) {
@@ -32,6 +32,7 @@ ConfigSection {
             WidgetRegistry.turnOff("desktops")
     }
     SettingRow {
+        id: showRow
         label: qsTr("Mostrar áreas de trabalho")
         section: "Funcionalidades · Áreas de trabalho"
         keywords: "área de trabalho virtual desktops visão de tarefas trocar nova"
@@ -41,6 +42,7 @@ ConfigSection {
         }
     }
     SettingRow {
+        id: whereRow
         label: qsTr("Onde")
         section: "Funcionalidades · Áreas de trabalho"
         keywords: "área de trabalho lugar borda canto ilha aba widget"
@@ -97,12 +99,14 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: whereRow
         section: "Funcionalidades · Áreas de trabalho"
-        visible: sec.dockName !== "" && !sec.tab.filtering && sec.tab.section === section
+        shownWhen: sec.dockName !== "" && !sec.tab.filtering && sec.tab.section === section
         text: qsTr("Agora está na dock \"%1\". Clicar na mini tela tira de lá.").arg(sec.dockName)
         color: sec.text.accent
     }
     SettingNote {
+        target: showRow
         section: "Funcionalidades · Áreas de trabalho"
         text: qsTr("As áreas são as do Windows (Win+Tab): clicar numa troca, o + cria outra. "
             + "O meio da mini tela é a ilha; o resto, um lugar da borda. Na borda, o traço mostra o número da área atual.")

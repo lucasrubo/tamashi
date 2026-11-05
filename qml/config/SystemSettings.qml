@@ -39,6 +39,7 @@ ConfigSection {
     // Alt+Tab e o Win+Tab dele apareciam. Elevado, o Tamashi vê tudo; o que
     // a ilha abre continua comum.
     SettingRow {
+        id: adminRow
         label: qsTr("Funcionar sobre apps de administrador")
         section: "Sistema"
         keywords: "admin administrador elevado uac alt tab win tab jogos gerenciador de tarefas atalhos"
@@ -48,7 +49,11 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: adminRow
         section: "Sistema"
+        // Ligado sem subir elevado: aviso que pede ação, fica escrito.
+        pinned: Shell.adminMode && !Shell.elevated
+        color: pinned ? sec.text.accent : sec.text.secondary
         text: Shell.adminMode && !Shell.elevated
               ? qsTr("O modo administrador está ligado, mas esta cópia do Tamashi não subiu elevada. Desligue e ligue de novo para refazer.")
               : qsTr("Alt+Tab, Win+Tab e a tecla Windows também sobre o Gerenciador de Tarefas e jogos que rodam como administrador. O Windows pede confirmação uma vez; os apps abertos pela ilha continuam sem administrador.")

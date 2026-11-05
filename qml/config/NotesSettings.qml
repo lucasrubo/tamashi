@@ -71,6 +71,7 @@ ConfigSection {
         }
     }
     SettingRow {
+        id: connectRow
         label: qsTr("Conectar às IAs deste PC")
         section: "Funcionalidades · Notas"
         keywords: "mcp ia inteligência artificial notas conectar claude desktop cursor windsurf gemini lm studio vs code copilot"
@@ -82,8 +83,9 @@ ConfigSection {
     }
     SettingNote {
         section: "Funcionalidades · Notas"
-        visible: sec.connectMessage !== "" && !sec.tab.filtering && sec.tab.section === section
+        shownWhen: sec.connectMessage !== "" && !sec.tab.filtering && sec.tab.section === section
         text: sec.connectMessage
+        pinned: true
         color: sec.text.accent
     }
     SettingRow {
@@ -112,6 +114,7 @@ ConfigSection {
         }
     }
     SettingNote {
+        target: connectRow
         section: "Funcionalidades · Notas"
         text: qsTr("As notas são arquivos .md nessa pasta (abrem no Obsidian também) e ficam só no seu PC. "
             + "Conectada, a IA lê, busca, cria e organiza as notas pelo Tamashi (MCP), sem sair da pasta; "
