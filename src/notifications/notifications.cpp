@@ -13,7 +13,9 @@
 #include <QXmlStreamReader>
 
 #include <windows.h>
+#include <notificationactivationcallback.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <mmsystem.h>
 #include <winsqlite/winsqlite3.h>
 
@@ -27,12 +29,29 @@
 #include <chrono>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <utility>
 
 namespace wun = winrt::Windows::UI::Notifications;
 namespace wunm = winrt::Windows::UI::Notifications::Management;
 
 NotificationService *NotificationService::s_instance = nullptr;
+
+namespace {
+bool callActivator(const QString &aumid, const QString &args);
+QString fromBase64(const char *s);
+}
+
+int runToastActivate(int argc, char *argv[])
+{
+    if (argc < 3)
+        return 2;
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
+        return 1;
+    const bool ok = callActivator(fromBase64(argv[2]), argc >= 4 ? fromBase64(argv[3]) : QString());
+    CoUninitialize();
+    return ok ? 0 : 1;
+}
 
 namespace {
 
@@ -48,12 +67,17 @@ QString accessName(wunm::UserNotificationListenerAccessStatus status)
     }
 }
 
-// Link de uma notificação (toast com activationType="protocol"), lido do XML
-// dela no banco da Central de Notificações: o UserNotificationListener não
-// entrega o launch nem ativa a notificação de outro app. Acha pela id e
-// confere o app; senão, a do mesmo app que chegou mais perto do horário.
-// Vazio se não achar ou se o clique não for um link.
-QString toastLaunch(uint id, const QString &aumid, qint64 timeMs)
+// O clique de uma notificação, lido do XML dela no banco da Central de
+// Notificações: o UserNotificationListener não entrega o launch nem ativa a
+// notificação de outro app. Acha pela id e confere o app; senão, a do mesmo
+// app que chegou mais perto do horário.
+struct ToastClick
+{
+    QString link; // activationType="protocol": link de verdade (ms-screensketch:, https:...)
+    QString args; // os outros: o launch, que vai para o ativador COM do app
+};
+
+ToastClick toastClick(uint id, const QString &aumid, qint64 timeMs)
 {
     if (aumid.isEmpty())
         return {};
@@ -91,17 +115,96 @@ QString toastLaunch(uint id, const QString &aumid, qint64 timeMs)
         if (xml.name() != u"toast")
             break;
         const auto attrs = xml.attributes();
+        const QString launch = attrs.value(u"launch").toString();
         if (attrs.value(u"activationType") != u"protocol")
-            return {};
-        // Só link de verdade (ms-screensketch:, https:...): nada de caminho
-        // de arquivo, que o ShellExecute executaria.
-        const QString launch = attrs.value(u"launch").toString().trimmed();
-        const QUrl url(launch);
+            return {{}, launch};
+        // Só link de verdade: nada de caminho de arquivo, que o ShellExecute
+        // executaria.
+        const QUrl url(launch.trimmed());
         if (!url.isValid() || url.scheme().size() < 2 || url.isLocalFile())
             return {};
-        return launch;
+        return {launch.trimmed(), {}};
     }
     return {};
+}
+
+// O app é um item de shell:AppsFolder (dá para abrir por ele)? Apps que só
+// registram o AUMID para as notificações (Thunderbird, Firefox:
+// "ThunderbirdToast-<hash>") não são, e abrir dava "O Windows não pode
+// encontrar shell:AppsFolder\...".
+bool inAppsFolder(const QString &aumid)
+{
+    IShellItem *item = nullptr;
+    if (FAILED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0,
+                                         reinterpret_cast<LPCWSTR>(aumid.utf16()), IID_PPV_ARGS(&item))))
+        return false;
+    item->Release();
+    return true;
+}
+
+// O ativador COM que o app registrou para as notificações
+// (HKCU\Software\Classes\AppUserModelId\<AUMID>, valor CustomActivator).
+bool toastActivator(const QString &aumid, CLSID *clsid)
+{
+    const std::wstring key = (QStringLiteral("Software\\Classes\\AppUserModelId\\") + aumid).toStdWString();
+    wchar_t text[64] = {};
+    DWORD size = sizeof(text);
+    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), L"CustomActivator", RRF_RT_REG_SZ, nullptr, text, &size)
+        != ERROR_SUCCESS)
+        return false;
+    return SUCCEEDED(CLSIDFromString(text, clsid));
+}
+
+// Chama o ativador do app (COM já iniciado nesta thread).
+bool callActivator(const QString &aumid, const QString &args)
+{
+    CLSID clsid;
+    if (!toastActivator(aumid, &clsid))
+        return false;
+    INotificationActivationCallback *callback = nullptr;
+    if (FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&callback))))
+        return false;
+    const bool ok = SUCCEEDED(callback->Activate(reinterpret_cast<LPCWSTR>(aumid.utf16()),
+                                                 reinterpret_cast<LPCWSTR>(args.utf16()), nullptr, 0));
+    callback->Release();
+    return ok;
+}
+
+QString toBase64(const QString &s)
+{
+    return QString::fromLatin1(s.toUtf8().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+}
+
+QString fromBase64(const char *s)
+{
+    return QString::fromUtf8(QByteArray::fromBase64(QByteArray(s), QByteArray::Base64UrlEncoding));
+}
+
+// Sem link: abre o app pelo shell:AppsFolder ou, se ele não estiver lá, como
+// o Windows faz no clique: chama o ativador do app com o launch da
+// notificação (o Thunderbird abre a mensagem). Numa thread à parte: abrir o
+// app pode levar segundos. Elevado, o COM abriria o app como administrador:
+// quem chama é uma cópia comum do tamashi.exe (--toast), aberta pelo Explorer.
+void activateToast(const QString &aumid, const QString &args)
+{
+    std::thread([aumid, args] {
+        if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
+            return;
+        bool done;
+        if (inAppsFolder(aumid)) {
+            done = launch::shellExecute(QStringLiteral("shell:AppsFolder\\") + aumid);
+        } else if (launch::isElevated()) {
+            CLSID clsid;
+            done = toastActivator(aumid, &clsid)
+                && launch::shellExecute(QCoreApplication::applicationFilePath(),
+                                        QStringLiteral("--toast %1 %2").arg(toBase64(aumid), toBase64(args)));
+        } else {
+            done = callActivator(aumid, args);
+        }
+        if (!done)
+            qWarning().noquote() << "notificações: não deu para abrir o app" << aumid;
+        CoUninitialize();
+    }).detach();
 }
 
 // Tag e grupo de uma notificação (o histórico do Windows remove por eles),
@@ -456,11 +559,11 @@ void NotificationService::openNow(uint id)
         const QString aumid = m.value(QStringLiteral("aumid")).toString();
         // Como clicar na notificação do Windows: o link dela (o print abre a
         // imagem no app de captura); sem link, só o app.
-        const QString launch = toastLaunch(id, aumid, qint64(m.value(QStringLiteral("time")).toDouble()));
-        if (!launch.isEmpty())
-            launch::openLater(launch);
+        const ToastClick click = toastClick(id, aumid, qint64(m.value(QStringLiteral("time")).toDouble()));
+        if (!click.link.isEmpty())
+            launch::openLater(click.link);
         else if (!aumid.isEmpty())
-            launch::openLater(QStringLiteral("shell:AppsFolder\\") + aumid);
+            activateToast(aumid, click.args);
         break;
     }
     dismiss(id);

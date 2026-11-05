@@ -13,6 +13,11 @@
 class QQmlEngine;
 class QJSEngine;
 
+// tamashi.exe --toast <aumid> <launch> (base64url): chama o ativador de
+// notificação do app. O Tamashi elevado abre esta cópia comum pelo Explorer,
+// para o app não abrir como administrador.
+int runToastActivate(int argc, char *argv[]);
+
 // Notificações do Windows (as da Central de Notificações), lidas pelo
 // UserNotificationListener. O evento NotificationChanged não chega a apps
 // sem pacote, então uma thread confere a lista a cada 400 ms e compara.

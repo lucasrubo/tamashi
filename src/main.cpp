@@ -177,6 +177,9 @@ int main(int argc, char *argv[])
     if (argc >= 2 && qstrcmp(argv[1], "--watchdog") == 0)
         return runWatchdog(argc, argv);
 
+    if (argc >= 3 && qstrcmp(argv[1], "--toast") == 0)
+        return runToastActivate(argc, argv);
+
     if (argc >= 2 && qstrcmp(argv[1], "--soul-dump") == 0)
         return soulDump(argc, argv);
 
