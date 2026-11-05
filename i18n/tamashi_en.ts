@@ -91,6 +91,10 @@
         <source>Procurar atualização</source>
         <translation>Check for updates</translation>
     </message>
+    <message>
+        <source>Ctrl+V cola um print.</source>
+        <translation>Ctrl+V pastes a screenshot.</translation>
+    </message>
 </context>
 <context>
     <name>Account</name>

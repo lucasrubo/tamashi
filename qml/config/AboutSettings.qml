@@ -28,6 +28,7 @@ ConfigSection {
     }
     // Texto do feedback: tipo, mensagem e enviar.
     Column {
+        id: feedbackColumn
         visible: sec.tab.section === "Sobre" && sec.tab.feedbackOpen && !sec.tab.filtering
         width: sec.width
         spacing: 8
@@ -39,6 +40,7 @@ ConfigSection {
             font.pixelSize: 13
         }
         Choice {
+            id: kindChoice
             visible: Feedback.state !== "sent"
             options: [{ label: qsTr("Bug"), value: "bug" }, { label: qsTr("Ideia"), value: "ideia" }]
             current: sec.tab.feedbackKind
@@ -47,7 +49,12 @@ ConfigSection {
         Rectangle {
             visible: Feedback.state !== "sent"
             width: parent.width
-            height: 96
+            // Ocupa a altura que sobra na Config (com o feedback aberto o Sobre
+            // só mostra ele): a linha do "Enviar feedback", o tipo, o print e
+            // o Enviar saem do que a lista pode ter. Nunca menor que 96.
+            height: Math.max(96, sec.tab.bodyMax - sec.tab.backHeight - sec.tab.rowHeight - kindChoice.height
+                                 - (printItem.visible ? printItem.height + feedbackColumn.spacing : 0)
+                                 - sendRow.height - 2 * feedbackColumn.spacing - 12)
             radius: 12
             color: Qt.alpha(sec.text.primary, 0.05)
             border.width: 1
@@ -82,8 +89,7 @@ ConfigSection {
                     width: feedbackFlick.width
                     wrapMode: Text.Wrap
                     text: (sec.tab.feedbackKind === "bug" ? qsTr("O que aconteceu? Como reproduzir?") : qsTr("Conta a sua ideia"))
-                        + "
-Ctrl+V cola um print."
+                        + "\n" + qsTr("Ctrl+V cola um print.")
                     color: sec.text.secondary
                     font.pixelSize: 13
                 }
@@ -91,6 +97,7 @@ Ctrl+V cola um print."
         }
         // Print colado: miniatura e ✕ para tirar.
         Item {
+            id: printItem
             visible: Feedback.state !== "sent" && Feedback.print.toString() !== ""
             width: printThumb.paintedWidth
             height: 72
@@ -136,6 +143,7 @@ Ctrl+V cola um print."
             }
         }
         Row {
+            id: sendRow
             visible: Feedback.state !== "sent"
             spacing: 10
             PillButton {
