@@ -12,6 +12,7 @@ import { CardLuz, LinhaCores, PixelCanto, PixelRastro } from '@/components/home/
 import { HOME } from '@/content/home';
 import { Soul } from '@/components/Soul';
 import { fetchReleases, formatDate, type Release } from '@/lib/releases';
+import { fetchAtivosHoje } from '@/lib/ativos';
 import { JsonLd } from '@/components/JsonLd';
 import { homeStructuredData } from '@/lib/structured';
 import { Faq } from '@/components/Faq';
@@ -39,6 +40,7 @@ const T = localized({
     heroNote: 'Pagamento único · Windows 11 · todas as versões futuras',
     ticker: 'Últimas versões do Tamashi',
     releasesCount: (n: number): string => (n === 1 ? 'versão lançada' : 'versões lançadas'),
+    activeToday: (n: number): string => (n === 1 ? 'computador com o Tamashi hoje' : 'computadores com o Tamashi hoje'),
     platform: 'Tudo na ilha',
     platformLead: 'Cada canto da barra de tarefas, repensado para caber num gesto.',
     soul: 'A alma do Tamashi',
@@ -65,6 +67,7 @@ const T = localized({
     heroNote: 'One-time payment · Windows 11 · every future version',
     ticker: 'Latest Tamashi releases',
     releasesCount: (n: number): string => (n === 1 ? 'release shipped' : 'releases shipped'),
+    activeToday: (n: number): string => (n === 1 ? 'PC running Tamashi today' : 'PCs running Tamashi today'),
     platform: 'Everything on the island',
     platformLead: 'Every corner of the taskbar, rethought to fit in a single gesture.',
     soul: 'Tamashi’s soul',
@@ -112,12 +115,13 @@ function Recurso({ titulo, texto, demo, link, id }: { titulo: ReactNode; texto: 
   );
 }
 
-function letreiro(releases: Release[] | null, lang: Lang): ItemLetreiro[] {
-  if (!releases?.length) return [];
+// O letreiro: quantos usam hoje (só se já tem alguém), quantas versões e as notas das últimas.
+function letreiro(releases: Release[] | null, ativos: number | null, lang: Lang): ItemLetreiro[] {
   const t = T[lang];
   return [
-    { titulo: `+${releases.length}`, detalhe: t.releasesCount(releases.length), destaque: true },
-    ...releases.slice(0, 12).map((r) => ({ titulo: r.notes[0] ?? `v${r.version}`, detalhe: `v${r.version} · ${formatDate(r.publishedAt, lang)}` })),
+    ...(ativos ? [{ titulo: ativos.toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR'), detalhe: t.activeToday(ativos), destaque: true }] : []),
+    ...(releases?.length ? [{ titulo: `+${releases.length}`, detalhe: t.releasesCount(releases.length), destaque: true }] : []),
+    ...(releases ?? []).slice(0, 12).map((r) => ({ titulo: r.notes[0] ?? `v${r.version}`, detalhe: `v${r.version} · ${formatDate(r.publishedAt, lang)}` })),
   ];
 }
 
@@ -125,7 +129,7 @@ export default async function Home() {
   const lang = await getLang();
   const t = T[lang];
   const { VIVA, FACIL, JEITO } = HOME[lang];
-  const releases = await fetchReleases();
+  const [releases, ativos] = await Promise.all([fetchReleases(), fetchAtivosHoje()]);
   const latest = releases?.[0];
 
   return (
@@ -154,7 +158,7 @@ export default async function Home() {
         <HeroFilme narrow={heroNarrow(lang)} />
       </section>
 
-      <Letreiro itens={letreiro(releases, lang)} rotulo={t.ticker} />
+      <Letreiro itens={letreiro(releases, ativos, lang)} rotulo={t.ticker} />
 
       <section aria-labelledby="ilha-titulo" className="mt-section">
         <div className="text-center">
