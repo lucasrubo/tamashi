@@ -88,7 +88,10 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   if (!perfil) return <p className="mx-auto max-w-text px-4 pt-block text-danger">{t.loadError}</p>;
 
   const [{ data: link }, { data: convidados }] = await Promise.all([supabase.rpc('meu_link_convite'), supabase.rpc('meus_convidados')]);
-  const origin = (await headers()).get('origin') ?? SITE_URL;
+  // O link de convite usa o endereço em que a página foi aberta: GET não traz Origin.
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  const origin = host ? `${h.get('x-forwarded-proto') ?? (/^(localhost|127\.)/.test(host) ? 'http' : 'https')}://${host}` : SITE_URL;
   const resgate = RESGATES.find((r) => r === sp.convite);
   const { data: ids } = await supabase.auth.getUserIdentities();
   const identities = ids?.identities ?? [];
