@@ -277,6 +277,8 @@ ConfigSection {
     SettingRow {
         label: qsTr("Tamanho da Tama")
         section: "Aparência · Tama"
+        // Tama desligada: tamanho de quê?
+        available: sec.value("mascot.enabled", false) === true
         keywords: "mascote alma"
         Stepper {
             // Valores antigos (até 160) caem na faixa nova, como na ilha.

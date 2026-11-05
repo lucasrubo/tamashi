@@ -8,10 +8,13 @@ ConfigSection {
     id: sec
 
     readonly property int screenCount: Qt.application.screens.length
+    // Uma tela só: as duas opções não mudam nada (ficam gravadas para quando ligar outra).
+    readonly property string oneScreen: screenCount > 1 ? "" : qsTr("Só vale com mais de um monitor conectado.")
 
     SettingRow {
         label: qsTr("Widgets em várias telas")
         section: "Funcionalidades · Telas"
+        disabledReason: sec.oneScreen
         keywords: "monitor monitores tela repetir estender widgets borda painéis segunda tela"
         Choice {
             options: [{ label: qsTr("Repetir em todas"), value: "repeat" }, { label: qsTr("Estender"), value: "extend" }]
@@ -22,6 +25,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Ilha em")
         section: "Funcionalidades · Telas"
+        disabledReason: sec.oneScreen
         keywords: "monitor monitores tela principal todas ilha segunda tela"
         Choice {
             options: [{ label: qsTr("Todas as telas"), value: "all" }, { label: qsTr("Só na principal"), value: "primary" }]

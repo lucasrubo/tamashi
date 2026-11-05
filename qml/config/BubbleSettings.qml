@@ -51,7 +51,8 @@ ConfigSection {
         readonly property var corners: sec.value("widgets.corners", {})
         // Um chip por painel fora (lugar + painel), também os empilhados.
         readonly property var entries: Object.keys(corners).reduce((all, k) => {
-            const list = sec.nameList(corners[k])
+            // Os que moram numa dock não estão na borda (Docks.corners tira).
+            const list = sec.nameList(corners[k]).filter(p => Panels.inDocks.indexOf(p) < 0)
             return all.concat(list.map(p => ({ spot: k, panel: p })))
         }, [])
         readonly property var names: ({ media: qsTr("Mídia"), claude: "Claude", notifications: qsTr("Notificações"), tray: qsTr("Bandeja"),

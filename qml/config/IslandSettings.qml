@@ -5,6 +5,11 @@ import Tamashi
 // as janelas.
 ConfigSection {
     id: sec
+    // Docks ligadas e sem a aba Apps de volta: as janelas moram na dock e o
+    // Win+Tab/Alt+Tab também é dela, então as opções das janelas da ilha não valem.
+    readonly property string appsInDock: Docks.enabled && sec.value("island.appsTab", false) !== true
+        ? qsTr("As janelas estão na dock. Ligue \"Mostrar a aba Apps na ilha\" para usar aqui; a dock tem as opções dela em Docks.")
+        : ""
 
     SettingRow {
         label: qsTr("Posição da ilha")
@@ -77,6 +82,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Janelas abertas")
         section: "Funcionalidades · Ilha"
+        disabledReason: sec.appsInDock
         keywords: "apps grade rolagem layout"
         Choice {
             options: [{ label: qsTr("Grade"), value: "grid" }, { label: qsTr("Rolagem"), value: "row" }]
@@ -88,6 +94,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Fileiras à mostra")
         section: "Funcionalidades · Ilha"
+        disabledReason: sec.appsInDock
         keywords: "janelas apps rolagem linhas"
         available: sec.value("apps.layout", "row") === "row"
         Stepper {
@@ -102,6 +109,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Janelas por fileira")
         section: "Funcionalidades · Ilha"
+        disabledReason: sec.appsInDock
         keywords: "apps rolagem itens colunas linha"
         available: sec.value("apps.layout", "row") === "row"
         Stepper {
@@ -117,6 +125,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Agrupar janelas do mesmo app")
         section: "Funcionalidades · Ilha"
+        disabledReason: sec.appsInDock
         keywords: "apps agrupar programa janelas juntar combinar abas explorer pastas"
         Toggle {
             checked: sec.value("apps.group", false)
@@ -126,6 +135,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Janelas só com ícones")
         section: "Funcionalidades · Ilha"
+        disabledReason: sec.appsInDock
         keywords: "apps compacto título"
         Toggle {
             checked: sec.value("apps.iconsOnly", false)

@@ -4,6 +4,7 @@ import Tamashi
 // Config > Funcionalidades > Notificações: as do Windows na ilha, o resumo e o som.
 ConfigSection {
     id: sec
+    readonly property bool on: sec.value("notifications.enabled", true) !== false
 
     SettingRow {
         label: qsTr("Notificações do Windows")
@@ -16,6 +17,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Resumo numa linha na ilha")
         section: "Funcionalidades · Notificações"
+        available: sec.on
         keywords: "notificação resumo linha pílula aviso"
         Toggle {
             checked: sec.value("notifications.summary", true)
@@ -25,6 +27,7 @@ ConfigSection {
     SettingRow {
         label: qsTr("Volume do som")
         section: "Funcionalidades · Notificações"
+        available: sec.on
         keywords: "som volume tama notificação mudo alto baixo"
         Row {
             spacing: 8

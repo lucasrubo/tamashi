@@ -6,48 +6,31 @@ import Tamashi
 ConfigSection {
     id: sec
 
-    readonly property string tabName: "Áreas de trabalho"
-    readonly property var tabs: sec.value("tabs", [])
-    readonly property var corners: sec.value("widgets.corners", {})
-    // Lugar da borda onde está ("" = na ilha ou escondido).
-    readonly property string spot: {
-        for (const k in corners) {
-            const v = corners[k]
-            if (v === "desktops" || (v && typeof v === "object" && Array.from(v).indexOf("desktops") >= 0))
-                return k
-        }
-        return ""
+    // Onde mora, pelo mesmo registro do Organizar widgets: na ilha (aba),
+    // num lugar da borda, numa dock ou desligado.
+    readonly property var place: WidgetRegistry.placeOf("desktops")
+    readonly property bool shown: place.where !== "off"
+    // Lugar da borda onde está ("" = na ilha, numa dock ou desligado).
+    readonly property string spot: place.where === "edge" ? place.spot : ""
+    readonly property string dockName: {
+        if (place.where !== "dock")
+            return ""
+        const d = WidgetRegistry.dockList.find(x => x && x.id === place.dock)
+        return d && d.name ? d.name : place.dock
     }
-    readonly property bool shown: spot !== "" || Array.from(tabs).indexOf(tabName) >= 0
-
-    // Os lugares da borda sem o painel.
-    function cornersWithout() {
-        const m = {}
-        for (const k in corners) {
-            const v = corners[k]
-            const list = (typeof v === "string" ? [v] : Array.from(v || [])).filter(p => p !== "desktops")
-            if (list.length > 0)
-                m[k] = list
-        }
-        return m
-    }
-    // Num lugar da borda (no fim dos que já estão lá) ou, com "", na ilha:
-    // a aba volta, se tinha saído.
+    // Num lugar da borda ou, com "", na ilha (sai da dock, se estava numa).
     function placeAt(to) {
-        if (to === "" && Array.from(tabs).indexOf(tabName) < 0)
-            sec.set("tabs", Array.from(tabs).concat([tabName]))
-        const m = cornersWithout()
-        if (to !== "")
-            m[to] = (m[to] || []).concat(["desktops"])
-        sec.set("widgets.corners", m)
+        if (to === "")
+            WidgetRegistry.moveTo("desktops", "island")
+        else
+            WidgetRegistry.moveTo("desktops", "edge", { spot: to, screen: "" })
     }
     function show(on) {
-        if (!on && spot !== "")
-            sec.set("widgets.corners", cornersWithout())
-        const list = Array.from(tabs).filter(t => t !== tabName)
-        sec.set("tabs", on ? list.concat([tabName]) : list)
+        if (on)
+            WidgetRegistry.moveTo("desktops", "island")
+        else
+            WidgetRegistry.turnOff("desktops")
     }
-
     SettingRow {
         label: qsTr("Mostrar áreas de trabalho")
         section: "Funcionalidades · Áreas de trabalho"
@@ -80,8 +63,10 @@ ConfigSection {
                     delegate: Item {
                         required property string modelData
                         readonly property bool island: modelData === ""
-                        readonly property bool blocked: modelData === sec.value("island.position", sec.value("island.edge", "top"))
-                        readonly property bool on: modelData === sec.spot
+                        // O lugar da ilha e os cobertos por uma dock não recebem o painel.
+                        readonly property bool blocked: !island && (modelData === WidgetRegistry.islandPosition
+                                                                    || WidgetRegistry.spotBlocked(modelData, ""))
+                        readonly property bool on: island ? sec.place.where === "island" : modelData === sec.spot
                         width: 26
                         height: 18
                         Rectangle {
@@ -110,6 +95,12 @@ ConfigSection {
                 }
             }
         }
+    }
+    SettingNote {
+        section: "Funcionalidades · Áreas de trabalho"
+        visible: sec.dockName !== "" && !sec.tab.filtering && sec.tab.section === section
+        text: qsTr("Agora está na dock \"%1\". Clicar na mini tela tira de lá.").arg(sec.dockName)
+        color: sec.text.accent
     }
     SettingNote {
         section: "Funcionalidades · Áreas de trabalho"
