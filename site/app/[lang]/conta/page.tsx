@@ -6,7 +6,7 @@ import { createClient } from '@/lib/auth/server';
 import { resgateMessage, type Resgate } from '@/lib/auth/messages';
 import { signOut } from '@/app/auth/actions';
 import { SITE_URL } from '@/lib/site';
-import { ProfileForm } from '@/components/conta/ProfileForm';
+import { UsernameForm } from '@/components/conta/UsernameForm';
 import { ConnectedAccounts } from '@/components/conta/ConnectedAccounts';
 import { vinculoMessage } from '@/lib/auth/identities';
 import { AvatarForm } from '@/components/conta/AvatarForm';
@@ -111,7 +111,7 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
     sp.compra === 'erro' && { tom: 'erro', texto: t.buyError },
     resgate && { tom: 'neutro', texto: resgateMessage(resgate, lang) },
   ].filter((a): a is { tom: string; texto: string } => !!a);
-  const nav = (['licenca', 'apoiar', 'perfil', 'contas', 'beta', 'sessao'] as const).map((id) => ({ id, nome: t.nav[id] }));
+  const nav = (['licenca', 'apoiar', 'contas', 'beta', 'sessao'] as const).map((id) => ({ id, nome: t.nav[id] }));
   const selo = licenca === 'paga' ? t.badge.paga : licenca === 'brinde' ? t.badge.brinde : t.badge.nenhuma;
 
   return (
@@ -120,14 +120,10 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
         {/* Lateral: quem é você e o menu das seções. No celular vira um cartão com o menu em pílulas. */}
         <aside className="min-w-0 md:sticky md:top-24 md:self-start">
           <div className="flex items-center gap-4 md:flex-col md:items-start">
-            <div className="size-16 shrink-0 overflow-hidden rounded-full bg-surface ring-1 ring-line md:size-20">
-              {perfil.avatar_url
-                // eslint-disable-next-line @next/next/no-img-element -- foto do Storage, Google ou Discord
-                ? <img src={perfil.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />
-                : <span className="flex size-full items-center justify-center text-heading font-semibold">{perfil.username[0].toUpperCase()}</span>}
-            </div>
+            {/* Foto e username se trocam aqui mesmo: clique na foto ou no lápis. */}
+            <AvatarForm url={perfil.avatar_url} username={perfil.username} />
             <div className="min-w-0">
-              <h1 className="truncate text-title font-semibold">@{perfil.username}</h1>
+              <UsernameForm username={perfil.username} />
               <p className="truncate text-small text-muted">{auth.user.email}</p>
               <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium ${licenca ? 'border-accent/40 text-accent' : 'border-line text-muted'}`}>
                 <span aria-hidden className={`size-1.5 rounded-full ${licenca ? 'bg-accent' : 'bg-muted'}`} />
@@ -181,11 +177,6 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
             {doado > 0 && <p className="text-small">{t.donated(dolares(doado, lang))}</p>}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /doar é route handler (redirect para o Stripe), não página */}
             <a href="/doar" className="inline-flex self-start rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.donate}</a>
-          </Secao>
-
-          <Secao id="perfil" titulo={t.profile} lead={t.profileLead}>
-            <AvatarForm url={perfil.avatar_url} username={perfil.username} />
-            <ProfileForm username={perfil.username} email={auth.user.email ?? ''} />
           </Secao>
 
           <Secao id="contas" titulo={t.connected} lead={t.connectedLead}>
