@@ -1500,7 +1500,10 @@ void Shell::restoreSystem()
 void Shell::quit()
 {
     restoreSystem();
-    QCoreApplication::quit();
+    // exit e não quit: o quit pede para fechar as janelas e a Config (o
+    // WindowFrame) recusa para animar a saída; o Qt cancelava o quit e o
+    // Tamashi ficava aberto sem barra nem bordas (o instalador desistia).
+    QCoreApplication::exit(0);
 }
 
 void Shell::setTypeToSearch(QQuickWindow *window, bool on)

@@ -3134,6 +3134,10 @@ Click + to create one.</translation>
         <source>não deu para abrir o instalador</source>
         <translation>couldn&apos;t open the installer</translation>
     </message>
+    <message>
+        <source>a instalação não terminou</source>
+        <translation>the installation didn&apos;t finish</translation>
+    </message>
 </context>
 <context>
     <name>WidgetRegistry</name>

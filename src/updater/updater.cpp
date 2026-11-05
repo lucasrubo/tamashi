@@ -189,6 +189,16 @@ void Updater::onDownloadFinished()
     setState(QStringLiteral("installing"));
     // O instalador fecha esta cópia pelo --quit e abre a nova no fim.
     if (!QProcess::startDetached(m_file.fileName(),
-            {QStringLiteral("/VERYSILENT"), QStringLiteral("/SUPPRESSMSGBOXES"), QStringLiteral("/NORESTART")}))
+            {QStringLiteral("/VERYSILENT"), QStringLiteral("/SUPPRESSMSGBOXES"), QStringLiteral("/NORESTART")})) {
         setState(QStringLiteral("error"), tr("não deu para abrir o instalador"));
+        return;
+    }
+    // O instalador fecha esta cópia; ainda aberta depois de um tempo, ele
+    // desistiu: erro (dá para tentar de novo) em vez de "Instalando" para sempre.
+    QTimer::singleShot(3 * 60 * 1000, this, [this] {
+        if (m_state == QLatin1String("installing")) {
+            qWarning() << "updater: o instalador não fechou o Tamashi";
+            setState(QStringLiteral("error"), tr("a instalação não terminou"));
+        }
+    });
 }

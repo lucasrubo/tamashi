@@ -86,11 +86,22 @@ Filename: "{app}\{#AppExe}"; Parameters: "--claude-hooks off"; Flags: runhidden 
 
 [Code]
 // Atualizando por cima: fecha a cópia aberta antes de copiar os arquivos.
+// O --quit pode não fechar de primeira (até a 0.7.4, a Config aberta
+// cancelava a saída): repete enquanto o mutex do Tamashi existir. Se não
+// fechar, não instala por cima do exe em uso.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Code: Integer;
+  Code, Tries: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\{#AppExe}')) then
-    Exec(ExpandConstant('{app}\{#AppExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
+  if not FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    exit;
+  Tries := 0;
+  while CheckForMutexes('Local\TamashiShell') and (Tries < 6) do begin
+    Exec(ExpandConstant('{app}\{#AppExe}'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Sleep(1000);
+    Tries := Tries + 1;
+  end;
+  if CheckForMutexes('Local\TamashiShell') then
+    Result := 'O Tamashi não fechou. Feche o Tamashi e rode o instalador de novo.';
 end;
