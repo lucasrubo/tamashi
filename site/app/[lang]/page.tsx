@@ -48,9 +48,7 @@ const T = localized({
     priceEyebrow: 'Licença vitalícia',
     priceTitle: 'Pague uma vez. É seu.',
     priceOnce: 'pagamento único, em dólar',
-    priceItems: ['Todas as versões futuras, sem assinatura', 'Entra no beta na hora, sem esperar convite', 'Atualiza sozinho e avisa na ilha', 'Ganha convites para chamar os amigos'],
-    priceWait: 'Prefere esperar um convite?',
-    priceWaitLink: 'Entrar na lista de espera',
+    priceItems: ['Todas as versões futuras, sem assinatura', 'Download na hora, direto na sua conta', 'Atualiza sozinho e avisa na ilha', 'Ideias e bugs viram versões novas'],
     latest: 'Última versão:',
     of: 'de',
     faqTitle: 'Perguntas frequentes',
@@ -76,9 +74,7 @@ const T = localized({
     priceEyebrow: 'Lifetime license',
     priceTitle: 'Pay once. It’s yours.',
     priceOnce: 'one-time payment, in US dollars',
-    priceItems: ['Every future version, no subscription', 'Get into the beta right away, no invite needed', 'Updates itself and lets you know on the island', 'Get invites to bring your friends'],
-    priceWait: 'Rather wait for an invite?',
-    priceWaitLink: 'Join the waitlist',
+    priceItems: ['Every future version, no subscription', 'Download right away, from your account', 'Updates itself and lets you know on the island', 'Ideas and bugs turn into new releases'],
     latest: 'Latest version:',
     of: 'from',
     faqTitle: 'Frequently asked questions',
@@ -236,11 +232,8 @@ export default async function Home() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-8 border-t border-line pt-6 text-small text-muted">
-                {t.priceWait} <Link href={withLang('/entrar', lang)} className="font-medium text-fg hover:text-accent">{t.priceWaitLink}</Link>
-              </p>
               {latest && (
-                <p className="mt-2 text-small text-muted">
+                <p className="mt-8 border-t border-line pt-6 text-small text-muted">
                   {t.latest} <Link href={withLang('/versoes', lang)} className="text-fg hover:text-accent">v{latest.version}</Link>, {t.of} {formatDate(latest.publishedAt, lang)}
                 </p>
               )}

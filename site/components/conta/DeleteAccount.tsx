@@ -5,8 +5,8 @@ import { useLang } from '@/lib/i18n-client';
 import { localized } from '@/lib/i18n';
 
 const T = localized({
-  pt: { open: 'Excluir conta', warn: 'Isso apaga sua conta, sua foto e seus convites livres, e tira você da fila. Digite', confirm: 'para confirmar.', deleting: 'Excluindo…', delete: 'Excluir' },
-  en: { open: 'Delete account', warn: 'This deletes your account, your photo and your unused invites, and takes you off the waitlist. Type', confirm: 'to confirm.', deleting: 'Deleting…', delete: 'Delete' },
+  pt: { open: 'Excluir conta', warn: 'Isso apaga sua conta, sua foto e seus convites livres. A licença comprada se perde. Digite', confirm: 'para confirmar.', deleting: 'Excluindo…', delete: 'Excluir' },
+  en: { open: 'Delete account', warn: 'This deletes your account, your photo and your unused invites. A purchased license is lost. Type', confirm: 'to confirm.', deleting: 'Deleting…', delete: 'Delete' },
 });
 
 export function DeleteAccount({ username }: { username: string }) {

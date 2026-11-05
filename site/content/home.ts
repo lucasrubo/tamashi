@@ -127,7 +127,7 @@ export const HOME = localized<HomeTexto>({
     },
     JUNTO: {
       titulo: 'Você pede, a gente faz',
-      texto: 'Quem testa o beta manda ideias e bugs pelo próprio app. O que faz sentido entra na fila e sai numa versão.',
+      texto: 'Quem usa o Tamashi manda ideias e bugs pelo próprio app. O que faz sentido entra na fila e sai numa versão.',
       caminho: ['Você manda o feedback', 'Ele entra no backlog', 'Sai numa versão nova'],
       link: 'Mandar feedback',
       versoesTitulo: 'Últimas versões',
@@ -211,7 +211,7 @@ export const HOME = localized<HomeTexto>({
     },
     JUNTO: {
       titulo: 'You ask, we build it',
-      texto: 'Beta testers send ideas and bugs right from the app. What makes sense goes into the queue and ships in a release.',
+      texto: 'People who use Tamashi send ideas and bugs right from the app. What makes sense goes into the queue and ships in a release.',
       caminho: ['You send feedback', 'It goes into the backlog', 'It ships in a new version'],
       link: 'Send feedback',
       versoesTitulo: 'Latest versions',

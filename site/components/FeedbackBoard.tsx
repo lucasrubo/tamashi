@@ -39,7 +39,7 @@ function Thumb({ down }: { down?: boolean }) {
 }
 
 // Texto longo corta em 3 linhas; "Ver mais" só aparece quando passa disso de verdade.
-function Texto({ texto, lang }: { texto: string; lang: Lang }) {
+export function Texto({ texto, lang }: { texto: string; lang: Lang }) {
   const t = T[lang];
   const ref = useRef<HTMLParagraphElement>(null);
   const [aberto, setAberto] = useState(false);

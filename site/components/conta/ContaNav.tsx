@@ -15,6 +15,7 @@ function Icon({ children }: { children: ReactNode }) {
 const ICONES: Record<string, ReactNode> = {
   licenca: <Icon><path d="M12 3.5 4.5 6.5v5c0 4.5 3.2 8 7.5 9 4.3-1 7.5-4.5 7.5-9v-5z" /><path d="m9 12 2 2 4-4" /></Icon>,
   apoiar: <Icon><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></Icon>,
+  feedbacks: <Icon><path d="M20.5 14.5a2 2 0 0 1-2 2H8l-4.5 4v-15a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" /></Icon>,
   contas: <Icon><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></Icon>,
   beta: <Icon><path d="M4.5 12.5h15M4.5 12.5l3-7h9l3 7v5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z" /><path d="M9 15.5h6" /></Icon>,
   sessao: <Icon><path d="M15 4.5h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3" /><path d="M10 16.5 14.5 12 10 7.5M14.5 12H4" /></Icon>,

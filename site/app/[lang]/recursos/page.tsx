@@ -9,8 +9,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const T = localized({
-  pt: { title: 'Recursos', lead: 'Tudo o que o Tamashi faz hoje. Ele está em beta: a lista cresce a cada versão.', nav: 'Recursos nesta página' },
-  en: { title: 'Features', lead: 'Everything Tamashi does today. It’s in beta: the list grows with every release.', nav: 'Features on this page' },
+  pt: { title: 'Recursos', lead: 'Tudo o que o Tamashi faz hoje. A lista cresce a cada versão.', nav: 'Recursos nesta página' },
+  en: { title: 'Features', lead: 'Everything Tamashi does today. The list grows with every release.', nav: 'Features on this page' },
 });
 
 export default async function RecursosPage() {

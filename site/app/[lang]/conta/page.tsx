@@ -7,6 +7,7 @@ import { resgateMessage, type Resgate } from '@/lib/auth/messages';
 import { signOut } from '@/app/auth/actions';
 import { SITE_URL } from '@/lib/site';
 import { UsernameForm } from '@/components/conta/UsernameForm';
+import { MeusFeedbacks, type MeuFeedback } from '@/components/conta/MeusFeedbacks';
 import { ConnectedAccounts } from '@/components/conta/ConnectedAccounts';
 import { vinculoMessage } from '@/lib/auth/identities';
 import { AvatarForm } from '@/components/conta/AvatarForm';
@@ -25,7 +26,6 @@ const T = localized({
     meta: 'Minha conta', loadError: 'Não deu para carregar sua conta agora. Tenta de novo em instantes.', admin: 'Painel admin →',
     welcome: 'Bem-vindo! Confira seu username e sua foto; dá para trocar quando quiser.', queued: 'O download é para quem tem a licença do Tamashi.',
     profile: 'Perfil', connected: 'Contas conectadas', connectedLead: 'Entre com qualquer uma delas. O link no e-mail também continua valendo.',
-    released: (quando: string) => `Liberado${quando ? ` em ${quando}` : ''}.`, position: (p: number, t: number) => `Na fila: posição ${p} de ${t}.`, inQueue: 'Na fila.',
     download: 'Baixar o Tamashi', changes: 'O que mudou', invites: 'Convites', signOut: 'Sair',
     license: 'Licença', owned: (quando: string) => `Vitalícia, comprada em ${quando}. Todas as versões futuras inclusas.`,
     notOwned: 'Pague uma vez e o Tamashi é seu: todas as versões futuras, sem assinatura.',
@@ -34,9 +34,10 @@ const T = localized({
     support: 'Apoiar o Tamashi', supportText: (min: string) => `Gostou? Uma doação, além da licença, ajuda a manter o Tamashi crescendo. Você escolhe o valor, a partir de ${min}.`,
     donate: 'Fazer uma doação', donated: (total: string) => `Você já doou ${total}. Muito obrigado!`,
     thanks: 'Doação recebida. Muito obrigado por apoiar o Tamashi!', donateError: 'Não deu para abrir a doação agora. Tenta de novo em instantes.',
-    nav: { licenca: 'Licença', apoiar: 'Apoiar', perfil: 'Perfil', contas: 'Contas conectadas', beta: 'Beta e convites', sessao: 'Sessão' },
+    nav: { licenca: 'Licença', apoiar: 'Apoiar', feedbacks: 'Feedbacks', perfil: 'Perfil', contas: 'Contas conectadas', beta: 'Convites', sessao: 'Sessão' },
     badge: { paga: 'Licença vitalícia', brinde: 'Brinde', nenhuma: 'Sem licença' }, member: (d: string) => `Conta desde ${d}`,
-    profileLead: 'Como você aparece no mural de feedback e no app.', betaLead: 'Sua vez no beta e os convites para chamar amigos.',
+    profileLead: 'Como você aparece no mural de feedback e no app.', betaLead: 'Chame amigos para conhecer o Tamashi.',
+    feedbacksLead: 'O que você mandou pelo app e em que pé está cada um.',
     sessionLead: 'Sair deste navegador ou apagar a conta de vez.', supportBadge: 'Opcional',
     already: 'Você já tem a licença.', buyError: 'Não deu para abrir o pagamento agora. Tenta de novo em instantes.',
   },
@@ -44,7 +45,6 @@ const T = localized({
     meta: 'My account', loadError: 'Couldn\u2019t load your account right now. Try again in a moment.', admin: 'Admin panel →',
     welcome: 'Welcome! Check your username and photo; you can change them anytime.', queued: 'The download is for Tamashi license holders.',
     profile: 'Profile', connected: 'Connected accounts', connectedLead: 'Sign in with any of them. The email link keeps working too.',
-    released: (quando: string) => `In the beta${quando ? ` since ${quando}` : ''}.`, position: (p: number, t: number) => `On the waitlist: number ${p} of ${t}.`, inQueue: 'On the waitlist.',
     download: 'Download Tamashi', changes: 'What changed', invites: 'Invites', signOut: 'Sign out',
     license: 'License', owned: (quando: string) => `Lifetime, bought on ${quando}. Every future version included.`,
     notOwned: 'Pay once and Tamashi is yours: every future version, no subscription.',
@@ -53,9 +53,10 @@ const T = localized({
     support: 'Support Tamashi', supportText: (min: string) => `Enjoying it? A donation, on top of the license, helps keep Tamashi growing. You pick the amount, from ${min}.`,
     donate: 'Make a donation', donated: (total: string) => `You’ve donated ${total} so far. Thank you so much!`,
     thanks: 'Donation received. Thank you so much for supporting Tamashi!', donateError: 'Couldn’t open the donation right now. Try again in a moment.',
-    nav: { licenca: 'License', apoiar: 'Support', perfil: 'Profile', contas: 'Connected accounts', beta: 'Beta & invites', sessao: 'Session' },
+    nav: { licenca: 'License', apoiar: 'Support', feedbacks: 'Feedback', perfil: 'Profile', contas: 'Connected accounts', beta: 'Invites', sessao: 'Session' },
     badge: { paga: 'Lifetime license', brinde: 'On the house', nenhuma: 'No license' }, member: (d: string) => `Member since ${d}`,
-    profileLead: 'How you show up on the feedback board and in the app.', betaLead: 'Your spot in the beta and invites to bring friends.',
+    profileLead: 'How you show up on the feedback board and in the app.', betaLead: 'Bring friends to try Tamashi.',
+    feedbacksLead: 'What you sent from the app and where each one stands.',
     sessionLead: 'Sign out of this browser or delete your account for good.', supportBadge: 'Optional',
     already: 'You already own the license.', buyError: 'Couldn’t open checkout right now. Try again in a moment.',
   },
@@ -87,8 +88,6 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   if (!perfil) return <p className="mx-auto max-w-text px-4 pt-block text-danger">{t.loadError}</p>;
 
   const liberado = perfil.beta === 'liberado';
-  const { data: fila } = liberado ? { data: null } : await supabase.rpc('posicao_na_fila');
-  const posicao = (fila as { posicao: number; total: number }[] | null)?.[0];
   const { data: convites } = liberado ? await supabase.rpc('meus_convites') : { data: [] };
   const origin = (await headers()).get('origin') ?? SITE_URL;
   const resgate = RESGATES.find((r) => r === sp.convite);
@@ -98,6 +97,7 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   const { data: ehAdmin } = await supabase.rpc('is_admin');
   const licenca = temLicenca(perfil);
   const { data: doou } = await supabase.rpc('minhas_doacoes');
+  const { data: feedbacks } = await supabase.rpc('meus_feedbacks');
   const doado = Number((doou as { total: number | string }[] | null)?.[0]?.total ?? 0);
   const ultima = licenca ? (await fetchReleases())?.[0] : undefined;
 
@@ -111,7 +111,8 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
     sp.compra === 'erro' && { tom: 'erro', texto: t.buyError },
     resgate && { tom: 'neutro', texto: resgateMessage(resgate, lang) },
   ].filter((a): a is { tom: string; texto: string } => !!a);
-  const nav = (['licenca', 'apoiar', 'contas', 'beta', 'sessao'] as const).map((id) => ({ id, nome: t.nav[id] }));
+  const nav = (['licenca', 'apoiar', 'feedbacks', 'contas', 'beta', 'sessao'] as const)
+    .filter((id) => id !== 'beta' || liberado).map((id) => ({ id, nome: t.nav[id] }));
   const selo = licenca === 'paga' ? t.badge.paga : licenca === 'brinde' ? t.badge.brinde : t.badge.nenhuma;
 
   return (
@@ -179,6 +180,10 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
             <a href="/doar" className="inline-flex self-start rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.donate}</a>
           </Secao>
 
+          <Secao id="feedbacks" titulo={t.nav.feedbacks} lead={t.feedbacksLead}>
+            <MeusFeedbacks itens={(feedbacks as MeuFeedback[] | null) ?? []} lang={lang} />
+          </Secao>
+
           <Secao id="contas" titulo={t.connected} lead={t.connectedLead}>
             {vinculo && (
               <p role="status" className={`rounded-tile border px-4 py-3 text-small ${vinculo.ok ? 'border-line' : 'border-danger/40 text-danger'}`}>{vinculo.message}</p>
@@ -186,19 +191,11 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
             <ConnectedAccounts conectados={identities.map((i) => i.provider)} total={identities.length} />
           </Secao>
 
-          <Secao id="beta" titulo={t.nav.beta} lead={t.betaLead}>
-            <p className="text-muted">
-              {liberado
-                ? t.released(perfil.liberado_em ? data(perfil.liberado_em, lang) : '')
-                : posicao ? t.position(posicao.posicao, posicao.total) : t.inQueue}
-            </p>
-            {liberado && (
-              <div>
-                <h3 className="mb-3 font-medium">{t.invites}</h3>
-                <Invites convites={(convites as Convite[] | null) ?? []} saldo={perfil.convites} origin={origin} />
-              </div>
-            )}
-          </Secao>
+          {liberado && (
+            <Secao id="beta" titulo={t.nav.beta} lead={t.betaLead}>
+              <Invites convites={(convites as Convite[] | null) ?? []} saldo={perfil.convites} origin={origin} />
+            </Secao>
+          )}
 
           <Secao id="sessao" titulo={t.nav.sessao} lead={t.sessionLead}>
             <form action={signOut}><button type="submit" className="rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.signOut}</button></form>

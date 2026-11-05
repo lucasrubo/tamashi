@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { localized, withLang, type Lang } from '@/lib/i18n';
-import { BetaBadge } from './BetaBadge';
 import { LangSwitch } from './LangSwitch';
 
 const T = localized({
@@ -18,7 +17,6 @@ export function SiteFooter({ lang }: { lang: Lang }) {
         <div className="flex items-center gap-4">
           <Link href={withLang('/privacidade', lang)} className="hover:text-fg">{t.privacy}</Link>
           <LangSwitch className="hover:text-fg" label={t.lang} />
-          <BetaBadge />
         </div>
       </div>
     </footer>
