@@ -224,7 +224,43 @@ Window {
             }
         }
     }
-    readonly property bool shown: !hides || revealed || held
+    readonly property bool shown: !fleeing && (!hides || revealed || held)
+
+    // Alt segurado com o mouse sobre a dock: ela some e deixa clicar no que
+    // está atrás, como a ilha (IslandWindow). Soltar o Alt (ou tirar o mouse
+    // da área onde estava) traz de volta. Menu, arraste e Alt+Tab seguram.
+    property bool altHeld: false
+    property bool fleeing: false
+    property rect fleeArea
+    readonly property bool canFlee: !menuOpen && !moving && dragItem === null && !taskHeld
+    onFleeingChanged: if (fleeing) revealed = false
+    onCanFleeChanged: if (!canFlee) fleeing = false
+    Connections {
+        target: Shell
+        function onAltHeldChanged(held) {
+            root.altHeld = held
+            if (!held)
+                root.fleeing = false
+        }
+    }
+    Timer {
+        interval: 50
+        repeat: true
+        running: root.altHeld && root.visible && root.canFlee
+        onTriggered: {
+            // O soltar do Alt se perdeu: solta aqui também (sem ilha nesta tela).
+            if (Shell.releaseStuckAlt())
+                return
+            const c = Shell.cursorIn(root), b = root.bgBox, pad = 8
+            const inside = root.shown && c.x >= b.x - pad && c.x <= b.x + b.width + pad
+                           && c.y >= b.y - pad && c.y <= b.y + b.height + pad
+            if (inside && !root.fleeing)
+                root.fleeArea = Qt.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad)
+            const a = root.fleeArea
+            const inArea = c.x >= a.x && c.x <= a.x + a.width && c.y >= a.y && c.y <= a.y + a.height
+            root.fleeing = inside || (root.fleeing && inArea)
+        }
+    }
     // Pedindo atenção: app desta dock piscando (FlashWindow) ou, com o widget
     // de Notificações nela, notificação não vista. Recolhida, o traço fica
     // vermelho e pulsa devagar; aberta, o bloco do app já pisca.
@@ -257,7 +293,7 @@ Window {
     }
     Timer {
         interval: root.t.island.hoverDelayMs
-        running: root.hides && root.hovered && !root.revealed && root.visible
+        running: root.hides && root.hovered && !root.revealed && root.visible && !root.fleeing
         onTriggered: root.revealed = true
     }
     Timer {

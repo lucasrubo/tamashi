@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Tamashi
 
 // Botão redondo de um widget na dock, depois dos apps: o glifo do painel (a
@@ -41,23 +42,43 @@ Item {
         border.color: Qt.alpha(button.dock.accent, 0.8)
         Behavior on color { ColorAnimation { duration: 120 } }
 
-        // Mídia tocando: a capa.
+        // Mídia tocando: a capa ocupa o círculo inteiro, recortada redonda.
         readonly property bool showCover: button.panel === "media" && Media.playing && Media.cover !== ""
+        Image {
+            id: cover
+            anchors.fill: parent
+            visible: false
+            source: disc.showCover ? Media.cover : ""
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+            fillMode: Image.PreserveAspectCrop
+            smooth: true
+            mipmap: true
+        }
         Rectangle {
-            anchors.centerIn: parent
+            id: coverMask
+            anchors.fill: parent
+            radius: width / 2
+            visible: false
+            layer.enabled: true
+            layer.smooth: true
+        }
+        MultiEffect {
+            anchors.fill: parent
             visible: disc.showCover
-            width: Math.round(disc.width * 0.62)
-            height: width
-            radius: 6
+            source: cover
+            maskEnabled: true
+            maskSource: coverMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
+        // Aberto: o anel de destaque por cima da capa (a do disco fica embaixo dela).
+        Rectangle {
+            anchors.fill: parent
+            visible: disc.showCover && button.open
+            radius: width / 2
             color: "transparent"
-            clip: true
-            Image {
-                anchors.fill: parent
-                source: disc.showCover ? Media.cover : ""
-                fillMode: Image.PreserveAspectCrop
-                smooth: true
-                mipmap: true
-            }
+            border.width: 1.5
+            border.color: Qt.alpha(button.dock.accent, 0.9)
         }
         // CPU, memória e bateria: o número, na cor de destaque (bateria baixa
         // em vermelho, carregando em verde).
