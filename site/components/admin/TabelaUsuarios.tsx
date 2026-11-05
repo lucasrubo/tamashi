@@ -21,6 +21,7 @@ export type Usuario = {
   beta: string; liberado_em: string | null; convites: number | null; created_at: string;
   provedores: string[] | null; dispositivos: number | null; ultimo_uso: string | null; versao: string | null;
   comprado_em: string | null; brinde_em: string | null;
+  convidado_por: string | null; convidados: number | null;
   total: number | string;
 };
 
@@ -97,9 +98,15 @@ const columns = col.columns([
       </span>
     ),
   }),
-  col.accessor((u) => u.convites ?? 0, {
-    id: 'convites', header: 'Convites', sortFn: 'basic',
-    cell: ({ getValue }) => <span className="block text-right tabular-nums">{getValue()}</span>,
+  // Indicação: quantos entraram pelo link da pessoa e quem a convidou (para prêmios e badges).
+  col.accessor((u) => u.convidados ?? 0, {
+    id: 'indicacao', header: 'Indicação', sortFn: 'basic',
+    cell: ({ row: { original: u } }) => (
+      <span className="flex flex-col whitespace-nowrap">
+        <span className={u.convidados ? 'tabular-nums' : 'text-muted'}>{u.convidados ? `trouxe ${u.convidados}` : '—'}</span>
+        {u.convidado_por && <span className="text-caption text-muted">por @{u.convidado_por}</span>}
+      </span>
+    ),
   }),
   col.accessor((u) => tempo(u.ultimo_uso), {
     id: 'dispositivos', header: 'Dispositivos', sortFn: 'basic',
@@ -129,7 +136,7 @@ const columns = col.columns([
   }),
 ]);
 
-const DIREITA = new Set(['convites', 'dispositivos']);
+const DIREITA = new Set(['dispositivos']);
 
 export function TabelaUsuarios({ usuarios }: { usuarios: Usuario[] }) {
   const [sorting, setSorting] = useState<SortingState>([]);

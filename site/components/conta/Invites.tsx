@@ -1,53 +1,65 @@
 'use client';
-import { useActionState, useState } from 'react';
-import { createInvite, type FieldState } from '@/app/conta/actions';
+import { useState } from 'react';
 import { inviteUrl } from '@/lib/auth/invite';
 import { useLang } from '@/lib/i18n-client';
 import { HTML_LANG, localized, type Lang } from '@/lib/i18n';
 
-export type Convite = { codigo: string; created_at: string; usado_em: string | null; usado_por_username: string | null };
+export type Convidado = { username: string; avatar_url: string | null; convidado_em: string | null };
 
-const data = (s: string, lang: Lang) => new Date(s).toLocaleDateString(HTML_LANG[lang], { day: 'numeric', month: 'short' });
+const data = (s: string, lang: Lang) => new Date(s).toLocaleDateString(HTML_LANG[lang], { day: 'numeric', month: 'short', year: 'numeric' });
 
 const T = localized({
   pt: {
-    none: 'Nenhum convite criado ainda.', used: (por: string, quando: string) => `usado${por ? ` por @${por}` : ''} em ${quando}`,
-    copied: 'Copiado ✔', copy: 'Copiar link', create: 'Criar convite', left: (n: number) => (n === 1 ? 'Resta 1 convite' : `Restam ${n} convites`),
+    copy: 'Copiar link', copied: 'Copiado ✔', none: 'Ninguém entrou pelo seu link ainda.',
+    count: (n: number) => (n === 1 ? '1 pessoa entrou pelo seu link' : `${n} pessoas entraram pelo seu link`),
+    missing: 'Seu link de convite ainda não está pronto. Tenta de novo em instantes.',
   },
   en: {
-    none: 'No invites created yet.', used: (por: string, quando: string) => `used${por ? ` by @${por}` : ''} on ${quando}`,
-    copied: 'Copied ✔', copy: 'Copy link', create: 'Create invite', left: (n: number) => (n === 1 ? '1 invite left' : `${n} invites left`),
+    copy: 'Copy link', copied: 'Copied ✔', none: 'Nobody has joined through your link yet.',
+    count: (n: number) => (n === 1 ? '1 person joined through your link' : `${n} people joined through your link`),
+    missing: 'Your invite link isn’t ready yet. Try again in a moment.',
   },
 });
 
-export function Invites({ convites, saldo, origin }: { convites: Convite[]; saldo: number; origin: string }) {
+// O link fixo de convite (serve quantas vezes for) e quem já entrou por ele.
+export function Invites({ codigo, convidados, origin }: { codigo: string | null; convidados: Convidado[]; origin: string }) {
   const lang = useLang();
   const t = T[lang];
-  const [copiado, setCopiado] = useState<string | null>(null);
-  const [state, action, pending] = useActionState(createInvite, { ok: true, message: '' } as FieldState);
-  const copiar = async (c: string) => {
-    await navigator.clipboard.writeText(inviteUrl(origin, c));
-    setCopiado(c);
-    setTimeout(() => setCopiado(null), 1500);
+  const [copiado, setCopiado] = useState(false);
+  if (!codigo) return <p className="text-small text-muted">{t.missing}</p>;
+
+  const url = inviteUrl(origin, codigo);
+  const copiar = async () => {
+    await navigator.clipboard.writeText(url);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 1500);
   };
+
   return (
-    <div className="flex flex-col gap-4">
-      <ul className="divide-y divide-line border-y border-line">
-        {convites.length === 0 && <li className="py-4 text-small text-muted">{t.none}</li>}
-        {convites.map((c) => (
-          <li key={c.codigo} className="flex items-center justify-between gap-4 py-3 text-small">
-            <span className="font-mono">{c.codigo}</span>
-            {c.usado_em
-              ? <span className="text-muted">{t.used(c.usado_por_username ?? '', data(c.usado_em, lang))}</span>
-              : <button type="button" onClick={() => copiar(c.codigo)} className="text-accent hover:underline">{copiado === c.codigo ? t.copied : t.copy}</button>}
-          </li>
-        ))}
-      </ul>
-      <form action={action} className="flex items-center gap-3">
-        <button type="submit" disabled={saldo < 1 || pending} className="rounded-full bg-accent px-4 py-2 text-small font-medium text-bg disabled:opacity-50">{t.create}</button>
-        <span className="text-small text-muted">{t.left(saldo)}</span>
-        {state.message && <span aria-live="polite" className={`text-small ${state.ok ? 'text-muted' : 'text-danger'}`}>{state.message}</span>}
-      </form>
+    <div className="flex flex-col gap-5">
+      <div className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-bg py-1 pr-1 pl-4">
+        <span className="min-w-0 flex-1 truncate font-mono text-small text-muted">{url.replace(/^https?:\/\//, '')}</span>
+        <button type="button" onClick={copiar} className="shrink-0 rounded-full bg-accent px-4 py-1.5 text-small font-medium text-bg">
+          {copiado ? t.copied : t.copy}
+        </button>
+      </div>
+      <div>
+        <p className="text-small text-muted">{convidados.length ? t.count(convidados.length) : t.none}</p>
+        {convidados.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-2.5">
+            {convidados.map((c) => (
+              <li key={c.username} className="flex items-center gap-3 text-small">
+                {c.avatar_url
+                  // eslint-disable-next-line @next/next/no-img-element -- fotos vêm de domínios variados (Google, Discord, Supabase)
+                  ? <img src={c.avatar_url} alt="" referrerPolicy="no-referrer" className="size-7 rounded-full object-cover" />
+                  : <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-line text-caption font-semibold">{c.username[0].toUpperCase()}</span>}
+                <span className="font-medium">@{c.username}</span>
+                {c.convidado_em && <span className="ml-auto text-muted">{data(c.convidado_em, lang)}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

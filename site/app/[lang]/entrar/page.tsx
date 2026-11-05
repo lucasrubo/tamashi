@@ -13,12 +13,12 @@ import { getLang } from '@/lib/i18n-server';
 const T = localized({
   pt: {
     meta: 'Entrar', soul: 'A Tama te dando boas-vindas', title: 'Entre no Tamashi',
-    invited: 'Você foi convidado: entre e já fica liberado no beta.', lead: 'Crie sua conta ou entre com ela. Criar conta é grátis; o download vem com a licença.',
+    invited: 'Você foi convidado: crie sua conta e ela fica ligada a quem te chamou.', lead: 'Crie sua conta ou entre com ela. Criar conta é grátis; o download vem com a licença.',
     or: 'ou receba um link no e-mail', send: 'Mandar link', foot: 'Sem senha: entre pelo Google, pelo Discord ou pelo link no e-mail.',
   },
   en: {
     meta: 'Sign in', soul: 'Tama welcoming you', title: 'Sign in to Tamashi',
-    invited: 'You were invited: sign in and you\u2019re straight into the beta.', lead: 'Create your account or sign in. An account is free; the download comes with the license.',
+    invited: 'You were invited: create your account and it gets linked to whoever brought you.', lead: 'Create your account or sign in. An account is free; the download comes with the license.',
     or: 'or get a link by email', send: 'Send link', foot: 'No password: sign in with Google, Discord or the email link.',
   },
 });

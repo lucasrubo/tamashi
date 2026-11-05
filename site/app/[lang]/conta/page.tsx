@@ -11,7 +11,7 @@ import { MeusFeedbacks, type MeuFeedback } from '@/components/conta/MeusFeedback
 import { ConnectedAccounts } from '@/components/conta/ConnectedAccounts';
 import { vinculoMessage } from '@/lib/auth/identities';
 import { AvatarForm } from '@/components/conta/AvatarForm';
-import { Invites, type Convite } from '@/components/conta/Invites';
+import { Invites, type Convidado } from '@/components/conta/Invites';
 import { DeleteAccount } from '@/components/conta/DeleteAccount';
 import { ContaNav } from '@/components/conta/ContaNav';
 import { CardLuz, PixelRastro } from '@/components/home/Pixels';
@@ -36,7 +36,7 @@ const T = localized({
     thanks: 'Doação recebida. Muito obrigado por apoiar o Tamashi!', donateError: 'Não deu para abrir a doação agora. Tenta de novo em instantes.',
     nav: { licenca: 'Licença', apoiar: 'Apoiar', feedbacks: 'Feedbacks', perfil: 'Perfil', contas: 'Contas conectadas', beta: 'Convites', sessao: 'Sessão' },
     badge: { paga: 'Licença vitalícia', brinde: 'Brinde', nenhuma: 'Sem licença' }, member: (d: string) => `Conta desde ${d}`,
-    profileLead: 'Como você aparece no mural de feedback e no app.', betaLead: 'Chame amigos para conhecer o Tamashi.',
+    profileLead: 'Como você aparece no mural de feedback e no app.', betaLead: 'Seu link de convite. Quem cria a conta por ele fica ligado a você.',
     feedbacksLead: 'O que você mandou pelo app e em que pé está cada um.',
     sessionLead: 'Sair deste navegador ou apagar a conta de vez.', supportBadge: 'Opcional',
     already: 'Você já tem a licença.', buyError: 'Não deu para abrir o pagamento agora. Tenta de novo em instantes.',
@@ -55,7 +55,7 @@ const T = localized({
     thanks: 'Donation received. Thank you so much for supporting Tamashi!', donateError: 'Couldn’t open the donation right now. Try again in a moment.',
     nav: { licenca: 'License', apoiar: 'Support', feedbacks: 'Feedback', perfil: 'Profile', contas: 'Connected accounts', beta: 'Invites', sessao: 'Session' },
     badge: { paga: 'Lifetime license', brinde: 'On the house', nenhuma: 'No license' }, member: (d: string) => `Member since ${d}`,
-    profileLead: 'How you show up on the feedback board and in the app.', betaLead: 'Bring friends to try Tamashi.',
+    profileLead: 'How you show up on the feedback board and in the app.', betaLead: 'Your invite link. Anyone who signs up through it is linked to you.',
     feedbacksLead: 'What you sent from the app and where each one stands.',
     sessionLead: 'Sign out of this browser or delete your account for good.', supportBadge: 'Optional',
     already: 'You already own the license.', buyError: 'Couldn’t open checkout right now. Try again in a moment.',
@@ -66,7 +66,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: T[await getLang()].meta, robots: { index: false } };
 }
 
-const RESGATES: Resgate[] = ['ok', 'invalido', 'usado', 'proprio', 'ja_liberado'];
+const RESGATES: Resgate[] = ['ok', 'invalido', 'proprio', 'ja_vinculado'];
 const data = (s: string, lang: Lang) => new Date(s).toLocaleDateString(HTML_LANG[lang], { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default async function ContaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -84,11 +84,10 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
   }
 
   const { data: perfil } = await supabase.from('profiles')
-    .select('username, avatar_url, beta, liberado_em, convites, comprado_em, brinde_em').eq('id', auth.user.id).single();
+    .select('username, avatar_url, comprado_em, brinde_em').eq('id', auth.user.id).single();
   if (!perfil) return <p className="mx-auto max-w-text px-4 pt-block text-danger">{t.loadError}</p>;
 
-  const liberado = perfil.beta === 'liberado';
-  const { data: convites } = liberado ? await supabase.rpc('meus_convites') : { data: [] };
+  const [{ data: link }, { data: convidados }] = await Promise.all([supabase.rpc('meu_link_convite'), supabase.rpc('meus_convidados')]);
   const origin = (await headers()).get('origin') ?? SITE_URL;
   const resgate = RESGATES.find((r) => r === sp.convite);
   const { data: ids } = await supabase.auth.getUserIdentities();
@@ -111,8 +110,7 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
     sp.compra === 'erro' && { tom: 'erro', texto: t.buyError },
     resgate && { tom: 'neutro', texto: resgateMessage(resgate, lang) },
   ].filter((a): a is { tom: string; texto: string } => !!a);
-  const nav = (['licenca', 'apoiar', 'feedbacks', 'contas', 'beta', 'sessao'] as const)
-    .filter((id) => id !== 'beta' || liberado).map((id) => ({ id, nome: t.nav[id] }));
+  const nav = (['licenca', 'apoiar', 'feedbacks', 'contas', 'beta', 'sessao'] as const).map((id) => ({ id, nome: t.nav[id] }));
   const selo = licenca === 'paga' ? t.badge.paga : licenca === 'brinde' ? t.badge.brinde : t.badge.nenhuma;
 
   return (
@@ -191,11 +189,9 @@ export default async function ContaPage({ searchParams }: { searchParams: Promis
             <ConnectedAccounts conectados={identities.map((i) => i.provider)} total={identities.length} />
           </Secao>
 
-          {liberado && (
-            <Secao id="beta" titulo={t.nav.beta} lead={t.betaLead}>
-              <Invites convites={(convites as Convite[] | null) ?? []} saldo={perfil.convites} origin={origin} />
-            </Secao>
-          )}
+          <Secao id="beta" titulo={t.nav.beta} lead={t.betaLead}>
+            <Invites codigo={typeof link === 'string' ? link : null} convidados={(convidados as Convidado[] | null) ?? []} origin={origin} />
+          </Secao>
 
           <Secao id="sessao" titulo={t.nav.sessao} lead={t.sessionLead}>
             <form action={signOut}><button type="submit" className="rounded-full border border-line px-5 py-2.5 text-small font-medium transition-colors hover:border-accent hover:text-accent">{t.signOut}</button></form>
