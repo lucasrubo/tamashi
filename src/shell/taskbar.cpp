@@ -32,6 +32,46 @@ LRESULT CALLBACK barProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+// Barras do Explorer (a principal e as dos outros monitores), pela janela:
+// escondidas continuam existindo, e às vezes reservando a faixa delas.
+struct TrayStrip {
+    HWND hwnd;
+    RECT rect;
+    bool visible;
+    bool secondary;
+};
+
+std::vector<TrayStrip> explorerTrays()
+{
+    std::vector<TrayStrip> out;
+    for (const wchar_t *cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        HWND h = nullptr;
+        while ((h = FindWindowExW(nullptr, h, cls, nullptr))) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(h, &pid);
+            RECT rc{};
+            // O host de bandeja do Tamashi também tem uma Shell_TrayWnd.
+            if (pid == GetCurrentProcessId() || !GetWindowRect(h, &rc))
+                continue;
+            out.push_back({h, rc, IsWindowVisible(h) != FALSE, cls[6] == L'S'});
+        }
+    }
+    return out;
+}
+
+// Borda do monitor em que a barra está, na ordem de kEdges.
+int stripEdge(const RECT &rc, const RECT &monitor)
+{
+    if (rc.right - rc.left >= rc.bottom - rc.top)
+        return rc.top + rc.bottom < monitor.top + monitor.bottom ? 1 : 3;
+    return rc.left + rc.right < monitor.left + monitor.right ? 0 : 2;
+}
+
+int stripThickness(const RECT &rc)
+{
+    return qMin(rc.right - rc.left, rc.bottom - rc.top);
+}
+
 void registerBarClass()
 {
     static bool done = false;
@@ -181,7 +221,6 @@ TaskbarController::~TaskbarController()
 
 void TaskbarController::takeOver(const std::vector<Target> &targets)
 {
-    m_excessRebuilt = false;
     if (m_active) {
         // Monitor entrou ou saiu: refaz as AppBars; só espessura: reposiciona.
         bool sameMonitors = targets.size() == m_targets.size();
@@ -235,6 +274,7 @@ void TaskbarController::setPaused(bool paused)
         // último SETPOS. Reposiciona todas, mesmo sem nada mudar do nosso lado.
         m_placed.clear();
         m_excessRebuilt = false;
+        m_trayNudge = NudgeIdle;
         positionAppBars();
         ensureWorkArea();
     }
@@ -306,6 +346,14 @@ void TaskbarController::reregister()
 // O contrário também: depois de bloquear e desbloquear a tela sobrava uma
 // faixa vazia (~180 px) embaixo das janelas maximizadas; reserva a mais
 // numa borda também refaz.
+//
+// Reserva a mais tem duas origens, e só uma é nossa:
+// - AppBars nossas que o Explorer guardou no lugar errado: refazer resolve.
+// - Uma barra do Explorer (a principal ou a de outro monitor) reservando a
+//   faixa dela mesmo escondida. Ao desbloquear o Windows religa os monitores
+//   e o Explorer recria a barra do monitor secundário, que volta reservando.
+//   Refazer as AppBars não tira essa faixa: só fazia as janelas maximizadas
+//   dançarem a cada conferida. Aqui o que cabe é pedir de novo o autohide.
 void TaskbarController::ensureWorkArea()
 {
     if (!m_active || m_paused)
@@ -314,7 +362,8 @@ void TaskbarController::ensureWorkArea()
     // autohide às vezes é ignorado): a nossa AppBar fica do lado de dentro.
     APPBARDATA tray{sizeof(tray)};
     const bool hasTray = taskbar::appBar(ABM_GETTASKBARPOS, &tray) != 0;
-    bool lost = false, excess = false;
+    const std::vector<TrayStrip> trays = explorerTrays();
+    bool lost = false, excess = false, trayReserve = false;
     for (const Target &t : m_targets) {
         if (t.edges[0] + t.edges[1] + t.edges[2] + t.edges[3] <= 0)
             continue;
@@ -336,29 +385,69 @@ void TaskbarController::ensureWorkArea()
                     most[i] += (i % 2 ? tray.rc.bottom - tray.rc.top : tray.rc.right - tray.rc.left);
             }
         }
-        const bool over = w.left > m.left + most[0] || w.top > m.top + most[1]
-                          || w.right < m.right - most[2] || w.bottom < m.bottom - most[3];
-        if (over && !m_excessRebuilt)
+        // As barras do Explorer neste monitor, pela janela delas (a consulta
+        // acima só conhece a principal).
+        int trayMost[4] = {0, 0, 0, 0};
+        for (const TrayStrip &s : trays) {
+            if (MonitorFromWindow(s.hwnd, MONITOR_DEFAULTTONEAREST) != mon)
+                continue;
+            const int e = stripEdge(s.rect, m);
+            trayMost[e] = qMax(trayMost[e], stripThickness(s.rect));
+        }
+        for (int i = 0; i < 4; ++i)
+            most[i] = qMax(most[i], t.edges[i] + trayMost[i]);
+        const int got[4] = {int(w.left - m.left), int(w.top - m.top), int(m.right - w.right), int(m.bottom - w.bottom)};
+        bool over = false, fromTray = false;
+        for (int i = 0; i < 4; ++i) {
+            over = over || got[i] > most[i];
+            fromTray = fromTray || (got[i] > t.edges[i] && got[i] <= most[i]);
+        }
+        if ((over && !m_excessRebuilt) || (fromTray && m_trayNudge == NudgeIdle)) {
             qWarning() << "taskbar: reserva a mais na área de trabalho: monitor"
-                       << m.left << m.top << m.right << m.bottom << "área" << w.left << w.top << w.right << w.bottom;
+                       << m.left << m.top << m.right << m.bottom << "área" << w.left << w.top << w.right << w.bottom
+                       << "moldura" << t.edges[0] << t.edges[1] << t.edges[2] << t.edges[3]
+                       << (over ? "(AppBars)" : "(barra do Windows)");
+            for (const TrayStrip &s : trays) {
+                if (MonitorFromWindow(s.hwnd, MONITOR_DEFAULTTONEAREST) == mon)
+                    qWarning() << "taskbar:   barra do Windows" << (s.secondary ? "secundária" : "principal")
+                               << s.rect.left << s.rect.top << s.rect.right << s.rect.bottom
+                               << (s.visible ? "visível" : "escondida");
+            }
+        }
         excess = excess || over;
+        trayReserve = trayReserve || fromTray;
     }
+
+    // Faixa da barra do Windows: pede o autohide de novo (desligar e ligar
+    // faz o Explorer refazer todas as barras), uma vez por desbloqueio.
+    if (trayReserve && m_trayNudge == NudgeIdle) {
+        m_trayNudge = NudgeSent;
+        qWarning() << "taskbar: a barra do Windows voltou a reservar a faixa dela; pedindo o autohide de novo";
+        taskbar::setAutoHide(false);
+        taskbar::setAutoHide(true);
+        taskbar::setVisible(false);
+    } else if (!trayReserve && m_trayNudge == NudgeSent) {
+        m_trayNudge = NudgeDone;
+        qInfo() << "taskbar: a faixa da barra do Windows saiu";
+    }
+
     // Reserva a mais que não sai refazendo as AppBars é de outro app (uma
     // AppBar dele): tenta uma vez só, senão as janelas maximizadas dançavam
-    // a cada conferida. Volta a tentar quando o Shell reaplica a reserva
-    // (desbloqueio, monitor mudou).
+    // a cada conferida. Volta a tentar quando a reserva muda de verdade
+    // (desbloqueio, monitor ou espessura: ver positionAppBars).
     if (excess && m_excessRebuilt)
         excess = false;
     if (!lost && !excess)
         return;
-    if (excess)
-        m_excessRebuilt = true;
-    else
+    if (!excess)
         qWarning() << "taskbar: a área de trabalho perdeu a reserva da moldura; refazendo as AppBars";
     m_explorerTray = nullptr;
     destroyAppBars();
     createAppBars();
     positionAppBars();
+    // Depois de posicionar: posicionar zera a marca.
+    if (excess)
+        m_excessRebuilt = true;
 }
 
 void TaskbarController::positionAppBars()
@@ -381,6 +470,10 @@ void TaskbarController::positionAppBars()
         if (m_placed[k].thickness == t && EqualRect(&m_placed[k].monitor, &m))
             continue;
         m_placed[k] = {m, t};
+        // A reserva mudou de verdade: a conferida pode refazer de novo.
+        // (Só aqui: o Shell reaplica a mesma reserva várias vezes depois de
+        // desbloquear, e cada uma liberava mais uma refeita das AppBars.)
+        m_excessRebuilt = false;
 
         APPBARDATA abd{sizeof(abd)};
         abd.hWnd = m_bars[k];

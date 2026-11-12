@@ -81,8 +81,13 @@ private:
     bool m_paused = false;
     // Alvos trocados durante a pausa: refaz as AppBars na volta.
     bool m_pendingRebuild = false;
-    // Já refez as AppBars por reserva a mais desde a última volta da pausa.
+    // Já refez as AppBars por reserva a mais desde a última vez que a
+    // reserva mudou (positionAppBars) ou que a pausa acabou.
     bool m_excessRebuilt = false;
+    // Barra do Explorer reservando a faixa dela: o pedido de autohide vai
+    // uma vez por volta da pausa (Sent), e o log conta se resolveu (Done).
+    enum TrayNudge { NudgeIdle, NudgeSent, NudgeDone };
+    TrayNudge m_trayNudge = NudgeIdle;
     // O que cada AppBar recebeu no último ABM_SETPOS (monitor e espessura):
     // repetir o mesmo faz o Explorer recalcular a área e mexer nas janelas.
     struct Placed {
