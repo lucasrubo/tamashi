@@ -191,6 +191,24 @@ Item {
         }
     }
 
+    // Arquivo arrastado de fora (Explorer) e segurado em cima do bloco: traz a
+    // janela pra frente, como a barra do Windows, pra soltar nela.
+    DropArea {
+        anchors.fill: parent
+        enabled: !tile.launcher
+        onEntered: drag => {
+            if (drag.hasUrls)
+                raiseTimer.restart()
+        }
+        onExited: raiseTimer.stop()
+        onDropped: raiseTimer.stop()
+        Timer {
+            id: raiseTimer
+            interval: 600
+            onTriggered: tile.apps.activateRow(tile.index)
+        }
+    }
+
     // Nome do app (o título da janela) com o mouse em cima.
     IconTip {
         text: tile.title
