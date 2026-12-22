@@ -1,0 +1,237 @@
+[
+  {
+    "version": "0.7.8",
+    "publishedAt": "2026-11-16T22:39:19.737637+00:00",
+    "notes": "Island and docks: dragging a file over an open app now brings its window to the front so you can drop the file on it"
+  },
+  {
+    "version": "0.7.7",
+    "publishedAt": "2026-11-13T21:56:00.957632+00:00",
+    "notes": "Shell: maximized windows no longer jump or leave an empty strip after unlocking the screen"
+  },
+  {
+    "version": "0.7.6",
+    "publishedAt": "2026-11-05T21:08:32.926288+00:00",
+    "notes": "Updates: updating no longer leaves Tamashi closed without installing (it now closes any leftover Tamashi process before copying the files).\nNotifications: clicking a Thunderbird or Firefox notification opens the app instead of showing a Windows error."
+  },
+  {
+    "version": "0.7.5",
+    "publishedAt": "2026-11-05T17:03:26.60322+00:00",
+    "notes": "Updates: installing an update with Settings open no longer gets stuck on Installing, and no longer leaves Tamashi running without its frame and window borders.\nThe installer now makes sure Tamashi has closed before updating, and Settings shows an error if the installation doesn't finish."
+  },
+  {
+    "version": "0.7.4",
+    "publishedAt": "2026-11-05T13:44:59.632908+00:00",
+    "notes": "Docks: the hidden dock's handle no longer vanishes behind the island's frame (it used to come back only on hover).\nNotifications: clicking a notification in an edge widget or in a dock no longer crashes Tamashi."
+  },
+  {
+    "version": "0.7.3",
+    "publishedAt": "2026-11-05T01:17:53.226494+00:00",
+    "notes": "Docks: holding Alt with the mouse over the dock hides it, like the island, and the album art on the media button fills the circle. Settings: options that don't apply because of another one (like when docks are on) are hidden or dimmed with the reason, and the explanations became a ? next to the option. Texts that showed in Portuguese with Tamashi in English. The feedback box is bigger."
+  },
+  {
+    "version": "0.7.2",
+    "publishedAt": "2026-11-04T22:28:34.228623+00:00",
+    "notes": "Fixes: Alt+Tab with a fullscreen app now goes to the dock (when it shows apps), not to the island. Switching from Grid back to Scroll in Open windows no longer hides the island's apps. Clicking a notification or opening something from the island no longer freezes Tamashi when Explorer or the app is slow. The Ctrl+Alt+Space shortcut is no longer lost when changing settings, and comes back on its own if another app takes it."
+  },
+  {
+    "version": "0.7.1",
+    "publishedAt": "2026-10-29T05:43:00.878993+00:00",
+    "notes": "Restore defaults in Settings now restores only the open section. Apps pinned to the dock work like on the Windows taskbar. In Organize, Apps shows up in the windows dock. Missing English texts."
+  },
+  {
+    "version": "0.7.0",
+    "publishedAt": "2026-10-28T17:47:09.727553+00:00",
+    "notes": "Presets: save your way of using Tamashi and switch live from the presets widget (island, edge or dock) or in Settings > Appearance > Presets. Comes with built-in presets, like Minimal (just the island with Claude and Search) and Complete (dock, edge widgets and everything else), and you can export and import presets to share them. Docks: the dock shows and collapses with the same animation as the island."
+  },
+  {
+    "version": "0.6.0",
+    "publishedAt": "2026-10-28T15:02:55.852624+00:00",
+    "notes": "Search: fixed a crash when listing Open and Recent. Icons of apps that only have a small icon show in full. Alt+Tab can sort by most recent windows. The Win key with Remote Desktop in front doesn't open the island. Close windows from the grouped app's popup. Docks: group windows of the same app, a dock on every screen (with each screen's windows or all of them), a shortcut widget to open apps, alerts for flashing apps and notifications (the collapsed dock turns red and shows up for a few seconds)."
+  },
+  {
+    "version": "0.5.0",
+    "publishedAt": "2026-10-27T00:51:32.559969+00:00",
+    "notes": "Docks: bars with open apps, pinned apps and widgets on the screen edges, with multiple docks, styles, auto-hide and Alt+Tab through the docks (turn it on in Settings › Features › Docks). The app in Portuguese and English. Settings in its own window that can be dragged and resized, with Organize widgets inside it; Settings itself can now go to the edge or to a dock, like Power. Fullscreen notes with the same frame. Search with Open and Recent separated, and the clock in the middle of the island. Fixes: apps opened as administrator when Explorer wasn't responding; tray icons without an image."
+  },
+  {
+    "version": "0.4.4",
+    "publishedAt": "2026-10-21T21:57:30.985502+00:00",
+    "notes": "Fix: opening an old chat in Claude Desktop no longer shows the session as if it were working."
+  },
+  {
+    "version": "0.4.3",
+    "publishedAt": "2026-10-21T17:24:21.550224+00:00",
+    "notes": "Feedback with screenshots: paste a screenshot (Win+Shift+S and Ctrl+V) straight into the feedback box. Fix: no empty strip below maximized windows after locking and unlocking the screen. Versions page with the latest one highlighted, images and videos, and the earlier ones under Other versions."
+  },
+  {
+    "version": "0.4.2",
+    "publishedAt": "2026-10-21T15:00:32.336819+00:00",
+    "notes": "Claude agents show up in the list with the diamond, the name given by the chat and each one's context %."
+  },
+  {
+    "version": "0.4.1",
+    "publishedAt": "2026-10-21T14:21:30.357299+00:00",
+    "notes": "Claude sessions show the name given in the app or via /rename, instead of all using the project name. A Claude bubble next to the island while it works. Minimized usage as two rings (5 hours and weekly), red near the limit. Expired sign-in renewed on its own. Fixes: Claude's asterisk, context above 200k, Tamashi freezing on exit with a pending prompt, and hooks on uninstall."
+  },
+  {
+    "version": "0.4.0",
+    "publishedAt": "2026-10-21T12:55:38.497031+00:00",
+    "notes": "Claude Code in the island (terminal and the Code tab in Claude Desktop)\nLive in the pill: Claude's asterisk spinning with what it's doing and the turn time, with +N for more sessions\nAnswer Claude without opening the app: permissions (Allow, Always allow, Deny), questions with options as buttons, and the next instruction when it finishes\nA Claude bubble next to the island while it works or waits for you; click to see the details\nClaude tab with the Now list: each session, activity, context %, time and background tasks; usage sits at the bottom and can be minimized\n5-hour and weekly limits as two rings on the Claude button, red near the limit; an expired sign-in renews on its own\nEverything configurable in Settings › Claude, with installing and removing the integration; uninstalling Tamashi also removes the hooks\nClaude is never left waiting for nothing: Tamashi closed or frozen, an unseen prompt or a focused terminal release it right away\nApps: windows of the same app grouped\nDesktops: close desktops, and icons inside the mini screen\nFixed: clicking a notification or Search could close Tamashi\nFixed: windows jumping around with the screen locked, and a gradient over the taskbar"
+  },
+  {
+    "version": "0.3.8",
+    "publishedAt": "2026-10-20T02:57:34.704896+00:00",
+    "notes": "Reorder island icons"
+  },
+  {
+    "version": "0.3.7",
+    "publishedAt": "2026-10-20T01:39:03.458707+00:00",
+    "notes": "Fixed Alt+Tab offering an admin option for Tamashi; added a Windows virtual desktops widget; fixed several notification bugs; fixed alignment bugs; fixed an issue in Notes"
+  },
+  {
+    "version": "0.3.6",
+    "publishedAt": "2026-10-17T15:08:28.589379+00:00",
+    "notes": "Tray timer hotfix"
+  },
+  {
+    "version": "0.3.5",
+    "publishedAt": "2026-10-17T14:05:30.184752+00:00",
+    "notes": "Tray tweaks"
+  },
+  {
+    "version": "0.3.4",
+    "publishedAt": "2026-10-17T13:43:26.078889+00:00",
+    "notes": "The island shrinks when there's little in it: with one app open it stays narrow; Clock in the bottom-left corner, next to the power button; Less space between the tabs and the content; Edge panels open only with the mouse over the edge, no longer before it gets there; With Open with click, edge panels also open only on click"
+  },
+  {
+    "version": "0.3.3",
+    "publishedAt": "2026-10-17T13:07:03.577282+00:00",
+    "notes": "Edge panels: drag to place them side by side or on top of each other; An edge panel can become a round button, like in the island (drag it to the top or use right-click); Alt with the mouse over an edge panel makes it vanish, like the island; Tray centered in edge panels; Clearing notifications now also removes them from the Windows Notification Center"
+  },
+  {
+    "version": "0.3.2",
+    "publishedAt": "2026-10-17T12:46:32.589175+00:00",
+    "notes": "Notes work with any AI that supports MCP: Settings › Notes connects Claude Desktop, Cursor, Windsurf, Gemini CLI, LM Studio and VS Code in one click, and you can copy the configuration for others; The note shows which AI changed what; Choose the island's color: black, graphite, bluish, plum and moss in dark, and white, cream, pink, mint and lavender in light; Download the installer straight from your account and from the Versions page on the website"
+  },
+  {
+    "version": "0.3.1",
+    "publishedAt": "2026-10-17T01:54:34.257107+00:00",
+    "notes": "Fixed nested folders and the Markdown reader"
+  },
+  {
+    "version": "0.3.0",
+    "publishedAt": "2026-10-17T01:33:40.151726+00:00",
+    "notes": "Notes: a notebook inside the island, with folders, search, pinned notes, clickable checklists and images pasted with Ctrl+V\nNotes are Markdown files in a folder on your PC (Documents\\Tamashi\\Notas, or another one in Settings › Notes): they open in Obsidian and nothing leaves your machine\nA button to view and edit the note's Markdown source\nSend the Notes tab to a corner of the screen and it becomes a widget\nFullscreen: the note opens in its own window and, when minimized, goes back to where it was\nNotes for AIs (MCP): connect Claude Desktop in Settings › Notes, or Claude Code with the command shown there, and Claude reads, searches, creates and organizes your notes\nWhen Claude changes a note, the note shows what was asked, and whatever it deletes goes to the notes trash"
+  },
+  {
+    "version": "0.2.3",
+    "publishedAt": "2026-10-17T00:36:52.226276+00:00",
+    "notes": "Automatic update when the app opens; user card fix"
+  },
+  {
+    "version": "0.2.2",
+    "publishedAt": "2026-10-17T00:19:55.125583+00:00",
+    "notes": "Fixes sign-in: the Sign in button opened an address that doesn't exist"
+  },
+  {
+    "version": "0.2.1",
+    "publishedAt": "2026-10-17T00:14:11.499085+00:00",
+    "notes": "Bubble icon tweak"
+  },
+  {
+    "version": "0.2.0",
+    "publishedAt": "2026-10-17T00:10:45.963936+00:00",
+    "notes": "Account required: sign in with the same account as the website. Tamashi opens the browser, you sign in and it comes back on its own, like Claude\nInvite-only beta: people still on the waitlist see their position in the island, and Tamashi unlocks as soon as the account is approved\nYour account in the Power tab: photo, @username and email, with shortcuts to your account on the website and to sign out\nFeedback sent from the app now goes with your account\nAlt+Tab and Win+Tab go only through open programs, like in Windows\nMinimizing and restoring windows animates into the island, not into the hidden taskbar\nApps tab: pinned apps that aren't open are dimmed\nThe hidden island opens again when the mouse touches the edge, even with no frame and with a maximized app\nWith the island open, the clock is centered below the tabs"
+  },
+  {
+    "version": "0.1.19",
+    "publishedAt": "2026-10-16T23:45:47.621043+00:00",
+    "notes": "Alt+Tab and Win+Tab go only through open programs, like in Windows\nMinimizing and restoring windows animates into the island, not into the hidden taskbar\nApps tab: pinned apps that aren't open are dimmed\nThe hidden island opens again when the mouse touches the edge, even with no frame on that side and with a maximized app"
+  },
+  {
+    "version": "0.1.18",
+    "publishedAt": "2026-10-16T23:29:53.959223+00:00",
+    "notes": "Bubbles next to the island: notifications with the red Tama pulsing, sound playing and pinned items on the left (apps, files, folders, scripts and CPU, memory, battery and media widgets)\n\"Pin to Tamashi\" in Explorer's right-click menu and in the apps menu; drag the bubbles to rearrange them\nA new notification shows as a one-line summary in the island itself\nA Claude dot next to the clock, with usage charts, a refresh button and the 5-hour and weekly limits (optional)\nFloating island style, with a colored rim and gradients that can spin and glow\nAny panel (media, Claude, notifications, tray, calendar, power, controls) can go to one of 8 spots on the screen edge via right-click \"Send to\", and several panels can be stacked in the same spot\nEdge panels tuck into the frame and follow the island's style, attached or floating\nMedia with its own button, Tama dancing on the card and the right cover art when switching tracks in the browser\nThe island on the sides as an icon-only strip, with the right side mirrored\nOption to hide the collapsed island and to choose which sides of the screen have the frame\nLight theme (beta): Light or following the Windows mode; dark is still the default\nNotification sound volume, keyboard layout (ABNT2, International...) in the controls and Settings reorganized into sections\nWhen closed, the island goes back to the first tab\nLess memory use over time and several fixes"
+  },
+  {
+    "version": "0.1.17",
+    "publishedAt": "2026-10-16T11:28:25.70503+00:00",
+    "notes": "Opening an app from Search no longer closes it by itself; Recent items are dimmer to set them apart from results; a resting mouse no longer steals the selection while you type or use the arrow keys; the island readjusts when the resolution changes (remote access)."
+  },
+  {
+    "version": "0.1.16",
+    "publishedAt": "2026-10-16T01:46:01.694398+00:00",
+    "notes": "A bubble or a line waving with the sound next to the clock when music is playing; About section in Settings with version, feedback and restart; the island comes back on top when the wallpaper changes; anonymous error reports, which can be turned off in Settings › System."
+  },
+  {
+    "version": "0.1.15",
+    "publishedAt": "2026-10-15T22:56:37.792885+00:00",
+    "notes": "Right-click in Search: run as administrator, open file location, copy path and properties; clicking a notification opens what it points to (a screenshot opens the image); an app asking for attention flashes in the island, like on the taskbar; Alt+Tab through the island also in fullscreen games."
+  },
+  {
+    "version": "0.1.14",
+    "publishedAt": "2026-10-15T22:20:06.970457+00:00",
+    "notes": "A quick Alt+Tab no longer opens the Windows switcher; the keyboard language left the island and became a tile in Controls."
+  },
+  {
+    "version": "0.1.13",
+    "publishedAt": "2026-10-15T22:04:26.141456+00:00",
+    "notes": "Alt+Tab can open the island (Settings > Keyboard); the island no longer keeps dodging the mouse after an Alt+Tab; tooltips are no longer cut off with the island at the bottom and on smaller screens; on the sides, icon-only windows and a vertical clock."
+  },
+  {
+    "version": "0.1.12",
+    "publishedAt": "2026-10-15T02:52:58.160215+00:00",
+    "notes": "Search with Recent; Settings with rows and windows per row in scroll mode, plus search in the options; the island returns to its place after standby; tapping Win in a fullscreen game opens the island, not Start."
+  },
+  {
+    "version": "0.1.11",
+    "publishedAt": "2026-10-14T23:29:42.803335+00:00",
+    "notes": "Windows minimize into the island. Option for icon-only open windows, with the title as a tooltip. Tooltips with names on the island's buttons. An incoming notification lights up only the border (no sparks) and the sound plays right away."
+  },
+  {
+    "version": "0.1.10",
+    "publishedAt": "2026-10-14T23:11:28.360693+00:00",
+    "notes": "Windows notifications in the island: the border bursts red with a sound and keeps pulsing until you see it; a list with a bell to open the app, dismiss or clear. Option to show seconds on the clock. New icon, matching the website. A warning in Settings when the Windows taskbar still takes up space."
+  },
+  {
+    "version": "0.1.9",
+    "publishedAt": "2026-10-14T13:32:33.51217+00:00",
+    "notes": "Search opens fast; typing with the island opened by the mouse goes to Search; option to open on click only"
+  },
+  {
+    "version": "0.1.8",
+    "publishedAt": "2026-10-14T13:21:31.814573+00:00",
+    "notes": "Frame and island on every monitor; live dragging in Apps"
+  },
+  {
+    "version": "0.1.7",
+    "publishedAt": "2026-10-14T13:09:25.027373+00:00",
+    "notes": "The island no longer disappears with a maximized window (remote access); Win and typing opens Search; faster Search; drag and animated apps"
+  },
+  {
+    "version": "0.1.6",
+    "publishedAt": "2026-10-14T12:50:37.682785+00:00",
+    "notes": "Pin and reorder apps, send feedback, Win+Tab out of Settings"
+  },
+  {
+    "version": "0.1.5",
+    "publishedAt": "2026-10-14T12:35:24.777281+00:00",
+    "notes": "Fullscreen (games, remote access) hides the frame and the island"
+  },
+  {
+    "version": "0.1.4",
+    "publishedAt": "2026-10-14T02:32:53.042502+00:00",
+    "notes": ""
+  },
+  {
+    "version": "0.1.2",
+    "publishedAt": "2026-10-14T01:28:27.343107+00:00",
+    "notes": "New controls, audio output switching, Bluetooth, network and scrolling windows"
+  },
+  {
+    "version": "0.1.1",
+    "publishedAt": "2026-10-14T00:45:22.777271+00:00",
+    "notes": "First automatic update"
+  }
+]

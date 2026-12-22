@@ -26,7 +26,7 @@ export function withLang(path: string, lang: Lang): string {
   return path === '/' || /^\/[?#]/.test(path) ? `/${lang}${path.slice(1)}` : `/${lang}${path}`;
 }
 
-// O contrário: '/en/conta' → { en, '/conta' }. '/entrar' continua pt.
+// O contrário: '/en/apoiar' → { en, '/apoiar' }. '/entrar' continua pt.
 export function splitLang(pathname: string): { lang: Lang; path: string } {
   const m = /^\/(en)(?=$|[/?#])(.*)$/.exec(pathname);
   if (!m) return { lang: DEFAULT_LANG, path: pathname };
@@ -51,8 +51,8 @@ export function prefersPortuguese(acceptLanguage: string | null | undefined): bo
   return best.tag === 'pt' || best.tag.startsWith('pt-');
 }
 
-// Fora de [lang]: admin (só pt-BR), rotas de API e arquivos de metadados.
-const UNLOCALIZED = ['/admin', '/auth', '/api', '/baixar', '/comprar', '/doar', '/llms.txt', '/sitemap.xml', '/robots.txt', '/manifest.webmanifest'];
+// Fora de [lang]: a rota da doação e arquivos de metadados.
+const UNLOCALIZED = ['/doar', '/llms.txt', '/sitemap.xml', '/robots.txt', '/manifest.webmanifest'];
 
 export function isLocalizedPath(pathname: string): boolean {
   return !UNLOCALIZED.some((p) => pathname === p || pathname.startsWith(`${p}/`));

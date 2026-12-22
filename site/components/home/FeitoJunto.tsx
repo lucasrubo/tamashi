@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { HOME } from '@/content/home';
 import { withLang, type Lang } from '@/lib/i18n';
+import { ISSUES_URL } from '@/lib/site';
 import { formatDate, releasesNosUltimosDias, type Release } from '@/lib/releases';
 
-// O caminho de um pedido e, ao lado, as versões de verdade. Sem versões (banco fora), só o caminho.
-export function FeitoJunto({ releases, lang }: { releases: Release[] | null; lang: Lang }) {
+// O caminho de um pedido e, ao lado, as últimas versões.
+export function FeitoJunto({ releases, lang }: { releases: Release[]; lang: Lang }) {
   const { JUNTO } = HOME[lang];
-  const ultimas = releases?.slice(0, 3) ?? [];
+  const ultimas = releases.slice(0, 3);
   return (
     <div className={`grid gap-x-16 gap-y-12 ${ultimas.length ? 'md:grid-cols-2' : ''}`}>
       <div>
@@ -20,9 +21,9 @@ export function FeitoJunto({ releases, lang }: { releases: Release[] | null; lan
             </li>
           ))}
         </ol>
-        <Link href={withLang('/feedback', lang)} className="mt-8 inline-flex font-medium text-accent hover:underline">{JUNTO.link}</Link>
+        <a href={ISSUES_URL} className="mt-8 inline-flex font-medium text-accent hover:underline">{JUNTO.link}</a>
       </div>
-      {ultimas.length > 0 && releases && (
+      {ultimas.length > 0 && (
         <div className="md:pt-3">
           <h3 className="text-title font-semibold">{JUNTO.versoesTitulo}</h3>
           <p className="mt-1 text-small text-muted">{JUNTO.ritmo(releasesNosUltimosDias(releases, 30))}</p>

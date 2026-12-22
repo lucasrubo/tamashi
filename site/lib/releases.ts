@@ -1,18 +1,16 @@
-import { supabaseEnv, restHeaders } from './supabase';
+import antigas from '@/content/versoes-antigas.json';
 import { HTML_LANG, type Lang } from './i18n';
+import { REPO } from './site';
 
-export type Midia = { src: string; kind: 'imagem' | 'video'; legenda: string; item: number | null };
-export type Release = { version: string; notes: string[]; publishedAt: Date; media: Midia[] };
-type MediaRow = { path: string; kind: string; legenda: string; item: number | null };
-type Row = { version: string; notes: string; published_at: string; release_media?: MediaRow[] | null };
+export type Release = { version: string; notes: string[]; publishedAt: Date };
+type GithubRelease = { tag_name: string; body: string | null; published_at: string | null; draft: boolean; prerelease: boolean };
 
-export const MEDIA_BUCKET = 'release-media';
+export const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
 
-// Só o que o site mostra: a url do instalador nunca sai do banco por aqui.
-// A ordem da galeria vem pronta do banco, (posicao, id) como no painel.
-export const RELEASES_QUERY =
-  'select=version,notes,published_at,release_media(path,kind,legenda,item)' +
-  '&order=published_at.desc&release_media.order=posicao.asc,id.asc';
+// Até a 0.7.8 as versões não saíam pelo GitHub: as notas delas ficam no repositório.
+export const ANTIGAS: Release[] = antigas.map((r) => ({
+  version: r.version, notes: splitNotes(r.notes), publishedAt: new Date(r.publishedAt),
+}));
 
 export function splitNotes(notes: string): string[] {
   const lines = notes.split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
@@ -20,36 +18,29 @@ export function splitNotes(notes: string): string[] {
   return items.length ? items : ['Melhorias e correções'];
 }
 
-export function mediaUrl(base: string, path: string): string {
-  return `${base}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`;
-}
-
-export function toRelease(row: Row, base = ''): Release {
-  const media = (row.release_media ?? []).map((m): Midia => ({
-    src: mediaUrl(base, m.path),
-    kind: m.kind === 'video' ? 'video' : 'imagem',
-    legenda: m.legenda ?? '',
-    item: m.item ?? null,
-  }));
-  return { version: row.version, notes: splitNotes(row.notes ?? ''), publishedAt: new Date(row.published_at), media };
+export function toRelease(r: GithubRelease): Release {
+  return { version: r.tag_name.replace(/^v/, ''), notes: splitNotes(r.body ?? ''), publishedAt: new Date(r.published_at ?? 0) };
 }
 
 export function formatDate(d: Date, lang: Lang = 'pt'): string {
   return new Intl.DateTimeFormat(HTML_LANG[lang], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(d);
 }
 
-export async function fetchReleases(fetcher: typeof fetch = fetch): Promise<Release[] | null> {
-  const env = supabaseEnv();
-  if (!env) return null;
+// As versões do GitHub e, depois delas, as antigas. Sem resposta do GitHub, só as antigas.
+// GITHUB_TOKEN é opcional: sem ele a API aceita 60 consultas por hora por IP.
+export async function fetchReleases(fetcher: typeof fetch = fetch): Promise<Release[]> {
+  const token = process.env.GITHUB_TOKEN;
   try {
-    const res = await fetcher(`${env.url}/rest/v1/releases?${RELEASES_QUERY}`, {
-      headers: restHeaders(env.key),
+    const res = await fetcher(RELEASES_API, {
+      headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       next: { revalidate: 600 },
     } as RequestInit);
-    if (!res.ok) return null;
-    return ((await res.json()) as Row[]).map((r) => toRelease(r, env.url));
+    if (!res.ok) return ANTIGAS;
+    const novas = ((await res.json()) as GithubRelease[]).filter((r) => !r.draft && !r.prerelease).map(toRelease);
+    const vistas = new Set(novas.map((r) => r.version));
+    return [...novas, ...ANTIGAS.filter((r) => !vistas.has(r.version))];
   } catch {
-    return null;
+    return ANTIGAS;
   }
 }
 

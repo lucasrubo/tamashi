@@ -1,7 +1,6 @@
 import 'server-only';
 import Stripe from 'stripe';
-import { createAdminClient } from '@/lib/auth/admin';
-import { DOACAO, compraDaSessao, doacaoDaSessao, tipoDaSessao, type Tipo } from '@/lib/compra';
+import { DOACAO } from '@/lib/doacao';
 
 // Criado na primeira chamada: no build a chave pode não existir.
 let client: Stripe | null = null;
@@ -24,24 +23,6 @@ export function brandingCheckout(origin: string): Stripe.Checkout.SessionCreateP
     font_family: 'inter',
     ...(origin.startsWith('https://') ? { icon: { type: 'url' as const, url: `${origin}/icon.png` } } : {}),
   };
-}
-
-export type Conclusao = 'ok' | 'repetida' | 'sem_conta' | 'nao_paga';
-
-// Conclui uma sessão do Checkout: a compra da licença ou uma doação. Chamada pelo
-// webhook e pela volta do Checkout (o que chegar primeiro); pode rodar várias vezes,
-// até ao mesmo tempo: o registro só grava uma vez por sessão. A sessão vem da API,
-// não do corpo do evento, para valer o estado atual do pagamento.
-export async function concluirSessao(sessionId: string): Promise<{ tipo: Tipo; resultado: Conclusao }> {
-  const sessao = await stripe().checkout.sessions.retrieve(sessionId);
-  const tipo = tipoDaSessao(sessao);
-  const pago = tipo === 'doacao' ? doacaoDaSessao(sessao) : compraDaSessao(sessao);
-  if (!pago) return { tipo, resultado: 'nao_paga' };
-  const { data, error } = await createAdminClient().rpc(tipo === 'doacao' ? 'registrar_doacao' : 'registrar_compra', {
-    p_session: pago.session, p_user: pago.user, p_valor: pago.valor, p_moeda: pago.moeda,
-  });
-  if (error) throw error;
-  return { tipo, resultado: data as Conclusao };
 }
 
 // O preço "pague quanto quiser" da doação. O Checkout só aceita valor livre num Price

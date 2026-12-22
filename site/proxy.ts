@@ -1,11 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
-import { needsLogin } from '@/lib/auth/paths';
-import { DEFAULT_LANG, LANG_COOKIE, LANG_COOKIE_MAX_AGE, LANG_HEADER, isLocalizedPath, routeLocale, splitLang, withLang, type Lang } from '@/lib/i18n';
+import { DEFAULT_LANG, LANG_COOKIE, LANG_COOKIE_MAX_AGE, LANG_HEADER, isLocalizedPath, routeLocale, type Lang } from '@/lib/i18n';
 
-// Escolhe o idioma (reescreve /x para /pt/x, ou manda para /en), renova a sessão
-// do Supabase a cada requisição e protege as rotas de conta.
-export async function proxy(request: NextRequest) {
+// Escolhe o idioma: reescreve /x para /pt/x, ou manda para /en.
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   let lang: Lang = DEFAULT_LANG;
   let rewriteTo: string | null = null;
@@ -30,42 +27,10 @@ export async function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   if (isLocalizedPath(pathname)) requestHeaders.set(LANG_HEADER, lang);
-  const make = () => {
-    if (!rewriteTo) return NextResponse.next({ request: { headers: requestHeaders } });
-    const to = request.nextUrl.clone();
-    to.pathname = rewriteTo;
-    return NextResponse.rewrite(to, { request: { headers: requestHeaders } });
-  };
-
-  let response = make();
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return response;
-
-  const supabase = createServerClient(url, key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (list) => {
-        for (const { name, value } of list) request.cookies.set(name, value);
-        // O cabeçalho Cookie da requisição repassada precisa levar a sessão nova.
-        requestHeaders.set('cookie', request.headers.get('cookie') ?? '');
-        response = make();
-        for (const { name, value, options } of list) response.cookies.set(name, value, options);
-      },
-    },
-  });
-  // getClaims renova a sessão se preciso e confere o JWT localmente (chaves assimétricas):
-  // sem ida ao servidor de Auth em toda página.
-  const { data } = await supabase.auth.getClaims();
-
-  const { path } = splitLang(pathname);
-  if (!data?.claims?.sub && needsLogin(path)) {
-    const to = request.nextUrl.clone();
-    to.pathname = withLang('/entrar', lang);
-    to.search = `?voltar=${encodeURIComponent(pathname + search)}`;
-    return NextResponse.redirect(to);
-  }
-  return response;
+  if (!rewriteTo) return NextResponse.next({ request: { headers: requestHeaders } });
+  const to = request.nextUrl.clone();
+  to.pathname = rewriteTo;
+  return NextResponse.rewrite(to, { request: { headers: requestHeaders } });
 }
 
 export const config = {

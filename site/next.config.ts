@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { DOWNLOAD_URL, ISSUES_URL } from "./lib/site";
 
 // Cabeçalhos de segurança em todas as respostas. A CSP fica só no que não quebra o
 // site: sem iframe de terceiros (clickjacking), sem <object> e sem <base> trocado.
@@ -15,8 +16,19 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/(.*)', headers: SEGURANCA }];
   },
-  // Foto de perfil vai por server action (até 2 MB + folga do multipart).
-  experimental: { serverActions: { bodySizeLimit: '3mb' } },
+  // Endereços de quando o site tinha conta. O app até a 0.7.8 ainda abre /app/conectar e
+  // /conta: quem cai aqui vai para o download da versão sem login.
+  async redirects() {
+    const sairam = ['/conta', '/entrar', '/app/conectar', '/convite/:codigo', '/comprar'];
+    return [
+      ...sairam.flatMap((source) => [
+        { source, destination: '/versoes', permanent: false },
+        { source: `/en${source}`, destination: '/en/versoes', permanent: false },
+      ]),
+      { source: '/:lang(en)?/feedback', destination: ISSUES_URL, permanent: false },
+      { source: '/baixar', destination: DOWNLOAD_URL, permanent: false },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

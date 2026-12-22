@@ -63,10 +63,10 @@ describe('routeLocale', () => {
 });
 
 describe('isLocalizedPath', () => {
-  it('admin, auth, api, baixar e arquivos ficam de fora', () => {
-    for (const p of ['/admin', '/admin/backlog', '/auth/callback', '/api/eu', '/baixar', '/llms.txt', '/sitemap.xml'])
+  it('doar e arquivos ficam de fora', () => {
+    for (const p of ['/doar', '/llms.txt', '/sitemap.xml'])
       expect(isLocalizedPath(p)).toBe(false);
-    for (const p of ['/', '/recursos', '/conta', '/app/conectar', '/convite/abc', '/en', '/en/conta', '/administracao'])
+    for (const p of ['/', '/recursos', '/apoiar', '/en', '/en/apoiar', '/doaria'])
       expect(isLocalizedPath(p)).toBe(true);
   });
 });

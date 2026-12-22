@@ -47,7 +47,6 @@ export type HomeTexto = {
     ritmo: (n: number) => string;
     todas: string;
   };
-  PRECO: string;
 };
 
 export const HOME = localized<HomeTexto>({
@@ -127,14 +126,13 @@ export const HOME = localized<HomeTexto>({
     },
     JUNTO: {
       titulo: 'Você pede, a gente faz',
-      texto: 'Quem usa o Tamashi manda ideias e bugs pelo próprio app. O que faz sentido entra na fila e sai numa versão.',
-      caminho: ['Você manda o feedback', 'Ele entra no backlog', 'Sai numa versão nova'],
+      texto: 'O Tamashi é feito em público, no GitHub. Quem usa manda ideias, bugs e código; o que faz sentido sai numa versão.',
+      caminho: ['Você abre uma issue', 'A gente conversa por lá', 'Sai numa versão nova'],
       link: 'Mandar feedback',
       versoesTitulo: 'Últimas versões',
       ritmo: (n) => (n === 1 ? '1 versão nos últimos 30 dias' : `${n} versões nos últimos 30 dias`),
       todas: 'Ver todas as versões',
     },
-    PRECO: 'Pague uma vez e o Tamashi é seu. Sem assinatura.',
   },
   en: {
     VIVA: {
@@ -211,13 +209,12 @@ export const HOME = localized<HomeTexto>({
     },
     JUNTO: {
       titulo: 'You ask, we build it',
-      texto: 'People who use Tamashi send ideas and bugs right from the app. What makes sense goes into the queue and ships in a release.',
-      caminho: ['You send feedback', 'It goes into the backlog', 'It ships in a new version'],
+      texto: 'Tamashi is built in public, on GitHub. People who use it send ideas, bugs and code; what makes sense ships in a release.',
+      caminho: ['You open an issue', 'We talk it over there', 'It ships in a new version'],
       link: 'Send feedback',
       versoesTitulo: 'Latest versions',
       ritmo: (n) => (n === 1 ? '1 version in the last 30 days' : `${n} versions in the last 30 days`),
       todas: 'See all versions',
     },
-    PRECO: 'Pay once and Tamashi is yours. No subscription.',
   },
 });

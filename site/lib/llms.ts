@@ -2,24 +2,24 @@ import { ATALHOS, GESTOS } from '@/content/atalhos';
 import { FAQ } from '@/content/faq';
 import { RECURSOS } from '@/content/recursos';
 import { localized, withLang, type Lang } from '@/lib/i18n';
-import { DESCRIPTION, SITE_NAME, absoluteUrl, pages } from '@/lib/site';
+import { DESCRIPTION, REPO_URL, SITE_NAME, absoluteUrl, pages } from '@/lib/site';
 
 // llms.txt (https://llmstxt.org): resumo em Markdown para modelos de linguagem,
 // montado do mesmo conteúdo das páginas para não ficar desatualizado. Um por língua:
 // /llms.txt em pt-BR e /en/llms.txt em inglês, cada um apontando o outro.
 const T = localized({
   pt: {
-    about: 'Tamashi é um app para Windows 11 que esconde a barra de tarefas e põe no topo da tela uma ilha que se abre com o mouse ou com a tecla Windows. É vendido por licença vitalícia (US$ 5,99, pagamento único) na conta do site, onde fica o download. O site é em português do Brasil, com versão em inglês em /en.',
+    about: `Tamashi é um app para Windows 11 que esconde a barra de tarefas e põe no topo da tela uma ilha que se abre com o mouse ou com a tecla Windows. É grátis e de código aberto (GPL-3.0); o código e o download ficam no GitHub: ${REPO_URL}. O site é em português do Brasil, com versão em inglês em /en.`,
     pages: 'Páginas', features: 'Recursos', more: 'Mais em', shortcuts: 'Atalhos de teclado', gestures: 'Gestos com o mouse', faq: 'Perguntas frequentes',
     other: 'English', otherLead: 'This file in English:',
-    changelog: 'notas de cada versão publicada', privacy: 'dados coletados e como desligar o envio de relatórios',
+    changelog: 'notas de cada versão publicada', privacy: 'o que o app acessa na internet e o que fica no PC',
     changelogName: 'Changelog', privacyName: 'Privacidade',
   },
   en: {
-    about: 'Tamashi is a Windows 11 app that hides the taskbar and puts an island at the top of the screen that opens with the mouse or the Windows key. It is sold as a lifetime license ($5.99, one-time payment) from the account page on the site, where the download lives. The site is in Brazilian Portuguese, with an English version under /en.',
+    about: `Tamashi is a Windows 11 app that hides the taskbar and puts an island at the top of the screen that opens with the mouse or the Windows key. It is free and open source (GPL-3.0); the code and the download live on GitHub: ${REPO_URL}. The site is in Brazilian Portuguese, with an English version under /en.`,
     pages: 'Pages', features: 'Features', more: 'More at', shortcuts: 'Keyboard shortcuts', gestures: 'Mouse gestures', faq: 'Frequently asked questions',
     other: 'Português', otherLead: 'Este arquivo em português:',
-    changelog: 'notes for every published release', privacy: 'what data is collected and how to turn off reports',
+    changelog: 'notes for every published release', privacy: 'what the app accesses on the internet and what stays on the PC',
     changelogName: 'Changelog', privacyName: 'Privacy',
   },
 });

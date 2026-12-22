@@ -11,7 +11,7 @@ import '@/app/globals.css';
 
 const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 
-// O documento inteiro: o site (por idioma) e o admin (só pt-BR) são root layouts separados.
+// O documento inteiro, no idioma da página.
 export function SiteShell({ lang, children }: { lang: Lang; children: ReactNode }) {
   return (
     <html lang={HTML_LANG[lang]} data-theme="branco">

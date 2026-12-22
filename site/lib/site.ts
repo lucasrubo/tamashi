@@ -11,13 +11,18 @@ function siteUrl(): string {
 export const SITE_URL = siteUrl();
 export const SITE_NAME = 'Tamashi';
 
+export const REPO = 'lucasrubo/tamashi';
+export const REPO_URL = `https://github.com/${REPO}`;
+export const ISSUES_URL = `${REPO_URL}/issues`;
+export const DOWNLOAD_URL = `${REPO_URL}/releases/latest/download/Tamashi-Setup.exe`;
+
 export const TAGLINE = localized({
   pt: 'A barra do Windows virou uma ilha viva',
   en: 'The Windows taskbar, turned into a living island',
 });
 export const DESCRIPTION = localized({
-  pt: 'Tamashi troca a barra de tarefas do Windows 11 por uma ilha que abre quando você precisa: apps, pesquisa, controles, mídia e notificações, com animação de verdade. Licença vitalícia, sem assinatura.',
-  en: 'Tamashi swaps the Windows 11 taskbar for an island that opens when you need it: apps, search, controls, media and notifications, with real animation. Lifetime license, no subscription.',
+  pt: 'Tamashi troca a barra de tarefas do Windows 11 por uma ilha que abre quando você precisa: apps, pesquisa, controles, mídia e notificações, com animação de verdade. Grátis e de código aberto.',
+  en: 'Tamashi swaps the Windows 11 taskbar for an island that opens when you need it: apps, search, controls, media and notifications, with real animation. Free and open source.',
 });
 export const SITE_TAGLINE = TAGLINE.pt;
 export const SITE_DESCRIPTION = DESCRIPTION.pt;
@@ -33,7 +38,7 @@ const PAGE_LIST = [
   { path: '/recursos', priority: 0.9 },
   { path: '/atalhos', priority: 0.8 },
   { path: '/versoes', priority: 0.6 },
-  { path: '/feedback', priority: 0.5 },
+  { path: '/apoiar', priority: 0.5 },
   { path: '/privacidade', priority: 0.3 },
 ] as const;
 
@@ -46,16 +51,16 @@ const PAGE_TEXT = localized<PageText>({
     '/recursos': { title: 'Recursos', description: 'Tudo o que o Tamashi faz hoje: ilha, apps, pesquisa, controles, mídia, notificações, bandeja e config.' },
     '/atalhos': { title: 'Atalhos', description: 'Atalhos de teclado do Tamashi: Win, Win+K, Win+Tab, Alt+Tab pela ilha, Ctrl+Alt+Espaço e mais.' },
     '/versoes': { title: 'Versões', description: 'O que mudou em cada versão do Tamashi. Ele se atualiza sozinho e avisa na ilha.' },
-    '/feedback': { title: 'Feedback', description: 'Mural de ideias e bugs do Tamashi: mande a sua e curta as dos outros.' },
-    '/privacidade': { title: 'Privacidade', description: 'Quais dados o Tamashi e o site guardam, para quê e como desligar.' },
+    '/apoiar': { title: 'Apoiar', description: 'O Tamashi é grátis e de código aberto. Apoie com uma doação ou com código.' },
+    '/privacidade': { title: 'Privacidade', description: 'O que o Tamashi e o site acessam na internet e o que fica só no seu PC.' },
   },
   en: {
     '/': { title: 'Home', description: DESCRIPTION.en },
     '/recursos': { title: 'Features', description: 'Everything Tamashi does today: the island, apps, search, controls, media, notifications, tray and settings.' },
     '/atalhos': { title: 'Shortcuts', description: 'Tamashi keyboard shortcuts: Win, Win+K, Win+Tab, Alt+Tab through the island, Ctrl+Alt+Space and more.' },
     '/versoes': { title: 'Releases', description: 'What changed in each Tamashi version. It updates itself and lets you know on the island.' },
-    '/feedback': { title: 'Feedback', description: 'Tamashi’s board of ideas and bugs: send yours and upvote the ones you want.' },
-    '/privacidade': { title: 'Privacy', description: 'What data Tamashi and this site keep, why, and how to turn it off.' },
+    '/apoiar': { title: 'Support', description: 'Tamashi is free and open source. Support it with a donation or with code.' },
+    '/privacidade': { title: 'Privacy', description: 'What Tamashi and this site access on the internet and what stays only on your PC.' },
   },
 });
 

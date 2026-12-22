@@ -54,10 +54,8 @@ export const RECURSOS = localized<Recurso[]>({
       text: 'Jogo ou vídeo em tela cheia esconde a moldura e a ilha no monitor dele e suspende os atalhos. Janela maximizada não conta como tela cheia.', bullets: [] },
     { id: 'atualizacao', title: 'Atualização automática',
       text: 'Ao abrir, o Tamashi procura a versão mais nova e se atualiza sozinho. Com ele aberto, avisa na ilha quando sai uma nova.', bullets: [] },
-    { id: 'conta', title: 'Conta',
-      text: 'O Tamashi usa a mesma conta do site: clique em Entrar, entre no navegador e ele volta sozinho, como no Claude. Sua foto e o seu @ ficam na aba Energia.', bullets: [] },
     { id: 'feedback', title: 'Feedback',
-      text: 'Achou um bug ou teve uma ideia? Mande pela Config, em Sistema, sem sair do Tamashi.', bullets: [] },
+      text: 'Achou um bug ou teve uma ideia? Abra uma issue no GitHub; o atalho fica na Config, em Sobre.', bullets: [] },
   ],
   en: [
     { id: 'ilha', title: 'The island',
@@ -109,9 +107,7 @@ export const RECURSOS = localized<Recurso[]>({
       text: 'A game or video in full screen hides the frame and the island on its monitor and pauses the shortcuts. A maximized window doesn’t count as full screen.', bullets: [] },
     { id: 'atualizacao', title: 'Automatic updates',
       text: 'When it starts, Tamashi checks for the newest version and updates itself. While it’s running, it lets you know on the island when a new one is out.', bullets: [] },
-    { id: 'conta', title: 'Account',
-      text: 'Tamashi uses the same account as this site: click Sign in, sign in on the browser and it comes back on its own, like Claude does. Your photo and your @ live on the Power tab.', bullets: [] },
     { id: 'feedback', title: 'Feedback',
-      text: 'Found a bug or had an idea? Send it from Settings, under System, without leaving Tamashi.', bullets: [] },
+      text: 'Found a bug or had an idea? Open an issue on GitHub; there’s a shortcut in Settings, under About.', bullets: [] },
   ],
 });

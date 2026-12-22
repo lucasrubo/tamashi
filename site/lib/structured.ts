@@ -1,7 +1,6 @@
 import { FAQ } from '@/content/faq';
 import { RECURSOS } from '@/content/recursos';
 import { HTML_LANG, withLang, type Lang } from '@/lib/i18n';
-import { PRECO } from '@/lib/compra';
 import { DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl, heroPoster } from '@/lib/site';
 
 export function homeStructuredData(lang: Lang, latestVersion?: string) {
@@ -30,7 +29,7 @@ export function homeStructuredData(lang: Lang, latestVersion?: string) {
         screenshot: `${SITE_URL}${heroPoster(lang)}`,
         ...(latestVersion ? { softwareVersion: latestVersion } : {}),
         featureList: RECURSOS[lang].map((r) => r.title),
-        offers: { '@type': 'Offer', price: (PRECO.valor / 100).toFixed(2), priceCurrency: PRECO.moeda.toUpperCase(), url: `${url}#preco` },
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', url: `${url}#baixar` },
       },
       {
         '@type': 'FAQPage',
