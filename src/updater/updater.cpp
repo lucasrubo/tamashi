@@ -1,5 +1,4 @@
 #include "updater.h"
-#include "supabase.h"
 
 #include <QDebug>
 #include <QDir>
@@ -13,12 +12,16 @@
 #include <QStandardPaths>
 #include <QVersionNumber>
 
+#include <algorithm>
 #include <utility>
+
+#ifndef TAMASHI_UPDATE_REPO
+#define TAMASHI_UPDATE_REPO "lucasrubo/tamashi"
+#endif
 
 namespace {
 
-constexpr auto kSupabaseUrl = supabase::kUrl;
-constexpr auto kSupabaseKey = supabase::kPublishableKey;
+constexpr auto kAssetName = "Tamashi-Setup.exe";
 
 // Ao abrir: consulta logo e, com versão nova, baixa e instala sozinho
 // (atualização obrigatória). Sem internet ainda (logon), tenta de novo
@@ -27,6 +30,22 @@ constexpr int kFirstCheckMs = 4 * 1000;
 constexpr int kStartupRetryMs = 60 * 1000;
 constexpr int kStartupTries = 5;
 constexpr int kCheckEveryMs = 6 * 60 * 60 * 1000;
+
+QNetworkRequest githubRequest(const QString &url, int timeoutMs)
+{
+    QNetworkRequest req{QUrl(url)};
+    // A API do GitHub exige um User-Agent; nada do usuário vai nele.
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Tamashi-Updater"));
+    req.setTransferTimeout(timeoutMs);
+    return req;
+}
+
+bool isSha256(const QString &hex)
+{
+    return hex.size() == 64 && std::all_of(hex.begin(), hex.end(), [](QChar c) {
+        return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f');
+    });
+}
 
 } // namespace
 
@@ -61,13 +80,10 @@ void Updater::check()
     // Baixando ou instalando: a consulta trocaria a versão no meio do caminho.
     if (m_state == QLatin1String("downloading") || m_state == QLatin1String("installing"))
         return;
-    if (!*kSupabaseKey)
-        return;
 
-    QNetworkRequest req(QUrl(QString::fromLatin1(kSupabaseUrl)
-        + QStringLiteral("/rest/v1/releases?select=version,url,sha256,notes&order=published_at.desc&limit=1")));
-    req.setRawHeader("apikey", kSupabaseKey);
-    req.setTransferTimeout(30000);
+    QNetworkRequest req = githubRequest(
+        QStringLiteral("https://api.github.com/repos/" TAMASHI_UPDATE_REPO "/releases/latest"), 30000);
+    req.setRawHeader("Accept", "application/vnd.github+json");
     m_checking = true;
     emit changed();
     QNetworkReply *reply = m_net->get(req);
@@ -80,7 +96,9 @@ void Updater::onCheckFinished(QNetworkReply *reply)
     const bool manual = std::exchange(m_manual, false);
     m_checking = false;
     m_upToDate = false;
-    if (reply->error() != QNetworkReply::NoError) {
+    // 404: o repositório ainda não tem Release publicado; é "nada novo".
+    const bool noRelease = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 404;
+    if (reply->error() != QNetworkReply::NoError && !noRelease) {
         // Sem internet não é erro para o usuário: tenta de novo na próxima.
         qWarning() << "updater: consulta falhou" << reply->errorString();
         if (m_forced && ++m_startupTries >= kStartupTries)
@@ -88,17 +106,38 @@ void Updater::onCheckFinished(QNetworkReply *reply)
         emit changed();
         return;
     }
-    const QJsonArray rows = QJsonDocument::fromJson(reply->readAll()).array();
-    const QJsonObject r = rows.isEmpty() ? QJsonObject() : rows.first().toObject();
-    const QString version = r.value(QStringLiteral("version")).toString();
+    const QJsonObject r = noRelease ? QJsonObject() : QJsonDocument::fromJson(reply->readAll()).object();
+    // A tag é "v0.8.0"; a versão, "0.8.0".
+    QString version = r.value(QStringLiteral("tag_name")).toString();
+    if (version.startsWith(u'v'))
+        version.remove(0, 1);
     // Consultou ao abrir: daqui em diante, só as consultas de 6 em 6 horas.
     const bool forced = std::exchange(m_forced, false);
-    if (rows.isEmpty() || QVersionNumber::fromString(version) <= QVersionNumber::fromString(currentVersion())) {
+    if (version.isEmpty() || QVersionNumber::fromString(version) <= QVersionNumber::fromString(currentVersion())) {
         m_upToDate = true;
         if (m_state == QLatin1String("available") || m_state == QLatin1String("error"))
             setState(QStringLiteral("idle"));
         else
             emit changed();
+        return;
+    }
+    QString url, hashUrl, sha256;
+    for (const QJsonValue &v : r.value(QStringLiteral("assets")).toArray()) {
+        const QJsonObject asset = v.toObject();
+        const QString name = asset.value(QStringLiteral("name")).toString();
+        const QString link = asset.value(QStringLiteral("browser_download_url")).toString();
+        if (name == QLatin1String(kAssetName)) {
+            url = link;
+            const QString digest = asset.value(QStringLiteral("digest")).toString();
+            if (digest.startsWith(QLatin1String("sha256:")))
+                sha256 = digest.mid(7).toLower();
+        } else if (name == QLatin1String(kAssetName) + QStringLiteral(".sha256")) {
+            hashUrl = link;
+        }
+    }
+    if (url.isEmpty()) {
+        qWarning() << "updater: o Release" << version << "não tem" << kAssetName;
+        emit changed();
         return;
     }
     // Procurar de novo na Config mostra até a versão que o × escondeu (e ao
@@ -108,9 +147,10 @@ void Updater::onCheckFinished(QNetworkReply *reply)
         return;
     }
     m_version = version;
-    m_notes = r.value(QStringLiteral("notes")).toString();
-    m_url = r.value(QStringLiteral("url")).toString();
-    m_sha256 = r.value(QStringLiteral("sha256")).toString().toLower();
+    m_notes = r.value(QStringLiteral("body")).toString().trimmed();
+    m_url = url;
+    m_hashUrl = hashUrl;
+    m_sha256 = sha256;
     setState(QStringLiteral("available"));
     if (forced) {
         qInfo().noquote() << "updater: versão" << version << "ao abrir; instalando";
@@ -137,7 +177,37 @@ void Updater::install()
 {
     if (m_state != QLatin1String("available") && m_state != QLatin1String("error"))
         return;
+    m_progress = 0;
+    setState(QStringLiteral("downloading"));
+    if (m_sha256.isEmpty() && !m_hashUrl.isEmpty())
+        fetchHash();
+    else
+        startDownload();
+}
 
+// Tamashi-Setup.exe.sha256: "<hex>  Tamashi-Setup.exe".
+void Updater::fetchHash()
+{
+    QNetworkReply *reply = m_net->get(githubRequest(m_hashUrl, 30000));
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            setState(QStringLiteral("error"), tr("download falhou"));
+            return;
+        }
+        m_sha256 = QString::fromLatin1(reply->read(4096)).trimmed().section(u' ', 0, 0).toLower();
+        startDownload();
+    });
+}
+
+void Updater::startDownload()
+{
+    // Sem o hash para conferir, nem baixa.
+    if (!isSha256(m_sha256)) {
+        m_sha256.clear();
+        setState(QStringLiteral("error"), tr("arquivo não confere"));
+        return;
+    }
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     m_file.setFileName(QDir(dir).filePath(QStringLiteral("Tamashi-Setup-%1.exe").arg(m_version)));
     if (!m_file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -145,12 +215,8 @@ void Updater::install()
         return;
     }
     m_hash.reset();
-    m_progress = 0;
-    setState(QStringLiteral("downloading"));
 
-    QNetworkRequest req{QUrl(m_url)};
-    req.setTransferTimeout(60000);
-    m_download = m_net->get(req);
+    m_download = m_net->get(githubRequest(m_url, 60000));
     connect(m_download, &QNetworkReply::readyRead, this, [this] {
         const QByteArray chunk = m_download->readAll();
         m_hash.addData(chunk);

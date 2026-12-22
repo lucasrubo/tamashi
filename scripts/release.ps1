@@ -1,63 +1,58 @@
-﻿# Publica uma versão: gera o instalador, sobe para o Storage do Supabase
-# (bucket updates) e registra na tabela releases. Os Tamashis instalados
-# veem a versão nova na próxima consulta e avisam na ilha.
+﻿# Publica uma versão nos GitHub Releases, de onde o atualizador do app baixa:
+# gera o instalador, cria a tag v<versão> e o Release com o Tamashi-Setup.exe e
+# o Tamashi-Setup.exe.sha256.
 #
-# Antes: subir a versão em project() no CMakeLists.txt.
-# Chave: SUPABASE_SECRET_KEY=sb_secret_... no arquivo .env.release na raiz
-#        (fora do git), ou na variável de ambiente de mesmo nome.
+# Antes: subir a versão em project() no CMakeLists.txt, commitar e enviar.
+# Precisa do GitHub CLI logado (gh auth login).
 # Uso:   powershell -File scripts\release.ps1 -Notes "o que mudou"
+#        (uma mudança por linha)
+#
+# -Bridge: também registra a versão no Supabase, para os Tamashis até a 0.7.8,
+# que só procuram atualização lá. Ver scripts\release-bridge.ps1.
 param(
-    [string]$Notes = ""
+    [Parameter(Mandatory = $true)][string]$Notes,
+    [switch]$SkipBuild,
+    [switch]$Bridge
 )
-$ErrorActionPreference = "Stop"
-
-$SupabaseUrl = "https://jubhajgdwgkaogaoxoxf.supabase.co"
-$Bucket = "updates"
-$MaxBytes = 50MB  # limite por arquivo do plano gratuito
-
+# Continue, não Stop: no PowerShell 5 o stderr de git e gh viraria erro; cada
+# passo confere $LASTEXITCODE.
+$ErrorActionPreference = "Continue"
 $root = Split-Path $PSScriptRoot -Parent
-$key = $env:SUPABASE_SECRET_KEY
-$envFile = Join-Path $root ".env.release"
-if (-not $key -and (Test-Path $envFile)) {
-    foreach ($line in Get-Content $envFile) {
-        if ($line -match '^\s*SUPABASE_SECRET_KEY\s*=\s*(.+?)\s*$') { $key = $Matches[1].Trim('"') }
-    }
-}
-if (-not $key -or $key -like "*COLE_AQUI*") {
-    throw "Coloque a chave secreta (Settings > API Keys) em .env.release: SUPABASE_SECRET_KEY=sb_secret_..."
-}
-$headers = @{ apikey = $key }
-# Chave antiga (JWT service_role) também vai no Authorization; as novas (sb_secret_) não.
-if (-not $key.StartsWith("sb_")) { $headers.Authorization = "Bearer $key" }
+Set-Location $root
 
 $version = (Select-String -Path "$root\CMakeLists.txt" -Pattern 'project\(tamashi VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+$tag = "v$version"
 
-# Não publica a mesma versão duas vezes: o app compara pela versão.
-$existing = Invoke-RestMethod -Headers $headers -Uri "$SupabaseUrl/rest/v1/releases?select=version&version=eq.$version"
-if ($existing.Count -gt 0) { throw "A versão $version já foi publicada. Suba a versão no CMakeLists.txt." }
+if (git status --porcelain --untracked-files=no) { throw "Há mudanças sem commit; faça o commit antes de publicar." }
+gh auth status *> $null
+if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI sem login: rode "gh auth login".' }
+git rev-parse -q --verify "refs/tags/$tag" *> $null
+if ($LASTEXITCODE -eq 0) { throw "A tag $tag já existe. Suba a versão no CMakeLists.txt." }
+if ($Bridge) {
+    # Confere a chave antes de publicar, para não parar no meio.
+    & "$PSScriptRoot\release-bridge.ps1" -CheckOnly
+}
 
-cmd /c "`"$root\scripts\installer.cmd`""
-if ($LASTEXITCODE -ne 0) { throw "installer.cmd falhou" }
-
+if (-not $SkipBuild) {
+    cmd /c "`"$root\scripts\installer.cmd`""
+    if ($LASTEXITCODE -ne 0) { throw "installer.cmd falhou" }
+}
 $setup = "$root\dist\Tamashi-Setup.exe"
-$size = (Get-Item $setup).Length
-if ($size -gt $MaxBytes) { throw ("Instalador com {0:N1} MB passa do limite de 50 MB do Storage." -f ($size / 1MB)) }
+if (-not (Test-Path $setup)) { throw "Não achei $setup" }
+$built = (Get-Item "$root\dist\Tamashi\tamashi.exe").VersionInfo.ProductVersion
+if ($built -notlike "$version*") { throw "O instalador é da versão $built, não $version. Gere de novo." }
+
 $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+[IO.File]::WriteAllText("$setup.sha256", "$sha  Tamashi-Setup.exe`n")
+$notesFile = Join-Path $env:TEMP "tamashi-notes-$version.md"
+[IO.File]::WriteAllText($notesFile, $Notes)
 
-$name = "Tamashi-Setup-$version.exe"
-Write-Host ("Enviando $name ({0:N1} MB)..." -f ($size / 1MB))
-Invoke-RestMethod -Method Post -Headers ($headers + @{ "x-upsert" = "false" }) `
-    -ContentType "application/octet-stream" -InFile $setup `
-    -Uri "$SupabaseUrl/storage/v1/object/$Bucket/$name" | Out-Null
+git tag -a $tag -m "Tamashi $version"
+if ($LASTEXITCODE -ne 0) { throw "git tag $tag falhou" }
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin $tag
+if ($LASTEXITCODE -ne 0) { throw "O envio da tag $tag falhou" }
+gh release create $tag $setup "$setup.sha256" --verify-tag --title "Tamashi $version" --notes-file $notesFile
+if ($LASTEXITCODE -ne 0) { throw "gh release create falhou" }
+Write-Host "OK: versão $version publicada no GitHub ($sha)"
 
-$row = @{
-    version = $version
-    url     = "$SupabaseUrl/storage/v1/object/public/$Bucket/$name"
-    sha256  = $sha
-    notes   = $Notes
-} | ConvertTo-Json
-Invoke-RestMethod -Method Post -Headers ($headers + @{ Prefer = "return=minimal" }) `
-    -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($row)) `
-    -Uri "$SupabaseUrl/rest/v1/releases" | Out-Null
-
-Write-Host "OK: versão $version publicada ($sha)"
+if ($Bridge) { & "$PSScriptRoot\release-bridge.ps1" -Notes $Notes }

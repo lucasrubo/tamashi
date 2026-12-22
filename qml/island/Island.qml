@@ -299,9 +299,6 @@ Item {
     // Painel aberto fora das abas: Calendário (hora no canto), Energia,
     // Controles e Config (cantos de baixo) e Bandeja (ícones no canto de cima).
     property string extraTab: ""
-    // Sem conta (ou na fila do beta): a ilha aberta só mostra o painel de
-    // entrar; abas, botões e atalhos ficam travados.
-    readonly property bool locked: Account.locked
     readonly property string currentName: extraTab !== "" ? extraTab : (orderedTabs[currentTab] ?? "")
     onCurrentTabChanged: {
         extraTab = ""
@@ -369,7 +366,7 @@ Item {
     // Pesquisa e Win+Tab precisam de teclado: só então a janela aceita foco.
     readonly property bool searchActive: expanded && currentName === "Pesquisa"
     property bool taskView: false
-    // Teclado: a Pesquisa, ou uma aba que esteja pedindo (texto do feedback).
+    // Teclado: a Pesquisa, ou uma aba que esteja pedindo (campo da Config).
     readonly property bool interactive: searchActive
         || (expanded && tabLoader.item !== null && tabLoader.item.wantsKeyboard === true)
         || (cardOpen && claudeCardItem.wantsKeyboard)
@@ -400,10 +397,6 @@ Item {
     // Win e sair digitando: abre a Pesquisa com o que foi digitado.
     property string pendingSearch: ""
     function typeToSearch(text) {
-        if (locked) {
-            expandRequested()
-            return
-        }
         if (searchActive && interactive && tabLoader.item && tabLoader.item.appendText) {
             tabLoader.item.appendText(text)
             return
@@ -420,10 +413,6 @@ Item {
     // aba Apps com a próxima janela selecionada, os seguintes avançam (Shift
     // volta) e soltar o Win abre a selecionada.
     function taskViewStep(delta) {
-        if (locked) {
-            expandRequested()
-            return
-        }
         if (expanded && taskView && tabLoader.item && tabLoader.item.move) {
             if (tabLoader.item.step)
                 tabLoader.item.step(delta)
@@ -464,10 +453,6 @@ Item {
 
     // Win+K: abre direto na Pesquisa; de novo, fecha.
     function toggleSearch() {
-        if (locked) {
-            expanded ? collapseRequested() : expandRequested()
-            return
-        }
         const i = orderedTabs.indexOf("Pesquisa")
         if (i < 0)
             return
@@ -814,7 +799,6 @@ Item {
         // esquerda, abaixo da hora.
         Grid {
             id: tabBar
-            visible: !island.locked
             columns: island.vertical ? 1 : island.orderedTabs.length
             spacing: island.vertical ? 2 : 6
             // Vertical: centrada na faixa.
@@ -956,8 +940,7 @@ Item {
             width: parent.width - (island.vertical ? island.tabColumnWidth + 16 : 0)
             height: parent.height - y
             opacity: island.fade(island.anim.contentDelayMs + island.orderedTabs.length * island.anim.contentStaggerMs)
-            sourceComponent: island.locked ? loginTab
-                           : island.currentName === "Apps" ? appsTab
+            sourceComponent: island.currentName === "Apps" ? appsTab
                            : island.currentName === "Pesquisa" ? searchTab
                            : island.currentName === "Notas" ? notesTab
                            : island.currentName === "Áreas de trabalho" ? desktopsTab
@@ -969,14 +952,6 @@ Item {
                            : island.currentName === "Claude" ? claudeTab
                            : island.currentName === "Mídia" ? mediaTab
                            : island.currentName === "Presets" ? presetsTab : placeholder
-        }
-    }
-
-    Component {
-        id: loginTab
-        LoginPanel {
-            tokens: island.tokens
-            layoutWidth: island.layoutWidth
         }
     }
 

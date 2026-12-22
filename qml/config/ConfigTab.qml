@@ -71,9 +71,6 @@ Item {
     readonly property string organizeKey: "Funcionalidades · Organizar widgets"
     readonly property bool organizing: section === organizeKey && !filtering && host !== null
 
-    // Feedback aberto: a ilha aceita teclado (ver Island.interactive).
-    property bool feedbackOpen: false
-    property string feedbackKind: "bug"
     // Pesquisa nas opções: clicar no campo pede o teclado à ilha.
     property bool searchOpen: false
     property string query: ""
@@ -98,7 +95,7 @@ Item {
         "Funcionalidades · Claude": { shell: ["claude"] },
         "Funcionalidades · Notas": { shell: ["notes.root"] },
         "Teclado": { shell: ["hotkeys"] },
-        "Sistema": { shell: ["language", "windowBorders", "taskbar.takeOver", "diagnostics.enabled"] }
+        "Sistema": { shell: ["language", "windowBorders", "taskbar.takeOver"] }
     })
     readonly property var sectionReset: filtering ? null : resetKeys[section] || null
     // Primeiro clique pede confirmação; o segundo (em 4 s) restaura.
@@ -106,25 +103,19 @@ Item {
     // Campo de texto de uma seção (pasta das notas) pedindo o teclado.
     property bool editingField: false
     property Item fieldItem: null
-    readonly property bool wantsKeyboard: searchOpen || editingField || (feedbackOpen && Feedback.state !== "sent")
+    readonly property bool wantsKeyboard: searchOpen || editingField
     function focusInput() {
         if (editingField && fieldItem)
             fieldItem.forceActiveFocus()
         else if (searchOpen)
             searchInput.forceActiveFocus()
-        else
-            aboutSection.focusFeedback()
     }
     onSectionChanged: {
         confirmReset = false
-        feedbackOpen = false
         editingField = false
         flick.contentY = 0
     }
-    onQueryChanged: {
-        feedbackOpen = false
-        flick.contentY = 0
-    }
+    onQueryChanged: flick.contentY = 0
     function closeSearch() {
         searchInput.text = ""
         searchOpen = false
@@ -465,7 +456,7 @@ Item {
         NotesSettings { tab: tab }
         KeyboardSettings { tab: tab }
         SystemSettings { tab: tab }
-        AboutSettings { id: aboutSection; tab: tab }
+        AboutSettings { tab: tab }
 
         Item {
             visible: tab.sectionReset !== null

@@ -362,7 +362,6 @@ ConfigSection {
     // Por que o último Instalar/Remover falhou, logo embaixo da linha.
     Text {
         visible: ClaudeSessions.installError !== "" && !sec.tab.filtering && sec.tab.section === sec.sectionName
-                 && !sec.tab.feedbackOpen
         width: sec.tab.listWidth
         wrapMode: Text.WordWrap
         text: ClaudeSessions.installError

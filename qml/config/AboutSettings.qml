@@ -1,165 +1,33 @@
 import QtQuick
 import Tamashi
 
-// Config > Sobre: feedback, versão e atualização, reiniciar.
+// Config > Sobre: código e issues no GitHub, versão e atualização, reiniciar.
 ConfigSection {
     id: sec
 
-    function focusFeedback() {
-        feedbackInput.forceActiveFocus()
+    readonly property string repoUrl: "https://github.com/lucasrubo/tamashi"
+
+    // Fora do clique (callLater): abrir o navegador roda um laço de mensagens.
+    function openRepo(path) {
+        Qt.callLater(() => Qt.openUrlExternally(sec.repoUrl + path))
     }
 
     SettingRow {
         label: qsTr("Enviar feedback")
-        withFeedback: true
         section: "Sobre"
-        keywords: "bug ideia sugestão problema"
+        keywords: "bug ideia sugestão problema github issue"
         PillButton {
-            label: sec.tab.feedbackOpen ? qsTr("Fechar") : qsTr("Bug ou ideia")
-            on: sec.tab.feedbackOpen
-            onClicked: {
-                sec.tab.feedbackOpen = !sec.tab.feedbackOpen
-                if (sec.tab.feedbackOpen) {
-                    Feedback.reset()
-                    feedbackInput.text = ""
-                }
-            }
+            label: qsTr("Bug ou ideia")
+            onClicked: sec.openRepo("/issues")
         }
     }
-    // Texto do feedback: tipo, mensagem e enviar.
-    Column {
-        id: feedbackColumn
-        visible: sec.tab.section === "Sobre" && sec.tab.feedbackOpen && !sec.tab.filtering
-        width: sec.width
-        spacing: 8
-
-        Text {
-            visible: Feedback.state === "sent"
-            text: qsTr("Valeu! Feedback enviado.")
-            color: sec.text.accent
-            font.pixelSize: 13
-        }
-        Choice {
-            id: kindChoice
-            visible: Feedback.state !== "sent"
-            options: [{ label: qsTr("Bug"), value: "bug" }, { label: qsTr("Ideia"), value: "ideia" }]
-            current: sec.tab.feedbackKind
-            onPicked: value => sec.tab.feedbackKind = value
-        }
-        Rectangle {
-            visible: Feedback.state !== "sent"
-            width: parent.width
-            // Ocupa a altura que sobra na Config (com o feedback aberto o Sobre
-            // só mostra ele): a linha do "Enviar feedback", o tipo, o print e
-            // o Enviar saem do que a lista pode ter. Nunca menor que 96.
-            height: Math.max(96, sec.tab.bodyMax - sec.tab.backHeight - sec.tab.rowHeight - kindChoice.height
-                                 - (printItem.visible ? printItem.height + feedbackColumn.spacing : 0)
-                                 - sendRow.height - 2 * feedbackColumn.spacing - 12)
-            radius: 12
-            color: Qt.alpha(sec.text.primary, 0.05)
-            border.width: 1
-            border.color: feedbackInput.activeFocus ? Qt.alpha(sec.text.accent, 0.5) : Qt.alpha(sec.text.primary, 0.08)
-            Flickable {
-                id: feedbackFlick
-                anchors.fill: parent
-                anchors.margins: 10
-                contentHeight: feedbackInput.contentHeight
-                clip: true
-                TextEdit {
-                    id: feedbackInput
-                    width: feedbackFlick.width
-                    wrapMode: TextEdit.Wrap
-                    color: sec.text.primary
-                    selectionColor: Qt.alpha(sec.text.accent, 0.4)
-                    font.pixelSize: 13
-                    selectByMouse: true
-                    onCursorRectangleChanged: {
-                        if (cursorRectangle.y + cursorRectangle.height > feedbackFlick.contentY + feedbackFlick.height)
-                            feedbackFlick.contentY = cursorRectangle.y + cursorRectangle.height - feedbackFlick.height
-                    }
-                    // Ctrl+V com imagem (Win+Shift+S) vira o print; com texto, cola normal.
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier) && Feedback.pasteImage())
-                            event.accepted = true
-                    }
-                    Keys.onEscapePressed: sec.tab.feedbackOpen = false
-                }
-                Text {
-                    visible: feedbackInput.text.length === 0
-                    width: feedbackFlick.width
-                    wrapMode: Text.Wrap
-                    text: (sec.tab.feedbackKind === "bug" ? qsTr("O que aconteceu? Como reproduzir?") : qsTr("Conta a sua ideia"))
-                        + "\n" + qsTr("Ctrl+V cola um print.")
-                    color: sec.text.secondary
-                    font.pixelSize: 13
-                }
-            }
-        }
-        // Print colado: miniatura e ✕ para tirar.
-        Item {
-            id: printItem
-            visible: Feedback.state !== "sent" && Feedback.print.toString() !== ""
-            width: printThumb.paintedWidth
-            height: 72
-            Image {
-                id: printThumb
-                height: parent.height
-                width: sec.width
-                horizontalAlignment: Image.AlignLeft
-                fillMode: Image.PreserveAspectFit
-                source: Feedback.print
-                sourceSize.height: 144
-                asynchronous: true
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                radius: 4
-                border.width: 1
-                border.color: Qt.alpha(sec.text.primary, 0.12)
-            }
-            Rectangle {
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 4
-                width: 18
-                height: 18
-                radius: 9
-                color: Qt.alpha("black", removeArea.containsMouse ? 0.8 : 0.6)
-                visible: Feedback.state !== "sending"
-                Text {
-                    anchors.centerIn: parent
-                    text: "✕"
-                    color: "white"
-                    font.pixelSize: 10
-                }
-                MouseArea {
-                    id: removeArea
-                    anchors.fill: parent
-                    anchors.margins: -4
-                    hoverEnabled: true
-                    onClicked: Feedback.clearPrint()
-                }
-            }
-        }
-        Row {
-            id: sendRow
-            visible: Feedback.state !== "sent"
-            spacing: 10
-            PillButton {
-                label: Feedback.state === "sending" ? qsTr("Enviando…") : qsTr("Enviar")
-                accent: true
-                height: 30
-                enabled: feedbackInput.text.trim().length > 0 && Feedback.state !== "sending"
-                onClicked: Feedback.send(sec.tab.feedbackKind, feedbackInput.text)
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: Feedback.state === "error"
-                text: qsTr("Não deu para enviar. Tente de novo.")
-                color: sec.text.dangerText
-                font.pixelSize: 12
-            }
+    SettingRow {
+        label: qsTr("Código aberto")
+        section: "Sobre"
+        keywords: "github repositório fonte licença"
+        PillButton {
+            label: qsTr("Ver no GitHub")
+            onClicked: sec.openRepo("")
         }
     }
     SettingRow {

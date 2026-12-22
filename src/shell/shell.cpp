@@ -2,7 +2,6 @@
 #include "shell/launch.h"
 #include "autostart.h"
 #include "pins.h"
-#include "account/account.h"
 #include "config/config.h"
 #include "config/presets.h"
 #include "windows/windowlist.h"
@@ -183,18 +182,6 @@ LRESULT CALLBACK hotkeyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     else
                         presets->apply(arg);
                 }
-            }, Qt::QueuedConnection);
-            return TRUE;
-        }
-        // Login do site: outro tamashi.exe recebeu tamashi://entrar?codigo=...
-        if (data && data->dwData == kLoginMessage && data->lpData) {
-            QString url = QString::fromWCharArray(static_cast<const wchar_t *>(data->lpData),
-                                                  qsizetype(data->cbData / sizeof(wchar_t)));
-            while (url.endsWith(QChar(0)))
-                url.chop(1);
-            QMetaObject::invokeMethod(qApp, [url] {
-                if (Account *account = Account::instance())
-                    account->handleUrl(url);
             }, Qt::QueuedConnection);
             return TRUE;
         }

@@ -5,7 +5,7 @@ import Tamashi
 // Configurações numa janela própria (dentro da ilha ela ficava apertada e
 // mudava o tamanho da ilha): arrasta, redimensiona e maximiza pela moldura do
 // Tamashi (WindowFrame), sem a barra do Windows. Aceita foco: os campos
-// (pesquisa, nome da dock, feedback) digitam direto; Esc fecha.
+// (pesquisa, nome da dock) digitam direto; Esc fecha.
 Window {
     id: win
 

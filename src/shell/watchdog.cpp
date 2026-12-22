@@ -3,9 +3,7 @@
 #include "diag/diag.h"
 #include "taskbar.h"
 
-#include <QCoreApplication>
 #include <QString>
-#include <QTimer>
 
 #include <cstdlib>
 #include <windows.h>
@@ -34,19 +32,13 @@ int runWatchdog(int argc, char *argv[])
         WindowBorders::restoreFromSettings();
     }
 
-    // Caiu: o relatório vai para a pasta de saída e tenta subir já (sem
-    // internet, o Tamashi manda na próxima vez que abrir).
+    // Caiu: o relatório fica em disco (%LOCALAPPDATA%\Tamashi\crash\reports).
     const auto ms = [](const FILETIME &t) {
         const qint64 ticks = (qint64(t.dwHighDateTime) << 32) | t.dwLowDateTime;
         return ticks / 10000 - 11644473600000LL;
     };
-    if (!diag::collectCrash(exitCode, ms(created), ms(exited)))
-        return 0;
-    QCoreApplication app(argc, argv);
-    diag::Uploader uploader;
-    uploader.runOnce(false, [] { QCoreApplication::quit(); });
-    QTimer::singleShot(30000, &app, [] { QCoreApplication::quit(); });
-    return app.exec();
+    diag::collectCrash(exitCode, ms(created), ms(exited));
+    return 0;
 }
 
 void spawnWatchdog(bool restore)

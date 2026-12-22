@@ -1,6 +1,7 @@
 @echo off
 rem Compila o Tamashi (Release) e copia as DLLs do Qt para build\
 rem Uso: scripts\build.cmd [Debug|Release]
+rem TAMASHI_BUILD troca a pasta do build (padrao: build).
 setlocal
 set CONFIG=%1
 if "%CONFIG%"=="" set CONFIG=Release
@@ -11,7 +12,8 @@ if "%VSDIR%"=="" (echo Visual Studio 2022 com C++ nao encontrado & exit /b 1)
 call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 
 set ROOT=%~dp0..
-cmake -S "%ROOT%" -B "%ROOT%\build" -G Ninja -DCMAKE_BUILD_TYPE=%CONFIG% -DCMAKE_PREFIX_PATH="%QTDIR%" || exit /b 1
-cmake --build "%ROOT%\build" || exit /b 1
-"%QTDIR%\bin\windeployqt.exe" --qmldir "%ROOT%\qml" --no-translations --no-system-d3d-compiler --no-opengl-sw "%ROOT%\build\tamashi.exe" >nul || exit /b 1
-echo OK: %ROOT%\build\tamashi.exe
+if "%TAMASHI_BUILD%"=="" set TAMASHI_BUILD=build
+cmake -S "%ROOT%" -B "%ROOT%\%TAMASHI_BUILD%" -G Ninja -DCMAKE_BUILD_TYPE=%CONFIG% -DCMAKE_PREFIX_PATH="%QTDIR%" || exit /b 1
+cmake --build "%ROOT%\%TAMASHI_BUILD%" || exit /b 1
+"%QTDIR%\bin\windeployqt.exe" --qmldir "%ROOT%\qml" --no-translations --no-system-d3d-compiler --no-opengl-sw "%ROOT%\%TAMASHI_BUILD%\tamashi.exe" >nul || exit /b 1
+echo OK: %ROOT%\%TAMASHI_BUILD%\tamashi.exe

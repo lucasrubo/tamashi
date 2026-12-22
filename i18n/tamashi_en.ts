@@ -8,44 +8,8 @@
         <translation>Send feedback</translation>
     </message>
     <message>
-        <source>Fechar</source>
-        <translation>Close</translation>
-    </message>
-    <message>
         <source>Bug ou ideia</source>
         <translation>Bug or idea</translation>
-    </message>
-    <message>
-        <source>Valeu! Feedback enviado.</source>
-        <translation>Thanks! Feedback sent.</translation>
-    </message>
-    <message>
-        <source>Bug</source>
-        <translation>Bug</translation>
-    </message>
-    <message>
-        <source>Ideia</source>
-        <translation>Idea</translation>
-    </message>
-    <message>
-        <source>O que aconteceu? Como reproduzir?</source>
-        <translation>What happened? How can we reproduce it?</translation>
-    </message>
-    <message>
-        <source>Conta a sua ideia</source>
-        <translation>Tell us your idea</translation>
-    </message>
-    <message>
-        <source>Enviando…</source>
-        <translation>Sending…</translation>
-    </message>
-    <message>
-        <source>Enviar</source>
-        <translation>Send</translation>
-    </message>
-    <message>
-        <source>Não deu para enviar. Tente de novo.</source>
-        <translation>Couldn&apos;t send. Try again.</translation>
     </message>
     <message>
         <source>Reiniciar o Tamashi</source>
@@ -92,23 +56,12 @@
         <translation>Check for updates</translation>
     </message>
     <message>
-        <source>Ctrl+V cola um print.</source>
-        <translation>Ctrl+V pastes a screenshot.</translation>
-    </message>
-</context>
-<context>
-    <name>Account</name>
-    <message>
-        <source>Esse link não é deste Tamashi. Clique em Entrar de novo.</source>
-        <translation>This link isn&apos;t from this Tamashi. Click Sign in again.</translation>
+        <source>Código aberto</source>
+        <translation>Open source</translation>
     </message>
     <message>
-        <source>Sem conexão com o Tamashi agora. Tente de novo.</source>
-        <translation>Can&apos;t reach Tamashi right now. Try again.</translation>
-    </message>
-    <message>
-        <source>O link expirou. Clique em Entrar de novo.</source>
-        <translation>The link expired. Click Sign in again.</translation>
+        <source>Ver no GitHub</source>
+        <translation>View on GitHub</translation>
     </message>
 </context>
 <context>
@@ -1927,69 +1880,6 @@
     </message>
 </context>
 <context>
-    <name>LoginPanel</name>
-    <message>
-        <source>Sua conta</source>
-        <translation>Your account</translation>
-    </message>
-    <message>
-        <source>Termine de entrar no navegador</source>
-        <translation>Finish signing in in the browser</translation>
-    </message>
-    <message>
-        <source>Entre na sua conta do Tamashi</source>
-        <translation>Sign in to your Tamashi account</translation>
-    </message>
-    <message>
-        <source>Você está na fila do beta: posição %1 de %2. O Tamashi libera assim que chegar a sua vez.</source>
-        <translation>You&apos;re on the beta waitlist: position %1 of %2. Tamashi unlocks as soon as it&apos;s your turn.</translation>
-    </message>
-    <message>
-        <source>Você está na fila do beta. O Tamashi libera assim que chegar a sua vez.</source>
-        <translation>You&apos;re on the beta waitlist. Tamashi unlocks as soon as it&apos;s your turn.</translation>
-    </message>
-    <message>
-        <source>Depois de entrar, o navegador pede para abrir o Tamashi. Aceite e pronto.</source>
-        <translation>After you sign in, the browser asks to open Tamashi. Accept and you&apos;re done.</translation>
-    </message>
-    <message>
-        <source>O Tamashi usa a mesma conta do site. É grátis e leva um minuto.</source>
-        <translation>Tamashi uses the same account as the website. It&apos;s free and takes a minute.</translation>
-    </message>
-    <message>
-        <source>Entrar com o navegador</source>
-        <translation>Sign in with the browser</translation>
-    </message>
-    <message>
-        <source>Entrando…</source>
-        <translation>Signing in…</translation>
-    </message>
-    <message>
-        <source>Abrir de novo</source>
-        <translation>Open again</translation>
-    </message>
-    <message>
-        <source>Cancelar</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Verificando…</source>
-        <translation>Checking…</translation>
-    </message>
-    <message>
-        <source>Verificar de novo</source>
-        <translation>Check again</translation>
-    </message>
-    <message>
-        <source>Ver no site</source>
-        <translation>View on the website</translation>
-    </message>
-    <message>
-        <source>Sair da conta</source>
-        <translation>Sign out</translation>
-    </message>
-</context>
-<context>
     <name>MediaCard</name>
     <message>
         <source>Sem título</source>
@@ -2696,18 +2586,6 @@ Click + to create one.</translation>
 <context>
     <name>PowerTab</name>
     <message>
-        <source>Abrir minha conta no site</source>
-        <translation>Open my account on the website</translation>
-    </message>
-    <message>
-        <source>Sair da conta?</source>
-        <translation>Sign out?</translation>
-    </message>
-    <message>
-        <source>Sair da conta</source>
-        <translation>Sign out</translation>
-    </message>
-    <message>
         <source>Bloquear</source>
         <translation>Lock</translation>
     </message>
@@ -3091,10 +2969,6 @@ Click + to create one.</translation>
     <message>
         <source>Ligar ocultar automaticamente</source>
         <translation>Turn on auto-hide</translation>
-    </message>
-    <message>
-        <source>Enviar relatórios de erro</source>
-        <translation>Send error reports</translation>
     </message>
 </context>
 <context>

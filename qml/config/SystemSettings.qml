@@ -89,15 +89,4 @@ ConfigSection {
             onClicked: Shell.openTaskbarSettings()
         }
     }
-    // Desligado, o app não manda nada (ping, crashes nem log); o log e os
-    // relatórios continuam só no PC.
-    SettingRow {
-        label: qsTr("Enviar relatórios de erro")
-        section: "Sistema"
-        keywords: "diagnóstico crash log privacidade dados"
-        Toggle {
-            checked: sec.value("diagnostics.enabled", true)
-            onToggled: value => sec.set("diagnostics.enabled", value)
-        }
-    }
 }

@@ -1,5 +1,4 @@
 #include "diag.h"
-#include "updater/supabase.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -8,12 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMutex>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QRegularExpression>
-#include <QSettings>
 #include <QSysInfo>
-#include <QUuid>
 
 #include <windows.h>
 
@@ -27,14 +21,12 @@ namespace diag {
 namespace {
 
 constexpr qint64 kLogRotateBytes = 2 * 1024 * 1024;
-// Pedaço do log por envio (bytes; o banco aceita até 64 mil caracteres).
-constexpr qint64 kLogChunkBytes = 60000;
-constexpr int kLogChunksPerRound = 5;
+// Relatórios de crash guardados; os mais antigos saem.
+constexpr int kMaxReports = 20;
 constexpr int kLogTailChars = 16000;
-constexpr int kUploadEveryMs = 30 * 60 * 1000;
 
 QString logPath() { return dataDir() + QStringLiteral("/logs/tamashi.log"); }
-QString outboxDir() { return dataDir() + QStringLiteral("/crash/outbox"); }
+QString reportsDir() { return dataDir() + QStringLiteral("/crash/reports"); }
 
 // ---- Log ------------------------------------------------------------------
 
@@ -232,54 +224,6 @@ QString readTail(const QString &path, int chars)
 
 QString osVersion() { return QSysInfo::prettyProductName().left(64); }
 
-// Tira do texto que sai do PC a pasta do usuário (com / ou \) e o nome dele
-// no Windows. O arquivo local fica como está.
-QString scrub(QString text)
-{
-    // (padrão, troca), na ordem: a pasta antes, que contém o nome.
-    static const QList<QPair<QRegularExpression, QString>> rules = [] {
-        QList<QPair<QRegularExpression, QString>> out;
-        const auto ci = QRegularExpression::CaseInsensitiveOption;
-        const QString profile = qEnvironmentVariable("USERPROFILE");
-        if (!profile.isEmpty()) {
-            for (const QString &path : {QDir::toNativeSeparators(profile), QDir::fromNativeSeparators(profile)})
-                out.append({QRegularExpression(QRegularExpression::escape(path), ci), QStringLiteral("%USERPROFILE%")});
-        }
-        const QString user = qEnvironmentVariable("USERNAME");
-        if (!user.isEmpty()) {
-            // Palavra inteira: "ana" não mexe em "banana".
-            out.append({QRegularExpression(QStringLiteral("\\b%1\\b").arg(QRegularExpression::escape(user)), ci),
-                        QStringLiteral("<usuario>")});
-        }
-        return out;
-    }();
-    for (const auto &[pattern, replacement] : rules)
-        text.replace(pattern, replacement);
-    return text;
-}
-
-// diagnostics.enabled do shell.json: o do usuário por cima do padrão ao lado
-// do exe, como no Config. Lido direto do disco porque o vigia não tem Config.
-bool uploadEnabled()
-{
-    wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    const QString exeDir = QFileInfo(QDir::fromNativeSeparators(QString::fromWCharArray(exe))).path();
-    bool enabled = true;
-    for (const QString &path : {exeDir + QStringLiteral("/config/shell.json"),
-                                dataDir() + QStringLiteral("/Tamashi/shell.json")}) {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly))
-            continue;
-        const QJsonValue value = QJsonDocument::fromJson(file.readAll())
-                                     .object().value(QStringLiteral("diagnostics")).toObject()
-                                     .value(QStringLiteral("enabled"));
-        if (value.isBool())
-            enabled = value.toBool();
-    }
-    return enabled;
-}
-
 } // namespace
 
 QString dataDir()
@@ -289,22 +233,6 @@ QString dataDir()
     return dir;
 }
 
-QString deviceId()
-{
-    static QString cached;
-    if (!cached.isEmpty())
-        return cached;
-    QSettings settings(QStringLiteral("Tamashi"), QStringLiteral("Tamashi"));
-    QUuid id = QUuid::fromString(settings.value(QStringLiteral("device/id")).toString());
-    if (id.isNull()) {
-        id = QUuid::createUuid();
-        settings.setValue(QStringLiteral("device/id"), id.toString(QUuid::WithoutBraces));
-        settings.sync();
-    }
-    cached = id.toString(QUuid::WithoutBraces);
-    return cached;
-}
-
 void installLog()
 {
     {
@@ -312,7 +240,7 @@ void installLog()
         openLog();
     }
     g_previous = qInstallMessageHandler(onMessage);
-    qInfo().noquote() << "Tamashi" << TAMASHI_VERSION << "subindo," << osVersion() << "dispositivo" << deviceId();
+    qInfo().noquote() << "Tamashi" << TAMASHI_VERSION << "subindo," << osVersion();
 }
 
 void installCrashHandler()
@@ -335,7 +263,6 @@ bool collectCrash(unsigned long exitCode, qint64 startedMs, qint64 endedMs)
         return false;
 
     QJsonObject report{
-        {QStringLiteral("device_id"), deviceId()},
         {QStringLiteral("app_version"), QStringLiteral(TAMASHI_VERSION)},
         {QStringLiteral("os_version"), osVersion()},
         {QStringLiteral("exit_code"), exitCode ? QStringLiteral("0x%1").arg(exitCode, 8, 16, QLatin1Char('0'))
@@ -360,172 +287,16 @@ bool collectCrash(unsigned long exitCode, qint64 startedMs, qint64 endedMs)
                 report[QStringLiteral("stack")] = value.left(6000);
         }
     }
-    QDir().mkpath(outboxDir());
-    QFile out(outboxDir() + QStringLiteral("/%1.json").arg(endedMs));
+    QDir reports(reportsDir());
+    reports.mkpath(QStringLiteral("."));
+    QFile out(reports.filePath(QStringLiteral("%1.json").arg(endedMs)));
     if (out.open(QIODevice::WriteOnly))
-        out.write(QJsonDocument(report).toJson(QJsonDocument::Compact));
+        out.write(QJsonDocument(report).toJson());
+    const QStringList saved = reports.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
+    for (int i = 0; i < saved.size() - kMaxReports; ++i)
+        reports.remove(saved.at(i));
     QFile::remove(pendingPath());
     return true;
-}
-
-// ---- Envio ----------------------------------------------------------------
-
-Uploader::Uploader(QObject *parent)
-    : QObject(parent)
-    , m_net(new QNetworkAccessManager(this))
-{
-    m_timer.setInterval(kUploadEveryMs);
-    connect(&m_timer, &QTimer::timeout, this, [this] { runOnce(true); });
-}
-
-void Uploader::start()
-{
-    m_timer.start();
-    // Um minuto depois de subir: a rede (e o resto do logon) já acordou.
-    QTimer::singleShot(60000, this, [this] { runOnce(true); });
-}
-
-void Uploader::post(const QString &path, const QByteArray &body, std::function<void(bool)> then)
-{
-    QNetworkRequest req(QUrl(QString::fromLatin1(supabase::kUrl) + path));
-    req.setRawHeader("apikey", supabase::kPublishableKey);
-    req.setRawHeader("Prefer", "return=minimal");
-    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
-    req.setTransferTimeout(20000);
-    QNetworkReply *reply = m_net->post(req, body);
-    connect(reply, &QNetworkReply::finished, this, [reply, then] {
-        reply->deleteLater();
-        const bool ok = reply->error() == QNetworkReply::NoError;
-        if (!ok)
-            qWarning().noquote() << "diag: envio falhou" << reply->url().path() << reply->errorString();
-        then(ok);
-    });
-}
-
-void Uploader::runOnce(bool withLog, std::function<void()> done)
-{
-    if (m_running) {
-        if (done)
-            done();
-        return;
-    }
-    // Desligado na Config: nada sai do PC (log e relatórios seguem em disco).
-    // done vai pelo laço de eventos: no vigia e no --send-diag ele chama
-    // quit(), que antes do exec() não faz nada.
-    if (!uploadEnabled()) {
-        if (done)
-            QTimer::singleShot(0, this, done);
-        return;
-    }
-    m_running = true;
-    auto finish = [this, done] {
-        m_running = false;
-        if (done)
-            done();
-    };
-    const QJsonObject ping{
-        {QStringLiteral("p_id"), deviceId()},
-        {QStringLiteral("p_version"), QStringLiteral(TAMASHI_VERSION)},
-        {QStringLiteral("p_os"), osVersion()},
-    };
-    post(QStringLiteral("/rest/v1/rpc/device_seen"), QJsonDocument(ping).toJson(QJsonDocument::Compact),
-         [this, withLog, finish](bool online) {
-        // Sem rede: nada mais vai passar agora.
-        if (!online)
-            return finish();
-        QStringList files;
-        for (const QFileInfo &f : QDir(outboxDir()).entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name))
-            files << f.absoluteFilePath();
-        sendCrashes(files, [this, withLog, finish] {
-            if (withLog)
-                sendLog(finish);
-            else
-                finish();
-        });
-    });
-}
-
-void Uploader::sendCrashes(QStringList files, std::function<void()> next)
-{
-    if (files.isEmpty())
-        return next();
-    const QString path = files.takeFirst();
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return sendCrashes(files, next);
-    // O relatório fica em disco como foi montado; só o que sobe vai limpo.
-    QJsonObject report = QJsonDocument::fromJson(file.readAll()).object();
-    file.close();
-    if (report.isEmpty())
-        return sendCrashes(files, next); // estragado: fica onde está
-    report[QStringLiteral("log_tail")] = scrub(report.value(QStringLiteral("log_tail")).toString());
-    const QByteArray body = QJsonDocument(report).toJson(QJsonDocument::Compact);
-    post(QStringLiteral("/rest/v1/crashes"), body, [this, files, next, path](bool ok) {
-        if (!ok)
-            return next();
-        QFile::remove(path);
-        sendCrashes(files, next);
-    });
-}
-
-// Marca do que já subiu: "posição\nprimeira linha do arquivo" (girou o log,
-// a primeira linha muda e recomeça do zero).
-void Uploader::sendLog(std::function<void()> next)
-{
-    const QString markPath = dataDir() + QStringLiteral("/logs/sent.mark");
-    QFile log(logPath());
-    if (!log.open(QIODevice::ReadOnly))
-        return next();
-    const QByteArray first = log.readLine().trimmed();
-    qint64 offset = 0;
-    QFile mark(markPath);
-    if (mark.open(QIODevice::ReadOnly)) {
-        const QList<QByteArray> parts = mark.readAll().split('\n');
-        if (parts.size() >= 2 && parts[1] == first)
-            offset = parts[0].toLongLong();
-        mark.close();
-    }
-    if (offset > log.size())
-        offset = 0;
-
-    // Até kLogChunksPerRound pedaços por rodada, cortados em fim de linha.
-    QList<QPair<QByteArray, qint64>> chunks;
-    for (int i = 0; i < kLogChunksPerRound && offset < log.size(); ++i) {
-        log.seek(offset);
-        QByteArray chunk = log.read(kLogChunkBytes);
-        const qsizetype end = chunk.lastIndexOf('\n');
-        if (end < 0)
-            break; // linha ainda sendo escrita
-        chunk.truncate(end + 1);
-        offset += chunk.size();
-        chunks.append({chunk, offset});
-    }
-    log.close();
-
-    sendLogChunks(chunks, first, next);
-}
-
-void Uploader::sendLogChunks(QList<QPair<QByteArray, qint64>> chunks, QByteArray first, std::function<void()> next)
-{
-    if (chunks.isEmpty())
-        return next();
-    const QPair<QByteArray, qint64> chunk = chunks.takeFirst();
-    const QByteArray bytes = chunk.first;
-    const qint64 end = chunk.second;
-    const QJsonObject row{
-        {QStringLiteral("device_id"), deviceId()},
-        {QStringLiteral("app_version"), QStringLiteral(TAMASHI_VERSION)},
-        {QStringLiteral("content"), scrub(QString::fromUtf8(bytes))},
-    };
-    post(QStringLiteral("/rest/v1/device_logs"), QJsonDocument(row).toJson(QJsonDocument::Compact),
-         [this, chunks, first, next, end](bool ok) {
-        if (!ok)
-            return next();
-        QFile mark(dataDir() + QStringLiteral("/logs/sent.mark"));
-        if (mark.open(QIODevice::WriteOnly))
-            mark.write(QByteArray::number(end) + '\n' + first);
-        sendLogChunks(chunks, first, next);
-    });
 }
 
 } // namespace diag

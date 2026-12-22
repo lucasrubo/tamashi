@@ -13,7 +13,7 @@ AppId={{6C1E7F0A-5B2D-4E8A-9C1F-7A3D2B5E9F14}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Lucas Rubo
-AppCopyright=Copyright (c) 2026 Lucas Rubo. Todos os direitos reservados.
+AppCopyright=Copyright (c) 2026 Lucas Rubo. Licenca GPL-3.0.
 LicenseFile=..\LICENSE
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
@@ -56,11 +56,8 @@ Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; "Fixar no Tamashi" no botão direito do Explorer (arquivos, pastas e o fundo
 ; da pasta aberta). Sai junto na desinstalação. Config > Ilha liga e desliga.
 [Registry]
-; tamashi://entrar?codigo=...: o site devolve o login para o app.
-Root: HKCU; Subkey: "Software\Classes\tamashi"; ValueType: string; ValueName: ""; ValueData: "URL:Tamashi"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\tamashi"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\Classes\tamashi\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
-Root: HKCU; Subkey: "Software\Classes\tamashi\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+; Até a 0.7.8 o login usava tamashi://; o app não tem mais conta, a chave sai na atualização.
+Root: HKCU; Subkey: "Software\Classes\tamashi"; ValueType: none; Flags: deletekey dontcreatekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Fixar no Tamashi"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"
 Root: HKCU; Subkey: "Software\Classes\*\shell\Tamashi\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" --pin ""%1"""

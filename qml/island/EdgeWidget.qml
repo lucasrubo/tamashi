@@ -24,7 +24,7 @@ Item {
     function has(p) {
         return shown.indexOf(p) >= 0
     }
-    readonly property bool active: shown.length > 0 && host.visible && !host.fleeing && !fleeing && !Account.locked
+    readonly property bool active: shown.length > 0 && host.visible && !host.fleeing && !fleeing
     // Alt com o mouse em cima (IslandWindow): some e deixa clicar no que está
     // atrás; soltar o Alt traz de volta, recolhido. fleeArea: onde estava aberto.
     property bool fleeing: false

@@ -8,7 +8,6 @@
 #include "shell/shell.h"
 #include "windows/docks.h"
 #include "shell/pins.h"
-#include "account/account.h"
 #include "claude/claudesessions.h"
 #include "claude/hookinstaller.h"
 #include "notes/mcpserver.h"
@@ -202,17 +201,6 @@ int main(int argc, char *argv[])
     if (argc >= 2 && qstrcmp(argv[1], "--mcp") == 0)
         return runMcp(argc, argv);
 
-    // --send-diag: uma rodada de envio (ping, crashes pendentes e log) e sai,
-    // sem esperar o minuto do app nem mexer no Tamashi aberto.
-    if (argc >= 2 && qstrcmp(argv[1], "--send-diag") == 0) {
-        QCoreApplication app(argc, argv);
-        diag::installLog();
-        diag::Uploader uploader;
-        uploader.runOnce(true, [] { QCoreApplication::quit(); });
-        QTimer::singleShot(60000, &app, [] { QCoreApplication::quit(); });
-        return app.exec();
-    }
-
     // Comandos do instalador.
     // --quit: fecha a cópia aberta pelo mesmo caminho do atalho de pânico
     // (devolve barra e bordas), antes de atualizar ou desinstalar.
@@ -307,26 +295,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    // tamashi://entrar?codigo=...: o navegador devolvendo o login do site.
-    // Com o Tamashi aberto, entrega para ele; fechado, sobe e entra.
-    QString loginUrl;
-    {
-        int wargc = 0;
-        LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
-        if (wargv && wargc >= 2 && QString::fromWCharArray(wargv[1]).startsWith(QLatin1String("tamashi://"), Qt::CaseInsensitive))
-            loginUrl = QString::fromWCharArray(wargv[1]);
-        LocalFree(wargv);
-    }
-    if (!loginUrl.isEmpty()) {
-        if (const HWND hotkeys = FindWindowExW(HWND_MESSAGE, nullptr, L"TamashiHotkeys", nullptr)) {
-            const std::wstring w = loginUrl.toStdWString();
-            COPYDATASTRUCT data{kLoginMessage, DWORD((w.size() + 1) * sizeof(wchar_t)), const_cast<wchar_t *>(w.c_str())};
-            DWORD_PTR result = 0;
-            SendMessageTimeoutW(hotkeys, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 3000, &result);
-            return 0;
-        }
-    }
-
     // --open-config ["Grupo · Item"]: com o Tamashi aberto, entrega para ele
     // (aberto pela tarefa do modo administrador, ele não veria o argumento);
     // fechado, sobe e a ilha abre a Config (IslandWindow lê o argumento).
@@ -396,8 +364,6 @@ int main(int argc, char *argv[])
     diag::installLog();
     diag::installCrashHandler();
     diag::collectCrash(0, 0, QDateTime::currentMSecsSinceEpoch());
-    diag::Uploader uploader;
-    uploader.start();
 
     Config config(nullptr);
     // Antes do resto: os textos montados em C++ já saem no idioma escolhido.
@@ -410,10 +376,7 @@ int main(int argc, char *argv[])
     NotificationService notifications(nullptr);
     Pins pins(nullptr);
     ClaudeSessions claudeSessions(nullptr);
-    Account account(nullptr);
     Notes notes(nullptr);
-    if (!loginUrl.isEmpty())
-        QMetaObject::invokeMethod(&account, [&account, loginUrl] { account.handleUrl(loginUrl); }, Qt::QueuedConnection);
     spawnWatchdog();
 
     QQmlApplicationEngine engine;

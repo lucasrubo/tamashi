@@ -10,10 +10,13 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-// Atualização automática: consulta a última versão publicada no Supabase
-// (tabela releases), avisa na ilha e, quando o usuário aceita, baixa o
-// instalador, confere o SHA-256 e roda em modo silencioso. O instalador fecha
-// esta cópia (--quit) e abre a nova.
+// Atualização automática: consulta o último GitHub Release do repositório
+// (TAMASHI_UPDATE_REPO, "dono/nome"), avisa na ilha e, quando o usuário aceita,
+// baixa o Tamashi-Setup.exe, confere o SHA-256 e roda em modo silencioso. O
+// instalador fecha esta cópia (--quit) e abre a nova.
+//
+// O hash vem do campo digest do arquivo no Release ("sha256:<hex>") ou, sem
+// ele, do Tamashi-Setup.exe.sha256 publicado junto. Sem hash, não instala.
 class Updater : public QObject
 {
     Q_OBJECT
@@ -56,6 +59,8 @@ private:
     void setState(const QString &state, const QString &error = {});
     void onCheckFinished(QNetworkReply *reply);
     void onDownloadFinished();
+    void fetchHash();
+    void startDownload();
 
     QNetworkAccessManager *m_net;
     QTimer m_timer;
@@ -67,6 +72,7 @@ private:
     QString m_version;
     QString m_notes;
     QString m_url;
+    QString m_hashUrl;
     QString m_sha256;
     QString m_dismissed;
     qreal m_progress = 0;

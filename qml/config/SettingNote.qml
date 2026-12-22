@@ -17,7 +17,7 @@ Item {
     // Vale agora: na seção aberta, fora da pesquisa e com texto. Quem passa
     // um visible próprio (só em tal caso) restringe mais.
     readonly property bool active: shownWhen && tab !== null && !tab.filtering && tab.section === section
-                                   && !tab.feedbackOpen && text !== ""
+                                   && text !== ""
     property bool shownWhen: true
     visible: pinned && active
     width: tab.listWidth

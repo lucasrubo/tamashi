@@ -23,14 +23,9 @@ Item {
     property var notes: []
     readonly property string infoText: notes.filter(n => n && n.active && !n.pinned).map(n => n.text).join("\n\n")
     readonly property string tipText: [disabledReason, infoText].filter(t => t !== "").join("\n\n")
-    // Continua à mostra com o feedback aberto (o próprio Enviar feedback).
-    property bool withFeedback: false
     readonly property bool searchHit: available && tab.filtering
                                       && tab.matches(label + " " + tab.sectionTitle(section) + " " + section + " " + keywords)
-    // Com o feedback aberto, o Sobre mostra só ele: a lista inteira mais
-    // o texto passava da altura da ilha e o botão Enviar era cortado.
-    visible: tab.filtering ? searchHit
-           : available && section === tab.section && !(tab.feedbackOpen && !withFeedback)
+    visible: tab.filtering ? searchHit : available && section === tab.section
     default property alias control: holder.data
     width: tab.listWidth
     // Sem rótulo (as abas das docks): o controle ocupa a linha toda.

@@ -285,7 +285,7 @@ Window {
     // Recolhida com o ponto (ou escondida) não há pílula ao lado: as bolhas
     // (som, a Tama do aviso, fixados) boiavam sozinhas longe do ponto. Só
     // com a hora ou a ilha aberta; o aviso fica no próprio ponto, vermelho.
-    readonly property bool bubblesOn: hasIsland && !fleeing && (expanded || clockPill) && !Account.locked
+    readonly property bool bubblesOn: hasIsland && !fleeing && (expanded || clockPill)
     readonly property real bubbleD: 24
     // Na linha da pílula, a 12 px dela, soltas (sem ponte com a moldura nem
     // com a pílula); entre si encostam e somam numa gota só.
@@ -1168,12 +1168,6 @@ Window {
                 withBubbles: false
             }
         }
-    }
-
-    // Acabou de entrar pelo site: a ilha abre para mostrar.
-    Connections {
-        target: Account
-        function onSignedIn() { if (Shell.isTargetWindow(root)) root.expanded = true }
     }
 
     SendMenu {

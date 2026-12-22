@@ -6,8 +6,8 @@
 #   scripts\fresh-profile.ps1 -NoBackup  -> só limpa (repetir o teste sem trocar
 #                                          o backup do perfil de verdade)
 #
-# Mexe em: %LOCALAPPDATA%\Tamashi\Tamashi (shell.json, tokens.json, conta),
-# %APPDATA%\Tamashi\Tamashi e HKCU\Software\Tamashi\Tamashi (Recentes, conta).
+# Mexe em: %LOCALAPPDATA%\Tamashi\Tamashi (shell.json, tokens.json),
+# %APPDATA%\Tamashi\Tamashi e HKCU\Software\Tamashi\Tamashi (Recentes).
 # Fica de fora: o id do dispositivo (device), o que o Tamashi guarda para
 # devolver a barra do Windows (borders, taskbar), logs, crash e as Notas.
 param([switch]$Restore, [switch]$NoBackup)
